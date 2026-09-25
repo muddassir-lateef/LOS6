@@ -1,0 +1,27 @@
+[project]
+name = "los6"
+version = "0.1.0"
+description = "Fetch, parse and store Age of Empires II DE recorded games in Supabase"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1",
+    "mgz",
+    "psycopg[binary]>=3.2",
+    "python-dotenv>=1.2.3",
+    "supabase>=2.31.0",
+]
+
+[project.scripts]
+los6 = "los6.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.uv.sources]
+# Upstream happyleavesaoc/aoc-mgz can't read current DE saves (68.x) yet.
+# Pinned to the commit behind open PR #147 until it's merged and released.
+mgz = { git = "https://github.com/gwaihirf22/aoc-mgz", rev = "def94dd63a23b65435813e5acc8a0b3defafda03" }

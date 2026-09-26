@@ -1,0 +1,101 @@
+import { createClient, type Session } from "@supabase/supabase-js";
+import { useCallback, useEffect, useState } from "react";
+
+export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, {
+  auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+});
+
+export type Role = "spectator" | "admin";
+
+export type Profile = {
+  id: string;
+  discord_id: string | null;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  role: Role;
+  last_sign_in_at?: string | null;
+};
+
+export type Auth = {
+  loading: boolean;
+  session: Session | null;
+  profile: Profile | null;
+  error: string | null;
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+export function useAuth(): Auth {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Errors from Discord/Supabase come back on the redirect URL.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search + location.hash.replace(/^#/, "&"));
+    const e = q.get("error_description") || q.get("error");
+    if (e) {
+      setError(e.replace(/\+/g, " "));
+      history.replaceState(null, "", location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (!data.session) setLoading(false);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      if (!s) {
+        setProfile(null);
+        setLoading(false);
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+    (async () => {
+      // The profile row is created by a trigger on sign-up; retry briefly in case we beat it.
+      for (let i = 0; i < 5 && !cancelled; i++) {
+        const { data, error } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle();
+        if (error) {
+          setError(error.message);
+          break;
+        }
+        if (data) {
+          setProfile(data as Profile);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      if (!cancelled) setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [uid]);
+
+  const signIn = useCallback(async () => {
+    setError(null);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "discord",
+      options: { redirectTo: location.origin + location.pathname },
+    });
+    if (error) setError(error.message);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+  }, []);
+
+  return { loading, session, profile, error, signIn, signOut };
+}
+
+export const displayName = (p: Profile | null) => p?.display_name || p?.username || "Unknown";

@@ -2,6 +2,9 @@
 
   los6 migrate                     create tables + storage bucket
   los6 find <name or steam id>     look up a player's profile id
+  los6 users                       list people who signed in to the hub
+  los6 admin <discord name|id>     give someone the admin (broadcaster) role
+  los6 admin --revoke <...>        make them a spectator again
   los6 fetch <profile_id>          download, parse and store the last 20 4v4 games
       -n 50                        how many games (default 20)
       --since 2026-09-01           all games since this date (no count limit unless -n given)
@@ -28,6 +31,35 @@ def cmd_migrate(args):
     from .store import Store
     Store().migrate()
     print("migrations applied")
+
+
+def cmd_users(args):
+    from .store import Store
+    rows = Store().db.execute(
+        "select role, username, display_name, discord_id, last_sign_in_at from profiles order by role, username"
+    ).fetchall()
+    if not rows:
+        print("nobody has signed in yet")
+    for role, user, name, did, seen in rows:
+        print(f"{role:<10} {user or '-':<24} {name or '-':<24} discord={did or '-'}  last={seen:%Y-%m-%d %H:%M}" if seen else
+              f"{role:<10} {user or '-':<24} {name or '-':<24} discord={did or '-'}")
+
+
+def cmd_admin(args):
+    from .store import Store
+    role = "spectator" if args.revoke else "admin"
+    rows = Store().db.execute(
+        """update profiles set role = %s
+           where discord_id = %s or lower(username) = lower(%s) or lower(display_name) = lower(%s)
+           returning username, display_name""",
+        (role, args.who, args.who, args.who),
+    ).fetchall()
+    if not rows:
+        sys.exit(f"no signed-in user matches {args.who!r}; they need to log in to the hub once first (see `los6 users`)")
+    if len(rows) > 1:
+        print(f"warning: matched {len(rows)} users")
+    for user, name in rows:
+        print(f"{user} ({name}) is now {role}")
 
 
 def cmd_fetch(args):
@@ -85,6 +117,14 @@ def main():
     p = sub.add_parser("find")
     p.add_argument("query")
     p.set_defaults(fn=cmd_find)
+
+    p = sub.add_parser("users")
+    p.set_defaults(fn=cmd_users)
+
+    p = sub.add_parser("admin")
+    p.add_argument("who", help="Discord username, display name or Discord user id")
+    p.add_argument("--revoke", action="store_true")
+    p.set_defaults(fn=cmd_admin)
 
     p = sub.add_parser("fetch")
     p.add_argument("profile_id", type=int)

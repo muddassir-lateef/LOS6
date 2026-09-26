@@ -1,0 +1,105 @@
+/* Overlays are composited by OBS: transparent page, fixed 1920x1080 stage. */
+html, body { margin: 0; background: transparent !important; overflow: hidden; }
+
+.ov-root {
+  --gold: #e8b64c;
+  --ink: #f8f5ee;
+  --panel: rgba(12, 14, 22, 0.88);
+  position: fixed; inset: 0; overflow: hidden;
+  font-family: Inter, system-ui, sans-serif; color: var(--ink);
+}
+.ov-solid { background: #0b0d14; }
+.ov-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+
+/* animated in/out shared by all widgets */
+.in, .out { transition: opacity .45s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+.out { opacity: 0; }
+
+/* ---------- scoreboard ---------- */
+.ov-score {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: stretch; height: 64px;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.45));
+}
+.ov-score.out { transform: translate(-50%, -80px); }
+.ov-team {
+  display: flex; align-items: center; gap: 16px; min-width: 420px; padding: 0 20px;
+  background: var(--panel); font-weight: 700; font-size: 28px; letter-spacing: .01em;
+}
+.ov-team.a { justify-content: flex-end; border-left: 8px solid var(--c); border-bottom-left-radius: 14px; }
+.ov-team.b { justify-content: flex-start; border-right: 8px solid var(--c); border-bottom-right-radius: 14px; }
+.ov-team-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.ov-team-score {
+  display: grid; place-items: center; width: 52px; height: 48px; border-radius: 8px;
+  background: var(--c); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.ov-pips { display: flex; gap: 6px; }
+.ov-pip { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); }
+.ov-mid {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 0 28px; background: linear-gradient(#171a26, #0e1019);
+  border-bottom: 3px solid var(--gold); border-radius: 0 0 10px 10px; margin-top: 0;
+}
+.ov-brand { font-weight: 800; font-size: 26px; color: var(--gold); letter-spacing: .12em; line-height: 1; }
+.ov-sub { font-size: 14px; font-weight: 600; opacity: .8; margin-top: 4px; white-space: nowrap; }
+
+/* ---------- lower third ---------- */
+.ov-lt {
+  position: absolute; left: 80px; bottom: 120px; display: flex; align-items: stretch;
+  filter: drop-shadow(0 8px 24px rgba(0,0,0,.5));
+}
+.ov-lt.out { transform: translateX(-60px); }
+.ov-lt-bar { width: 10px; background: var(--gold); border-radius: 4px 0 0 4px; }
+.ov-lt-body { background: var(--panel); padding: 18px 32px 20px 26px; border-radius: 0 10px 10px 0; min-width: 480px; }
+.ov-lt-title { font-size: 40px; font-weight: 800; line-height: 1.1; }
+.ov-lt-sub { font-size: 24px; font-weight: 500; opacity: .8; margin-top: 6px; }
+
+/* ---------- casters ---------- */
+.ov-casters { position: absolute; left: 0; right: 0; bottom: 60px; display: flex; justify-content: center; gap: 40px; }
+.ov-casters.out { transform: translateY(40px); }
+.ov-caster {
+  display: flex; align-items: center; gap: 14px; padding: 14px 30px;
+  background: var(--panel); border-bottom: 4px solid var(--gold); border-radius: 10px;
+  font-size: 32px; font-weight: 700; filter: drop-shadow(0 6px 18px rgba(0,0,0,.45));
+}
+.ov-caster-mic { font-size: 26px; }
+
+/* ---------- full screens (starting / brb / ending) ---------- */
+.ov-screen {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background:
+    radial-gradient(1200px 600px at 50% 110%, rgba(232,182,76,.18), transparent 60%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 40px),
+    #0b0d14;
+  text-align: center;
+}
+.ov-screen-glow {
+  position: absolute; width: 900px; height: 900px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(232,182,76,.12), transparent 65%);
+  animation: glow 8s ease-in-out infinite;
+}
+@keyframes glow { 50% { transform: scale(1.15); opacity: .7; } }
+.ov-screen-brand { position: relative; font-size: 180px; font-weight: 800; letter-spacing: .14em; color: var(--gold); line-height: 1; }
+.ov-screen-kicker { position: relative; margin-top: 24px; font-size: 30px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; opacity: .7; }
+.ov-screen-title { position: relative; margin-top: 18px; font-size: 64px; font-weight: 800; }
+.ov-screen-timer {
+  position: relative; margin-top: 36px; font-family: "JetBrains Mono", monospace; font-size: 96px;
+  font-variant-numeric: tabular-nums; padding: 8px 40px; border: 2px solid rgba(232,182,76,.4); border-radius: 16px;
+}
+.ov-screen-sub { position: relative; margin-top: 40px; font-size: 28px; opacity: .6; }
+
+/* ---------- placeholder (test camera / game feed) ---------- */
+.ph {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--c) 70%, white 10%), var(--c) 45%, color-mix(in srgb, var(--c) 40%, black) 100%);
+  overflow: hidden;
+}
+.ph-sweep {
+  position: absolute; top: 0; bottom: 0; width: 240px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.18), transparent);
+  animation: sweep 3s linear infinite;
+}
+@keyframes sweep { from { left: -240px; } to { left: 1920px; } }
+.ph-label { position: relative; font-size: 150px; font-weight: 800; text-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.ph-clock { position: relative; font-family: "JetBrains Mono", monospace; font-size: 72px; margin-top: 10px; opacity: .9; }
+.ph-hint { position: relative; font-size: 30px; margin-top: 40px; opacity: .75; }

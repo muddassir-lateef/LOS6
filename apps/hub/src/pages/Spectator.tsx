@@ -274,6 +274,7 @@ function RegistrationCard({ reg, onEdit }: { reg: Registration | null; onEdit: (
         {reg.can_cast && <li><Mic size={16} /> Casting, about {reg.cast_sets === 4 ? "4+" : reg.cast_sets} set{reg.cast_sets === 1 ? "" : "s"} a day</li>}
         {reg.needs_transport && <li><Car size={16} /> Needs a ride{reg.coming_from ? ` from ${reg.coming_from}` : ""}</li>}
         {reg.offers_transport && <li><Car size={16} /> Offering {reg.offer_seats} seat{reg.offer_seats === 1 ? "" : "s"}{reg.offer_from ? ` from ${reg.offer_from}` : ""}</li>}
+        {reg.pledge_amount && <li><Coins size={16} /> Pledged {Number(reg.pledge_amount).toLocaleString()} {reg.pledge_currency}{reg.pledge_anonymous ? " (private)" : ""}</li>}
         {reg.needs_accommodation && reg.stay_from && reg.stay_to && <li><BedDouble size={16} /> Staying {dayShort(reg.stay_from)} → {dayShort(reg.stay_to)}</li>}
       </ul>
     </div>

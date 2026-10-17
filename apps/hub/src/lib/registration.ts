@@ -30,6 +30,9 @@ export type Registration = {
   stay_from: string | null;
   stay_to: string | null;
   accommodation_notes: string | null;
+  pledge_amount: number | null;   // optional prize-pool pledge (mirrored into donations as "pledged")
+  pledge_currency: string | null;
+  pledge_anonymous: boolean;
   notes: string | null;
   created_at?: string;
   updated_at?: string;

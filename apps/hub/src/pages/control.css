@@ -234,8 +234,19 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .dn-total-n { font-size: clamp(30px, 5vw, 42px); font-weight: 500; color: var(--accent-text); line-height: 1.15; }
 .dn-cur { display: flex; flex-wrap: wrap; gap: 10px; }
 .dn-cur-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
-.dn-form { display: grid; grid-template-columns: 2fr 1fr 110px 160px 160px; gap: 10px; align-items: end; }
+.dn-form { display: grid; grid-template-columns: 2fr 1fr 110px 190px 160px 160px; gap: 10px; align-items: end; }
 .dn-notes, .dn-actions, .dn-error { grid-column: 1 / -1; }
 .dn-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dn-table tr.is-editing td { background: var(--accent-soft); }
 @media (max-width: 900px) { .dn-form { grid-template-columns: 1fr 1fr; } .dn-donor { grid-column: 1 / -1; } }
+.dn-totals { display: flex; flex-wrap: wrap; gap: 14px 36px; align-items: flex-end; }
+.dn-total-side .dn-total-n { font-size: clamp(20px, 3vw, 26px); }
+.dn-total-pledged { color: var(--warn); }
+.dn-total-all { color: var(--text-2); }
+.dn-table tr.is-pledged td { color: var(--text-2); }
+.dn-form .dn-status .seg { display: grid; grid-template-columns: 1fr 1fr; min-height: 38px; }
+.dn-tags { display: flex; gap: 4px; margin-top: 3px; flex-wrap: wrap; }
+.dn-tag { height: 20px; padding: 0 7px; font-size: 10px; }
+.su-near { min-width: 200px; }
+.su-near > div + div { margin-top: 2px; }
+.su-close { color: var(--ok); font-weight: 700; }

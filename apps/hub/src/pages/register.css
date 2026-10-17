@@ -92,3 +92,9 @@
 .reg-seg-7 { grid-template-columns: repeat(7, 1fr); }
 .reg-seg-7 button { padding: 0; }
 .reg-link { align-self: flex-start; padding-left: 0; padding-right: 0; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+
+.reg-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+.reg-note svg { color: var(--accent-text); flex: none; margin-top: 2px; }
+.reg-pledge { display: grid; grid-template-columns: 1fr 120px; gap: 10px; }
+.reg-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 600; cursor: pointer; }
+.reg-check input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--accent); flex: none; }

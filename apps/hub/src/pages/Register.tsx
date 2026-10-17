@@ -1,4 +1,4 @@
-import { BedDouble, CalendarDays, Car, Check, Gamepad2, Lock, Mic, MessageCircle, Swords, UserRound, Users } from "lucide-react";
+import { BedDouble, CalendarDays, Car, Check, Gamepad2, HandCoins, Info, Lock, Mic, MessageCircle, Swords, UserRound, Users } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { AccountPicker } from "../components/AccountPicker";
 import { Wordmark } from "../components/Brand";
@@ -24,8 +24,11 @@ const EMPTY: Draft = {
   needs_transport: false, coming_from: null, pickup_lat: null, pickup_lng: null, transport_notes: null,
   offers_transport: false, offer_seats: null, offer_from: null, offer_lat: null, offer_lng: null, offer_notes: null,
   needs_accommodation: false, stay_from: null, stay_to: null, accommodation_notes: null,
+  pledge_amount: null, pledge_currency: "PKR", pledge_anonymous: false,
   notes: null,
 };
+
+const PLEDGE_CURRENCIES = ["PKR", "USD", "GBP", "EUR", "AED", "SAR", "CAD", "AUD", "QAR", "KWD"];
 
 /** Players are at the venue for the whole event: every day, full hours. */
 const ALL_DAYS: DayPlan[] = EVENT.days.map((date) => ({ date, ...defaultHours(date) }));
@@ -62,6 +65,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
     return start.attend_as === "player" ? { ...start, days: ALL_DAYS } : start;
   });
   const isPlayer = d.attend_as === "player";
+  const [pledging, setPledging] = useState(() => !!existing?.pledge_amount);
   // Typed name instead of picked accounts (fallback when search can't find them).
   const [manualName, setManualName] = useState(() => !!existing?.aoe_name && !(existing?.aoe_accounts?.length));
   const [saving, setSaving] = useState(false);
@@ -86,13 +90,14 @@ export function Register({ auth, existing, onSave, onCancel }: {
     if (d.attend_as === "player" && !(manualName ? d.aoe_name?.trim() : d.aoe_accounts.length)) p.push(manualName ? "Players: add your in-game name." : "Players: pick your AoE2 account.");
     if (d.can_cast && !d.cast_sets) p.push("Casting: say roughly how many sets you can cast.");
     for (const x of d.days) if (minutesOfDay(x.to) <= minutesOfDay(x.from)) p.push(`${dayShort(x.date)}: leaving time must be after arrival.`);
-    if (d.needs_transport && d.pickup_lat == null) p.push("Transport: set your pickup location on the map.");
+    if (d.needs_transport && d.pickup_lat == null) p.push("Ride sharing: set where you’re coming from on the map.");
+    if (pledging && !(d.pledge_amount && d.pledge_amount > 0)) p.push("Pledge: enter an amount, or switch the pledge off.");
     if (d.offers_transport && !d.offer_seats) p.push("Offering a ride: say how many free seats you have.");
     if (d.offers_transport && d.offer_lat == null) p.push("Offering a ride: set where you’ll drive from on the map.");
     if (d.needs_accommodation && (!d.stay_from || !d.stay_to)) p.push("Accommodation: pick check-in and check-out.");
     if (d.needs_accommodation && d.stay_from && d.stay_to && d.stay_to <= d.stay_from) p.push("Accommodation: check-out must be after check-in.");
     return p;
-  }, [d, manualName]);
+  }, [d, manualName, pledging]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,6 +127,9 @@ export function Register({ auth, existing, onSave, onCancel }: {
         stay_from: d.needs_accommodation ? d.stay_from : null,
         stay_to: d.needs_accommodation ? d.stay_to : null,
         accommodation_notes: d.needs_accommodation ? clean(d.accommodation_notes) : null,
+        pledge_amount: pledging ? d.pledge_amount : null,
+        pledge_currency: pledging ? d.pledge_currency ?? "PKR" : null,
+        pledge_anonymous: pledging ? d.pledge_anonymous : false,
         phone: clean(d.phone),
         notes: clean(d.notes),
       });
@@ -241,13 +249,14 @@ export function Register({ auth, existing, onSave, onCancel }: {
         </Section>
 
         {/* 4. logistics */}
-        <Section n={4} icon={Car} title="Travel & stay" hint="Need a ride, can give one, or need a place to sleep? Tell us here.">
-          <div className="field">Transport
+        <Section n={4} icon={Car} title="Travel & stay" hint="Share a ride, offer one, or tell us if you need a place to sleep.">
+          <div className="field">Ride sharing
+            <span className="reg-help reg-note"><Info size={14} /> We don’t run transport ourselves. This helps us connect people travelling from the same area, so you can share a car and split fuel costs.</span>
             <div className="seg reg-seg reg-seg-3" role="radiogroup" aria-label="Transport">
               {([
                 ["none", "Not needed"],
-                ["need", "I need a ride"],
-                ["offer", "I can offer a ride"],
+                ["need", "Looking for a ride"],
+                ["offer", "Can offer a ride"],
               ] as const).map(([k, label]) => {
                 const on = k === "need" ? d.needs_transport : k === "offer" ? d.offers_transport : !d.needs_transport && !d.offers_transport;
                 return (
@@ -261,6 +270,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
           </div>
           {d.offers_transport && (
             <div className="reg-fields">
+              <p className="reg-help">Riders save money, and you can share your petrol costs.</p>
               <div className="field">Free seats
                 <div className="seg reg-seg reg-seg-7" role="radiogroup" aria-label="Free seats">
                   {[1, 2, 3, 4, 5, 6, 7].map((n) => (
@@ -285,8 +295,8 @@ export function Register({ auth, existing, onSave, onCancel }: {
           )}
           {d.needs_transport && (
             <div className="reg-fields">
-              <div className="field">Pickup location
-                <span className="reg-help">Search, tap the map or use your location. Only organisers see this.</span>
+              <div className="field">Where will you be coming from?
+                <span className="reg-help">We’ll try to connect you with someone driving nearby. Search, tap the map or use your location. Only organisers see this.</span>
               </div>
               <Suspense fallback={<div className="reg-map-loading muted small">Loading map…</div>}>
               <LocationPicker
@@ -332,6 +342,32 @@ export function Register({ auth, existing, onSave, onCancel }: {
           <label className="field">Anything else?
             <textarea className="input reg-notes" rows={3} value={d.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} placeholder="Questions, requests, dietary needs…" />
           </label>
+        </Section>
+
+        {/* 6. pledge */}
+        <Section n={6} icon={HandCoins} title="Support LOS6 (optional)">
+          <p className="reg-help reg-note"><Info size={14} /> Completely optional. Pledges help cover the venue, food and stays, and grow the prize pool. If costs aren’t fully covered closer to the event, we may ask attendees to chip in a fair share, and we’ll be transparent about the numbers. Often others cover it, so don’t let this stop you signing up.</p>
+          <Toggle on={pledging} onChange={(v) => { setPledging(v); if (v && !d.pledge_currency) set({ pledge_currency: "PKR" }); }} label="I’d like to pledge towards the event" />
+          {pledging && (
+            <div className="reg-fields">
+              <div className="reg-pledge">
+                <label className="field">Amount
+                  <input className="input mono" inputMode="decimal" value={d.pledge_amount ?? ""} placeholder="0"
+                    onChange={(e) => { const v = Number(e.target.value.replace(/[^\d.]/g, "")); set({ pledge_amount: v > 0 ? v : null }); }} />
+                </label>
+                <label className="field">Currency
+                  <select className="select" value={d.pledge_currency ?? "PKR"} onChange={(e) => set({ pledge_currency: e.target.value })}>
+                    {PLEDGE_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </label>
+              </div>
+              <label className="reg-check">
+                <input type="checkbox" checked={d.pledge_anonymous} onChange={(e) => set({ pledge_anonymous: e.target.checked })} />
+                <span>Keep my name private <span className="muted small">(organisers see it, but you’d be listed as “Anonymous” if we thank donors publicly)</span></span>
+              </label>
+              <p className="muted small">This is a promise, not a payment. No payment now; we’ll contact you about how to send it.</p>
+            </div>
+          )}
         </Section>
 
         <div className="reg-submit">

@@ -8,6 +8,14 @@ import { profileUrl } from "../components/AccountPicker";
 import { Avatar } from "./Portal";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+/** Straight-line distance in km (good enough to shortlist who could pick whom up). */
+function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
 const who = (r: RegistrationRow) => (r.profile ? displayName(r.profile as any) : "Unknown");
 
 // Timeline runs from the earliest start to the latest end of a playing day.
@@ -158,10 +166,10 @@ export function Signups() {
                   ...drivers.filter((r) => r.offer_lat != null).map((r) => ({ lat: r.offer_lat!, lng: r.offer_lng!, title: who(r), sub: [`Driving · ${r.offer_seats} seat${r.offer_seats === 1 ? "" : "s"}`, r.offer_from, r.phone].filter(Boolean).join(" · "), kind: "driver" as const })),
                 ]} />
               </Suspense>
-              <p className="muted xs"><span className="su-key su-key-rider" /> needs a ride <span className="su-key su-key-driver" /> offering a ride</p>
+              <p className="muted xs"><span className="su-key su-key-rider" /> looking for a ride <span className="su-key su-key-driver" /> can offer a ride</p>
               <div className="su-two">
                 <div>
-                  <h3 className="su-h3">Need a ride ({transport.length})</h3>
+                  <h3 className="su-h3">Looking for a ride ({transport.length}) <span className="muted xs">· nearest drivers</span></h3>
                   {transport.length === 0 ? <p className="muted small">Nobody yet.</p> : (
                     <div className="tbl-wrap"><table className="tbl"><tbody>
                       {transport.map((r) => (
@@ -171,13 +179,30 @@ export function Signups() {
                             {r.coming_from ?? "—"}
                             {r.pickup_lat != null && <div><a className="xs" href={`https://www.google.com/maps?q=${r.pickup_lat},${r.pickup_lng}`} target="_blank" rel="noreferrer">Open in Google Maps</a></div>}
                           </td>
+                          <td className="small su-near">
+                            {(() => {
+                              if (r.pickup_lat == null || r.pickup_lng == null) return <span className="muted xs">no pin</span>;
+                              const near = drivers
+                                .filter((dr) => dr.offer_lat != null && dr.offer_lng != null && dr.user_id !== r.user_id)
+                                .map((dr) => ({ dr, d: km({ lat: r.pickup_lat!, lng: r.pickup_lng! }, { lat: dr.offer_lat!, lng: dr.offer_lng! }) }))
+                                .sort((a, b) => a.d - b.d)
+                                .slice(0, 2);
+                              if (!near.length) return <span className="muted xs">no drivers yet</span>;
+                              return near.map(({ dr, d }) => (
+                                <div key={dr.user_id}>
+                                  <b>{who(dr)}</b> <span className={`mono xs ${d <= 10 ? "su-close" : "muted"}`}>{d < 1 ? "<1" : Math.round(d)} km</span>
+                                  <span className="muted xs"> · {dr.offer_seats} seat{dr.offer_seats === 1 ? "" : "s"}{dr.phone ? ` · ${dr.phone}` : ""}</span>
+                                </div>
+                              ));
+                            })()}
+                          </td>
                         </tr>
                       ))}
                     </tbody></table></div>
                   )}
                 </div>
                 <div>
-                  <h3 className="su-h3">Offering rides ({drivers.length} driver{drivers.length === 1 ? "" : "s"}, {seatsOffered} seat{seatsOffered === 1 ? "" : "s"})</h3>
+                  <h3 className="su-h3">Can offer a ride ({drivers.length} driver{drivers.length === 1 ? "" : "s"}, {seatsOffered} seat{seatsOffered === 1 ? "" : "s"})</h3>
                   {drivers.length === 0 ? <p className="muted small">Nobody yet.</p> : (
                     <div className="tbl-wrap"><table className="tbl"><tbody>
                       {drivers.map((r) => (
@@ -273,6 +298,7 @@ function downloadCsv(rows: RegistrationRow[]) {
     ["Offers ride", (r) => (r.offers_transport ? "yes" : "")], ["Free seats", (r) => r.offer_seats], ["Drives from", (r) => r.offer_from],
     ["Drives from map", (r) => (r.offer_lat != null ? `https://www.google.com/maps?q=${r.offer_lat},${r.offer_lng}` : "")], ["Ride details", (r) => r.offer_notes],
     ["Needs bed", (r) => (r.needs_accommodation ? "yes" : "")], ["Check-in", (r) => r.stay_from], ["Check-out", (r) => r.stay_to], ["Stay notes", (r) => r.accommodation_notes],
+    ["Pledge", (r) => (r.pledge_amount ? `${r.pledge_amount} ${r.pledge_currency ?? ""}`.trim() : "")], ["Pledge private", (r) => (r.pledge_anonymous ? "yes" : "")],
     ["WhatsApp", (r) => r.phone], ["Notes", (r) => r.notes], ["Signed up", (r) => r.created_at],
   ];
   const esc = (v: unknown) => {

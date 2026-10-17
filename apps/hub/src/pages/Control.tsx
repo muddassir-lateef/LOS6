@@ -29,7 +29,7 @@ const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
-  { id: "donations", label: "Donations", icon: HandCoins },
+  { id: "donations", label: "Prize pool", icon: HandCoins },
   { id: "users", label: "Users", icon: UsersIcon },
 ];
 

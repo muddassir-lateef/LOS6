@@ -1,4 +1,4 @@
-import { Download, HandCoins, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { CircleCheck, Download, HandCoins, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
 
@@ -8,18 +8,22 @@ type Donation = {
   amount: number;
   currency: string;
   rate_to_pkr: number | null;
-  received_on: string;
+  status: Status;
+  received_on: string;  // the pledge date while pledged, the received date once received
   method: string | null;
   notes: string | null;
+  source?: "manual" | "signup";
+  is_anonymous?: boolean;
   created_at: string;
 };
 
-type Draft = { donor_name: string; amount: string; currency: string; received_on: string; method: string; notes: string };
+type Status = "pledged" | "received";
+type Draft = { donor_name: string; amount: string; currency: string; status: Status; received_on: string; method: string; notes: string };
 
 const COMMON = ["PKR", "USD", "GBP", "EUR", "AED", "SAR", "CAD", "AUD", "QAR", "KWD"];
 const METHODS = ["Cash", "Bank transfer", "JazzCash", "Easypaisa", "Raast", "PayPal", "Other"];
 const today = () => new Date().toISOString().slice(0, 10);
-const emptyDraft = (): Draft => ({ donor_name: "", amount: "", currency: "PKR", received_on: today(), method: "", notes: "" });
+const emptyDraft = (): Draft => ({ donor_name: "", amount: "", currency: "PKR", status: "received", received_on: today(), method: "", notes: "" });
 
 const pkr = (n: number) => `Rs ${Math.round(n).toLocaleString("en-PK")}`;
 const money = (n: number, cur: string) => `${n.toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${cur}`;
@@ -58,6 +62,7 @@ export function Donations({ auth }: { auth: Auth }) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [filter, setFilter] = useState<"all" | Status>("all");
   const fx = useRates();
 
   const load = useCallback(async () => {
@@ -76,18 +81,24 @@ export function Donations({ auth }: { auth: Auth }) {
     return d.amount * (live ?? d.rate_to_pkr ?? 0);
   };
 
-  const total = rows.reduce((a, d) => a + inPkr(d), 0);
+  const sum = (list: Donation[]) => list.reduce((a, d) => a + inPkr(d), 0);
+  const received = rows.filter((d) => d.status !== "pledged");
+  const pledged = rows.filter((d) => d.status === "pledged");
+  const total = sum(received);
+  const pledgedTotal = sum(pledged);
+  const shown = filter === "all" ? rows : rows.filter((d) => (filter === "pledged" ? d.status === "pledged" : d.status !== "pledged"));
   const byCurrency = useMemo(() => {
     const m = new Map<string, { amount: number; count: number }>();
-    for (const d of rows) {
+    for (const d of received) {
       const x = m.get(d.currency) ?? { amount: 0, count: 0 };
       x.amount += Number(d.amount);
       x.count++;
       m.set(d.currency, x);
     }
     return [...m.entries()].sort((a, b) => b[1].amount * (fx.rates?.[b[0]] ?? 1) - a[1].amount * (fx.rates?.[a[0]] ?? 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, fx.rates]);
-  const donors = new Set(rows.map((d) => d.donor_name.trim().toLowerCase())).size;
+  const donors = new Set(received.map((d) => d.donor_name.trim().toLowerCase())).size;
   const currencies = useMemo(() => {
     const all = fx.rates ? Object.keys(fx.rates).sort() : [];
     return [...COMMON, ...all.filter((c) => !COMMON.includes(c))];
@@ -106,6 +117,7 @@ export function Donations({ auth }: { auth: Auth }) {
       amount: amountNum,
       currency: draft.currency,
       rate_to_pkr: draft.currency === "PKR" ? 1 : fx.rates?.[draft.currency] ?? null,
+      status: draft.status,
       received_on: draft.received_on,
       method: draft.method || null,
       notes: draft.notes.trim() || null,
@@ -123,8 +135,18 @@ export function Donations({ auth }: { auth: Auth }) {
 
   const startEdit = (d: Donation) => {
     setEditing(d.id);
-    setDraft({ donor_name: d.donor_name, amount: String(d.amount), currency: d.currency, received_on: d.received_on, method: d.method ?? "", notes: d.notes ?? "" });
+    setDraft({ donor_name: d.donor_name, amount: String(d.amount), currency: d.currency, status: d.status ?? "received", received_on: d.received_on, method: d.method ?? "", notes: d.notes ?? "" });
     scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  /** Pledge arrived: mark received today, at today's rate. */
+  const markReceived = async (d: Donation) => {
+    const { error } = await supabase
+      .from("donations")
+      .update({ status: "received", received_on: today(), rate_to_pkr: d.currency === "PKR" ? 1 : fx.rates?.[d.currency] ?? d.rate_to_pkr, updated_at: new Date().toISOString() })
+      .eq("id", d.id);
+    if (error) setError(error.message);
+    else load();
   };
 
   const remove = async (d: Donation) => {
@@ -138,16 +160,27 @@ export function Donations({ auth }: { auth: Auth }) {
     <>
       <section className="card">
         <div className="card-head">
-          <h2 className="card-title"><HandCoins size={16} /> Donations</h2>
+          <h2 className="card-title"><HandCoins size={16} /> Prize pool</h2>
           <span className="spacer" />
           <button className="btn btn-sm" onClick={() => { load(); fx.reload(); }}><RefreshCw size={14} /> Refresh</button>
           <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCsv(rows, inPkr)}><Download size={14} /> Export CSV</button>
         </div>
         <div className="card-body stack">
-          <div className="dn-total">
-            <span className="dn-total-label">Total raised</span>
-            <span className="dn-total-n mono">{pkr(total)}</span>
-            <span className="muted small">{rows.length} donation{rows.length === 1 ? "" : "s"} from {donors} donor{donors === 1 ? "" : "s"}{byCurrency.length > 1 ? ", converted to PKR at today’s rates" : ""}</span>
+          <div className="dn-totals">
+            <div className="dn-total">
+              <span className="dn-total-label">Received</span>
+              <span className="dn-total-n mono">{pkr(total)}</span>
+              <span className="muted small">{received.length} donation{received.length === 1 ? "" : "s"} from {donors} donor{donors === 1 ? "" : "s"}{byCurrency.length > 1 ? ", converted to PKR at today’s rates" : ""}</span>
+            </div>
+            <div className="dn-total dn-total-side">
+              <span className="dn-total-label">Pledged, still to come</span>
+              <span className="dn-total-n dn-total-pledged mono">{pkr(pledgedTotal)}</span>
+              <span className="muted small">{pledged.length} pledge{pledged.length === 1 ? "" : "s"}</span>
+            </div>
+            <div className="dn-total dn-total-side">
+              <span className="dn-total-label">Total incl. pledges</span>
+              <span className="dn-total-n dn-total-all mono">{pkr(total + pledgedTotal)}</span>
+            </div>
           </div>
           {byCurrency.length > 0 && (
             <div className="dn-cur">
@@ -182,7 +215,16 @@ export function Donations({ auth }: { auth: Auth }) {
               {currencies.map((c, i) => <option key={c} value={c}>{c}{i === COMMON.length - 1 ? "  ─" : ""}</option>)}
             </select>
           </label>
-          <label className="field">Received
+          <div className="field dn-status">Status
+            <div className="seg" role="radiogroup" aria-label="Status">
+              {(["received", "pledged"] as const).map((st) => (
+                <button type="button" key={st} role="radio" aria-checked={draft.status === st} aria-pressed={draft.status === st} onClick={() => setDraft({ ...draft, status: st })}>
+                  {st === "received" ? "Received" : "Pledged"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="field">{draft.status === "pledged" ? "Pledged on" : "Received on"}
             <input className="input" type="date" value={draft.received_on} onChange={(e) => setDraft({ ...draft, received_on: e.target.value })} />
           </label>
           <label className="field">Method
@@ -207,19 +249,38 @@ export function Donations({ auth }: { auth: Auth }) {
       </section>
 
       <section className="card">
-        <div className="card-head"><h2 className="card-title">All donations</h2></div>
+        <div className="card-head">
+          <h2 className="card-title">Donations</h2>
+          <span className="spacer" />
+          <div className="seg" role="group" aria-label="Show">
+            <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All ({rows.length})</button>
+            <button aria-pressed={filter === "received"} onClick={() => setFilter("received")}>Received ({received.length})</button>
+            <button aria-pressed={filter === "pledged"} onClick={() => setFilter("pledged")}>Pledged ({pledged.length})</button>
+          </div>
+        </div>
         <div className="card-body">
-          {rows.length === 0 ? <p className="muted small">No donations logged yet.</p> : (
+          {shown.length === 0 ? <p className="muted small">{rows.length ? "Nothing in this view." : "No donations logged yet."}</p> : (
             <div className="tbl-wrap">
               <table className="tbl dn-table">
                 <thead>
-                  <tr><th>Date</th><th>Donor</th><th style={{ textAlign: "right" }}>Amount</th><th style={{ textAlign: "right" }}>In PKR (today)</th><th>Method</th><th>Notes</th><th></th></tr>
+                  <tr><th>Date</th><th>Status</th><th>Donor</th><th style={{ textAlign: "right" }}>Amount</th><th style={{ textAlign: "right" }}>In PKR (today)</th><th>Method</th><th>Notes</th><th></th></tr>
                 </thead>
                 <tbody>
-                  {rows.map((d) => (
-                    <tr key={d.id} className={editing === d.id ? "is-editing" : ""}>
+                  {shown.map((d) => (
+                    <tr key={d.id} className={`${editing === d.id ? "is-editing" : ""} ${d.status === "pledged" ? "is-pledged" : ""}`}>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{new Date(d.received_on + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
-                      <td><b>{d.donor_name}</b></td>
+                      <td>
+                        <span className={`pill ${d.status === "pledged" ? "pill-warn" : "pill-ok"}`}>{d.status === "pledged" ? "Pledged" : "Received"}</span>
+                      </td>
+                      <td>
+                        <b>{d.donor_name}</b>
+                        {(d.source === "signup" || d.is_anonymous) && (
+                          <div className="dn-tags">
+                            {d.source === "signup" && <span className="pill dn-tag">from sign-up</span>}
+                            {d.is_anonymous && <span className="pill dn-tag">keep private</span>}
+                          </div>
+                        )}
+                      </td>
                       <td className="mono" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{money(Number(d.amount), d.currency)}</td>
                       <td className="mono" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                         {pkr(inPkr(d))}
@@ -228,6 +289,9 @@ export function Donations({ auth }: { auth: Auth }) {
                       <td className="small">{d.method ?? "—"}</td>
                       <td className="muted small">{d.notes ?? ""}</td>
                       <td style={{ whiteSpace: "nowrap", textAlign: "right" }}>
+                        {d.status === "pledged" && (
+                          <button className="btn btn-sm btn-on" onClick={() => markReceived(d)} title="Money arrived: mark received today, at today’s rate"><CircleCheck size={14} /> Mark received</button>
+                        )}
                         <button className="btn btn-ghost btn-icon btn-sm" onClick={() => startEdit(d)} aria-label={`Edit ${d.donor_name}`}><Pencil size={15} /></button>
                         <button className="btn btn-ghost btn-icon btn-sm" onClick={() => remove(d)} aria-label={`Delete ${d.donor_name}`}><Trash2 size={15} /></button>
                       </td>
@@ -244,15 +308,15 @@ export function Donations({ auth }: { auth: Auth }) {
 }
 
 function downloadCsv(rows: Donation[], inPkr: (d: Donation) => number) {
-  const head = ["Date", "Donor", "Amount", "Currency", "PKR (today)", "Rate when entered", "Method", "Notes"];
+  const head = ["Date", "Status", "Donor", "Amount", "Currency", "PKR (today)", "Rate when entered", "Method", "Notes"];
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [head, ...rows.map((d) => [d.received_on, d.donor_name, d.amount, d.currency, Math.round(inPkr(d)), d.rate_to_pkr ?? "", d.method ?? "", d.notes ?? ""])];
+  const lines = [head, ...rows.map((d) => [d.received_on, d.status ?? "received", d.donor_name, d.amount, d.currency, Math.round(inPkr(d)), d.rate_to_pkr ?? "", d.method ?? "", d.notes ?? ""])];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + lines.map((l) => l.map(esc).join(",")).join("\n")], { type: "text/csv;charset=utf-8" }));
-  a.download = `los6-donations-${today()}.csv`;
+  a.download = `los6-prize-pool-${today()}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 }

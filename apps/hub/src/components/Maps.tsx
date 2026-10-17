@@ -36,7 +36,12 @@ function forceLatinLabels(map: MlMap) {
 }
 
 /** A map that keeps its style in step with the app theme and always shows Latin labels. */
-function useThemedMap(box: React.RefObject<HTMLDivElement | null>, init: { center: [number, number]; zoom: number }, onReady: (m: MlMap) => void) {
+function useThemedMap(
+  box: React.RefObject<HTMLDivElement | null>,
+  init: { center: [number, number]; zoom: number },
+  onReady: (m: MlMap) => void,
+  onStyle?: (m: MlMap) => void,
+) {
   const map = useRef<MlMap | null>(null);
   useEffect(() => {
     if (!box.current || map.current) return;
@@ -52,6 +57,8 @@ function useThemedMap(box: React.RefObject<HTMLDivElement | null>, init: { cente
     });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     m.on("styledata", () => forceLatinLabels(m));
+    // Custom layers are dropped when the style changes (theme switch): add them back each time.
+    if (onStyle) m.on("style.load", () => onStyle(m));
     m.on("error", (e) => console.warn("[map]", e.error?.message ?? e));
     // The OpenFreeMap styles reference a few pattern images they don't ship; fill them with a blank pixel.
     m.on("styleimagemissing", (e) => { if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }); });
@@ -88,6 +95,22 @@ function useThemedMap(box: React.RefObject<HTMLDivElement | null>, init: { cente
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return map;
+}
+
+/**
+ * Pakistan highlighted in brand green with a border, under the labels.
+ * Outline: Natural Earth 1:10m, Pakistan point of view (public domain), simplified.
+ */
+function highlightPakistan(m: MlMap) {
+  const dark = isDark();
+  if (!m.getSource("pakistan")) m.addSource("pakistan", { type: "geojson", data: "/geo/pakistan.json" });
+  const firstLabel = m.getStyle().layers?.find((l) => l.type === "symbol")?.id;
+  if (!m.getLayer("pakistan-fill")) {
+    m.addLayer({ id: "pakistan-fill", type: "fill", source: "pakistan", paint: { "fill-color": "#1f9d63", "fill-opacity": dark ? 0.16 : 0.12 } }, firstLabel);
+  }
+  if (!m.getLayer("pakistan-line")) {
+    m.addLayer({ id: "pakistan-line", type: "line", source: "pakistan", paint: { "line-color": dark ? "#e2b456" : "#01411c", "line-width": 1.6, "line-opacity": 0.75 } }, firstLabel);
+  }
 }
 
 function pinElement(kind?: "driver") {
@@ -245,7 +268,8 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
   const box = useRef<HTMLDivElement>(null);
   const markers = useRef<Marker[]>([]);
   const [ready, setReady] = useState(false);
-  const map = useThemedMap(box, { center: LAHORE, zoom: 9.5 }, () => setReady(true));
+  // Starts on all of Pakistan; fits to the pins once there are some.
+  const map = useThemedMap(box, { center: [69.3, 30.2], zoom: 4.3 }, () => setReady(true), highlightPakistan);
 
   useEffect(() => {
     const m = map.current;
@@ -261,12 +285,12 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
         .addTo(m),
     );
     m.resize(); // measure the real container size before fitting
-    if (points.length === 1) m.jumpTo({ center: [points[0].lng, points[0].lat], zoom: 13 });
+    if (points.length === 1) m.jumpTo({ center: [points[0].lng, points[0].lat], zoom: 10.5 });
     else if (points.length > 1) {
       const b = new maplibregl.LngLatBounds();
       points.forEach((p) => b.extend([p.lng, p.lat]));
       // extra top padding: pins stand up from their point
-      m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 13, duration: 0 });
+      m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 12, duration: 0 });
     }
   }, [points, ready, map]);
 
@@ -282,7 +306,7 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
         const b = new maplibregl.LngLatBounds();
         points.forEach((p) => b.extend([p.lng, p.lat]));
         m.resize();
-        m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 13, duration: 0 });
+        m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 12, duration: 0 });
       }, 150);
     });
     ro.observe(el);

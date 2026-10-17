@@ -16,7 +16,7 @@
 .lp-results svg { color: var(--accent-text); flex: none; margin-top: 2px; }
 
 .lp-map { height: 240px; border-radius: var(--r); border: 1px solid var(--line-strong); overflow: hidden; z-index: 0; background: var(--surface-2); }
-.lp-map-lg { height: 340px; }
+.lp-map-lg { height: clamp(380px, 62vh, 640px); }
 .lp-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lp-chosen { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 14px; font-weight: 600; }
 .lp-chosen svg { color: var(--accent-text); flex: none; margin-top: 2px; }

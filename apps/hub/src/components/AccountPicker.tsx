@@ -38,6 +38,27 @@ const toAccount = (p: ApiProfile, extra: Partial<AoeAccount> = {}): AoeAccount =
 });
 
 export const profileUrl = (id: number) => `https://www.aoe2companion.com/profile/${id}`;
+/**
+ * aoe2companion matches the text anywhere in a name and orders by games played,
+ * so a short exact name ("Alam") can sit far down the list. Re-rank by match quality:
+ * exact name, then starts-with, then whole-word, then anywhere; games break ties.
+ */
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim();
+export function matchRank(name: string, query: string) {
+  const n = norm(name), q = norm(query);
+  if (n === q) return 0;
+  if (n.startsWith(q)) return 1;
+  if (new RegExp(`(^|[^a-z0-9])${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(n)) return 2;
+  return 3;
+}
+
+/** A pasted aoe2companion profile link, or a bare profile ID. */
+export function profileIdFrom(text: string): number | null {
+  const t = text.trim();
+  const m = t.match(/aoe2companion\.com\/(?:profile|players?)\/(\d+)/i) ?? t.match(/^(\d{3,12})$/);
+  return m ? Number(m[1]) : null;
+}
+
 const flag = (cc: string | null) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "");
 
 function AccountAvatar({ a, size = 36 }: { a: Pick<AoeAccount, "avatar" | "name">; size?: number }) {
@@ -46,6 +67,26 @@ function AccountAvatar({ a, size = 36 }: { a: Pick<AoeAccount, "avatar" | "name"
   ) : (
     <span className="ap-avatar ap-avatar-fallback" style={{ width: size, height: size }}>{a.name.slice(0, 1).toUpperCase()}</span>
   );
+}
+
+// aoe2companion rate-limits per IP: remember answers so retyping doesn't re-fetch.
+const searchCache = new Map<string, ApiProfile[]>();
+class RateLimited extends Error {}
+
+async function searchProfiles(term: string): Promise<ApiProfile[]> {
+  const key = term.toLowerCase();
+  const hit = searchCache.get(key);
+  if (hit) return hit;
+  const r = await fetch(`${API}/profiles?search=${encodeURIComponent(term)}&page=1&per_page=100`);
+  if (!r.ok) {
+    // aoe2companion answers 403 (sometimes 429) with "You are making too many requests"
+    const body = await r.text().catch(() => "");
+    if (r.status === 429 || /too many requests/i.test(body)) throw new RateLimited();
+    throw new Error(String(r.status));
+  }
+  const j = (await r.json()) as { profiles: ApiProfile[] };
+  searchCache.set(key, j.profiles);
+  return j.profiles;
 }
 
 async function details(id: number): Promise<ApiProfileFull | null> {
@@ -66,7 +107,7 @@ export function AccountPicker({ value, onChange }: { value: AoeAccount[]; onChan
   const [adding, setAdding] = useState<number | null>(null);
   const full = value.length >= MAX_ACCOUNTS;
 
-  // search-as-you-type, most active accounts first
+  // search-as-you-type: best name match first, then most active
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) {
@@ -78,12 +119,24 @@ export function AccountPicker({ value, onChange }: { value: AoeAccount[]; onChan
       setBusy(true);
       setError(null);
       try {
-        const r = await fetch(`${API}/profiles?search=${encodeURIComponent(term)}&page=1`);
-        if (!r.ok) throw new Error(String(r.status));
-        const j = (await r.json()) as { profiles: ApiProfile[] };
-        setResults(j.profiles.map((p) => toAccount(p)).sort((a, b) => b.games - a.games).slice(0, 8));
-      } catch {
-        setError("Couldn’t reach aoe2companion. Try again in a moment.");
+        // Pasted profile link / ID: look that exact account up.
+        const id = profileIdFrom(term);
+        if (id) {
+          const d = await details(id);
+          setResults(d ? [toAccount(d)] : []);
+          return;
+        }
+        const profiles = await searchProfiles(term);
+        setResults(
+          profiles
+            .map((p) => toAccount(p))
+            .sort((a, b) => matchRank(a.name, term) - matchRank(b.name, term) || b.games - a.games)
+            .slice(0, 30),
+        );
+      } catch (e) {
+        setError(e instanceof RateLimited
+          ? "aoe2companion is getting too many searches right now. Wait a few seconds and type again."
+          : "Couldn’t reach aoe2companion. Try again in a moment.");
       } finally {
         setBusy(false);
       }
@@ -156,12 +209,12 @@ export function AccountPicker({ value, onChange }: { value: AoeAccount[]; onChan
         <div className="ap-search">
           <Search size={16} className="ap-search-icon" aria-hidden="true" />
           <input className="input" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
-            placeholder={value.length ? "Add your other account (optional)" : "Search your AoE2 name"} aria-label="Search AoE2 accounts" />
+            placeholder={value.length ? "Add your other account (optional)" : "Search your AoE2 name, or paste your profile link"} aria-label="Search AoE2 accounts" />
           {busy && <span className="ap-spin" aria-hidden="true" />}
           {(results.length > 0 || error || (q.trim().length >= 2 && !busy)) && (
             <ul className="ap-results" role="listbox">
               {error && <li className="ap-empty error-text">{error}</li>}
-              {!error && results.length === 0 && <li className="ap-empty muted">No accounts found for “{q.trim()}”.</li>}
+              {!error && results.length === 0 && <li className="ap-empty muted">No accounts found for “{q.trim()}”. Try pasting your aoe2companion profile link.</li>}
               {results.map((a) => {
                 const picked = value.some((v) => v.profileId === a.profileId);
                 return (
@@ -169,7 +222,7 @@ export function AccountPicker({ value, onChange }: { value: AoeAccount[]; onChan
                     <button type="button" role="option" aria-selected={picked} disabled={picked || adding !== null} onClick={() => add(a)}>
                       <AccountAvatar a={a} size={32} />
                       <span className="ap-res-main">
-                        <b>{a.name} {flag(a.country)}</b>
+                        <b>{a.name} {flag(a.country)} {matchRank(a.name, q) === 0 && <span className="pill pill-ok ap-exact">Exact match</span>}</b>
                         <span className="muted xs">{a.games.toLocaleString()} games · ID {a.profileId}</span>
                       </span>
                       {adding === a.profileId ? <span className="ap-spin ap-spin-inline" /> : picked ? <Check size={16} /> : null}

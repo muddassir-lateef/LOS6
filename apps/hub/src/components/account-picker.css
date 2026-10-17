@@ -36,3 +36,5 @@
 .ap-res-main b { overflow-wrap: anywhere; }
 .ap-empty { padding: 12px; font-size: 14px; }
 .ap-note { display: flex; align-items: center; gap: 6px; }
+.ap-exact { height: 18px; padding: 0 6px; font-size: 10px; margin-left: 2px; vertical-align: middle; }
+.ap-results { max-height: 360px; }

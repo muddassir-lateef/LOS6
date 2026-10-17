@@ -5,6 +5,7 @@ import { dayLong, dayShort, defaultHours, EVENT, minutesOfDay } from "../lib/eve
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 const PickupMap = lazy(() => import("../components/Maps").then((m) => ({ default: m.PickupMap })));
 import { profileUrl } from "../components/AccountPicker";
+import { Attendance } from "./Attendance";
 import { Avatar } from "./Portal";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
@@ -17,15 +18,6 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
 }
 
 const who = (r: RegistrationRow) => (r.profile ? displayName(r.profile as any) : "Unknown");
-
-// Timeline runs from the earliest start to the latest end of a playing day.
-const T0 = minutesOfDay("10:00");
-const T1 = minutesOfDay("03:00");
-const HOURS = Array.from({ length: (T1 - T0) / 60 + 1 }, (_, i) => T0 + i * 60);
-const hourLabel = (m: number) => {
-  const h = Math.floor(m / 60) % 24;
-  return `${h % 12 || 12}${h < 12 ? "a" : "p"}`;
-};
 
 export function Signups() {
   const [rows, setRows] = useState<RegistrationRow[]>([]);
@@ -82,57 +74,7 @@ export function Signups() {
         </div>
       </section>
 
-      <section className="card">
-        <div className="card-head"><h2 className="card-title"><CalendarDays size={16} /> Who’s there when</h2></div>
-        <div className="card-body stack">
-          {EVENT.days.map((day) => {
-            const here = rows
-              .map((r) => ({ r, d: r.days.find((x) => x.date === day) }))
-              .filter((x): x is { r: RegistrationRow; d: NonNullable<typeof x.d> } => !!x.d)
-              .sort((a, b) => (a.r.attend_as === b.r.attend_as ? minutesOfDay(a.d.from) - minutesOfDay(b.d.from) : a.r.attend_as === "player" ? -1 : 1));
-            const nPlayers = here.filter((x) => x.r.attend_as === "player").length;
-            return (
-              <div key={day} className="su-day">
-                <div className="su-day-head">
-                  <b>{dayLong(day)}</b>
-                  <span className="pill">{plural(nPlayers, "player")}</span>
-                  <span className="pill">{plural(here.length - nPlayers, "spectator")}</span>
-                  <span className="pill">{plural(here.filter((x) => x.r.can_cast).length, "caster")}</span>
-                </div>
-                {here.length === 0 ? (
-                  <p className="muted small">Nobody yet.</p>
-                ) : (
-                  <div className="su-tl">
-                    <div className="su-tl-axis" aria-hidden="true">
-                      <span />
-                      <div className="su-tl-hours">
-                        {HOURS.map((m) => <span key={m} style={{ left: `${((m - T0) / (T1 - T0)) * 100}%` }}>{hourLabel(m)}</span>)}
-                      </div>
-                    </div>
-                    {here.map(({ r, d }) => {
-                      const a = Math.max(T0, minutesOfDay(d.from));
-                      const b = Math.min(T1, minutesOfDay(d.to));
-                      const def = defaultHours(day);
-                      return (
-                        <div key={r.user_id} className="su-tl-row">
-                          <span className="su-tl-name" title={who(r)}>
-                            {who(r)}{r.can_cast && <Mic size={12} aria-label="can cast" />}
-                          </span>
-                          <div className="su-tl-track">
-                            <span className={`su-tl-bar ${r.attend_as}`} style={{ left: `${((a - T0) / (T1 - T0)) * 100}%`, width: `${Math.max(1, ((b - a) / (T1 - T0)) * 100)}%` }}
-                              title={`${who(r)}: ${d.from === def.from && d.to === def.to ? "all day" : `${d.from}–${d.to}`}`} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          <p className="muted xs"><span className="su-key player" /> player <span className="su-key spectator" /> spectator · <Mic size={11} /> can cast</p>
-        </div>
-      </section>
+      <Attendance rows={rows} />
 
       <div className="su-two">
         <section className="card">

@@ -38,6 +38,8 @@
   --warn-soft: #fbecd4;
   --info: #2f62c9;
   --pattern-opacity: 0.05;
+  --s-player: #a8761b;      /* chart series: players (validated, light) */
+  --s-spectator: #2f62c9;   /* chart series: spectators */
   --shadow-sm: 0 1px 2px rgba(20, 40, 25, 0.08);
   --shadow: 0 1px 2px rgba(20, 40, 25, 0.06), 0 8px 24px rgba(20, 40, 25, 0.08);
   --shadow-lg: 0 20px 50px rgba(20, 40, 25, 0.18);
@@ -80,6 +82,8 @@
     --warn-soft: #36270d;
     --info: #6ba8ff;
     --pattern-opacity: 0.045;
+  --s-player: #b8862a;      /* chart series: players (validated, dark) */
+  --s-spectator: #4f8de8;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.35);
     --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
@@ -114,6 +118,8 @@
   --warn-soft: #36270d;
   --info: #6ba8ff;
   --pattern-opacity: 0.045;
+  --s-player: #b8862a;      /* chart series: players (validated, dark) */
+  --s-spectator: #4f8de8;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);

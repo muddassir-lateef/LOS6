@@ -314,7 +314,7 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
       const b = new maplibregl.LngLatBounds();
       fitPoints.forEach((p) => b.extend([p.lng, p.lat]));
       // extra top padding: pins stand up from their point
-      m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 12, duration: 0 });
+      m.fitBounds(b, { padding: { top: 60, bottom: 50, left: 40, right: 140 }, maxZoom: 12, duration: 0 });
     }
   }, [points, ready, map]);
 
@@ -330,7 +330,7 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
         const b = new maplibregl.LngLatBounds();
         fitPoints.forEach((p) => b.extend([p.lng, p.lat]));
         m.resize();
-        m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 12, duration: 0 });
+        m.fitBounds(b, { padding: { top: 60, bottom: 50, left: 40, right: 140 }, maxZoom: 12, duration: 0 });
       }, 150);
     });
     ro.observe(el);

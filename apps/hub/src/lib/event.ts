@@ -20,8 +20,9 @@ export const EVENT = {
   venue: {
     name: "GG Gaming Zone",
     city: "Lahore",
-    lat: null as number | null,
-    lng: null as number | null,
+    // from the venue's Google Maps pin
+    lat: 31.4439501 as number | null,
+    lng: 74.2775584 as number | null,
   },
 };
 

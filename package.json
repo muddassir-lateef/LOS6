@@ -12,5 +12,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "los6": "uv run --project services/replays los6",
     "migrate": "uv run --project services/replays los6 migrate"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

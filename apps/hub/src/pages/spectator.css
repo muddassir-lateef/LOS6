@@ -105,3 +105,18 @@
 .sp-reg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .sp-reg-list li { display: flex; gap: 10px; align-items: flex-start; }
 .sp-reg-list svg { color: var(--muted); flex: none; margin-top: 2px; }
+
+/* ---- motion polish ---- */
+.sp-nav-item { position: relative; isolation: isolate; }
+.sp-nav-pill {
+  position: absolute; inset: 4px 6px; z-index: -1; border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.sp-nav-item[aria-current="page"] svg { filter: none; }
+.sp-hero { transition: transform 0.3s cubic-bezier(.2,.8,.2,1), box-shadow 0.3s; }
+.sp-hero:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.sp-hero img { animation: kenburns 24s ease-in-out infinite alternate; }
+@keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
+.sp-team-name { text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
+.sp-score span { background: linear-gradient(180deg, #fff, #f3e2b8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.sp-section-head h2 svg, .sp-page-title svg { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 45%, transparent)); }

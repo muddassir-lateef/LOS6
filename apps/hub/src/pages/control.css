@@ -305,3 +305,21 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
   .at-hero-n { font-size: 28px; }
   .at-bars { height: 52px; }
 }
+
+/* ---- motion polish ---- */
+.dash-tab { display: flex; flex-direction: column; gap: 16px; }
+.dash-nav-item { position: relative; isolation: isolate; }
+.dash-nav-item[aria-current="page"] { background: transparent; box-shadow: none; }
+.dash-nav-pill {
+  position: absolute; inset: 0; z-index: -1; border-radius: var(--r-sm);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 8%, transparent));
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+@media (max-width: 1000px) { .dash-nav-pill { box-shadow: inset 0 -3px 0 var(--accent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); } }
+.dash-side { background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 70%, var(--bg))); }
+.dash-title { background: var(--grad-accent); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.scene { transition: border-color 0.18s, background 0.18s, transform 0.18s cubic-bezier(.2,.8,.2,1), box-shadow 0.18s; }
+.scene:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.scene.is-program { box-shadow: inset 0 0 0 1px var(--live), 0 0 0 4px color-mix(in srgb, var(--live) 14%, transparent), 0 10px 26px -12px var(--live); }
+.su-stat, .at-day, .ov-card, .slot, .ch, .dn-cur-item { transition: transform 0.2s cubic-bezier(.2,.8,.2,1), box-shadow 0.2s, border-color 0.2s; }
+.su-stat:hover, .at-day:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }

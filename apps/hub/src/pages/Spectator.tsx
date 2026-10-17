@@ -1,6 +1,7 @@
 import { BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Wordmark } from "../components/Brand";
+import { CountUp, motion, TabPanel } from "../components/Motion";
 import { displayName, type Auth } from "../lib/auth";
 import { dayShort, defaultHours } from "../lib/event";
 import type { Registration } from "../lib/registration";
@@ -53,6 +54,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
       </header>
 
       <main className="sp-main">
+        <TabPanel id={tab} className="stagger">
         {tab === "home" && <HomeTab name={name} hub={hub} go={go} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
@@ -76,11 +78,13 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
           </Page>
         )}
         {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} />}
+        </TabPanel>
       </main>
 
       <nav className="sp-nav" aria-label="Sections">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} className="sp-nav-item" aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
+            {tab === id && <motion.span layoutId="sp-nav-pill" className="sp-nav-pill" transition={{ type: "spring", stiffness: 480, damping: 36 }} />}
             <Icon size={22} strokeWidth={tab === id ? 2.4 : 1.8} />
             <span>{label}</span>
           </button>
@@ -157,9 +161,9 @@ function MatchHero({ s, connected }: { s: Scoreboard; connected: boolean }) {
             {pips(s.scoreA, s.colorA)}
           </div>
           <div className="sp-score mono" aria-label={`Score ${s.scoreA} to ${s.scoreB}`}>
-            <span>{s.scoreA}</span>
+            <span><CountUp value={s.scoreA} /></span>
             <i>:</i>
-            <span>{s.scoreB}</span>
+            <span><CountUp value={s.scoreB} /></span>
           </div>
           <div className="sp-team b" style={{ ["--c" as any]: s.colorB }}>
             <span className="sp-team-bar" />

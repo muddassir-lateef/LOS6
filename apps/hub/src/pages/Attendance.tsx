@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { displayName } from "../lib/auth";
 import { dayLong, dayShort, defaultHours, EVENT, minutesOfDay } from "../lib/event";
 import type { RegistrationRow } from "../lib/registration";
+import { CountUp } from "../components/Motion";
 
 type View = "compact" | "timeline";
 const VIEW_KEY = "los6.attendanceView";
@@ -108,7 +109,7 @@ function Compact({ rows }: { rows: RegistrationRow[] }) {
                 <b>{dayShort(day)}</b>
               </div>
               <div className="at-hero">
-                <span className="at-hero-n mono">{here.length}</span>
+                <span className="at-hero-n mono"><CountUp value={here.length} /></span>
                 <span className="at-hero-l">on site</span>
               </div>
               <p className="muted xs at-break">

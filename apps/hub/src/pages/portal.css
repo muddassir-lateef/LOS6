@@ -41,3 +41,8 @@
 .discord-btn { background: #5865f2; border-color: #5865f2; color: #fff; }
 .discord-btn:hover:not(:disabled) { background: #4752c4; border-color: #4752c4; }
 .loading-mark { position: relative; animation: dot-pulse 1.4s ease-in-out infinite; }
+
+/* ---- motion polish ---- */
+.hero-bg img { animation: hero-drift 30s ease-in-out infinite alternate; }
+@keyframes hero-drift { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1%, -1.5%); } }
+.login-title { background: var(--grad-accent); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }

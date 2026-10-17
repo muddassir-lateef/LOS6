@@ -126,12 +126,36 @@ function addVenue(m: MlMap) {
   if (!VENUE) return null;
   const el = document.createElement("div");
   el.className = "map-venue";
-  el.innerHTML = `<span class="map-venue-dot">★</span><span class="map-venue-label">${EVENT.venue.name}</span>`;
+  el.innerHTML = `<span class="map-venue-dot">★</span>`;
   el.title = `${EVENT.venue.name}, ${EVENT.venue.city} (venue)`;
-  return new maplibregl.Marker({ element: el, anchor: "left", offset: [-14, 0] })
+  return new maplibregl.Marker({ element: el, anchor: "center" })
     .setLngLat([VENUE.lng, VENUE.lat])
     .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${EVENT.venue.name}</b><br>${EVENT.venue.city} · tournament venue<br><a href="https://www.google.com/maps?q=${VENUE.lat},${VENUE.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`))
     .addTo(m);
+}
+
+/** Admin map marker: the person's Discord avatar in a ring (gold = looking for a ride, green = driving) + name tag. */
+function personElement(p: { title: string; avatar?: string | null; kind?: "driver" }) {
+  const el = document.createElement("div");
+  el.className = `map-person ${p.kind === "driver" ? "is-driver" : "is-rider"}`;
+  const face = document.createElement(p.avatar ? "img" : "span");
+  face.className = "map-person-face";
+  if (p.avatar) {
+    (face as HTMLImageElement).src = p.avatar;
+    (face as HTMLImageElement).alt = "";
+    (face as HTMLImageElement).referrerPolicy = "no-referrer";
+    face.addEventListener("error", () => {
+      const fb = document.createElement("span");
+      fb.className = "map-person-face";
+      fb.textContent = p.title.slice(0, 1).toUpperCase();
+      face.replaceWith(fb);
+    });
+  } else face.textContent = p.title.slice(0, 1).toUpperCase();
+  const name = document.createElement("span");
+  name.className = "map-person-name";
+  name.textContent = p.title;
+  el.append(face, name);
+  return el;
 }
 
 function pinElement(kind?: "driver") {
@@ -286,7 +310,7 @@ export function LocationPicker({ value, onChange }: { value: Place | null; onCha
 }
 
 /** Admin: all pickup points on one map. */
-export function PickupMap({ points }: { points: { lat: number; lng: number; title: string; sub?: string; kind?: "driver" }[] }) {
+export function PickupMap({ points }: { points: { lat: number; lng: number; title: string; sub?: string; kind?: "driver"; avatar?: string | null }[] }) {
   const box = useRef<HTMLDivElement>(null);
   const markers = useRef<Marker[]>([]);
   const [ready, setReady] = useState(false);
@@ -301,9 +325,9 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
     markers.current.forEach((mk) => mk.remove());
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     markers.current = points.map((p) =>
-      new maplibregl.Marker({ element: pinElement(p.kind), anchor: "bottom" })
+      new maplibregl.Marker({ element: personElement(p), anchor: "center" })
         .setLngLat([p.lng, p.lat])
-        .setPopup(new maplibregl.Popup({ offset: 30 }).setHTML(
+        .setPopup(new maplibregl.Popup({ offset: 24 }).setHTML(
           `<b>${esc(p.title)}</b>${p.sub ? `<br>${esc(p.sub)}` : ""}<br><a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`,
         ))
         .addTo(m),

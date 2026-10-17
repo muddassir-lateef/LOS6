@@ -2,6 +2,7 @@ import { BedDouble, CalendarDays, Car, Check, Gamepad2, HandCoins, Info, Lock, M
 import { lazy, Suspense, useMemo, useState } from "react";
 import { AccountPicker } from "../components/AccountPicker";
 import { Wordmark } from "../components/Brand";
+import { Reveal } from "../components/Motion";
 // The map (Leaflet) only downloads once someone switches transport on.
 const LocationPicker = lazy(() => import("../components/Maps").then((m) => ({ default: m.LocationPicker })));
 import { displayName, type Auth } from "../lib/auth";
@@ -165,7 +166,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
             <Choice on={d.attend_as === "player"} onClick={() => chooseRole("player")} icon={Swords} title="Player" sub="Competing in a 4v4 team" />
             <Choice on={d.attend_as === "spectator"} onClick={() => chooseRole("spectator")} icon={Users} title="Spectator" sub="Watching, cheering, predicting" />
           </div>
-          {d.attend_as === "player" && (
+          <Reveal show={d.attend_as === "player"}>
             <div className="reg-fields">
               <div className="field">Your AoE2 account{d.aoe_accounts.length ? "s" : ""} *
                 <span className="reg-help">Search your in-game name and pick it. Got a second account? Add it too (up to 2, most active first). We use them for stats and team balancing.</span>
@@ -186,7 +187,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
                 </>
               )}
             </div>
-          )}
+          </Reveal>
         </Section>
 
         {/* 2. days */}
@@ -196,7 +197,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
           {isPlayer && (
             <p className="reg-locked"><Lock size={15} /> Players play all four days, from {timeLabel(EVENT.firstDayStart)} on {dayShort(EVENT.days[0])} until late on {dayShort(EVENT.days[EVENT.days.length - 1])}.</p>
           )}
-          {!isPlayer && d.days.length > 0 && (
+          <Reveal show={!isPlayer && d.days.length > 0}>
             <ul className="reg-days">
               {d.days.map((x) => {
                 const def = defaultHours(x.date);
@@ -210,7 +211,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
                         {allDay ? <><Check size={14} /> All day</> : "All day"}
                       </button>
                     </div>
-                    {!allDay && (
+                    <Reveal show={!allDay}>
                       <div className="reg-times">
                         <label className="field">Arriving
                           <select className="select" value={x.from} onChange={(e) => setDay(x.date, { from: e.target.value })}>
@@ -223,19 +224,19 @@ export function Register({ auth, existing, onSave, onCancel }: {
                           </select>
                         </label>
                       </div>
-                    )}
+                    </Reveal>
                     {allDay && <span className="muted xs">{timeLabel(def.from)} until late</span>}
                   </li>
                 );
               })}
             </ul>
-          )}
+          </Reveal>
         </Section>
 
         {/* 3. casting */}
         <Section n={3} icon={Mic} title="Casting" hint="We’re building a casting team. Players can cast games they’re not in.">
           <Toggle on={d.can_cast} onChange={(v) => set({ can_cast: v, cast_sets: v ? d.cast_sets ?? 1 : null })} label="I’m available to help cast" />
-          {d.can_cast && (
+          <Reveal show={d.can_cast}>
             <div className="field">How many sets could you cast per day, on average?
               <div className="seg reg-seg" role="radiogroup" aria-label="Sets per day">
                 {[1, 2, 3, 4].map((n) => (
@@ -245,7 +246,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
                 ))}
               </div>
             </div>
-          )}
+          </Reveal>
         </Section>
 
         {/* 4. logistics */}
@@ -268,7 +269,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
               })}
             </div>
           </div>
-          {d.offers_transport && (
+          <Reveal show={d.offers_transport}>
             <div className="reg-fields">
               <p className="reg-help">Riders save money, and you can share your petrol costs.</p>
               <div className="field">Free seats
@@ -292,8 +293,8 @@ export function Register({ auth, existing, onSave, onCancel }: {
                   placeholder={"Route and who you can take, e.g. “Driving via Canal Road from DHA, can pick up anyone on the way. Players only, no big luggage, leaving 12 pm on the 17th.”"} />
               </label>
             </div>
-          )}
-          {d.needs_transport && (
+          </Reveal>
+          <Reveal show={d.needs_transport}>
             <div className="reg-fields">
               <div className="field">Where will you be coming from?
                 <span className="reg-help">We’ll try to connect you with someone driving nearby. Search, tap the map or use your location. Only organisers see this.</span>
@@ -305,12 +306,12 @@ export function Register({ auth, existing, onSave, onCancel }: {
               />
               </Suspense>
             </div>
-          )}
+          </Reveal>
 
           <div className="reg-divider" />
           <Toggle on={d.needs_accommodation} onChange={(v) => set({ needs_accommodation: v, ...(v && !d.stay_from ? { stay_from: EVENT.days[0], stay_to: EVENT.stayTo } : {}) })}
             label={<><BedDouble size={16} /> I need accommodation</>} />
-          {d.needs_accommodation && (
+          <Reveal show={d.needs_accommodation}>
             <div className="reg-fields">
               <div className="reg-times">
                 <label className="field">Check-in
@@ -331,7 +332,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
                 <input className="input" value={d.accommodation_notes ?? ""} onChange={(e) => set({ accommodation_notes: e.target.value })} placeholder="e.g. sharing with a teammate" />
               </label>
             </div>
-          )}
+          </Reveal>
         </Section>
 
         {/* 5. contact */}
@@ -348,7 +349,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
         <Section n={6} icon={HandCoins} title="Support LOS6 (optional)">
           <p className="reg-help reg-note"><Info size={14} /> Completely optional. Pledges help cover the venue, food and stays, and grow the prize pool. If costs aren’t fully covered closer to the event, we may ask attendees to chip in a fair share, and we’ll be transparent about the numbers. Often others cover it, so don’t let this stop you signing up.</p>
           <Toggle on={pledging} onChange={(v) => { setPledging(v); if (v && !d.pledge_currency) set({ pledge_currency: "PKR" }); }} label="I’d like to pledge towards the event" />
-          {pledging && (
+          <Reveal show={pledging}>
             <div className="reg-fields">
               <div className="reg-pledge">
                 <label className="field">Amount
@@ -367,7 +368,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
               </label>
               <p className="muted small">This is a promise, not a payment. No payment now; we’ll contact you about how to send it.</p>
             </div>
-          )}
+          </Reveal>
         </Section>
 
         <div className="reg-submit">

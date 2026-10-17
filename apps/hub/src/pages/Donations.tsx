@@ -1,6 +1,7 @@
 import { CircleCheck, Download, HandCoins, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
+import { CountUp } from "../components/Motion";
 
 type Donation = {
   id: string;
@@ -169,17 +170,17 @@ export function Donations({ auth }: { auth: Auth }) {
           <div className="dn-totals">
             <div className="dn-total">
               <span className="dn-total-label">Received</span>
-              <span className="dn-total-n mono">{pkr(total)}</span>
+              <span className="dn-total-n mono"><CountUp value={total} format={pkr} /></span>
               <span className="muted small">{received.length} donation{received.length === 1 ? "" : "s"} from {donors} donor{donors === 1 ? "" : "s"}{byCurrency.length > 1 ? ", converted to PKR at today’s rates" : ""}</span>
             </div>
             <div className="dn-total dn-total-side">
               <span className="dn-total-label">Pledged, still to come</span>
-              <span className="dn-total-n dn-total-pledged mono">{pkr(pledgedTotal)}</span>
+              <span className="dn-total-n dn-total-pledged mono"><CountUp value={pledgedTotal} format={pkr} /></span>
               <span className="muted small">{pledged.length} pledge{pledged.length === 1 ? "" : "s"}</span>
             </div>
             <div className="dn-total dn-total-side">
               <span className="dn-total-label">Total incl. pledges</span>
-              <span className="dn-total-n dn-total-all mono">{pkr(total + pledgedTotal)}</span>
+              <span className="dn-total-n dn-total-all mono"><CountUp value={total + pledgedTotal} format={pkr} /></span>
             </div>
           </div>
           {byCurrency.length > 0 && (

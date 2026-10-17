@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MotionRoot } from "./components/Motion";
 import { MISSING_CONFIG, useAuth } from "./lib/auth";
 import { useMyRegistration } from "./lib/registration";
 import { Control } from "./pages/Control";
@@ -11,6 +12,14 @@ import { Spectator } from "./pages/Spectator";
  * Everyone else → sign-up form the first time, then the spectator app.
  */
 export function App() {
+  return (
+    <MotionRoot>
+      <AppInner />
+    </MotionRoot>
+  );
+}
+
+function AppInner() {
   const auth = useAuth();
   const my = useMyRegistration(auth.profile?.id);
   const [editing, setEditing] = useState(() => location.hash === "#register");

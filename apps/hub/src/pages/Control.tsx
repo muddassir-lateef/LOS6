@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
+import { motion, TabPanel } from "../components/Motion";
 import type { Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
@@ -60,6 +61,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
         <nav className="dash-nav" aria-label="Dashboard">
           {NAV.map(({ id, label, icon: Icon }) => (
             <button key={id} className="dash-nav-item" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
+              {tab === id && <motion.span layoutId="dash-nav-pill" className="dash-nav-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
               <Icon size={18} /> <span>{label}</span>
             </button>
           ))}
@@ -90,12 +92,14 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
               <button className="btn btn-primary" onClick={onEditRegistration}>Sign up</button>
             </div>
           )}
-          {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-          {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} auth={auth} />}
-          {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
-          {tab === "signups" && <Signups />}
-          {tab === "donations" && <Donations auth={auth} />}
-          {tab === "users" && <Users auth={auth} />}
+          <TabPanel id={tab} className="dash-tab stagger">
+            {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
+            {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} auth={auth} />}
+            {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
+            {tab === "signups" && <Signups />}
+            {tab === "donations" && <Donations auth={auth} />}
+            {tab === "users" && <Users auth={auth} />}
+          </TabPanel>
         </div>
       </div>
     </div>

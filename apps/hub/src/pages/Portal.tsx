@@ -4,6 +4,7 @@ import { displayName, type Auth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import "../styles/theme.css";
 import "./portal.css";
+import { motion } from "../components/Motion";
 
 export function Avatar({ url, name, size = 32 }: { url: string | null | undefined; name: string; size?: number }) {
   return url ? (
@@ -50,7 +51,7 @@ function HeroShell({ children }: { children: React.ReactNode }) {
 export function Login({ auth }: { auth: Auth }) {
   return (
     <HeroShell>
-      <div className="login-card">
+      <motion.div className="login-card" initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}>
         <Crest size={64} />
         <h1 className="display login-title">LOS6</h1>
         <p className="login-tag">League of Shaheens · Season 6</p>
@@ -66,7 +67,7 @@ export function Login({ auth }: { auth: Auth }) {
         </button>
         {auth.error && <p className="error-text small" role="alert">{auth.error}</p>}
         <p className="muted xs">We only use your Discord name and avatar.</p>
-      </div>
+      </motion.div>
     </HeroShell>
   );
 }

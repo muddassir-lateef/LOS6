@@ -81,6 +81,21 @@ export function Loading() {
   );
 }
 
+/** Shown when the build has no Supabase settings (e.g. env vars not set on the host). */
+export function ConfigError({ missing }: { missing: string[] }) {
+  return (
+    <HeroShell>
+      <div className="login-card">
+        <Crest size={48} />
+        <h1 className="display login-title small-title">Setup needed</h1>
+        <p className="login-place">This build was made without its Supabase settings:</p>
+        <p className="mono small" style={{ color: "#f0c874" }}>{missing.join(", ")}</p>
+        <p className="muted xs">Add them as environment variables on the host (e.g. Vercel → Settings → Environment Variables), then redeploy.</p>
+      </div>
+    </HeroShell>
+  );
+}
+
 export function NoAccess({ auth }: { auth: Auth }) {
   return (
     <HeroShell>

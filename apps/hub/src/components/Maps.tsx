@@ -70,12 +70,16 @@ function useThemedMap(box: React.RefObject<HTMLDivElement | null>, init: { cente
         m.setStyle(style(now));
       }
     };
+    // Re-measure when the container changes size (lazy layout, cards reflowing, phone rotation).
+    const ro = new ResizeObserver(() => m.resize());
+    ro.observe(box.current);
     const mo = new MutationObserver(sync);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const mq = matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", sync);
     requestAnimationFrame(sync);
     return () => {
+      ro.disconnect();
       mo.disconnect();
       mq.removeEventListener("change", sync);
       m.remove();
@@ -86,9 +90,9 @@ function useThemedMap(box: React.RefObject<HTMLDivElement | null>, init: { cente
   return map;
 }
 
-function pinElement() {
+function pinElement(kind?: "driver") {
   const el = document.createElement("div");
-  el.className = "map-pin";
+  el.className = kind === "driver" ? "map-pin map-pin-driver" : "map-pin";
   el.innerHTML = "<span></span>";
   return el;
 }
@@ -237,7 +241,7 @@ export function LocationPicker({ value, onChange }: { value: Place | null; onCha
 }
 
 /** Admin: all pickup points on one map. */
-export function PickupMap({ points }: { points: { lat: number; lng: number; title: string; sub?: string }[] }) {
+export function PickupMap({ points }: { points: { lat: number; lng: number; title: string; sub?: string; kind?: "driver" }[] }) {
   const box = useRef<HTMLDivElement>(null);
   const markers = useRef<Marker[]>([]);
   const [ready, setReady] = useState(false);
@@ -249,19 +253,40 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
     markers.current.forEach((mk) => mk.remove());
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     markers.current = points.map((p) =>
-      new maplibregl.Marker({ element: pinElement(), anchor: "bottom" })
+      new maplibregl.Marker({ element: pinElement(p.kind), anchor: "bottom" })
         .setLngLat([p.lng, p.lat])
         .setPopup(new maplibregl.Popup({ offset: 30 }).setHTML(
           `<b>${esc(p.title)}</b>${p.sub ? `<br>${esc(p.sub)}` : ""}<br><a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`,
         ))
         .addTo(m),
     );
-    if (points.length === 1) m.easeTo({ center: [points[0].lng, points[0].lat], zoom: 13 });
+    m.resize(); // measure the real container size before fitting
+    if (points.length === 1) m.jumpTo({ center: [points[0].lng, points[0].lat], zoom: 13 });
     else if (points.length > 1) {
       const b = new maplibregl.LngLatBounds();
       points.forEach((p) => b.extend([p.lng, p.lat]));
-      m.fitBounds(b, { padding: 40, maxZoom: 13 });
+      // extra top padding: pins stand up from their point
+      m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 13, duration: 0 });
     }
+  }, [points, ready, map]);
+
+  // A late container resize would leave the pins off-centre; refit once it settles.
+  useEffect(() => {
+    const el = box.current;
+    const m = map.current;
+    if (!el || !m || !ready || points.length < 2) return;
+    let t: ReturnType<typeof setTimeout>;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const b = new maplibregl.LngLatBounds();
+        points.forEach((p) => b.extend([p.lng, p.lat]));
+        m.resize();
+        m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 13, duration: 0 });
+      }, 150);
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); clearTimeout(t); };
   }, [points, ready, map]);
 
   return <div className="lp-map lp-map-lg" ref={box} />;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { AoeAccount } from "../components/AccountPicker";
 import { supabase } from "./auth";
 
 export type DayPlan = { date: string; from: string; to: string };
@@ -8,6 +9,7 @@ export type Registration = {
   attend_as: "player" | "spectator";
   aoe_name: string | null;
   aoe_profile_id: number | null;
+  aoe_accounts: AoeAccount[];      // up to 2, most active first (aoe_name/aoe_profile_id mirror the first)
   team_name: string | null;
   phone: string | null;
   can_cast: boolean;
@@ -18,6 +20,12 @@ export type Registration = {
   pickup_lat: number | null;
   pickup_lng: number | null;
   transport_notes: string | null;
+  offers_transport: boolean;      // can drive others
+  offer_seats: number | null;
+  offer_from: string | null;      // place name of where they set off
+  offer_lat: number | null;
+  offer_lng: number | null;
+  offer_notes: string | null;     // route, who they can/can't take, luggage, timing
   needs_accommodation: boolean;
   stay_from: string | null;
   stay_to: string | null;

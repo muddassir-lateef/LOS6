@@ -269,10 +269,11 @@ function RegistrationCard({ reg, onEdit }: { reg: Registration | null; onEdit: (
         <button className="btn btn-sm" onClick={onEdit}><Pencil size={14} /> Edit</button>
       </div>
       <ul className="sp-reg-list">
-        <li><Swords size={16} /> {reg.attend_as === "player" ? `Player${reg.aoe_name ? ` · ${reg.aoe_name}` : ""}` : "Spectator"}</li>
+        <li><Swords size={16} /> {reg.attend_as === "player" ? `Player · ${reg.aoe_accounts?.length ? reg.aoe_accounts.map((a) => a.name).join(" + ") : reg.aoe_name ?? ""}` : "Spectator"}</li>
         <li><CalendarDays size={16} /> {reg.days.map((d) => `${dayShort(d.date)} (${hours(d)})`).join(", ") || "No days picked"}</li>
         {reg.can_cast && <li><Mic size={16} /> Casting, about {reg.cast_sets === 4 ? "4+" : reg.cast_sets} set{reg.cast_sets === 1 ? "" : "s"} a day</li>}
-        {reg.needs_transport && <li><Car size={16} /> Transport{reg.coming_from ? ` from ${reg.coming_from}` : ""}</li>}
+        {reg.needs_transport && <li><Car size={16} /> Needs a ride{reg.coming_from ? ` from ${reg.coming_from}` : ""}</li>}
+        {reg.offers_transport && <li><Car size={16} /> Offering {reg.offer_seats} seat{reg.offer_seats === 1 ? "" : "s"}{reg.offer_from ? ` from ${reg.offer_from}` : ""}</li>}
         {reg.needs_accommodation && reg.stay_from && reg.stay_to && <li><BedDouble size={16} /> Staying {dayShort(reg.stay_from)} → {dayShort(reg.stay_to)}</li>}
       </ul>
     </div>

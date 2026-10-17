@@ -22,7 +22,8 @@
 .lp-chosen svg { color: var(--accent-text); flex: none; margin-top: 2px; }
 
 /* gold teardrop pin (anchored at its bottom tip) */
-.map-pin { position: relative; width: 28px; height: 38px; cursor: grab; }
+/* no "position" here: MapLibre positions markers absolutely, which also anchors the span */
+.map-pin { width: 28px; height: 38px; cursor: grab; }
 .map-pin span {
   position: absolute; left: 2px; top: 0; width: 24px; height: 24px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
   background: linear-gradient(135deg, #f7dc95, #d9a441); border: 2px solid #01411c; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
@@ -32,3 +33,5 @@
 .maplibregl-map { font: inherit; }
 .maplibregl-popup-content { color: #102219; font-size: 13px; border-radius: 10px; padding: 10px 14px; }
 .maplibregl-popup-content a { color: #7c5410; }
+.map-pin-driver span { background: linear-gradient(135deg, #6ee7b7, #059669); border-color: #fffdf7; }
+.map-pin-driver span::after { background: #fffdf7; }

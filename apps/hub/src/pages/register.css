@@ -86,3 +86,9 @@
 .reg-locked { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text-2); padding: 10px 12px; border-radius: var(--r); background: var(--accent-soft); }
 .reg-locked svg { color: var(--accent-text); flex: none; margin-top: 2px; }
 .reg-map-loading { height: 240px; display: grid; place-items: center; border-radius: var(--r); border: 1px dashed var(--line-strong); }
+
+.reg-seg-3 { grid-template-columns: repeat(3, 1fr); }
+.reg-seg-3 button { font-size: 13px; line-height: 1.2; text-align: center; padding: 6px; white-space: normal; }
+.reg-seg-7 { grid-template-columns: repeat(7, 1fr); }
+.reg-seg-7 button { padding: 0; }
+.reg-link { align-self: flex-start; padding-left: 0; padding-right: 0; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }

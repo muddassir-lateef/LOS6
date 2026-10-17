@@ -1,7 +1,13 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 
-export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, {
+// Baked in at build time (Vite). Missing on a host = env vars not set before the build.
+const SUPABASE_URL: string | undefined = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_KEY: string | undefined = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const MISSING_CONFIG = [!SUPABASE_URL && "VITE_SUPABASE_URL", !SUPABASE_KEY && "VITE_SUPABASE_PUBLISHABLE_KEY"].filter(Boolean) as string[];
+
+// Placeholder values keep the module loadable so the app can explain the problem instead of crashing.
+export const supabase = createClient(SUPABASE_URL || "https://missing-config.invalid", SUPABASE_KEY || "missing", {
   auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 

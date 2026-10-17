@@ -4,6 +4,7 @@ import { displayName } from "../lib/auth";
 import { dayLong, dayShort, defaultHours, EVENT, minutesOfDay } from "../lib/event";
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 const PickupMap = lazy(() => import("../components/Maps").then((m) => ({ default: m.PickupMap })));
+import { profileUrl } from "../components/AccountPicker";
 import { Avatar } from "./Portal";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
@@ -31,6 +32,8 @@ export function Signups() {
   const players = rows.filter((r) => r.attend_as === "player");
   const casters = rows.filter((r) => r.can_cast);
   const transport = rows.filter((r) => r.needs_transport);
+  const drivers = rows.filter((r) => r.offers_transport);
+  const seatsOffered = drivers.reduce((a, r) => a + (r.offer_seats ?? 0), 0);
   const stay = rows.filter((r) => r.needs_accommodation && r.stay_from && r.stay_to);
 
   // nights: the date you sleep there (check-in ≤ night < check-out)
@@ -45,7 +48,7 @@ export function Signups() {
 
   const filtered = rows.filter((r) => {
     const s = q.trim().toLowerCase();
-    return !s || [who(r), r.profile?.username, r.aoe_name, r.coming_from, r.phone].some((v) => v?.toLowerCase().includes(s));
+    return !s || [who(r), r.profile?.username, r.aoe_name, ...(r.aoe_accounts ?? []).map((a) => a.name), r.coming_from, r.phone].some((v) => v?.toLowerCase().includes(s));
   });
 
   return (
@@ -64,7 +67,8 @@ export function Signups() {
             <Stat icon={Swords} n={players.length} label="players" />
             <Stat icon={Users} n={rows.length - players.length} label="spectators" />
             <Stat icon={Mic} n={casters.length} label="can cast" sub={casters.length ? `~${casters.reduce((a, r) => a + (r.cast_sets ?? 0), 0)} sets/day total` : undefined} />
-            <Stat icon={Car} n={transport.length} label="need transport" />
+            <Stat icon={Car} n={transport.length} label="need a ride" />
+            <Stat icon={Car} n={seatsOffered} label="seats offered" sub={drivers.length ? `by ${drivers.length} driver${drivers.length === 1 ? "" : "s"}` : undefined} />
             <Stat icon={BedDouble} n={stay.length} label="need a bed" />
           </div>
         </div>
@@ -138,36 +142,65 @@ export function Signups() {
               </tbody>
             </table>
           </div>
+
+      <section className="card">
+        <div className="card-head">
+          <h2 className="card-title"><Car size={16} /> Transport</h2>
+          <span className="spacer" />
+          <span className={`pill ${seatsOffered >= transport.length ? "pill-ok" : "pill-warn"}`}>{seatsOffered} seats offered · {transport.length} need a ride</span>
+        </div>
+        <div className="card-body stack">
+          {transport.length + drivers.length === 0 ? <p className="muted small">Nobody has asked for or offered a ride yet.</p> : (
+            <>
+              <Suspense fallback={<div className="muted small">Loading map…</div>}>
+                <PickupMap points={[
+                  ...transport.filter((r) => r.pickup_lat != null).map((r) => ({ lat: r.pickup_lat!, lng: r.pickup_lng!, title: who(r), sub: ["Needs a ride", r.coming_from, r.phone].filter(Boolean).join(" · ") })),
+                  ...drivers.filter((r) => r.offer_lat != null).map((r) => ({ lat: r.offer_lat!, lng: r.offer_lng!, title: who(r), sub: [`Driving · ${r.offer_seats} seat${r.offer_seats === 1 ? "" : "s"}`, r.offer_from, r.phone].filter(Boolean).join(" · "), kind: "driver" as const })),
+                ]} />
+              </Suspense>
+              <p className="muted xs"><span className="su-key su-key-rider" /> needs a ride <span className="su-key su-key-driver" /> offering a ride</p>
+              <div className="su-two">
+                <div>
+                  <h3 className="su-h3">Need a ride ({transport.length})</h3>
+                  {transport.length === 0 ? <p className="muted small">Nobody yet.</p> : (
+                    <div className="tbl-wrap"><table className="tbl"><tbody>
+                      {transport.map((r) => (
+                        <tr key={r.user_id}>
+                          <td><b>{who(r)}</b><div className="mono xs muted">{r.phone ?? ""}</div></td>
+                          <td className="small">
+                            {r.coming_from ?? "—"}
+                            {r.pickup_lat != null && <div><a className="xs" href={`https://www.google.com/maps?q=${r.pickup_lat},${r.pickup_lng}`} target="_blank" rel="noreferrer">Open in Google Maps</a></div>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody></table></div>
+                  )}
+                </div>
+                <div>
+                  <h3 className="su-h3">Offering rides ({drivers.length} driver{drivers.length === 1 ? "" : "s"}, {seatsOffered} seat{seatsOffered === 1 ? "" : "s"})</h3>
+                  {drivers.length === 0 ? <p className="muted small">Nobody yet.</p> : (
+                    <div className="tbl-wrap"><table className="tbl"><tbody>
+                      {drivers.map((r) => (
+                        <tr key={r.user_id}>
+                          <td><b>{who(r)}</b><div className="mono xs muted">{r.phone ?? ""}</div></td>
+                          <td className="mono" style={{ whiteSpace: "nowrap" }}>{r.offer_seats} seat{r.offer_seats === 1 ? "" : "s"}</td>
+                          <td className="small">
+                            {r.offer_from ?? "—"}
+                            {r.offer_lat != null && <div><a className="xs" href={`https://www.google.com/maps?q=${r.offer_lat},${r.offer_lng}`} target="_blank" rel="noreferrer">Open in Google Maps</a></div>}
+                            {r.offer_notes && <div className="muted xs su-notes">{r.offer_notes}</div>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody></table></div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
         </section>
 
-        <section className="card">
-          <div className="card-head"><h2 className="card-title"><Car size={16} /> Transport</h2></div>
-          <div className="card-body">
-            {transport.length === 0 ? <p className="muted small">Nobody needs transport yet.</p> : (
-              <div className="stack">
-              <Suspense fallback={<div className="muted small">Loading map…</div>}><PickupMap points={transport.filter((r) => r.pickup_lat != null && r.pickup_lng != null).map((r) => ({ lat: r.pickup_lat!, lng: r.pickup_lng!, title: who(r), sub: [r.coming_from, r.phone].filter(Boolean).join(" · ") }))} /></Suspense>
-              <div className="tbl-wrap">
-                <table className="tbl">
-                  <thead><tr><th>Who</th><th>Pickup</th><th>WhatsApp</th></tr></thead>
-                  <tbody>
-                    {transport.map((r) => (
-                      <tr key={r.user_id}>
-                        <td><b>{who(r)}</b></td>
-                        <td>
-                          {r.coming_from ?? "—"}
-                          {r.pickup_lat != null && <div><a className="xs" href={`https://www.google.com/maps?q=${r.pickup_lat},${r.pickup_lng}`} target="_blank" rel="noreferrer">Open in Google Maps</a></div>}
-                          {r.transport_notes && <div className="muted xs">{r.transport_notes}</div>}
-                        </td>
-                        <td className="mono small">{r.phone ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              </div>
-            )}
-          </div>
-        </section>
       </div>
 
       <section className="card">
@@ -192,11 +225,13 @@ export function Signups() {
                     <td><b>{who(r)}</b><div className="muted xs">@{r.profile?.username}</div></td>
                     <td>
                       <span className={`pill ${r.attend_as === "player" ? "pill-accent" : ""}`}>{r.attend_as}</span>
-                      {r.attend_as === "player" && <div className="muted xs">{[r.aoe_name, r.aoe_profile_id].filter(Boolean).join(" · ")}</div>}
+                      {r.attend_as === "player" && (r.aoe_accounts?.length ? r.aoe_accounts.map((a) => (
+                        <div key={a.profileId} className="xs"><a href={profileUrl(a.profileId)} target="_blank" rel="noreferrer">{a.name}</a> <span className="muted">{a.teamRating ? `TG ${a.teamRating}` : ""}{a.games ? ` · ${a.games} games` : ""}</span></div>
+                      )) : r.aoe_name && <div className="muted xs">{r.aoe_name} (typed)</div>)}
                     </td>
                     <td className="small">{r.days.map((d) => dayShort(d.date).split(" ")[0] + " " + d.date.slice(8)).join(", ")}</td>
                     <td className="small">{r.can_cast ? `${r.cast_sets === 4 ? "4+" : r.cast_sets}/day` : "—"}</td>
-                    <td className="small">{r.needs_transport ? r.coming_from ?? "yes" : "—"}</td>
+                    <td className="small">{r.needs_transport ? `needs: ${r.coming_from ?? "yes"}` : r.offers_transport ? `offers ${r.offer_seats} seat${r.offer_seats === 1 ? "" : "s"}` : "—"}</td>
                     <td className="small">{r.needs_accommodation && r.stay_from ? `${dayShort(r.stay_from)} → ${dayShort(r.stay_to!)}` : "—"}</td>
                     <td className="mono small">{r.phone ?? "—"}</td>
                     <td className="muted small su-notes">{[r.notes, r.accommodation_notes].filter(Boolean).join(" · ")}</td>
@@ -227,6 +262,7 @@ function downloadCsv(rows: RegistrationRow[]) {
   const cols: [string, (r: RegistrationRow) => unknown][] = [
     ["Name", who], ["Discord", (r) => r.profile?.username], ["As", (r) => r.attend_as],
     ["In-game name", (r) => r.aoe_name], ["AoE2 profile ID", (r) => r.aoe_profile_id],
+    ["Main TG rating", (r) => r.aoe_accounts?.[0]?.teamRating], ["Second account", (r) => r.aoe_accounts?.[1] ? `${r.aoe_accounts[1].name} (${r.aoe_accounts[1].profileId})` : ""], ["Second TG rating", (r) => r.aoe_accounts?.[1]?.teamRating],
     ...EVENT.days.map((day): [string, (r: RegistrationRow) => unknown] => [dayShort(day), (r) => {
       const d = r.days.find((x) => x.date === day);
       return d ? `${d.from}-${d.to}` : "";
@@ -234,6 +270,8 @@ function downloadCsv(rows: RegistrationRow[]) {
     ["Can cast", (r) => (r.can_cast ? "yes" : "")], ["Sets/day", (r) => r.cast_sets],
     ["Needs transport", (r) => (r.needs_transport ? "yes" : "")], ["Pickup", (r) => r.coming_from],
     ["Pickup map", (r) => (r.pickup_lat != null ? `https://www.google.com/maps?q=${r.pickup_lat},${r.pickup_lng}` : "")],
+    ["Offers ride", (r) => (r.offers_transport ? "yes" : "")], ["Free seats", (r) => r.offer_seats], ["Drives from", (r) => r.offer_from],
+    ["Drives from map", (r) => (r.offer_lat != null ? `https://www.google.com/maps?q=${r.offer_lat},${r.offer_lng}` : "")], ["Ride details", (r) => r.offer_notes],
     ["Needs bed", (r) => (r.needs_accommodation ? "yes" : "")], ["Check-in", (r) => r.stay_from], ["Check-out", (r) => r.stay_to], ["Stay notes", (r) => r.accommodation_notes],
     ["WhatsApp", (r) => r.phone], ["Notes", (r) => r.notes], ["Signed up", (r) => r.created_at],
   ];

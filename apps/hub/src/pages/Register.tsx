@@ -1,5 +1,6 @@
 import { BedDouble, CalendarDays, Car, Check, Gamepad2, Lock, Mic, MessageCircle, Swords, UserRound, Users } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
+import { AccountPicker } from "../components/AccountPicker";
 import { Wordmark } from "../components/Brand";
 // The map (Leaflet) only downloads once someone switches transport on.
 const LocationPicker = lazy(() => import("../components/Maps").then((m) => ({ default: m.LocationPicker })));
@@ -17,10 +18,11 @@ type Draft = Omit<Registration, "user_id" | "created_at" | "updated_at">;
 
 const EMPTY: Draft = {
   attend_as: "spectator",
-  aoe_name: null, aoe_profile_id: null, team_name: null, phone: null,
+  aoe_name: null, aoe_profile_id: null, aoe_accounts: [], team_name: null, phone: null,
   can_cast: false, cast_sets: null,
   days: [],
   needs_transport: false, coming_from: null, pickup_lat: null, pickup_lng: null, transport_notes: null,
+  offers_transport: false, offer_seats: null, offer_from: null, offer_lat: null, offer_lng: null, offer_notes: null,
   needs_accommodation: false, stay_from: null, stay_to: null, accommodation_notes: null,
   notes: null,
 };
@@ -60,6 +62,8 @@ export function Register({ auth, existing, onSave, onCancel }: {
     return start.attend_as === "player" ? { ...start, days: ALL_DAYS } : start;
   });
   const isPlayer = d.attend_as === "player";
+  // Typed name instead of picked accounts (fallback when search can't find them).
+  const [manualName, setManualName] = useState(() => !!existing?.aoe_name && !(existing?.aoe_accounts?.length));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
@@ -79,14 +83,16 @@ export function Register({ auth, existing, onSave, onCancel }: {
   const problems = useMemo(() => {
     const p: string[] = [];
     if (!d.days.length) p.push("Pick at least one day you’ll be there.");
-    if (d.attend_as === "player" && !d.aoe_name?.trim()) p.push("Players: add your in-game name.");
+    if (d.attend_as === "player" && !(manualName ? d.aoe_name?.trim() : d.aoe_accounts.length)) p.push(manualName ? "Players: add your in-game name." : "Players: pick your AoE2 account.");
     if (d.can_cast && !d.cast_sets) p.push("Casting: say roughly how many sets you can cast.");
     for (const x of d.days) if (minutesOfDay(x.to) <= minutesOfDay(x.from)) p.push(`${dayShort(x.date)}: leaving time must be after arrival.`);
     if (d.needs_transport && d.pickup_lat == null) p.push("Transport: set your pickup location on the map.");
+    if (d.offers_transport && !d.offer_seats) p.push("Offering a ride: say how many free seats you have.");
+    if (d.offers_transport && d.offer_lat == null) p.push("Offering a ride: set where you’ll drive from on the map.");
     if (d.needs_accommodation && (!d.stay_from || !d.stay_to)) p.push("Accommodation: pick check-in and check-out.");
     if (d.needs_accommodation && d.stay_from && d.stay_to && d.stay_to <= d.stay_from) p.push("Accommodation: check-out must be after check-in.");
     return p;
-  }, [d]);
+  }, [d, manualName]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,8 +104,9 @@ export function Register({ auth, existing, onSave, onCancel }: {
       const clean = (s: string | null) => (s && s.trim() ? s.trim() : null);
       await onSave({
         ...d,
-        aoe_name: d.attend_as === "player" ? clean(d.aoe_name) : null,
-        aoe_profile_id: d.attend_as === "player" ? d.aoe_profile_id : null,
+        aoe_accounts: d.attend_as === "player" && !manualName ? d.aoe_accounts.slice(0, 2) : [],
+        aoe_name: d.attend_as !== "player" ? null : manualName ? clean(d.aoe_name) : d.aoe_accounts[0]?.name ?? null,
+        aoe_profile_id: d.attend_as !== "player" || manualName ? null : d.aoe_accounts[0]?.profileId ?? null,
         team_name: null,
         days: d.attend_as === "player" ? ALL_DAYS : d.days,
         cast_sets: d.can_cast ? d.cast_sets : null,
@@ -107,6 +114,11 @@ export function Register({ auth, existing, onSave, onCancel }: {
         pickup_lat: d.needs_transport ? d.pickup_lat : null,
         pickup_lng: d.needs_transport ? d.pickup_lng : null,
         transport_notes: null,
+        offer_seats: d.offers_transport ? d.offer_seats : null,
+        offer_from: d.offers_transport ? clean(d.offer_from) : null,
+        offer_lat: d.offers_transport ? d.offer_lat : null,
+        offer_lng: d.offers_transport ? d.offer_lng : null,
+        offer_notes: d.offers_transport ? clean(d.offer_notes) : null,
         stay_from: d.needs_accommodation ? d.stay_from : null,
         stay_to: d.needs_accommodation ? d.stay_to : null,
         accommodation_notes: d.needs_accommodation ? clean(d.accommodation_notes) : null,
@@ -147,14 +159,24 @@ export function Register({ auth, existing, onSave, onCancel }: {
           </div>
           {d.attend_as === "player" && (
             <div className="reg-fields">
-              <label className="field">In-game name *
-                <input className="input" autoComplete="nickname" value={d.aoe_name ?? ""} onChange={(e) => set({ aoe_name: e.target.value })} placeholder="Your AoE2 name" />
-              </label>
-              <label className="field">AoE2 profile ID (optional)
-                <input className="input mono" inputMode="numeric" value={d.aoe_profile_id ?? ""} placeholder="e.g. 9352896"
-                  onChange={(e) => set({ aoe_profile_id: e.target.value.replace(/\D/g, "") ? Number(e.target.value.replace(/\D/g, "")) : null })} />
-                <span className="reg-help">The number in your profile link on aoe2companion.com. Lets us show your stats.</span>
-              </label>
+              <div className="field">Your AoE2 account{d.aoe_accounts.length ? "s" : ""} *
+                <span className="reg-help">Search your in-game name and pick it. Got a second account? Add it too (up to 2, most active first). We use them for stats and team balancing.</span>
+              </div>
+              {manualName ? (
+                <>
+                  <label className="field">In-game name
+                    <input className="input" autoComplete="nickname" value={d.aoe_name ?? ""} onChange={(e) => set({ aoe_name: e.target.value })} placeholder="Your AoE2 name" />
+                  </label>
+                  <button type="button" className="btn btn-ghost btn-sm reg-link" onClick={() => setManualName(false)}>Search for my account instead</button>
+                </>
+              ) : (
+                <>
+                  <AccountPicker value={d.aoe_accounts} onChange={(aoe_accounts) => set({ aoe_accounts })} />
+                  {d.aoe_accounts.length === 0 && (
+                    <button type="button" className="btn btn-ghost btn-sm reg-link" onClick={() => setManualName(true)}>Can’t find your account? Type your name instead</button>
+                  )}
+                </>
+              )}
             </div>
           )}
         </Section>
@@ -219,8 +241,48 @@ export function Register({ auth, existing, onSave, onCancel }: {
         </Section>
 
         {/* 4. logistics */}
-        <Section n={4} icon={Car} title="Travel & stay" hint="Optional. Tell us if you need help getting there or a place to sleep.">
-          <Toggle on={d.needs_transport} onChange={(v) => set({ needs_transport: v })} label="I need transportation" />
+        <Section n={4} icon={Car} title="Travel & stay" hint="Need a ride, can give one, or need a place to sleep? Tell us here.">
+          <div className="field">Transport
+            <div className="seg reg-seg reg-seg-3" role="radiogroup" aria-label="Transport">
+              {([
+                ["none", "Not needed"],
+                ["need", "I need a ride"],
+                ["offer", "I can offer a ride"],
+              ] as const).map(([k, label]) => {
+                const on = k === "need" ? d.needs_transport : k === "offer" ? d.offers_transport : !d.needs_transport && !d.offers_transport;
+                return (
+                  <button type="button" key={k} role="radio" aria-checked={on} aria-pressed={on}
+                    onClick={() => set({ needs_transport: k === "need", offers_transport: k === "offer", ...(k === "offer" && !d.offer_seats ? { offer_seats: 3 } : {}) })}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {d.offers_transport && (
+            <div className="reg-fields">
+              <div className="field">Free seats
+                <div className="seg reg-seg reg-seg-7" role="radiogroup" aria-label="Free seats">
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                    <button type="button" key={n} role="radio" aria-checked={d.offer_seats === n} aria-pressed={d.offer_seats === n} onClick={() => set({ offer_seats: n })}>{n}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">Where will you drive from?
+                <span className="reg-help">Your starting point, so we can match riders near you. Only organisers see this.</span>
+              </div>
+              <Suspense fallback={<div className="reg-map-loading muted small">Loading map…</div>}>
+                <LocationPicker
+                  value={d.offer_lat != null && d.offer_lng != null ? { lat: d.offer_lat, lng: d.offer_lng, label: d.offer_from ?? "Pinned location" } : null}
+                  onChange={(p) => set(p ? { offer_lat: p.lat, offer_lng: p.lng, offer_from: p.label } : { offer_lat: null, offer_lng: null, offer_from: null })}
+                />
+              </Suspense>
+              <label className="field">Details
+                <textarea className="input reg-notes" rows={3} value={d.offer_notes ?? ""} onChange={(e) => set({ offer_notes: e.target.value })}
+                  placeholder={"Route and who you can take, e.g. “Driving via Canal Road from DHA, can pick up anyone on the way. Players only, no big luggage, leaving 12 pm on the 17th.”"} />
+              </label>
+            </div>
+          )}
           {d.needs_transport && (
             <div className="reg-fields">
               <div className="field">Pickup location

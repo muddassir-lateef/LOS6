@@ -224,3 +224,6 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .dash-signup { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-soft); flex-wrap: wrap; }
 .dash-signup > svg { color: var(--accent-text); flex: none; }
 .dash-signup > div { flex: 1; min-width: 220px; }
+.su-h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.su-key-rider { background: #d9a441; }
+.su-key-driver { background: #059669; }

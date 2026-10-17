@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useAuth } from "./lib/auth";
+import { MISSING_CONFIG, useAuth } from "./lib/auth";
 import { useMyRegistration } from "./lib/registration";
 import { Control } from "./pages/Control";
-import { Loading, Login, NoAccess } from "./pages/Portal";
+import { ConfigError, Loading, Login, NoAccess } from "./pages/Portal";
 import { Register } from "./pages/Register";
 import { Spectator } from "./pages/Spectator";
 
@@ -15,6 +15,7 @@ export function App() {
   const my = useMyRegistration(auth.profile?.id);
   const [editing, setEditing] = useState(() => location.hash === "#register");
 
+  if (MISSING_CONFIG.length) return <ConfigError missing={MISSING_CONFIG} />;
   if (auth.loading) return <Loading />;
   if (!auth.session) return <Login auth={auth} />;
   if (!auth.profile) return <NoAccess auth={auth} />;

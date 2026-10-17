@@ -227,3 +227,15 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .su-h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
 .su-key-rider { background: #d9a441; }
 .su-key-driver { background: #059669; }
+
+/* donations */
+.dn-total { display: flex; flex-direction: column; gap: 2px; }
+.dn-total-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.dn-total-n { font-size: clamp(30px, 5vw, 42px); font-weight: 500; color: var(--accent-text); line-height: 1.15; }
+.dn-cur { display: flex; flex-wrap: wrap; gap: 10px; }
+.dn-cur-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+.dn-form { display: grid; grid-template-columns: 2fr 1fr 110px 160px 160px; gap: 10px; align-items: end; }
+.dn-notes, .dn-actions, .dn-error { grid-column: 1 / -1; }
+.dn-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dn-table tr.is-editing td { background: var(--accent-soft); }
+@media (max-width: 900px) { .dn-form { grid-template-columns: 1fr 1fr; } .dn-donor { grid-column: 1 / -1; } }

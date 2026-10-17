@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Camera, Circle, ClipboardList, Film, IdCard, Headphones, Headset, Clapperboard, Coffee, Columns2, Eye, Flag, Gamepad2, Hourglass, LayoutGrid, Mic,
+  ArrowLeftRight, Camera, Circle, ClipboardList, Film, HandCoins, IdCard, Headphones, Headset, Clapperboard, Coffee, Columns2, Eye, Flag, Gamepad2, Hourglass, LayoutGrid, Mic,
   Minus, Monitor, Moon, PictureInPicture2, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon,
   Video, Volume2, VolumeX, Wrench,
 } from "lucide-react";
@@ -15,6 +15,7 @@ import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
 import { Setup } from "./Setup";
 import { HighlightsPanel, useHighlights } from "./Highlights";
+import { Donations } from "./Donations";
 import { Signups } from "./Signups";
 import { Users } from "./Users";
 import "../styles/theme.css";
@@ -22,12 +23,13 @@ import "./portal.css";
 import "./control.css";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "setup" | "signups" | "users";
+type Tab = "live" | "setup" | "signups" | "donations" | "users";
 
 const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
+  { id: "donations", label: "Donations", icon: HandCoins },
   { id: "users", label: "Users", icon: UsersIcon },
 ];
 
@@ -92,6 +94,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} auth={auth} />}
           {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
           {tab === "signups" && <Signups />}
+          {tab === "donations" && <Donations auth={auth} />}
           {tab === "users" && <Users auth={auth} />}
         </div>
       </div>

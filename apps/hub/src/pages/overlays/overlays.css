@@ -1,14 +1,22 @@
-/* Overlays are composited by OBS: transparent page, fixed 1920x1080 stage. */
+/* Overlays are composited by OBS: transparent page, fixed 1920x1080 stage.
+   Fonts are bundled so overlays render offline. */
+@import "@fontsource/cinzel/700.css";
+@import "@fontsource/cinzel/800.css";
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource/jetbrains-mono/500.css";
 html, body { margin: 0; background: transparent !important; overflow: hidden; }
 
 .ov-root {
-  --gold: #e8b64c;
-  --ink: #f8f5ee;
-  --panel: rgba(12, 14, 22, 0.88);
+  --gold: #e2b456;
+  --gold-hi: #f5d58d;
+  --accent: #e2b456; --accent-strong: #f5d58d; --on-accent: #1d1506; /* for the crest */
+  --ink: #f6f2e8;
+  --panel: rgba(5, 22, 14, 0.9);
+  --display: "Cinzel", Georgia, serif;
   position: fixed; inset: 0; overflow: hidden;
-  font-family: Inter, system-ui, sans-serif; color: var(--ink);
+  font-family: "Inter Variable", Inter, system-ui, sans-serif; color: var(--ink);
 }
-.ov-solid { background: #0b0d14; }
+.ov-solid { background: #06110c; }
 .ov-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 
 /* animated in/out shared by all widgets */
@@ -28,7 +36,7 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 }
 .ov-team.a { justify-content: flex-end; border-left: 8px solid var(--c); border-bottom-left-radius: 14px; }
 .ov-team.b { justify-content: flex-start; border-right: 8px solid var(--c); border-bottom-right-radius: 14px; }
-.ov-team-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.ov-team-name { font-family: var(--display); font-weight: 800; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .ov-team-score {
   display: grid; place-items: center; width: 52px; height: 48px; border-radius: 8px;
   background: var(--c); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums;
@@ -37,10 +45,10 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .ov-pip { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); }
 .ov-mid {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 0 28px; background: linear-gradient(#171a26, #0e1019);
+  padding: 0 28px; background: linear-gradient(#0f4a2e, #04160d);
   border-bottom: 3px solid var(--gold); border-radius: 0 0 10px 10px; margin-top: 0;
 }
-.ov-brand { font-weight: 800; font-size: 26px; color: var(--gold); letter-spacing: .12em; line-height: 1; }
+.ov-brand { font-family: var(--display); font-weight: 800; font-size: 26px; color: var(--gold); letter-spacing: .16em; line-height: 1; margin-left: .16em; }
 .ov-sub { font-size: 14px; font-weight: 600; opacity: .8; margin-top: 4px; white-space: nowrap; }
 
 /* ---------- lower third ---------- */
@@ -49,9 +57,9 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
   filter: drop-shadow(0 8px 24px rgba(0,0,0,.5));
 }
 .ov-lt.out { transform: translateX(-60px); }
-.ov-lt-bar { width: 10px; background: var(--gold); border-radius: 4px 0 0 4px; }
+.ov-lt-bar { width: 10px; background: linear-gradient(var(--gold-hi), var(--gold)); border-radius: 4px 0 0 4px; }
 .ov-lt-body { background: var(--panel); padding: 18px 32px 20px 26px; border-radius: 0 10px 10px 0; min-width: 480px; }
-.ov-lt-title { font-size: 40px; font-weight: 800; line-height: 1.1; }
+.ov-lt-title { font-family: var(--display); font-size: 40px; font-weight: 800; line-height: 1.15; letter-spacing: .02em; }
 .ov-lt-sub { font-size: 24px; font-weight: 500; opacity: .8; margin-top: 6px; }
 
 /* ---------- casters ---------- */
@@ -60,7 +68,7 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .ov-caster {
   display: flex; align-items: center; gap: 14px; padding: 14px 30px;
   background: var(--panel); border-bottom: 4px solid var(--gold); border-radius: 10px;
-  font-size: 32px; font-weight: 700; filter: drop-shadow(0 6px 18px rgba(0,0,0,.45));
+  font-family: var(--display); font-size: 32px; font-weight: 700; letter-spacing: .03em; filter: drop-shadow(0 6px 18px rgba(0,0,0,.45));
 }
 .ov-caster-mic { font-size: 26px; }
 
@@ -68,9 +76,9 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .ov-screen {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background:
-    radial-gradient(1200px 600px at 50% 110%, rgba(232,182,76,.18), transparent 60%),
-    repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 40px),
-    #0b0d14;
+    linear-gradient(180deg, rgba(4,22,13,.62), rgba(4,20,12,.84) 58%, rgba(3,14,9,.97)),
+    url("/img/hero.webp") center 30% / cover no-repeat,
+    #06110c;
   text-align: center;
 }
 .ov-screen-glow {
@@ -79,9 +87,10 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
   animation: glow 8s ease-in-out infinite;
 }
 @keyframes glow { 50% { transform: scale(1.15); opacity: .7; } }
-.ov-screen-brand { position: relative; font-size: 180px; font-weight: 800; letter-spacing: .14em; color: var(--gold); line-height: 1; }
+.ov-screen-crest { position: relative; margin-bottom: 18px; filter: drop-shadow(0 10px 40px rgba(226,180,86,.35)); }
+.ov-screen-brand { position: relative; font-family: var(--display); font-size: 170px; font-weight: 800; letter-spacing: .16em; margin-left: .16em; color: var(--gold); line-height: 1; background: linear-gradient(180deg, var(--gold-hi), var(--gold) 70%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .ov-screen-kicker { position: relative; margin-top: 24px; font-size: 30px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; opacity: .7; }
-.ov-screen-title { position: relative; margin-top: 18px; font-size: 64px; font-weight: 800; }
+.ov-screen-title { position: relative; margin-top: 18px; font-family: var(--display); font-size: 60px; font-weight: 700; letter-spacing: .03em; }
 .ov-screen-timer {
   position: relative; margin-top: 36px; font-family: "JetBrains Mono", monospace; font-size: 96px;
   font-variant-numeric: tabular-nums; padding: 8px 40px; border: 2px solid rgba(232,182,76,.4); border-radius: 16px;
@@ -100,6 +109,72 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
   animation: sweep 3s linear infinite;
 }
 @keyframes sweep { from { left: -240px; } to { left: 1920px; } }
-.ph-label { position: relative; font-size: 150px; font-weight: 800; text-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.ph-label { position: relative; font-family: var(--display); font-size: 140px; font-weight: 800; text-shadow: 0 8px 30px rgba(0,0,0,.35); }
 .ph-clock { position: relative; font-family: "JetBrains Mono", monospace; font-size: 72px; margin-top: 10px; opacity: .9; }
 .ph-hint { position: relative; font-size: 30px; margin-top: 40px; opacity: .75; }
+
+/* ---------- backdrop (behind split layouts) ---------- */
+.ov-backdrop {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(900px 500px at 50% 100%, rgba(226,180,86,.16), transparent 65%),
+    linear-gradient(180deg, rgba(4,22,13,.8), rgba(3,14,9,.95)),
+    url("/img/hero.webp") center 30% / cover no-repeat, #06110c;
+}
+
+/* ---------- team comms badge ---------- */
+.ov-comms {
+  position: absolute; left: 50%; top: 84px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; padding: 10px 22px 10px 18px;
+  background: var(--panel); border: 2px solid var(--c); border-radius: 999px;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.45));
+}
+.ov-comms-label { font-size: 16px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .75; }
+.ov-comms-team { font-family: var(--display); font-weight: 800; font-size: 26px; letter-spacing: .03em; }
+.ov-comms-eq { display: flex; align-items: flex-end; gap: 4px; height: 22px; }
+.ov-comms-eq i { width: 5px; border-radius: 3px; background: var(--c); animation: eq 1s ease-in-out infinite; }
+.ov-comms-eq i:nth-child(2) { animation-delay: -.3s; }
+.ov-comms-eq i:nth-child(3) { animation-delay: -.6s; }
+.ov-comms-eq i:nth-child(4) { animation-delay: -.15s; }
+@keyframes eq { 0%, 100% { height: 30%; } 50% { height: 100%; } }
+
+.ov-screen-league { position: relative; margin-top: 10px; font-family: var(--display); font-size: 30px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: #efe3c2; }
+.ov-screen-place { position: absolute; bottom: 44px; left: 0; right: 0; text-align: center; font-size: 22px; letter-spacing: .24em; text-transform: uppercase; color: #c9d9cf; opacity: .7; }
+
+/* ---------- camera frame (inside a framed group, shown scaled down) ---------- */
+.fr { position: absolute; inset: 0; }
+.fr-border {
+  position: absolute; inset: 0;
+  border: 18px solid var(--c);
+  box-shadow: inset 0 0 0 26px rgba(5, 22, 14, .55), inset 0 0 0 30px var(--gold);
+}
+.fr-corner { position: absolute; width: 150px; height: 150px; border: 0 solid var(--gold); }
+.fr-corner::after { content: ""; position: absolute; width: 34px; height: 34px; background: var(--gold); transform: rotate(45deg); }
+.fr-tl { left: 0; top: 0; border-left-width: 30px; border-top-width: 30px; }
+.fr-tr { right: 0; top: 0; border-right-width: 30px; border-top-width: 30px; }
+.fr-bl { left: 0; bottom: 0; border-left-width: 30px; border-bottom-width: 30px; }
+.fr-br { right: 0; bottom: 0; border-right-width: 30px; border-bottom-width: 30px; }
+.fr-tl::after { left: 40px; top: 40px; }
+.fr-tr::after { right: 40px; top: 40px; }
+.fr-bl::after { left: 40px; bottom: 40px; }
+.fr-br::after { right: 40px; bottom: 40px; }
+.fr-tab {
+  position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 26px;
+  padding: 22px 64px 26px 40px; background: var(--panel); border-top-right-radius: 34px;
+  border-top: 8px solid var(--gold); border-right: 8px solid var(--gold);
+  font-family: var(--display); font-weight: 800; font-size: 84px; letter-spacing: .04em; line-height: 1;
+}
+.fr-tab-bar { width: 22px; height: 84px; border-radius: 6px; background: var(--c); }
+
+/* ---------- replay badge ---------- */
+.rp { position: absolute; right: 48px; top: 96px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.rp-bug {
+  display: flex; align-items: center; gap: 14px; padding: 12px 26px 12px 20px;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: #1d1506; border-radius: 10px;
+  font-family: var(--display); font-weight: 800; font-size: 36px; letter-spacing: .18em; text-transform: uppercase;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45);
+}
+.rp-dot { width: 0; height: 0; border-left: 22px solid #1d1506; border-top: 13px solid transparent; border-bottom: 13px solid transparent; }
+.rp-info { padding: 10px 20px; background: var(--panel); border-right: 6px solid var(--gold); border-radius: 8px; text-align: right; max-width: 760px; }
+.rp-label { font-family: var(--display); font-weight: 700; font-size: 30px; }
+.rp-sub { font-size: 20px; opacity: .75; margin-top: 2px; }

@@ -1,13 +1,22 @@
 import QRCode from "qrcode";
+import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Hammer, Headphones, Link2, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { camInputName, pushUrl, viewUrl, type Camera, type HubConfig } from "../lib/cameras";
+import { camInputName, commsInputName, commsPushUrl, monitorPushUrl, commsStreamId, commsViewUrl, DEFAULT_COMMS, LOS6_CAMERAS, pushUrl, viewUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
+import type { Auth } from "../lib/auth";
+import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
 import type { Obs } from "../lib/obs";
-import { OVERLAY_URLS, setupObs } from "../lib/setup";
+import { OVERLAY_URLS, removeLos6, setupObs } from "../lib/setup";
 import { ConnectPanel } from "./Control";
 
-export function Setup({ obs, config, setConfig }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void }) {
+export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void; auth: Auth }) {
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<LayoutRow | null | undefined>(undefined); // undefined = loading
+  const reloadSaved = () => loadLayout().then(setSaved).catch((e) => { setSaved(null); setLog([`✖ Couldn’t load saved layout: ${e.message}`]); });
+  useEffect(() => {
+    reloadSaved();
+  }, []);
+  const say = (s: string) => setLog((l) => [...l, s]);
   const connected = obs.status === "connected";
   const hasBuild = obs.info.slots.length > 0;
   const lanHint = /^(localhost|127\.)/.test(new URL(config.overlayBase).hostname);
@@ -24,12 +33,30 @@ export function Setup({ obs, config, setConfig }: { obs: Obs; config: HubConfig;
     });
   };
 
-  const build = async () => {
-    if (hasBuild && !confirm("Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect.")) return;
+  const build = async (opts: { skipConfirm?: boolean; useSaved?: boolean } = {}) => {
+    if (hasBuild && !opts.skipConfirm && !confirm("Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect.")) return;
     setBusy(true);
     setLog([]);
     try {
-      await setupObs(obs.obs, config, (s) => setLog((l) => [...l, s]));
+      await setupObs(obs.obs, config, say);
+      const layout = opts.useSaved === false ? null : await loadLayout();
+      if (layout) await applyLayout(obs.obs, layout.data, say);
+      else say("Using the default layout.");
+      await obs.refreshAll();
+    } catch (e: any) {
+      setLog((l) => [...l, `✖ ${e?.message ?? e}`]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const wipe = async () => {
+    if (!confirm("Delete every LOS6 scene and source from OBS? Your own scenes and sources stay. You can rebuild afterwards.")) return;
+    setBusy(true);
+    setLog([]);
+    try {
+      await removeLos6(obs.obs, (s) => setLog((l) => [...l, s]));
+      setLog((l) => [...l, "Done. OBS has no LOS6 scenes now. Click Build to create them fresh."]);
       await obs.refreshAll();
     } catch (e: any) {
       setLog((l) => [...l, `✖ ${e?.message ?? e}`]);
@@ -53,123 +80,293 @@ export function Setup({ obs, config, setConfig }: { obs: Obs; config: HubConfig;
       await obs.obs.call("SetInputSettings", { inputName: name, inputSettings: { url: viewUrl(c, config) } });
       out.push(`✔ ${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : "test pattern"}`);
     }
+    for (const cm of config.comms) {
+      const name = commsInputName(cm.team);
+      if (!existing.has(name)) continue;
+      await obs.obs.call("SetInputSettings", { inputName: name, inputSettings: { url: commsViewUrl(cm, config) } });
+      out.push(`✔ Team ${cm.team} comms → “${commsStreamId(cm, config)}”`);
+    }
     setLog(out);
     setBusy(false);
   };
 
+  const comms = config.comms?.length ? config.comms : DEFAULT_COMMS;
+  const setComms = (team: Comms["team"], p: Partial<Comms>) =>
+    setConfig({ ...config, comms: comms.map((c) => (c.team === team ? { ...c, ...p } : c)) });
+
+  const loadKit = () => {
+    if (!confirm("Replace the camera list with the LOS6 kit (main + side camera per team, Casters 4K, Crowd GoPro) as VDO.Ninja feeds?")) return;
+    setConfig({ ...config, cameras: LOS6_CAMERAS, comms: DEFAULT_COMMS });
+  };
+
   return (
-    <div className="grid">
+    <>
       {connected && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
 
-      <section className="panel">
-        <h2>Cameras</h2>
-        <p className="muted small" style={{ marginTop: 0 }}>
-          <b>Test</b> cameras show a moving colour pattern so you can try every layout with no hardware.
-          Switch one to <b>VDO.Ninja</b>, open its link below on a phone, then click <b>Update camera sources</b>.
-        </p>
-        <table className="cam-table">
-          <thead>
-            <tr><th style={{ width: 44 }}></th><th>Name</th><th style={{ width: 140 }}>Type</th><th>VDO.Ninja stream id</th><th style={{ width: 40 }}></th></tr>
-          </thead>
-          <tbody>
-            {config.cameras.map((c, i) => (
-              <tr key={c.id}>
-                <td><input type="color" value={c.color} onChange={(e) => setCam(i, { color: e.target.value })} aria-label="Test colour" /></td>
-                <td><input value={c.name} onChange={(e) => setCam(i, { name: e.target.value })} /></td>
-                <td>
-                  <select value={c.kind} onChange={(e) => setCam(i, { kind: e.target.value as Camera["kind"] })}>
-                    <option value="test">Test pattern</option>
-                    <option value="vdo">VDO.Ninja</option>
-                  </select>
-                </td>
-                <td><input value={c.streamId} onChange={(e) => setCam(i, { streamId: e.target.value.replace(/[^\w-]/g, "") })} /></td>
-                <td>
-                  <button aria-label={`Remove ${c.name}`} onClick={() => setConfig({ ...config, cameras: config.cameras.filter((_, j) => j !== i) })}>✕</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="row" style={{ marginTop: 10 }}>
-          <button onClick={addCam}>+ Add camera</button>
-          <label style={{ minWidth: 220 }}>
-            VDO.Ninja room password (optional)
-            <input value={config.vdoPassword} onChange={(e) => setConfig({ ...config, vdoPassword: e.target.value })} placeholder="stops strangers viewing your cams" />
-          </label>
+      <section className="card">
+        <div className="card-head"><h2 className="card-title"><CameraIcon size={16} /> Cameras</h2></div>
+        <div className="card-body stack">
+          <p className="muted small">
+            <b>Test</b> cameras show a moving colour pattern so you can try every layout with no hardware.
+            Switch one to <b>VDO.Ninja</b>, open its link below on a phone, then click <b>Update camera sources</b>.
+          </p>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead>
+                <tr><th style={{ width: 52 }}>Colour</th><th>Name</th><th style={{ width: 160 }}>Type</th><th>VDO.Ninja stream id</th><th style={{ width: 48 }}></th></tr>
+              </thead>
+              <tbody>
+                {config.cameras.map((c, i) => (
+                  <tr key={c.id}>
+                    <td><input type="color" className="input-color" value={c.color} onChange={(e) => setCam(i, { color: e.target.value })} aria-label={`${c.name} test colour`} /></td>
+                    <td><input className="input" value={c.name} aria-label="Camera name" onChange={(e) => setCam(i, { name: e.target.value })} /></td>
+                    <td>
+                      <select className="select" value={c.kind} aria-label="Camera type" onChange={(e) => setCam(i, { kind: e.target.value as Camera["kind"] })}>
+                        <option value="test">Test pattern</option>
+                        <option value="vdo">VDO.Ninja</option>
+                      </select>
+                    </td>
+                    <td><input className="input mono" value={c.streamId} aria-label="Stream id" onChange={(e) => setCam(i, { streamId: e.target.value.replace(/[^\w-]/g, "") })} /></td>
+                    <td>
+                      <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${c.name}`} onClick={() => setConfig({ ...config, cameras: config.cameras.filter((_, j) => j !== i) })}>
+                        <X size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="ov-row">
+            <button className="btn" onClick={addCam}><Plus size={15} /> Add camera</button>
+            <button className="btn btn-ghost" onClick={loadKit}><PackageOpen size={15} /> Load LOS6 camera kit</button>
+            <label className="field" style={{ minWidth: 260, flex: 1, maxWidth: 380 }}>
+              VDO.Ninja password (optional)
+              <input className="input" value={config.vdoPassword} onChange={(e) => setConfig({ ...config, vdoPassword: e.target.value })} placeholder="Stops strangers viewing your cams" />
+            </label>
+          </div>
         </div>
       </section>
 
-      <section className="panel">
-        <h2>Build OBS scenes</h2>
-        <label style={{ maxWidth: 520 }}>
-          Overlay base URL: the address OBS uses to load overlays from this app
-          <input value={config.overlayBase} onChange={(e) => setConfig({ ...config, overlayBase: e.target.value.replace(/\/$/, "") })} />
-        </label>
-        {lanHint && (
+      <section className="card">
+        <div className="card-head"><h2 className="card-title"><Headphones size={16} /> Team comms</h2></div>
+        <div className="card-body stack">
           <p className="muted small">
-            <code>localhost</code> only works if OBS runs on <i>this</i> computer. If OBS is on another PC, use this machine’s LAN address (e.g. <code>http://192.168.1.20:5173</code>).
+            Each team room’s voice comes in as a VDO.Ninja audio feed and plays only on that team’s scenes.
+            Use the <b>room camera’s mic</b> (simplest), or a <b>separate device</b>, e.g. a laptop in the team’s Discord call that sends its audio.
+            Camera video itself is always silent, so nothing doubles up.
           </p>
-        )}
-        <p className="muted small">
-          Creates 6 camera slots and 9 scenes (Starting Soon, Casters, Casters + Teams, Game, Game + PiP, Pod Cam, Both Pods, BRB, Ending).
-          Only things named <b>LOS6…</b> are touched. Your own sources placed inside a slot (e.g. game capture in <b>LOS6 [slot] Game</b>) are kept.
-        </p>
-        <div className="row">
-          <button className="primary" disabled={!connected || busy} onClick={build}>{hasBuild ? "Rebuild LOS6 scenes in OBS" : "Build LOS6 scenes in OBS"}</button>
-          <button disabled={!connected || busy || !hasBuild} onClick={applyCams}>Update camera sources</button>
-          {!connected && <span className="muted small">Connect to OBS first.</span>}
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th style={{ width: 90 }}>Team</th><th style={{ width: 220 }}>Audio from</th><th>Camera / stream id</th></tr></thead>
+              <tbody>
+                {comms.map((cm) => (
+                  <tr key={cm.team}>
+                    <td><b>Team {cm.team}</b></td>
+                    <td>
+                      <select className="select" aria-label={`Team ${cm.team} comms source`} value={cm.source} onChange={(e) => setComms(cm.team, { source: e.target.value as Comms["source"] })}>
+                        <option value="camera">Room camera mic</option>
+                        <option value="custom">Separate device</option>
+                      </select>
+                    </td>
+                    <td>
+                      {cm.source === "camera" ? (
+                        <select className="select" aria-label={`Team ${cm.team} comms camera`} value={cm.cameraId} onChange={(e) => setComms(cm.team, { cameraId: e.target.value })}>
+                          {config.cameras.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      ) : (
+                        <input className="input mono" aria-label={`Team ${cm.team} comms stream id`} value={cm.streamId} onChange={(e) => setComms(cm.team, { streamId: e.target.value.replace(/[^w-]/g, "") })} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-        {log.length > 0 && <div className="log" style={{ marginTop: 10 }}>{log.join("\n")}</div>}
       </section>
+
+      <section className="card">
+        <div className="card-head"><h2 className="card-title"><Hammer size={16} /> Build OBS scenes</h2></div>
+        <div className="card-body stack">
+          <label className="field" style={{ maxWidth: 520 }}>
+            Overlay base URL: where OBS loads overlays from
+            <input className="input mono" value={config.overlayBase} onChange={(e) => setConfig({ ...config, overlayBase: e.target.value.replace(/\/$/, "") })} />
+          </label>
+          {lanHint && (
+            <p className="muted small">
+              <code>localhost</code> only works if OBS runs on <i>this</i> computer. If OBS is on another PC, use this machine’s LAN address (e.g. <code>http://192.168.1.20:5173</code>).
+            </p>
+          )}
+          <p className="muted small">
+            Creates 6 camera slots and 11 scenes. <b>Team A</b> and <b>Team B</b> are the normal game cast with only that team’s comms audio on. The <b>Game</b> slot gets a <b>window capture</b> that picks the <b>CaptureAge</b> window automatically if it’s open (falls back to the AoE2 window; otherwise choose it in OBS).
+            Only things named <b>LOS6…</b> are touched, and your own sources inside a slot are kept.
+          </p>
+          <div className="row">
+            <button className="btn btn-primary" disabled={!connected || busy} onClick={() => build()}>
+              <Hammer size={15} /> {hasBuild ? "Rebuild LOS6 scenes in OBS" : "Build LOS6 scenes in OBS"}
+            </button>
+            <button className="btn" disabled={!connected || busy || !hasBuild} onClick={applyCams}><RefreshCw size={15} /> Update camera sources</button>
+            <button className="btn btn-danger" disabled={!connected || busy || !hasBuild} onClick={wipe}><Trash2 size={15} /> Delete all LOS6 scenes</button>
+            {!connected && <span className="muted small">Connect to OBS first.</span>}
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <h2 className="card-title"><LayoutTemplate size={16} /> Layout</h2>
+          <span className={`pill ${saved ? "pill-accent" : ""}`}>
+            {saved === undefined ? "Loading…" : saved ? `Saved layout · ${new Date(saved.updated_at).toLocaleString()}` : "Default layout"}
+          </span>
+        </div>
+        <div className="card-body stack">
+          <p className="muted small">
+            Fine-tune positions, sizes and crops right in OBS (drag and resize; <b>Alt</b>+drag an edge to crop), then <b>Save current layout</b>.
+            Rebuilds put your saved layout back, including any of your own sources (logos etc.) you added to LOS6 scenes.
+          </p>
+          <div className="row">
+            <button className="btn btn-primary" disabled={!connected || busy || !hasBuild} onClick={async () => {
+              setBusy(true); setLog([]);
+              try {
+                const layout = await captureLayout(obs.obs);
+                await saveLayout(layout, auth.profile?.id);
+                const n = Object.values(layout.scenes).reduce((a, s) => a + s.items.length, 0);
+                say(`✔ Saved layout: ${Object.keys(layout.scenes).length} scenes, ${n} items`);
+                await reloadSaved();
+              } catch (e: any) { say(`✖ ${e?.message ?? e}`); } finally { setBusy(false); }
+            }}><Save size={15} /> Save current layout</button>
+            <button className="btn" disabled={!connected || busy || !saved || !hasBuild} title="Snap OBS back to the saved layout (no rebuild, cameras stay connected)" onClick={async () => {
+              setBusy(true); setLog([]);
+              try { await applyLayout(obs.obs, saved!.data, say); } catch (e: any) { say(`✖ ${e?.message ?? e}`); } finally { setBusy(false); }
+            }}><Undo2 size={15} /> Restore saved layout</button>
+            <button className="btn btn-danger" disabled={busy || !saved} onClick={async () => {
+              if (!confirm(connected ? "Forget the saved layout and rebuild all LOS6 scenes with the default positions?" : "Forget the saved layout? (Connect to OBS and rebuild to apply the defaults.)")) return;
+              try {
+                await clearLayout();
+                await reloadSaved();
+                if (connected) await build({ skipConfirm: true, useSaved: false });
+                else setLog(["Saved layout forgotten."]);
+              } catch (e: any) { say(`✖ ${e?.message ?? e}`); }
+            }}><RotateCcw size={15} /> Reset to default</button>
+          </div>
+          {!connected && <p className="muted xs">Connect to OBS to save or restore.</p>}
+        </div>
+      </section>
+
+      {log.length > 0 && <div className="log" role="log" aria-live="polite">{log.join("\n")}</div>}
+
+      <MonitorSetup obs={obs} config={config} setConfig={setConfig} />
 
       <CameraLinks config={config} />
 
-      <section className="panel">
-        <h2>Overlay URLs <span className="hint muted">OBS browser sources: 1920×1080, or open on a TV</span></h2>
-        {OVERLAY_URLS.map((o) => (
-          <div key={o.name} className="url-row">
-            <span style={{ width: 200, fontWeight: 600 }}>{o.name.replace("LOS6 Overlay · ", "")}</span>
-            <span className="url">{config.overlayBase + o.path}</span>
-            <button onClick={() => navigator.clipboard?.writeText(config.overlayBase + o.path)}>Copy</button>
-            <a href={o.path} target="_blank" rel="noreferrer"><button>Open</button></a>
-          </div>
-        ))}
+      <section className="card">
+        <div className="card-head">
+          <h2 className="card-title"><Link2 size={16} /> Overlay URLs</h2>
+          <span className="muted xs">OBS browser sources at 1920×1080, or open on a TV</span>
+        </div>
+        <div className="card-body">
+          {OVERLAY_URLS.map((o) => (
+            <div key={o.name} className="url-row">
+              <span className="url-row-name">{o.name.replace("LOS6 Overlay · ", "")}</span>
+              <span className="url">{config.overlayBase + o.path}</span>
+              <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(config.overlayBase + o.path)}><Copy size={14} /> Copy</button>
+              <a className="btn btn-sm btn-ghost" href={o.path} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open</a>
+            </div>
+          ))}
+        </div>
       </section>
-    </div>
+    </>
   );
 }
 
 function CameraLinks({ config }: { config: HubConfig }) {
   const vdo = config.cameras.filter((c) => c.kind === "vdo");
+  const commsDevices = (config.comms ?? []).filter((c) => c.source === "custom");
+  const links = [
+    ...vdo.map((c) => ({ id: c.id, title: c.name, hint: "Camera", url: pushUrl(c, config) })),
+    ...commsDevices.map((c) => ({ id: "comms" + c.team, title: `Team ${c.team} comms`, hint: "Audio only: choose the mic, or the Discord output (Stereo Mix / virtual cable)", url: commsPushUrl(c, config) })),
+  ];
   const [qr, setQr] = useState<Record<string, string>>({});
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const out: Record<string, string> = {};
-      for (const c of vdo) out[c.id] = await QRCode.toDataURL(pushUrl(c, config), { margin: 1, width: 192 });
+      for (const l of links) out[l.id] = await QRCode.toDataURL(l.url, { margin: 1, width: 208 });
       if (!cancelled) setQr(out);
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vdo.map((c) => c.id + c.streamId + c.name).join(), config.vdoPassword]);
+  }, [links.map((l) => l.id + l.url).join(), config.vdoPassword]);
 
-  if (!vdo.length) return null;
+  if (!links.length) return null;
   return (
-    <section className="panel">
-      <h2>Camera links <span className="hint muted">scan on the phone that will be the camera, allow camera access, tap Start</span></h2>
-      <div className="links">
-        {vdo.map((c) => (
-          <div key={c.id} className="link-card">
-            {qr[c.id] ? <img src={qr[c.id]} alt={`QR code for ${c.name}`} /> : <div style={{ width: 96, height: 96 }} />}
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700 }}>{c.name}</div>
-              <code>{pushUrl(c, config)}</code>
-              <div style={{ marginTop: 6 }}><button onClick={() => navigator.clipboard?.writeText(pushUrl(c, config))}>Copy link</button></div>
+    <section className="card">
+      <div className="card-head">
+        <h2 className="card-title"><QrCode size={16} /> Camera links</h2>
+        <span className="muted xs">Open on the device that sends the feed: allow camera/mic access, tap Start</span>
+      </div>
+      <div className="card-body">
+        <div className="links">
+          {links.map((l) => (
+            <div key={l.id} className="link-card">
+              {qr[l.id] ? <img src={qr[l.id]} alt={`QR code for ${l.title}`} /> : <div style={{ width: 104, height: 104 }} />}
+              <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+                <b>{l.title}</b>
+                <span className="muted xs">{l.hint}</span>
+                <span className="url">{l.url}</span>
+                <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => navigator.clipboard?.writeText(l.url)}><Copy size={14} /> Copy link</button>
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MonitorSetup({ obs, config, setConfig }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void }) {
+  const m = config.monitor ?? { enabled: false, streamId: "los6_program" };
+  const [vcam, setVcam] = useState<boolean | null>(null);
+  const connected = obs.status === "connected";
+  useEffect(() => {
+    if (!connected) return;
+    obs.obs.call("GetVirtualCamStatus").then((r) => setVcam(r.outputActive)).catch(() => setVcam(null));
+    const on = (d: { outputActive: boolean }) => setVcam(d.outputActive);
+    obs.obs.on("VirtualcamStateChanged" as any, on as any);
+    return () => {
+      obs.obs.off("VirtualcamStateChanged" as any, on as any);
+    };
+  }, [obs.obs, connected]);
+  const url = monitorPushUrl({ ...config, monitor: m });
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2 className="card-title"><MonitorPlay size={16} /> Smooth program monitor</h2>
+        <span className="muted xs">Optional: real 30 fps video in the dashboard instead of screenshots</span>
+      </div>
+      <div className="card-body stack">
+        <ol className="muted small steps">
+          <li>Start OBS’s Virtual Camera (it carries Program).</li>
+          <li>On the <b>OBS PC</b>, open the link below in Chrome or Edge and leave that tab running (minimised is fine).</li>
+          <li>Turn on <b>Use live monitor</b>. The Program monitor switches to live video; Preview stays on fast screenshots.</li>
+        </ol>
+        <div className="row">
+          <button className="btn" disabled={!connected || vcam === true} onClick={() => obs.obs.call("StartVirtualCam")}>
+            <Video size={15} /> {vcam ? "Virtual Camera running" : "Start Virtual Camera"}
+          </button>
+          <button className={`btn ${m.enabled ? "btn-on" : ""}`} aria-pressed={m.enabled} onClick={() => setConfig({ ...config, monitor: { ...m, enabled: !m.enabled } })}>
+            <span className="dot" /> {m.enabled ? "Using live monitor" : "Use live monitor"}
+          </button>
+        </div>
+        <div className="url-row">
+          <span className="url-row-name">OBS PC link</span>
+          <span className="url">{url}</span>
+          <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(url)}><Copy size={14} /> Copy</button>
+        </div>
       </div>
     </section>
   );

@@ -12,25 +12,30 @@
 // scenes and sources in the collection are left alone.
 
 import type OBSWebSocket from "obs-websocket-js";
-import { camInputName, viewUrl, type HubConfig } from "./cameras";
-import { SCENE_PREFIX, SLOT_PREFIX } from "./obs";
+import { camInputName, commsInputName, commsViewUrl, viewUrl, type HubConfig } from "./cameras";
+import { FRAME_PREFIX, SCENE_PREFIX, SLOT_PREFIX } from "./obs";
 
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
 const FULL: Box = { x: 0, y: 0, w: 1, h: 1 };
 
 type SlotDef = { name: string; defaultCam: number | null };
+// defaultCam indexes the LOS6 kit: 0 A main, 1 A side, 2 B main, 3 B side, 4 casters, 5 crowd.
 const SLOTS: SlotDef[] = [
-  { name: "Game", defaultCam: null }, // holds the game placeholder; add your game capture here
-  { name: "Desk", defaultCam: 2 },
-  { name: "Pod A", defaultCam: 0 },
-  { name: "Pod B", defaultCam: 1 },
+  { name: "Game", defaultCam: null }, // game window capture (+ placeholder)
+  { name: "Desk", defaultCam: 4 },
+  { name: "Team A Cam", defaultCam: 0 },
+  { name: "Team B Cam", defaultCam: 2 },
   { name: "PiP", defaultCam: 0 },
-  { name: "Feature", defaultCam: 0 },
+  { name: "Feature", defaultCam: 5 },
 ];
 
-type Overlay = "scoreboard" | "lowerthird" | "casters" | "starting" | "brb" | "ending";
+type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending";
 const OVERLAY_PATH: Record<Overlay, string> = {
+  backdrop: "/overlay/backdrop",
+  replay: "/overlay/replay",
   scoreboard: "/overlay/scoreboard",
+  commsA: "/overlay/comms?team=A",
+  commsB: "/overlay/comms?team=B",
   lowerthird: "/overlay/lowerthird",
   casters: "/overlay/casters",
   starting: "/overlay/screen?mode=starting",
@@ -38,7 +43,11 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   ending: "/overlay/screen?mode=ending",
 };
 const OVERLAY_NAME: Record<Overlay, string> = {
+  backdrop: "LOS6 Overlay · Backdrop",
+  replay: "LOS6 Overlay · Replay",
   scoreboard: "LOS6 Overlay · Scoreboard",
+  commsA: "LOS6 Overlay · Comms Badge A",
+  commsB: "LOS6 Overlay · Comms Badge B",
   lowerthird: "LOS6 Overlay · Lower Third",
   casters: "LOS6 Overlay · Casters",
   starting: "LOS6 Overlay · Starting Soon",
@@ -46,7 +55,39 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   ending: "LOS6 Overlay · Ending",
 };
 
-type Layer = { slot: string; box?: Box } | { overlay: Overlay };
+// comms: that team's voice feed. It only exists in the scenes that list it, so OBS
+// plays it only while one of those scenes is live.
+// A slot placed with a box (i.e. not full screen) is shown through its framed
+// wrapper scene, so the camera and its frame resize together in OBS.
+type Layer = { slot: string; box?: Box } | { overlay: Overlay } | { comms: "A" | "B" } | { media: "replay" };
+
+/** Media source the dashboard loads highlight clips into; lives only in the Replay scene. */
+export const REPLAY_PLAYER = "LOS6 Replay Player";
+export const REPLAY_SCENE = "Replay";
+
+/** Frame style per camera slot (query string for /overlay/frame). */
+const FRAME_STYLE: Record<string, string> = {
+  "Team A Cam": "team=A",
+  "Team B Cam": "team=B",
+  Desk: "label=Casters",
+  PiP: "",
+  Feature: "",
+};
+const frameInputName = (slot: string) => `LOS6 Frame · ${slot}`;
+
+// The normal game cast with that team's camera as a PiP, plus that team's comms
+// (and a badge saying whose comms you hear).
+const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
+  name: `Team ${team}`,
+  layers: [
+    { slot: "Game" },
+    { slot: `Team ${team} Cam`, box: { x: 0.012, y: 0.45, w: 0.28, h: 0.28 } },
+    { overlay: "scoreboard" },
+    { overlay: team === "A" ? "commsA" : "commsB" },
+    { overlay: "lowerthird" },
+    { comms: team },
+  ],
+});
 
 // Bottom layer first. PiP sits mid-left, clear of the AoE2 minimap and score panel.
 const LAYOUTS: { name: string; layers: Layer[] }[] = [
@@ -55,9 +96,10 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   {
     name: "Casters + Teams",
     layers: [
+      { overlay: "backdrop" },
       { slot: "Desk", box: { x: 0.03, y: 0.2, w: 0.55, h: 0.55 } },
-      { slot: "Pod A", box: { x: 0.61, y: 0.12, w: 0.36, h: 0.36 } },
-      { slot: "Pod B", box: { x: 0.61, y: 0.52, w: 0.36, h: 0.36 } },
+      { slot: "Team A Cam", box: { x: 0.61, y: 0.12, w: 0.36, h: 0.36 } },
+      { slot: "Team B Cam", box: { x: 0.61, y: 0.52, w: 0.36, h: 0.36 } },
       { overlay: "scoreboard" },
       { overlay: "lowerthird" },
     ],
@@ -72,29 +114,70 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
       { overlay: "lowerthird" },
     ],
   },
-  { name: "Pod Cam", layers: [{ slot: "Feature" }, { overlay: "lowerthird" }] },
+  teamScene("A"),
+  teamScene("B"),
+  { name: "Room Cam", layers: [{ slot: "Feature" }, { overlay: "lowerthird" }] },
   {
-    name: "Both Pods",
+    name: "Both Teams",
     layers: [
-      { slot: "Pod A", box: { x: 0, y: 0.25, w: 0.5, h: 0.5 } },
-      { slot: "Pod B", box: { x: 0.5, y: 0.25, w: 0.5, h: 0.5 } },
+      { overlay: "backdrop" },
+      { slot: "Team A Cam", box: { x: 0.02, y: 0.24, w: 0.47, h: 0.47 } },
+      { slot: "Team B Cam", box: { x: 0.51, y: 0.24, w: 0.47, h: 0.47 } },
       { overlay: "scoreboard" },
       { overlay: "lowerthird" },
     ],
   },
+  { name: REPLAY_SCENE, layers: [{ media: "replay" }, { overlay: "replay" }] },
   { name: "BRB", layers: [{ overlay: "brb" }] },
   { name: "Ending", layers: [{ overlay: "ending" }] },
 ];
 
-export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: string) => void) {
-  const video = await obs.call("GetVideoSettings");
-  const W = video.baseWidth;
-  const H = video.baseHeight;
-  const browser = (url: string) => ({
-    url, width: W, height: H, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: false,
-  });
+const GAME_CAPTURE = "LOS6 Game Capture";
 
-  // --- 1. clear previous LOS6 build ---
+/**
+ * Window capture for the observer's view. The observer spectates in CaptureAge
+ * (CA:DE), so that window is preferred; the AoE2 game window is the fallback.
+ * Reuses the previous window choice across rebuilds. Windows-only source kind;
+ * on other platforms the placeholder stays and the user adds a capture.
+ */
+async function addGameCapture(obs: OBSWebSocket, scene: string, previous: Record<string, unknown> | null, log: (s: string) => void) {
+  const { inputKinds } = await obs.call("GetInputKindList");
+  if (!(inputKinds as string[]).includes("window_capture")) {
+    log("Window capture isn't available on this OS: add your game capture to the Game slot by hand.");
+    return null;
+  }
+  // method 2 = "Windows 10 (1903 and up)" capture: GPU-rendered windows (CaptureAge, the game)
+  // often come out black with the older BitBlt method.
+  const settings: Record<string, unknown> = previous ?? { capture_cursor: false, priority: 2 /* match by executable */, method: 2 };
+  const { sceneItemId } = await obs.call("CreateInput", {
+    sceneName: scene, inputName: GAME_CAPTURE, inputKind: "window_capture", inputSettings: settings as any, sceneItemEnabled: true,
+  });
+  let hasWindow = Boolean(settings.window);
+  if (!hasWindow) {
+    try {
+      const { propertyItems } = await obs.call("GetInputPropertiesListPropertyItems", { inputName: GAME_CAPTURE, propertyName: "window" });
+      const items = propertyItems as { itemName: string; itemValue: string }[];
+      const match = (re: RegExp) => items.find((it) => re.test(`${it.itemName} ${it.itemValue}`));
+      const pick = match(/CaptureAge|CA:DE/i) ?? match(/AoE2DE|Age of Empires II/i);
+      if (pick) {
+        await obs.call("SetInputSettings", { inputName: GAME_CAPTURE, inputSettings: { window: pick.itemValue, priority: 2, method: 2 } });
+        hasWindow = true;
+        log(`Game capture → ${pick.itemName}`);
+      }
+    } catch {}
+  } else {
+    log("Game capture keeps its previous window");
+  }
+  if (!hasWindow) log(`Game capture created. Open CaptureAge, then pick its window in OBS → “${GAME_CAPTURE}” → Properties (or rebuild).`);
+  return { id: sceneItemId as number, hasWindow };
+}
+
+/**
+ * Remove every scene and source named "LOS6…" from OBS (the user's own scenes
+ * and sources are untouched). Returns what a rebuild should restore: the user's
+ * own sources that sat inside slots, and the game capture's window choice.
+ */
+export async function removeLos6(obs: OBSWebSocket, log: (s: string) => void) {
   const { scenes } = await obs.call("GetSceneList");
   const allScenes = (scenes as { sceneName: string }[]).map((s) => s.sceneName);
   const ours = allScenes.filter((n) => n.startsWith("LOS6"));
@@ -121,6 +204,11 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     log(`Removed ${ours.length} old LOS6 scenes`);
   }
   const { inputs } = await obs.call("GetInputList");
+  // Remember which window the game capture was pointed at, so a rebuild doesn't lose it.
+  let captureSettings: Record<string, unknown> | null = null;
+  if ((inputs as { inputName: string }[]).some((i) => i.inputName === GAME_CAPTURE)) {
+    captureSettings = (await obs.call("GetInputSettings", { inputName: GAME_CAPTURE })).inputSettings as Record<string, unknown>;
+  }
   for (const inp of inputs as { inputName: string }[]) {
     if (inp.inputName.startsWith("LOS6")) {
       try {
@@ -128,6 +216,20 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
       } catch {}
     }
   }
+
+  return { kept, captureSettings };
+}
+
+export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: string) => void) {
+  const video = await obs.call("GetVideoSettings");
+  const W = video.baseWidth;
+  const H = video.baseHeight;
+  const browser = (url: string) => ({
+    url, width: W, height: H, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: false,
+  });
+
+  // --- 1. clear previous LOS6 build ---
+  const { kept, captureSettings } = await removeLos6(obs, log);
 
   // --- 2. helpers ---
   const created = new Set<string>();
@@ -166,8 +268,14 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     const scene = SLOT_PREFIX + slot.name;
     await obs.call("CreateScene", { sceneName: scene });
     if (slot.defaultCam === null) {
-      await addSource(scene, "LOS6 Game Placeholder",
-        browser(`${cfg.overlayBase}/placeholder?label=${encodeURIComponent("Game feed")}&hint=${encodeURIComponent(`Add your game capture to "${scene}"`)}&color=%23334155`));
+      const phId = await addSource(scene, "LOS6 Game Placeholder",
+        browser(`${cfg.overlayBase}/placeholder?label=${encodeURIComponent("Game feed")}&hint=${encodeURIComponent(`Pick the game window in "${GAME_CAPTURE}"`)}&color=%23334155`));
+      const found = await addGameCapture(obs, scene, captureSettings, log);
+      if (found !== null) {
+        await place(scene, found.id, FULL);
+        // Placeholder stays visible underneath until a window is chosen (an empty capture is transparent).
+        if (found.hasWindow) await obs.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: phId, sceneItemEnabled: false });
+      }
       continue;
     }
     for (const [i, cam] of cfg.cameras.entries()) {
@@ -190,14 +298,40 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   if (kept.length) log(`Kept ${kept.length} of your own sources in slots (${[...new Set(kept.map((k) => k.source))].join(", ")})`);
   log(`Created ${SLOTS.length} camera slots with ${cfg.cameras.length} cameras`);
 
-  // --- 4. layout scenes ---
-  for (const layout of LAYOUTS) {
+  // --- 4. framed wrappers: slot + frame, as one resizable item ---
+  const framed = [...new Set(LAYOUTS.flatMap((l) => l.layers.filter((x): x is { slot: string; box: Box } => "slot" in x && !!x.box).map((x) => x.slot)))];
+  for (const slot of framed.reverse()) {
+    const scene = FRAME_PREFIX + slot;
+    await obs.call("CreateScene", { sceneName: scene });
+    const camId = await addSource(scene, SLOT_PREFIX + slot, null);
+    await place(scene, camId, FULL);
+    const frameId = await addSource(scene, frameInputName(slot), browser(`${cfg.overlayBase}/overlay/frame?${FRAME_STYLE[slot] ?? ""}`));
+    await place(scene, frameId, FULL);
+  }
+  log(`Created ${framed.length} framed camera groups`);
+
+  // --- 5. layout scenes ---
+  // OBS puts each new scene at the top of its list, so create them last-first.
+  for (const layout of [...LAYOUTS].reverse()) {
     const scene = SCENE_PREFIX + layout.name;
     await obs.call("CreateScene", { sceneName: scene });
     for (const layer of layout.layers) {
       if ("slot" in layer) {
-        const id = await addSource(scene, SLOT_PREFIX + layer.slot, null);
+        const id = await addSource(scene, (layer.box ? FRAME_PREFIX : SLOT_PREFIX) + layer.slot, null);
         await place(scene, id, layer.box ?? FULL);
+      } else if ("media" in layer) {
+        const { sceneItemId } = await obs.call("CreateInput", {
+          sceneName: scene, inputName: REPLAY_PLAYER, inputKind: "ffmpeg_source", sceneItemEnabled: true,
+          inputSettings: { is_local_file: true, local_file: "", looping: false, restart_on_activate: true, close_when_inactive: true, clear_on_media_end: false },
+        });
+        await place(scene, sceneItemId as number, FULL);
+      } else if ("comms" in layer) {
+        const cm = cfg.comms.find((c) => c.team === layer.comms);
+        if (!cm) continue;
+        // Audio-only browser source; "reroute_audio" puts it in the OBS mixer so it can be muted/monitored.
+        await addSource(scene, commsInputName(cm.team), {
+          url: commsViewUrl(cm, cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true,
+        });
       } else {
         const id = await addSource(scene, OVERLAY_NAME[layer.overlay], browser(cfg.overlayBase + OVERLAY_PATH[layer.overlay]));
         await place(scene, id, FULL);
@@ -209,6 +343,14 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   await obs.call("SetCurrentProgramScene", { sceneName: SCENE_PREFIX + "Starting Soon" });
   log("Done. Program is on “LOS6 · Starting Soon”.");
 }
+
+/** Intended order of the LOS6 scenes (for the dashboard). */
+export const SCENE_ORDER = LAYOUTS.map((l) => l.name);
+
+/** Scenes that carry a team's comms audio (for the dashboard). */
+export const COMMS_SCENES: Record<string, "A" | "B"> = Object.fromEntries(
+  LAYOUTS.flatMap((l) => l.layers.filter((x): x is { comms: "A" | "B" } => "comms" in x).map((x) => [l.name, x.comms])),
+);
 
 /** Which layout scenes each slot appears in (for the dashboard). */
 export const SLOT_USAGE: Record<string, string[]> = Object.fromEntries(

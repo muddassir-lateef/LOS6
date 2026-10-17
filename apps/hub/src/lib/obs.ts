@@ -2,11 +2,13 @@ import OBSWebSocket, { EventSubscription } from "obs-websocket-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export const SLOT_PREFIX = "LOS6 [slot] ";
+/** Camera slot + decorative frame, grouped so they move and resize as one item. */
+export const FRAME_PREFIX = "LOS6 [frame] ";
 export const SCENE_PREFIX = "LOS6 · ";
 
 export type SlotItem = { id: number; source: string; enabled: boolean };
 export type Slot = { scene: string; label: string; items: SlotItem[] };
-export type AudioInput = { name: string; muted: boolean; volumeDb: number };
+export type AudioInput = { name: string; kind: string; muted: boolean; volumeDb: number };
 
 export type ObsInfo = {
   scenes: string[];          // in OBS UI order (top first), slot scenes excluded
@@ -17,6 +19,8 @@ export type ObsInfo = {
   transition: string | null;
   streaming: boolean;
   recording: boolean;
+  /** null = the Replay Buffer isn't enabled in OBS settings (Output → Replay Buffer). */
+  replayBuffer: boolean | null;
   streamTime: string | null;
   slots: Slot[];
   audio: AudioInput[];
@@ -25,7 +29,7 @@ export type ObsInfo = {
 
 const EMPTY: ObsInfo = {
   scenes: [], program: null, preview: null, studioMode: false, transitions: [], transition: null,
-  streaming: false, recording: false, streamTime: null, slots: [], audio: [], canvas: { width: 1920, height: 1080 },
+  streaming: false, recording: false, replayBuffer: null, streamTime: null, slots: [], audio: [], canvas: { width: 1920, height: 1080 },
 };
 
 export type ObsStatus = "disconnected" | "connecting" | "connected";
@@ -47,7 +51,7 @@ export function useObs() {
       .sort((a, b) => b.sceneIndex - a.sceneIndex)
       .map((s) => s.sceneName);
     set({
-      scenes: names.filter((n) => !n.startsWith(SLOT_PREFIX)),
+      scenes: names.filter((n) => !n.startsWith(SLOT_PREFIX) && !n.startsWith(FRAME_PREFIX)),
       program: r.currentProgramSceneName as string,
       preview: (r.currentPreviewSceneName as string) ?? null,
     });
@@ -66,11 +70,11 @@ export function useObs() {
   const refreshAudio = useCallback(async () => {
     const { inputs } = await obs.call("GetInputList");
     const audio: AudioInput[] = [];
-    for (const inp of inputs as { inputName: string }[]) {
+    for (const inp of inputs as { inputName: string; inputKind: string }[]) {
       try {
         const { inputMuted } = await obs.call("GetInputMute", { inputName: inp.inputName });
         const { inputVolumeDb } = await obs.call("GetInputVolume", { inputName: inp.inputName });
-        audio.push({ name: inp.inputName, muted: inputMuted, volumeDb: inputVolumeDb });
+        audio.push({ name: inp.inputName, kind: inp.inputKind, muted: inputMuted, volumeDb: inputVolumeDb });
       } catch {
         // not an audio source
       }
@@ -93,10 +97,17 @@ export function useObs() {
       obs.call("GetRecordStatus"),
       obs.call("GetVideoSettings"),
     ]);
+    let replayBuffer: boolean | null = null;
+    try {
+      replayBuffer = (await obs.call("GetReplayBufferStatus")).outputActive;
+    } catch {
+      // not enabled in OBS settings
+    }
     set({
       studioMode: studio.studioModeEnabled,
       streaming: stream.outputActive,
       recording: record.outputActive,
+      replayBuffer,
       canvas: { width: video.baseWidth, height: video.baseHeight },
     });
     await Promise.all([refreshScenes(), refreshTransitions(), refreshAudio()]);
@@ -130,6 +141,7 @@ export function useObs() {
       on("CurrentSceneTransitionChanged", (d) => set({ transition: d.transitionName })),
       on("StreamStateChanged", (d) => set({ streaming: d.outputActive, ...(d.outputActive ? {} : { streamTime: null }) })),
       on("RecordStateChanged", (d) => set({ recording: d.outputActive })),
+      on("ReplayBufferStateChanged", (d) => set({ replayBuffer: d.outputActive })),
       on("InputCreated", () => refreshAudio()),
       on("InputRemoved", () => refreshAudio()),
       on("InputMuteStateChanged", (d) =>

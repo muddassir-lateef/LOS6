@@ -1,0 +1,250 @@
+import { BedDouble, CalendarDays, Car, Download, Mic, RefreshCw, Search, Swords, Users } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { displayName } from "../lib/auth";
+import { dayLong, dayShort, defaultHours, EVENT, minutesOfDay } from "../lib/event";
+import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
+const PickupMap = lazy(() => import("../components/Maps").then((m) => ({ default: m.PickupMap })));
+import { Avatar } from "./Portal";
+
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const who = (r: RegistrationRow) => (r.profile ? displayName(r.profile as any) : "Unknown");
+
+// Timeline runs from the earliest start to the latest end of a playing day.
+const T0 = minutesOfDay("10:00");
+const T1 = minutesOfDay("03:00");
+const HOURS = Array.from({ length: (T1 - T0) / 60 + 1 }, (_, i) => T0 + i * 60);
+const hourLabel = (m: number) => {
+  const h = Math.floor(m / 60) % 24;
+  return `${h % 12 || 12}${h < 12 ? "a" : "p"}`;
+};
+
+export function Signups() {
+  const [rows, setRows] = useState<RegistrationRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+
+  const load = useCallback(() => {
+    loadAllRegistrations().then(setRows).catch((e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  const players = rows.filter((r) => r.attend_as === "player");
+  const casters = rows.filter((r) => r.can_cast);
+  const transport = rows.filter((r) => r.needs_transport);
+  const stay = rows.filter((r) => r.needs_accommodation && r.stay_from && r.stay_to);
+
+  // nights: the date you sleep there (check-in ≤ night < check-out)
+  const nights = useMemo(() => {
+    const out: { night: string; people: RegistrationRow[] }[] = [];
+    for (let d = new Date(EVENT.stayFrom + "T12:00:00"); d < new Date(EVENT.stayTo + "T12:00:00"); d.setDate(d.getDate() + 1)) {
+      const night = d.toISOString().slice(0, 10);
+      out.push({ night, people: stay.filter((r) => r.stay_from! <= night && night < r.stay_to!) });
+    }
+    return out;
+  }, [stay]);
+
+  const filtered = rows.filter((r) => {
+    const s = q.trim().toLowerCase();
+    return !s || [who(r), r.profile?.username, r.aoe_name, r.coming_from, r.phone].some((v) => v?.toLowerCase().includes(s));
+  });
+
+  return (
+    <>
+      <section className="card">
+        <div className="card-head">
+          <h2 className="card-title"><Users size={16} /> Sign-ups</h2>
+          <span className="spacer" />
+          <button className="btn btn-sm" onClick={load}><RefreshCw size={14} /> Refresh</button>
+          <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCsv(rows)}><Download size={14} /> Export CSV</button>
+        </div>
+        <div className="card-body">
+          {error && <p className="error-text small" role="alert">{error}</p>}
+          <div className="su-stats">
+            <Stat icon={Users} n={rows.length} label="signed up" />
+            <Stat icon={Swords} n={players.length} label="players" />
+            <Stat icon={Users} n={rows.length - players.length} label="spectators" />
+            <Stat icon={Mic} n={casters.length} label="can cast" sub={casters.length ? `~${casters.reduce((a, r) => a + (r.cast_sets ?? 0), 0)} sets/day total` : undefined} />
+            <Stat icon={Car} n={transport.length} label="need transport" />
+            <Stat icon={BedDouble} n={stay.length} label="need a bed" />
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-head"><h2 className="card-title"><CalendarDays size={16} /> Who’s there when</h2></div>
+        <div className="card-body stack">
+          {EVENT.days.map((day) => {
+            const here = rows
+              .map((r) => ({ r, d: r.days.find((x) => x.date === day) }))
+              .filter((x): x is { r: RegistrationRow; d: NonNullable<typeof x.d> } => !!x.d)
+              .sort((a, b) => (a.r.attend_as === b.r.attend_as ? minutesOfDay(a.d.from) - minutesOfDay(b.d.from) : a.r.attend_as === "player" ? -1 : 1));
+            const nPlayers = here.filter((x) => x.r.attend_as === "player").length;
+            return (
+              <div key={day} className="su-day">
+                <div className="su-day-head">
+                  <b>{dayLong(day)}</b>
+                  <span className="pill">{plural(nPlayers, "player")}</span>
+                  <span className="pill">{plural(here.length - nPlayers, "spectator")}</span>
+                  <span className="pill">{plural(here.filter((x) => x.r.can_cast).length, "caster")}</span>
+                </div>
+                {here.length === 0 ? (
+                  <p className="muted small">Nobody yet.</p>
+                ) : (
+                  <div className="su-tl">
+                    <div className="su-tl-axis" aria-hidden="true">
+                      <span />
+                      <div className="su-tl-hours">
+                        {HOURS.map((m) => <span key={m} style={{ left: `${((m - T0) / (T1 - T0)) * 100}%` }}>{hourLabel(m)}</span>)}
+                      </div>
+                    </div>
+                    {here.map(({ r, d }) => {
+                      const a = Math.max(T0, minutesOfDay(d.from));
+                      const b = Math.min(T1, minutesOfDay(d.to));
+                      const def = defaultHours(day);
+                      return (
+                        <div key={r.user_id} className="su-tl-row">
+                          <span className="su-tl-name" title={who(r)}>
+                            {who(r)}{r.can_cast && <Mic size={12} aria-label="can cast" />}
+                          </span>
+                          <div className="su-tl-track">
+                            <span className={`su-tl-bar ${r.attend_as}`} style={{ left: `${((a - T0) / (T1 - T0)) * 100}%`, width: `${Math.max(1, ((b - a) / (T1 - T0)) * 100)}%` }}
+                              title={`${who(r)}: ${d.from === def.from && d.to === def.to ? "all day" : `${d.from}–${d.to}`}`} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <p className="muted xs"><span className="su-key player" /> player <span className="su-key spectator" /> spectator · <Mic size={11} /> can cast</p>
+        </div>
+      </section>
+
+      <div className="su-two">
+        <section className="card">
+          <div className="card-head"><h2 className="card-title"><BedDouble size={16} /> Beds per night</h2></div>
+          <div className="card-body">
+            <table className="tbl">
+              <tbody>
+                {nights.map(({ night, people }) => (
+                  <tr key={night}>
+                    <td style={{ whiteSpace: "nowrap" }}><b>{dayShort(night)}</b></td>
+                    <td className="mono" style={{ width: 40 }}>{people.length}</td>
+                    <td className="muted small">{people.map(who).join(", ") || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-head"><h2 className="card-title"><Car size={16} /> Transport</h2></div>
+          <div className="card-body">
+            {transport.length === 0 ? <p className="muted small">Nobody needs transport yet.</p> : (
+              <div className="stack">
+              <Suspense fallback={<div className="muted small">Loading map…</div>}><PickupMap points={transport.filter((r) => r.pickup_lat != null && r.pickup_lng != null).map((r) => ({ lat: r.pickup_lat!, lng: r.pickup_lng!, title: who(r), sub: [r.coming_from, r.phone].filter(Boolean).join(" · ") }))} /></Suspense>
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead><tr><th>Who</th><th>Pickup</th><th>WhatsApp</th></tr></thead>
+                  <tbody>
+                    {transport.map((r) => (
+                      <tr key={r.user_id}>
+                        <td><b>{who(r)}</b></td>
+                        <td>
+                          {r.coming_from ?? "—"}
+                          {r.pickup_lat != null && <div><a className="xs" href={`https://www.google.com/maps?q=${r.pickup_lat},${r.pickup_lng}`} target="_blank" rel="noreferrer">Open in Google Maps</a></div>}
+                          {r.transport_notes && <div className="muted xs">{r.transport_notes}</div>}
+                        </td>
+                        <td className="mono small">{r.phone ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section className="card">
+        <div className="card-head">
+          <h2 className="card-title"><Users size={16} /> Everyone</h2>
+          <span className="spacer" />
+          <label className="users-search">
+            <Search size={15} aria-hidden="true" />
+            <input className="input" placeholder="Search name, city, phone" aria-label="Search sign-ups" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </div>
+        <div className="card-body">
+          <div className="tbl-wrap">
+            <table className="tbl su-table">
+              <thead>
+                <tr><th></th><th>Name</th><th>As</th><th>Days</th><th>Cast</th><th>Transport</th><th>Stay</th><th>WhatsApp</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr key={r.user_id}>
+                    <td><Avatar url={r.profile?.avatar_url} name={who(r)} size={28} /></td>
+                    <td><b>{who(r)}</b><div className="muted xs">@{r.profile?.username}</div></td>
+                    <td>
+                      <span className={`pill ${r.attend_as === "player" ? "pill-accent" : ""}`}>{r.attend_as}</span>
+                      {r.attend_as === "player" && <div className="muted xs">{[r.aoe_name, r.aoe_profile_id].filter(Boolean).join(" · ")}</div>}
+                    </td>
+                    <td className="small">{r.days.map((d) => dayShort(d.date).split(" ")[0] + " " + d.date.slice(8)).join(", ")}</td>
+                    <td className="small">{r.can_cast ? `${r.cast_sets === 4 ? "4+" : r.cast_sets}/day` : "—"}</td>
+                    <td className="small">{r.needs_transport ? r.coming_from ?? "yes" : "—"}</td>
+                    <td className="small">{r.needs_accommodation && r.stay_from ? `${dayShort(r.stay_from)} → ${dayShort(r.stay_to!)}` : "—"}</td>
+                    <td className="mono small">{r.phone ?? "—"}</td>
+                    <td className="muted small su-notes">{[r.notes, r.accommodation_notes].filter(Boolean).join(" · ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!rows.length && !error && <p className="muted small">No sign-ups yet. Share the hub link; people sign up right after logging in with Discord.</p>}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Stat({ icon: Icon, n, label, sub }: { icon: typeof Users; n: number; label: string; sub?: string }) {
+  return (
+    <div className="su-stat">
+      <Icon size={18} />
+      <span className="su-stat-n mono">{n}</span>
+      <span className="su-stat-l">{label}</span>
+      {sub && <span className="muted xs">{sub}</span>}
+    </div>
+  );
+}
+
+function downloadCsv(rows: RegistrationRow[]) {
+  const cols: [string, (r: RegistrationRow) => unknown][] = [
+    ["Name", who], ["Discord", (r) => r.profile?.username], ["As", (r) => r.attend_as],
+    ["In-game name", (r) => r.aoe_name], ["AoE2 profile ID", (r) => r.aoe_profile_id],
+    ...EVENT.days.map((day): [string, (r: RegistrationRow) => unknown] => [dayShort(day), (r) => {
+      const d = r.days.find((x) => x.date === day);
+      return d ? `${d.from}-${d.to}` : "";
+    }]),
+    ["Can cast", (r) => (r.can_cast ? "yes" : "")], ["Sets/day", (r) => r.cast_sets],
+    ["Needs transport", (r) => (r.needs_transport ? "yes" : "")], ["Pickup", (r) => r.coming_from],
+    ["Pickup map", (r) => (r.pickup_lat != null ? `https://www.google.com/maps?q=${r.pickup_lat},${r.pickup_lng}` : "")],
+    ["Needs bed", (r) => (r.needs_accommodation ? "yes" : "")], ["Check-in", (r) => r.stay_from], ["Check-out", (r) => r.stay_to], ["Stay notes", (r) => r.accommodation_notes],
+    ["WhatsApp", (r) => r.phone], ["Notes", (r) => r.notes], ["Signed up", (r) => r.created_at],
+  ];
+  const esc = (v: unknown) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [cols.map(([h]) => h), ...rows.map((r) => cols.map(([, f]) => f(r)))].map((line) => line.map(esc).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `los6-signups-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}

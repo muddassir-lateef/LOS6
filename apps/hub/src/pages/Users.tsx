@@ -1,3 +1,4 @@
+import { RefreshCw, Search, Users as UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { displayName, supabase, type Auth, type Profile, type Role } from "../lib/auth";
 import { Avatar } from "./Portal";
@@ -29,18 +30,22 @@ export function Users({ auth }: { auth: Auth }) {
   const admins = rows.filter((r) => r.role === "admin").length;
 
   return (
-    <div className="grid">
-      <section className="panel">
-        <h2>
-          Users
-          <span className="hint muted">{rows.length} signed in · {admins} admin{admins === 1 ? "" : "s"}</span>
-        </h2>
-        <div className="row" style={{ marginBottom: 10 }}>
-          <input placeholder="Search name or Discord id" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ flex: 1, maxWidth: 320 }} />
-          <button onClick={load}>Refresh</button>
+    <section className="card">
+      <div className="card-head">
+        <h2 className="card-title"><UsersIcon size={16} /> Users</h2>
+        <span className="muted xs">{rows.length} signed in · {admins} admin{admins === 1 ? "" : "s"}</span>
+      </div>
+      <div className="card-body stack">
+        <div className="row">
+          <label className="users-search">
+            <Search size={15} aria-hidden="true" />
+            <input className="input" placeholder="Search name or Discord id" aria-label="Search users" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          </label>
+          <button className="btn" onClick={load}><RefreshCw size={15} /> Refresh</button>
         </div>
-        {error && <p className="error small">{error}</p>}
-        <table className="cam-table users-table">
+        {error && <p className="error-text small" role="alert">{error}</p>}
+        <div className="tbl-wrap">
+        <table className="tbl">
           <thead>
             <tr><th style={{ width: 44 }}></th><th>Name</th><th>Discord</th><th>Last sign-in</th><th>Role</th><th></th></tr>
           </thead>
@@ -53,14 +58,14 @@ export function Users({ auth }: { auth: Auth }) {
                   <td><b>{displayName(p)}</b>{me && <span className="muted"> (you)</span>}</td>
                   <td className="muted">@{p.username ?? "?"}</td>
                   <td className="muted small">{p.last_sign_in_at ? new Date(p.last_sign_in_at).toLocaleString() : "—"}</td>
-                  <td><span className={`pill ${p.role === "admin" ? "role-admin" : ""}`}>{p.role}</span></td>
+                  <td><span className={`pill ${p.role === "admin" ? "pill-accent" : ""}`}>{p.role}</span></td>
                   <td style={{ textAlign: "right" }}>
                     {me ? (
                       <span className="muted small">can’t change your own role</span>
                     ) : p.role === "admin" ? (
-                      <button onClick={() => setRole(p, "spectator")}>Make spectator</button>
+                      <button className="btn btn-sm" onClick={() => setRole(p, "spectator")}>Make spectator</button>
                     ) : (
-                      <button onClick={() => setRole(p, "admin")}>Make admin</button>
+                      <button className="btn btn-sm btn-primary" onClick={() => setRole(p, "admin")}>Make admin</button>
                     )}
                   </td>
                 </tr>
@@ -68,7 +73,8 @@ export function Users({ auth }: { auth: Auth }) {
             })}
           </tbody>
         </table>
-      </section>
-    </div>
+        </div>
+      </div>
+    </section>
   );
 }

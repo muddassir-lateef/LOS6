@@ -1,0 +1,6 @@
+hero.webp / hero-sm.webp
+  "Alamgiri Gate of Lahore Fort 2024"
+  https://commons.wikimedia.org/wiki/File:Alamgiri_Gate_of_Lahore_Fort_2024.jpg
+  License: CC0 1.0 (public domain dedication). Cropped, toned and resized.
+
+jaali.svg, crest (components/Brand.tsx), favicon.svg: drawn for LOS6.

@@ -275,7 +275,7 @@ wheels = [
 ]
 
 [[package]]
-name = "los6"
+name = "los6-replays"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

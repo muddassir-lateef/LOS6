@@ -1,0 +1,31 @@
+// LOS6 event facts, in one place. Change dates here and the sign-up form,
+// calendar and admin views all follow.
+
+export const EVENT = {
+  name: "League of Shaheens 6",
+  city: "Lahore",
+  /** Playing days, local time (PKT). */
+  days: ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"],
+  /** Rough day schedule: play starts ~1 pm on the first day, runs late each night. */
+  firstDayStart: "13:00",
+  dayStart: "11:00",
+  dayEnd: "02:00", // past midnight
+  /** Nights people may need a bed for (check-in / check-out bounds). */
+  stayFrom: "2026-12-16",
+  stayTo: "2026-12-21",
+};
+
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", o);
+export const dayShort = (iso: string) => fmt(iso, { weekday: "short", day: "numeric", month: "short" });
+export const dayLong = (iso: string) => fmt(iso, { weekday: "long", day: "numeric", month: "long" });
+export const weekday = (iso: string) => fmt(iso, { weekday: "short" });
+export const dayNum = (iso: string) => Number(iso.slice(8, 10));
+
+/** Default hours for a day: the whole playing day. */
+export const defaultHours = (iso: string) => ({ from: iso === EVENT.days[0] ? EVENT.firstDayStart : EVENT.dayStart, to: EVENT.dayEnd });
+
+/** "HH:MM" → minutes since the day's start, treating times before 06:00 as after midnight. */
+export const minutesOfDay = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return (h < 6 ? h + 24 : h) * 60 + m;
+};

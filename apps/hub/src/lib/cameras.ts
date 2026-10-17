@@ -9,8 +9,25 @@ export type Camera = {
   color: string;
 };
 
+/**
+ * A team room's voice comms, as a VDO.Ninja audio feed. By default it's the mic
+ * of that room's camera device (same stream id); set a separate stream id to use
+ * another device, e.g. a laptop in the team's Discord call sharing its audio.
+ */
+export type Comms = {
+  team: "A" | "B";
+  source: "camera" | "custom";
+  cameraId: string;       // which camera's mic, when source = camera
+  streamId: string;       // when source = custom
+};
+
+/** Smooth program monitor: OBS Virtual Camera -> VDO.Ninja -> dashboard, instead of screenshots. */
+export type Monitor = { enabled: boolean; streamId: string };
+
 export type HubConfig = {
   cameras: Camera[];
+  monitor: Monitor;
+  comms: Comms[];
   vdoPassword: string;
   /** Where OBS / TVs load overlays from. Must be reachable from the OBS machine. */
   overlayBase: string;
@@ -19,17 +36,33 @@ export type HubConfig = {
 
 const KEY = "los6.config";
 
-const DEFAULT_CAMERAS: Camera[] = [
-  { id: "podA", name: "Pod A", kind: "test", streamId: "los6_podA", color: "#2563eb" },
-  { id: "podB", name: "Pod B", kind: "test", streamId: "los6_podB", color: "#dc2626" },
-  { id: "casters", name: "Casters", kind: "test", streamId: "los6_casters", color: "#7c3aed" },
-  { id: "crowd", name: "Crowd", kind: "test", streamId: "los6_crowd", color: "#059669" },
-  { id: "roaming", name: "Roaming", kind: "test", streamId: "los6_roaming", color: "#d97706" },
+/**
+ * The LOS6 kit. Order matters: scene slots default to these positions
+ * (0 A main, 1 A side, 2 B main, 3 B side, 4 casters, 5 crowd).
+ * Main = the good camera, facing the players; side = the webcam, along the desk.
+ */
+export const LOS6_CAMERAS: Camera[] = [
+  { id: "aMain", name: "Team A Main", kind: "vdo", streamId: "los6_a_main", color: "#2563eb" },
+  { id: "aSide", name: "Team A Side", kind: "vdo", streamId: "los6_a_side", color: "#60a5fa" },
+  { id: "bMain", name: "Team B Main", kind: "vdo", streamId: "los6_b_main", color: "#dc2626" },
+  { id: "bSide", name: "Team B Side", kind: "vdo", streamId: "los6_b_side", color: "#f87171" },
+  { id: "casters", name: "Casters 4K", kind: "vdo", streamId: "los6_casters", color: "#7c3aed" },
+  { id: "crowd", name: "Crowd GoPro", kind: "vdo", streamId: "los6_crowd", color: "#059669" },
+];
+
+const TEST_CAMERAS: Camera[] = LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" }));
+
+export const DEFAULT_COMMS: Comms[] = [
+  // The side webcams sit on the desk, closest to the players' voices.
+  { team: "A", source: "camera", cameraId: "aSide", streamId: "los6_commsA" },
+  { team: "B", source: "camera", cameraId: "bSide", streamId: "los6_commsB" },
 ];
 
 function defaults(): HubConfig {
   return {
-    cameras: DEFAULT_CAMERAS,
+    cameras: TEST_CAMERAS,
+    comms: DEFAULT_COMMS,
+    monitor: { enabled: false, streamId: "los6_program" },
     vdoPassword: "",
     overlayBase: location.origin,
     obs: { host: "localhost", port: 4455, password: "" },
@@ -54,6 +87,7 @@ export function useConfig() {
 }
 
 export const camInputName = (c: Camera) => `LOS6 Cam · ${c.name}`;
+export const commsInputName = (team: "A" | "B") => `LOS6 Comms · Team ${team}`;
 
 function vdo(params: Record<string, string | true>) {
   const q = Object.entries(params)
@@ -62,26 +96,57 @@ function vdo(params: Record<string, string | true>) {
   return `https://vdo.ninja/?${q}`;
 }
 
-/** URL OBS loads for this camera. */
+const pw = (cfg: HubConfig): Record<string, string> => (cfg.vdoPassword ? { password: cfg.vdoPassword } : {});
+
+/** URL OBS loads for this camera. Video only: room audio comes in through the comms feeds. */
 export function viewUrl(c: Camera, cfg: HubConfig) {
   if (c.kind === "test") {
     return `${cfg.overlayBase}/placeholder?label=${encodeURIComponent(c.name)}&color=${encodeURIComponent(c.color)}`;
   }
   return vdo({
     view: c.streamId,
-    ...(cfg.vdoPassword ? { password: cfg.vdoPassword } : {}),
+    ...pw(cfg),
     cleanoutput: true,
     noaudio: true,
+    videobitrate: "6000", // it's all on the LAN: ask for much more than VDO.Ninja's ~2.5 Mbps default
   });
 }
 
-/** Link to open on the phone/laptop that *is* the camera. */
+/** Link to open on the phone/laptop that *is* the camera. Sends mic audio too, for comms. */
 export function pushUrl(c: Camera, cfg: HubConfig) {
   return vdo({
     push: c.streamId,
-    ...(cfg.vdoPassword ? { password: cfg.vdoPassword } : {}),
+    ...pw(cfg),
     webcam: true,
-    quality: "1", // 720p: plenty for pod cams, keeps OBS decoding load sane
+    quality: "0", // 1080p
     label: c.name,
+  });
+}
+
+/** VDO.Ninja stream id a team's comms come from. */
+export function commsStreamId(cm: Comms, cfg: HubConfig) {
+  if (cm.source === "custom") return cm.streamId;
+  return cfg.cameras.find((c) => c.id === cm.cameraId)?.streamId ?? cm.streamId;
+}
+
+/** Audio-only view of a team's comms, loaded by OBS. */
+export function commsViewUrl(cm: Comms, cfg: HubConfig) {
+  return vdo({ view: commsStreamId(cm, cfg), ...pw(cfg), novideo: true, cleanoutput: true });
+}
+
+/** Push link for a dedicated comms device (source = custom): audio only, pick the mic or Discord output. */
+export function commsPushUrl(cm: Comms, cfg: HubConfig) {
+  return vdo({ push: cm.streamId, ...pw(cfg), videodevice: "0", label: `Team ${cm.team} comms` });
+}
+
+/** Dashboard's view of the program feed (muted: you monitor audio in OBS / on your headphones). */
+export function monitorViewUrl(cfg: HubConfig) {
+  return vdo({ view: cfg.monitor.streamId, ...pw(cfg), cleanoutput: true, noaudio: true, videobitrate: "4000" });
+}
+
+/** Opened in a browser on the OBS PC: sends the OBS Virtual Camera (= Program) to the dashboard. */
+export function monitorPushUrl(cfg: HubConfig) {
+  return vdo({
+    push: cfg.monitor.streamId, ...pw(cfg), videodevice: "OBS Virtual Camera", audiodevice: "0", quality: "1", autostart: true, label: "Program monitor",
   });
 }

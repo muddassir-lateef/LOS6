@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#000" stroke-width="1.1">
+  <!-- Mughal jaali lattice tile: an 8-point star linked to its neighbours -->
+  <rect x="19" y="19" width="26" height="26"/>
+  <path d="M32 13.6 50.4 32 32 50.4 13.6 32Z"/>
+  <path d="M0 0 19 19M64 0 45 19M0 64 19 45M64 64 45 45M32 0v13.6M32 64V50.4M0 32h13.6M64 32H50.4"/>
+  <circle cx="32" cy="32" r="4.5"/>
+</svg>

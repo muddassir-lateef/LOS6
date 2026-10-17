@@ -1,5 +1,5 @@
 [project]
-name = "los6"
+name = "los6-replays"
 version = "0.1.0"
 description = "Fetch, parse and store Age of Empires II DE recorded games in Supabase"
 requires-python = ">=3.12"
@@ -20,6 +20,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.metadata]
 allow-direct-references = true
+
+# The import package is los6 (src/los6), not los6_replays.
+[tool.hatch.build.targets.wheel]
+packages = ["src/los6"]
 
 [tool.uv.sources]
 # Upstream happyleavesaoc/aoc-mgz can't read current DE saves (68.x) yet.

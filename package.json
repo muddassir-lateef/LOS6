@@ -1,0 +1,16 @@
+{
+  "name": "los6",
+  "private": true,
+  "description": "League of Shaheens 6: broadcast hub, spectator app and replay services",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @los6/hub",
+    "build": "npm run build -w @los6/hub",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "los6": "uv run --project services/replays los6",
+    "migrate": "uv run --project services/replays los6 migrate"
+  }
+}

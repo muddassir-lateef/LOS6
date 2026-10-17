@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "./auth";
+
+export type DayPlan = { date: string; from: string; to: string };
+
+export type Registration = {
+  user_id: string;
+  attend_as: "player" | "spectator";
+  aoe_name: string | null;
+  aoe_profile_id: number | null;
+  team_name: string | null;
+  phone: string | null;
+  can_cast: boolean;
+  cast_sets: number | null;
+  days: DayPlan[];
+  needs_transport: boolean;
+  coming_from: string | null;     // place name of the pickup point
+  pickup_lat: number | null;
+  pickup_lng: number | null;
+  transport_notes: string | null;
+  needs_accommodation: boolean;
+  stay_from: string | null;
+  stay_to: string | null;
+  accommodation_notes: string | null;
+  notes: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+/** The signed-in user's registration (undefined while loading, null if they haven't signed up). */
+export function useMyRegistration(userId: string | undefined) {
+  const [reg, setReg] = useState<Registration | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!userId) return;
+    const { data, error } = await supabase.from("registrations").select("*").eq("user_id", userId).maybeSingle();
+    if (error) {
+      setError(error.message);
+      setReg(null);
+    } else setReg((data as Registration) ?? null);
+  }, [userId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const save = async (r: Omit<Registration, "user_id" | "created_at" | "updated_at">) => {
+    const row = { ...r, user_id: userId, updated_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("registrations").upsert(row).select().single();
+    if (error) throw new Error(error.message);
+    setReg(data as Registration);
+    return data as Registration;
+  };
+
+  return { reg, error, save, reload: load };
+}
+
+/** Admin: everyone's registration joined with their Discord profile. */
+export type RegistrationRow = Registration & {
+  profile: { username: string | null; display_name: string | null; avatar_url: string | null } | null;
+};
+
+export async function loadAllRegistrations(): Promise<RegistrationRow[]> {
+  const { data, error } = await supabase
+    .from("registrations")
+    .select("*, profile:profiles(username, display_name, avatar_url)")
+    .order("created_at");
+  if (error) throw new Error(error.message);
+  return data as RegistrationRow[];
+}

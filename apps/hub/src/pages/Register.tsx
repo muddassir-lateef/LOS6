@@ -1,0 +1,357 @@
+import { BedDouble, CalendarDays, Car, Check, Gamepad2, Lock, Mic, MessageCircle, Swords, UserRound, Users } from "lucide-react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Wordmark } from "../components/Brand";
+// The map (Leaflet) only downloads once someone switches transport on.
+const LocationPicker = lazy(() => import("../components/Maps").then((m) => ({ default: m.LocationPicker })));
+import { displayName, type Auth } from "../lib/auth";
+import { dayLong, dayNum, dayShort, defaultHours, EVENT, minutesOfDay, weekday } from "../lib/event";
+import type { DayPlan, Registration } from "../lib/registration";
+import { useTheme } from "../lib/theme";
+import { Avatar } from "./Portal";
+import "../styles/theme.css";
+import "./portal.css";
+import "./spectator.css";
+import "./register.css";
+
+type Draft = Omit<Registration, "user_id" | "created_at" | "updated_at">;
+
+const EMPTY: Draft = {
+  attend_as: "spectator",
+  aoe_name: null, aoe_profile_id: null, team_name: null, phone: null,
+  can_cast: false, cast_sets: null,
+  days: [],
+  needs_transport: false, coming_from: null, pickup_lat: null, pickup_lng: null, transport_notes: null,
+  needs_accommodation: false, stay_from: null, stay_to: null, accommodation_notes: null,
+  notes: null,
+};
+
+/** Players are at the venue for the whole event: every day, full hours. */
+const ALL_DAYS: DayPlan[] = EVENT.days.map((date) => ({ date, ...defaultHours(date) }));
+
+// 10:00 → 03:00 next day, every 30 min
+const TIMES = Array.from({ length: 35 }, (_, i) => {
+  const m = 10 * 60 + i * 30;
+  return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+});
+const timeLabel = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  const ampm = h < 12 ? "am" : "pm";
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${ampm}${h < 6 ? " (night)" : ""}`;
+};
+
+// Nights around the event, for check-in / check-out
+const STAY_DATES = (() => {
+  const out: string[] = [];
+  for (let d = new Date(EVENT.stayFrom + "T12:00:00"); d <= new Date(EVENT.stayTo + "T12:00:00"); d.setDate(d.getDate() + 1)) {
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+})();
+
+export function Register({ auth, existing, onSave, onCancel }: {
+  auth: Auth;
+  existing: Registration | null;
+  onSave: (d: Draft) => Promise<unknown>;
+  onCancel?: () => void;
+}) {
+  useTheme("system");
+  const [d, setD] = useState<Draft>(() => {
+    const start = existing ? { ...EMPTY, ...existing } : EMPTY;
+    return start.attend_as === "player" ? { ...start, days: ALL_DAYS } : start;
+  });
+  const isPlayer = d.attend_as === "player";
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
+  const name = displayName(auth.profile);
+
+  const chooseRole = (attend_as: Draft["attend_as"]) => set({ attend_as, ...(attend_as === "player" ? { days: ALL_DAYS } : {}) });
+
+  const toggleDay = (date: string) =>
+    set({
+      days: d.days.some((x) => x.date === date)
+        ? d.days.filter((x) => x.date !== date)
+        : [...d.days, { date, ...defaultHours(date) }].sort((a, b) => a.date.localeCompare(b.date)),
+    });
+  const setDay = (date: string, p: Partial<DayPlan>) => set({ days: d.days.map((x) => (x.date === date ? { ...x, ...p } : x)) });
+
+  const problems = useMemo(() => {
+    const p: string[] = [];
+    if (!d.days.length) p.push("Pick at least one day you’ll be there.");
+    if (d.attend_as === "player" && !d.aoe_name?.trim()) p.push("Players: add your in-game name.");
+    if (d.can_cast && !d.cast_sets) p.push("Casting: say roughly how many sets you can cast.");
+    for (const x of d.days) if (minutesOfDay(x.to) <= minutesOfDay(x.from)) p.push(`${dayShort(x.date)}: leaving time must be after arrival.`);
+    if (d.needs_transport && d.pickup_lat == null) p.push("Transport: set your pickup location on the map.");
+    if (d.needs_accommodation && (!d.stay_from || !d.stay_to)) p.push("Accommodation: pick check-in and check-out.");
+    if (d.needs_accommodation && d.stay_from && d.stay_to && d.stay_to <= d.stay_from) p.push("Accommodation: check-out must be after check-in.");
+    return p;
+  }, [d]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (problems.length) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const clean = (s: string | null) => (s && s.trim() ? s.trim() : null);
+      await onSave({
+        ...d,
+        aoe_name: d.attend_as === "player" ? clean(d.aoe_name) : null,
+        aoe_profile_id: d.attend_as === "player" ? d.aoe_profile_id : null,
+        team_name: null,
+        days: d.attend_as === "player" ? ALL_DAYS : d.days,
+        cast_sets: d.can_cast ? d.cast_sets : null,
+        coming_from: d.needs_transport ? clean(d.coming_from) : null,
+        pickup_lat: d.needs_transport ? d.pickup_lat : null,
+        pickup_lng: d.needs_transport ? d.pickup_lng : null,
+        transport_notes: null,
+        stay_from: d.needs_accommodation ? d.stay_from : null,
+        stay_to: d.needs_accommodation ? d.stay_to : null,
+        accommodation_notes: d.needs_accommodation ? clean(d.accommodation_notes) : null,
+        phone: clean(d.phone),
+        notes: clean(d.notes),
+      });
+    } catch (err: any) {
+      setError(err?.message ?? String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="sp reg">
+      <header className="sp-bar">
+        <Wordmark size={20} sub />
+        <span className="spacer" />
+        {onCancel && <button className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>}
+      </header>
+
+      <form className="sp-main reg-main" onSubmit={submit} noValidate>
+        <section className="reg-hero">
+          <span className="pill pill-accent"><CalendarDays size={14} /> {dayShort(EVENT.days[0])} – {dayShort(EVENT.days[EVENT.days.length - 1])} · {EVENT.city}</span>
+          <h1 className="display reg-title">{existing ? "Your sign-up" : "Sign up for LOS6"}</h1>
+          <p className="muted">Tell us how you’re joining {EVENT.name} so we can plan seats, casting, transport and beds.</p>
+          <div className="reg-who">
+            <Avatar url={auth.profile?.avatar_url} name={name} size={36} />
+            <span>Signed in as <b>{name}</b> <span className="muted">via Discord</span></span>
+          </div>
+        </section>
+
+        {/* 1. role */}
+        <Section n={1} icon={UserRound} title="I’m coming as">
+          <div className="reg-choice" role="radiogroup" aria-label="Coming as">
+            <Choice on={d.attend_as === "player"} onClick={() => chooseRole("player")} icon={Swords} title="Player" sub="Competing in a 4v4 team" />
+            <Choice on={d.attend_as === "spectator"} onClick={() => chooseRole("spectator")} icon={Users} title="Spectator" sub="Watching, cheering, predicting" />
+          </div>
+          {d.attend_as === "player" && (
+            <div className="reg-fields">
+              <label className="field">In-game name *
+                <input className="input" autoComplete="nickname" value={d.aoe_name ?? ""} onChange={(e) => set({ aoe_name: e.target.value })} placeholder="Your AoE2 name" />
+              </label>
+              <label className="field">AoE2 profile ID (optional)
+                <input className="input mono" inputMode="numeric" value={d.aoe_profile_id ?? ""} placeholder="e.g. 9352896"
+                  onChange={(e) => set({ aoe_profile_id: e.target.value.replace(/\D/g, "") ? Number(e.target.value.replace(/\D/g, "")) : null })} />
+                <span className="reg-help">The number in your profile link on aoe2companion.com. Lets us show your stats.</span>
+              </label>
+            </div>
+          )}
+        </Section>
+
+        {/* 2. days */}
+        <Section n={2} icon={CalendarDays} title="When will you be there?"
+          hint={isPlayer ? undefined : "Pick the days you’re coming, and the hours if it’s not the whole day."}>
+          <MonthPicker selected={d.days.map((x) => x.date)} onToggle={toggleDay} locked={isPlayer} />
+          {isPlayer && (
+            <p className="reg-locked"><Lock size={15} /> Players play all four days, from {timeLabel(EVENT.firstDayStart)} on {dayShort(EVENT.days[0])} until late on {dayShort(EVENT.days[EVENT.days.length - 1])}.</p>
+          )}
+          {!isPlayer && d.days.length > 0 && (
+            <ul className="reg-days">
+              {d.days.map((x) => {
+                const def = defaultHours(x.date);
+                const allDay = x.from === def.from && x.to === def.to;
+                return (
+                  <li key={x.date} className="reg-day">
+                    <div className="reg-day-head">
+                      <b>{dayLong(x.date)}</b>
+                      <button type="button" className={`btn btn-sm ${allDay ? "btn-on" : ""}`} aria-pressed={allDay}
+                        onClick={() => setDay(x.date, allDay ? { from: "16:00", to: "22:00" } : def)}>
+                        {allDay ? <><Check size={14} /> All day</> : "All day"}
+                      </button>
+                    </div>
+                    {!allDay && (
+                      <div className="reg-times">
+                        <label className="field">Arriving
+                          <select className="select" value={x.from} onChange={(e) => setDay(x.date, { from: e.target.value })}>
+                            {TIMES.slice(0, -1).map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
+                          </select>
+                        </label>
+                        <label className="field">Leaving
+                          <select className="select" value={x.to} onChange={(e) => setDay(x.date, { to: e.target.value })}>
+                            {TIMES.slice(1).map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                    )}
+                    {allDay && <span className="muted xs">{timeLabel(def.from)} until late</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Section>
+
+        {/* 3. casting */}
+        <Section n={3} icon={Mic} title="Casting" hint="We’re building a casting team. Players can cast games they’re not in.">
+          <Toggle on={d.can_cast} onChange={(v) => set({ can_cast: v, cast_sets: v ? d.cast_sets ?? 1 : null })} label="I’m available to help cast" />
+          {d.can_cast && (
+            <div className="field">How many sets could you cast per day, on average?
+              <div className="seg reg-seg" role="radiogroup" aria-label="Sets per day">
+                {[1, 2, 3, 4].map((n) => (
+                  <button type="button" key={n} role="radio" aria-checked={d.cast_sets === n} aria-pressed={d.cast_sets === n} onClick={() => set({ cast_sets: n })}>
+                    {n === 4 ? "4+" : n} {n === 1 ? "set" : "sets"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </Section>
+
+        {/* 4. logistics */}
+        <Section n={4} icon={Car} title="Travel & stay" hint="Optional. Tell us if you need help getting there or a place to sleep.">
+          <Toggle on={d.needs_transport} onChange={(v) => set({ needs_transport: v })} label="I need transportation" />
+          {d.needs_transport && (
+            <div className="reg-fields">
+              <div className="field">Pickup location
+                <span className="reg-help">Search, tap the map or use your location. Only organisers see this.</span>
+              </div>
+              <Suspense fallback={<div className="reg-map-loading muted small">Loading map…</div>}>
+              <LocationPicker
+                value={d.pickup_lat != null && d.pickup_lng != null ? { lat: d.pickup_lat, lng: d.pickup_lng, label: d.coming_from ?? "Pinned location" } : null}
+                onChange={(p) => set(p ? { pickup_lat: p.lat, pickup_lng: p.lng, coming_from: p.label } : { pickup_lat: null, pickup_lng: null, coming_from: null })}
+              />
+              </Suspense>
+            </div>
+          )}
+
+          <div className="reg-divider" />
+          <Toggle on={d.needs_accommodation} onChange={(v) => set({ needs_accommodation: v, ...(v && !d.stay_from ? { stay_from: EVENT.days[0], stay_to: EVENT.stayTo } : {}) })}
+            label={<><BedDouble size={16} /> I need accommodation</>} />
+          {d.needs_accommodation && (
+            <div className="reg-fields">
+              <div className="reg-times">
+                <label className="field">Check-in
+                  <select className="select" value={d.stay_from ?? ""} onChange={(e) => set({ stay_from: e.target.value })}>
+                    {STAY_DATES.slice(0, -1).map((x) => <option key={x} value={x}>{dayShort(x)}</option>)}
+                  </select>
+                </label>
+                <label className="field">Check-out
+                  <select className="select" value={d.stay_to ?? ""} onChange={(e) => set({ stay_to: e.target.value })}>
+                    {STAY_DATES.slice(1).map((x) => <option key={x} value={x}>{dayShort(x)}</option>)}
+                  </select>
+                </label>
+              </div>
+              {d.stay_from && d.stay_to && d.stay_to > d.stay_from && (
+                <span className="muted xs">{Math.round((+new Date(d.stay_to) - +new Date(d.stay_from)) / 864e5)} night(s)</span>
+              )}
+              <label className="field">Anything we should know? (optional)
+                <input className="input" value={d.accommodation_notes ?? ""} onChange={(e) => set({ accommodation_notes: e.target.value })} placeholder="e.g. sharing with a teammate" />
+              </label>
+            </div>
+          )}
+        </Section>
+
+        {/* 5. contact */}
+        <Section n={5} icon={MessageCircle} title="Contact" hint="Optional, but it helps us reach you about times, transport and rooms.">
+          <label className="field">WhatsApp number
+            <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={d.phone ?? ""} onChange={(e) => set({ phone: e.target.value })} placeholder="+92 3xx xxxxxxx" />
+          </label>
+          <label className="field">Anything else?
+            <textarea className="input reg-notes" rows={3} value={d.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} placeholder="Questions, requests, dietary needs…" />
+          </label>
+        </Section>
+
+        <div className="reg-submit">
+          {tried && problems.length > 0 && (
+            <ul className="reg-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          )}
+          {error && <p className="error-text small" role="alert">Couldn’t save: {error}</p>}
+          <button className="btn btn-primary btn-lg btn-block" disabled={saving}>
+            {saving ? "Saving…" : existing ? "Save changes" : <><Gamepad2 size={18} /> Complete sign-up</>}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function Section({ n, icon: Icon, title, hint, children }: { n: number; icon: typeof Mic; title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="card reg-section" aria-labelledby={`reg-s${n}`}>
+      <h2 id={`reg-s${n}`} className="reg-h"><span className="reg-n">{n}</span><Icon size={18} /> {title}</h2>
+      {hint && <p className="muted small reg-hint">{hint}</p>}
+      <div className="stack">{children}</div>
+    </section>
+  );
+}
+
+function Choice({ on, onClick, icon: Icon, title, sub }: { on: boolean; onClick: () => void; icon: typeof Mic; title: string; sub: string }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} className={`reg-card ${on ? "is-on" : ""}`} onClick={onClick}>
+      <Icon size={26} />
+      <b>{title}</b>
+      <span className="muted small">{sub}</span>
+      {on && <span className="reg-card-check"><Check size={14} /></span>}
+    </button>
+  );
+}
+
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: React.ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className={`reg-toggle ${on ? "is-on" : ""}`} onClick={() => onChange(!on)}>
+      <span className="reg-toggle-label">{label}</span>
+      <span className="reg-switch" aria-hidden="true"><i /></span>
+    </button>
+  );
+}
+
+/** December calendar with only the playing days selectable. */
+function MonthPicker({ selected, onToggle, locked }: { selected: string[]; onToggle: (iso: string) => void; locked?: boolean }) {
+  const first = new Date(EVENT.days[0] + "T12:00:00");
+  const year = first.getFullYear();
+  const month = first.getMonth();
+  const daysIn = new Date(year, month + 1, 0).getDate();
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7; // Monday first
+  const iso = (d: number) => `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const title = first.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return (
+    <div className="cal" aria-label={title}>
+      <div className="cal-title">{title}</div>
+      <div className="cal-grid" role="group" aria-label="Playing days">
+        {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => <span key={w} className="cal-w" aria-hidden="true">{w}</span>)}
+        {Array.from({ length: lead }, (_, i) => <span key={"x" + i} />)}
+        {Array.from({ length: daysIn }, (_, i) => {
+          const day = iso(i + 1);
+          const playing = EVENT.days.includes(day);
+          const on = selected.includes(day);
+          return playing && locked ? (
+            <span key={day} className="cal-d is-play is-on is-locked" aria-label={`${dayLong(day)}, included`}>
+              <span>{dayNum(day)}</span>
+              <small>{weekday(day)}</small>
+            </span>
+          ) : playing ? (
+            <button type="button" key={day} className={`cal-d is-play ${on ? "is-on" : ""}`} aria-pressed={on}
+              aria-label={`${dayLong(day)}${on ? ", selected" : ""}`} onClick={() => onToggle(day)}>
+              <span>{dayNum(day)}</span>
+              <small>{weekday(day)}</small>
+            </button>
+          ) : (
+            <span key={day} className="cal-d" aria-hidden="true">{i + 1}</span>
+          );
+        })}
+      </div>
+      {!locked && <p className="muted xs cal-legend"><span className="cal-dot" /> Playing days, tap to choose</p>}
+    </div>
+  );
+}

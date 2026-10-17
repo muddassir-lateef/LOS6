@@ -18,11 +18,15 @@ export type Casters = { visible: boolean; names: string[] };
 
 export type Countdown = { title: string; subtitle: string; endsAt: number | null };
 
+/** Text on the REPLAY badge while a highlight plays. */
+export type Replay = { label: string; sub: string };
+
 export type HubState = {
   scoreboard: Scoreboard;
   lowerThird: LowerThird;
   casters: Casters;
   countdown: Countdown;
+  replay: Replay;
 };
 
 export const DEFAULT_STATE: HubState = {
@@ -37,9 +41,10 @@ export const DEFAULT_STATE: HubState = {
     colorB: "#ef4444",
     bestOf: 3,
   },
-  lowerThird: { visible: false, title: "Welcome to LOS6", subtitle: "Age of Empires II · 4v4 LAN" },
+  lowerThird: { visible: false, title: "Welcome to League of Shaheens 6", subtitle: "Lahore · Age of Empires Pakistan" },
   casters: { visible: true, names: ["Caster One", "Caster Two"] },
   countdown: { title: "Age of Empires II · 4v4 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
+  replay: { label: "", sub: "" },
 };
 
 type Patch = { [K in keyof HubState]?: Partial<HubState[K]> };
@@ -50,6 +55,7 @@ function withDefaults(s: Partial<HubState>): HubState {
     lowerThird: { ...DEFAULT_STATE.lowerThird, ...s.lowerThird },
     casters: { ...DEFAULT_STATE.casters, ...s.casters },
     countdown: { ...DEFAULT_STATE.countdown, ...s.countdown },
+    replay: { ...DEFAULT_STATE.replay, ...s.replay },
   };
 }
 

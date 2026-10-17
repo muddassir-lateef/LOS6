@@ -1,14 +1,46 @@
+import { useState } from "react";
 import { useAuth } from "./lib/auth";
+import { useMyRegistration } from "./lib/registration";
 import { Control } from "./pages/Control";
-import { Loading, Login, NoAccess, Spectator } from "./pages/Portal";
+import { Loading, Login, NoAccess } from "./pages/Portal";
+import { Register } from "./pages/Register";
+import { Spectator } from "./pages/Spectator";
 
-/** Signed out → login. Admin → broadcast dashboard. Everyone else → spectator page. */
+/**
+ * Signed out → login. Admin → broadcast dashboard.
+ * Everyone else → sign-up form the first time, then the spectator app.
+ */
 export function App() {
   const auth = useAuth();
+  const my = useMyRegistration(auth.profile?.id);
+  const [editing, setEditing] = useState(() => location.hash === "#register");
+
   if (auth.loading) return <Loading />;
   if (!auth.session) return <Login auth={auth} />;
   if (!auth.profile) return <NoAccess auth={auth} />;
+
   const wantsSpectator = location.pathname.startsWith("/spectator");
-  if (auth.profile.role === "admin" && !wantsSpectator) return <Control auth={auth} />;
-  return <Spectator auth={auth} />;
+  const isAdmin = auth.profile.role === "admin";
+  if (isAdmin && !wantsSpectator && !editing) return <Control auth={auth} reg={my.reg} onEditRegistration={() => setEditing(true)} />;
+
+  if (my.reg === undefined) return <Loading />;
+  const closeForm = () => {
+    setEditing(false);
+    if (location.hash === "#register") history.replaceState(null, "", location.pathname);
+  };
+  // Admins aren't forced through sign-up, but can fill it in (e.g. if they're also playing).
+  if (editing || (!my.reg && !isAdmin)) {
+    return (
+      <Register
+        auth={auth}
+        existing={my.reg}
+        onSave={async (d) => {
+          await my.save(d);
+          closeForm();
+        }}
+        onCancel={my.reg || isAdmin ? closeForm : undefined}
+      />
+    );
+  }
+  return <Spectator auth={auth} reg={my.reg} onEditRegistration={() => setEditing(true)} />;
 }

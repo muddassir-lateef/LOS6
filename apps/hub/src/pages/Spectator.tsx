@@ -1,0 +1,280 @@
+import { BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Wordmark } from "../components/Brand";
+import { displayName, type Auth } from "../lib/auth";
+import { dayShort, defaultHours } from "../lib/event";
+import type { Registration } from "../lib/registration";
+import { useHubState, type Scoreboard } from "../lib/state";
+import { useTheme, type ThemeMode } from "../lib/theme";
+import { Avatar } from "./Portal";
+import "../styles/theme.css";
+import "./portal.css";
+import "./spectator.css";
+
+type Tab = "home" | "predict" | "polls" | "ranks" | "me";
+const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
+  { id: "home", label: "Home", icon: Home },
+  { id: "predict", label: "Predict", icon: Coins },
+  { id: "polls", label: "Polls", icon: Vote },
+  { id: "ranks", label: "Ranks", icon: Trophy },
+  { id: "me", label: "Me", icon: User },
+];
+
+function useHashTab(): [Tab, (t: Tab) => void] {
+  const read = () => (TABS.find((t) => `#${t.id}` === location.hash)?.id ?? "home") as Tab;
+  const [tab, setTab] = useState<Tab>(read);
+  useEffect(() => {
+    const on = () => setTab(read());
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  const go = (t: Tab) => {
+    history.replaceState(null, "", t === "home" ? location.pathname : `#${t}`);
+    setTab(t);
+    scrollTo({ top: 0 });
+  };
+  return [tab, go];
+}
+
+export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: Registration | null; onEditRegistration: () => void }) {
+  const [theme, setTheme] = useTheme("system");
+  const [tab, go] = useHashTab();
+  const hub = useHubState();
+  const name = displayName(auth.profile);
+
+  return (
+    <div className="sp">
+      <header className="sp-bar">
+        <Wordmark size={20} sub />
+        <span className="spacer" />
+        <button className="sp-avatar-btn" onClick={() => go("me")} aria-label="Your profile">
+          <Avatar url={auth.profile?.avatar_url} name={name} size={34} />
+        </button>
+      </header>
+
+      <main className="sp-main">
+        {tab === "home" && <HomeTab name={name} hub={hub} go={go} />}
+        {tab === "predict" && (
+          <Page title="Predictions" icon={Coins}>
+            <Empty icon={Coins} title="No predictions open">
+              Before each game the casters open predictions: who wins, first to Castle Age, game length. Stake Indie Coins and win more if you’re right.
+            </Empty>
+          </Page>
+        )}
+        {tab === "polls" && (
+          <Page title="Polls" icon={Vote}>
+            <Empty icon={Vote} title="No polls right now">
+              MVP votes, map picks and fun questions pop up here during the show. Every vote earns you Indie Coins.
+            </Empty>
+          </Page>
+        )}
+        {tab === "ranks" && (
+          <Page title="Leaderboard" icon={Trophy}>
+            <Empty icon={Trophy} title="The race hasn’t started">
+              The richest Indie Coin holders show up here, and on the big screen at the venue.
+            </Empty>
+          </Page>
+        )}
+        {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} />}
+      </main>
+
+      <nav className="sp-nav" aria-label="Sections">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button key={id} className="sp-nav-item" aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
+            <Icon size={22} strokeWidth={tab === id ? 2.4 : 1.8} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function HomeTab({ name, hub, go }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void }) {
+  return (
+    <>
+      <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens 6</p>
+      <MatchHero s={hub.state.scoreboard} connected={hub.connected} />
+
+      <section className="sp-section">
+        <SectionHead icon={Coins} title="Predictions" onMore={() => go("predict")} />
+        <div className="card">
+          <Empty icon={Swords} title="Waiting for the next game" compact>
+            Predictions open right before each game starts.
+          </Empty>
+        </div>
+      </section>
+
+      <section className="sp-section">
+        <SectionHead icon={Vote} title="Polls" onMore={() => go("polls")} />
+        <div className="card">
+          <Empty icon={Vote} title="No polls right now" compact>
+            You’ll get a heads-up on stream when one opens.
+          </Empty>
+        </div>
+      </section>
+
+      <section className="sp-section">
+        <SectionHead icon={Coins} title="How Indie Coin works" />
+        <ol className="card sp-steps">
+          <li><span>1</span><div><b>Get coins</b><p>Everyone starts with a stack. Voting in polls earns more.</p></div></li>
+          <li><span>2</span><div><b>Predict</b><p>Stake coins on game outcomes before they lock.</p></div></li>
+          <li><span>3</span><div><b>Climb</b><p>Top holders get shouted out on stream and win at the end.</p></div></li>
+        </ol>
+        <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out.</p>
+      </section>
+    </>
+  );
+}
+
+function MatchHero({ s, connected }: { s: Scoreboard; connected: boolean }) {
+  const wins = Math.ceil(s.bestOf / 2);
+  const pips = (score: number, color: string) => (
+    <span className="sp-pips" aria-label={`${score} of ${wins} wins`}>
+      {Array.from({ length: wins }, (_, i) => (
+        <i key={i} style={i < score ? { background: color, borderColor: color } : undefined} />
+      ))}
+    </span>
+  );
+  return (
+    <section className="sp-hero">
+      <picture aria-hidden="true">
+        <source media="(max-width: 700px)" srcSet="/img/hero-sm.webp" />
+        <img src="/img/hero.webp" alt="" />
+      </picture>
+      <div className="sp-hero-in">
+        <div className="sp-hero-top">
+          <span className={`pill ${connected ? "pill-live" : ""}`}>
+            <span className={`dot ${connected ? "dot-pulse" : ""}`} />
+            {connected ? "Live" : "Offline"}
+          </span>
+          <span className="sp-hero-meta">{s.title} · Bo{s.bestOf}</span>
+        </div>
+        <div className="sp-teams">
+          <div className="sp-team" style={{ ["--c" as any]: s.colorA }}>
+            <span className="sp-team-bar" />
+            <span className="sp-team-name">{s.teamA}</span>
+            {pips(s.scoreA, s.colorA)}
+          </div>
+          <div className="sp-score mono" aria-label={`Score ${s.scoreA} to ${s.scoreB}`}>
+            <span>{s.scoreA}</span>
+            <i>:</i>
+            <span>{s.scoreB}</span>
+          </div>
+          <div className="sp-team b" style={{ ["--c" as any]: s.colorB }}>
+            <span className="sp-team-bar" />
+            <span className="sp-team-name">{s.teamB}</span>
+            {pips(s.scoreB, s.colorB)}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MeTab({ auth, theme, setTheme, reg, onEdit }: { auth: Auth; theme: ThemeMode; setTheme: (t: ThemeMode) => void; reg: Registration | null; onEdit: () => void }) {
+  const name = displayName(auth.profile);
+  const opts: { v: ThemeMode; label: string; icon: typeof Sun }[] = [
+    { v: "light", label: "Light", icon: Sun },
+    { v: "dark", label: "Dark", icon: Moon },
+    { v: "system", label: "Auto", icon: Monitor },
+  ];
+  return (
+    <Page title="Profile" icon={User}>
+      <div className="card sp-profile">
+        <Avatar url={auth.profile?.avatar_url} name={name} size={64} />
+        <div className="sp-profile-text">
+          <b>{name}</b>
+          <span className="muted small">@{auth.profile?.username}</span>
+          <span className={`pill ${auth.profile?.role === "admin" ? "pill-accent" : ""}`} style={{ alignSelf: "flex-start", marginTop: 6 }}>
+            {auth.profile?.role === "admin" ? "Admin" : reg?.attend_as === "player" ? "Player" : "Spectator"}
+          </span>
+        </div>
+      </div>
+
+      <RegistrationCard reg={reg} onEdit={onEdit} />
+
+      <div className="card sp-list">
+        <div className="sp-list-row">
+          <span>Theme</span>
+          <div className="seg" role="group" aria-label="Theme">
+            {opts.map(({ v, label, icon: Icon }) => (
+              <button key={v} aria-pressed={theme === v} onClick={() => setTheme(v)}>
+                <Icon size={14} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {auth.profile?.role === "admin" && (
+          <a className="sp-list-row sp-link" href="/">
+            <span className="row"><LayoutDashboard size={18} /> Broadcast dashboard</span>
+            <span aria-hidden="true">›</span>
+          </a>
+        )}
+        <button className="sp-list-row sp-link sp-danger" onClick={auth.signOut}>
+          <span className="row"><LogOut size={18} /> Sign out</span>
+        </button>
+      </div>
+    </Page>
+  );
+}
+
+function Page({ title, icon: Icon, children }: { title: string; icon: typeof Home; children: React.ReactNode }) {
+  return (
+    <section className="sp-page">
+      <h1 className="sp-page-title"><Icon size={22} /> {title}</h1>
+      <div className="stack">{children}</div>
+    </section>
+  );
+}
+
+function SectionHead({ icon: Icon, title, onMore }: { icon: typeof Home; title: string; onMore?: () => void }) {
+  return (
+    <div className="sp-section-head">
+      <h2><Icon size={17} /> {title}</h2>
+      {onMore && <button className="btn btn-ghost btn-sm" onClick={onMore}>See all</button>}
+    </div>
+  );
+}
+
+function Empty({ icon: Icon, title, children, compact }: { icon: typeof Home; title: string; children: React.ReactNode; compact?: boolean }) {
+  return (
+    <div className={`empty ${compact ? "sp-empty-compact" : "card"}`}>
+      <Icon size={compact ? 26 : 36} strokeWidth={1.6} />
+      <strong>{title}</strong>
+      <p className="small">{children}</p>
+    </div>
+  );
+}
+
+function RegistrationCard({ reg, onEdit }: { reg: Registration | null; onEdit: () => void }) {
+  if (!reg) {
+    return (
+      <div className="card sp-reg">
+        <div className="sp-reg-head"><ClipboardList size={18} /> <b>You haven’t signed up yet</b></div>
+        <p className="muted small">Tell us which days you’re coming and whether you need transport or a bed.</p>
+        <button className="btn btn-primary" onClick={onEdit}>Sign up for LOS6</button>
+      </div>
+    );
+  }
+  const hours = (d: Registration["days"][number]) => {
+    const def = defaultHours(d.date);
+    return d.from === def.from && d.to === def.to ? "all day" : `${d.from}–${d.to}`;
+  };
+  return (
+    <div className="card sp-reg">
+      <div className="sp-reg-head">
+        <ClipboardList size={18} /> <b>Your sign-up</b>
+        <button className="btn btn-sm" onClick={onEdit}><Pencil size={14} /> Edit</button>
+      </div>
+      <ul className="sp-reg-list">
+        <li><Swords size={16} /> {reg.attend_as === "player" ? `Player${reg.aoe_name ? ` · ${reg.aoe_name}` : ""}` : "Spectator"}</li>
+        <li><CalendarDays size={16} /> {reg.days.map((d) => `${dayShort(d.date)} (${hours(d)})`).join(", ") || "No days picked"}</li>
+        {reg.can_cast && <li><Mic size={16} /> Casting, about {reg.cast_sets === 4 ? "4+" : reg.cast_sets} set{reg.cast_sets === 1 ? "" : "s"} a day</li>}
+        {reg.needs_transport && <li><Car size={16} /> Transport{reg.coming_from ? ` from ${reg.coming_from}` : ""}</li>}
+        {reg.needs_accommodation && reg.stay_from && reg.stay_to && <li><BedDouble size={16} /> Staying {dayShort(reg.stay_from)} → {dayShort(reg.stay_to)}</li>}
+      </ul>
+    </div>
+  );
+}

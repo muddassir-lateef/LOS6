@@ -1,0 +1,268 @@
+// Maps for the sign-up flow: a location picker (search + tap/drag a pin) and an
+// admin overview of everyone's pickup points.
+//
+// MapLibre GL with OpenFreeMap vector tiles (free, no API key). Labels are forced
+// to English / Latin script (OSM's default for Pakistan is Urdu). Photon does the
+// search and reverse geocoding. The map follows the app's light/dark theme.
+
+import * as maplibregl from "maplibre-gl";
+import type { Map as MlMap, Marker } from "maplibre-gl";
+// Bundle MapLibre's web worker ourselves and hand it the URL: its default
+// "worker next to my module" lookup breaks under Vite (dev and build).
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { LocateFixed, MapPin, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import "./maps.css";
+
+maplibregl.setWorkerUrl(workerUrl);
+
+export type Place = { lat: number; lng: number; label: string };
+
+const LAHORE: [number, number] = [74.3587, 31.5204]; // [lng, lat]
+const PHOTON = "https://photon.komoot.io";
+const style = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? "dark" : "positron"}`;
+const isDark = () => getComputedStyle(document.documentElement).colorScheme === "dark";
+const isTouch = () => matchMedia("(pointer: coarse)").matches;
+
+/** English name if mapped, else the Latin transliteration, never the local script. */
+const LATIN_LABEL = ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]];
+function forceLatinLabels(map: MlMap) {
+  for (const layer of map.getStyle().layers ?? []) {
+    if (layer.type !== "symbol") continue;
+    const tf = map.getLayoutProperty(layer.id, "text-field");
+    if (tf && JSON.stringify(tf).includes("name")) map.setLayoutProperty(layer.id, "text-field", LATIN_LABEL as any);
+  }
+}
+
+/** A map that keeps its style in step with the app theme and always shows Latin labels. */
+function useThemedMap(box: React.RefObject<HTMLDivElement | null>, init: { center: [number, number]; zoom: number }, onReady: (m: MlMap) => void) {
+  const map = useRef<MlMap | null>(null);
+  useEffect(() => {
+    if (!box.current || map.current) return;
+    let dark = isDark();
+    const m = new maplibregl.Map({
+      container: box.current,
+      style: style(dark),
+      center: init.center,
+      zoom: init.zoom,
+      attributionControl: { compact: true },
+      // Phones: one finger scrolls the page, two fingers move the map. Desktop: ctrl+scroll zooms.
+      cooperativeGestures: true,
+    });
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    m.on("styledata", () => forceLatinLabels(m));
+    m.on("error", (e) => console.warn("[map]", e.error?.message ?? e));
+    // The OpenFreeMap styles reference a few pattern images they don't ship; fill them with a blank pixel.
+    m.on("styleimagemissing", (e) => { if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }); });
+    m.once("load", () => {
+      // Keep the credits as the small (i) button on phones instead of a big open box.
+      box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+      onReady(m);
+    });
+    map.current = m;
+
+    // The page may switch theme after mount (and the theme is applied in an effect), so watch it.
+    const sync = () => {
+      const now = isDark();
+      if (now !== dark) {
+        dark = now;
+        m.setStyle(style(now));
+      }
+    };
+    const mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", sync);
+    requestAnimationFrame(sync);
+    return () => {
+      mo.disconnect();
+      mq.removeEventListener("change", sync);
+      m.remove();
+      map.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return map;
+}
+
+function pinElement() {
+  const el = document.createElement("div");
+  el.className = "map-pin";
+  el.innerHTML = "<span></span>";
+  return el;
+}
+
+type PhotonFeature = {
+  geometry: { coordinates: [number, number] };
+  properties: { name?: string; street?: string; housenumber?: string; district?: string; locality?: string; city?: string; county?: string };
+};
+
+function placeLabel(p: PhotonFeature["properties"]) {
+  const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+  const parts = [p.name, street !== p.name ? street : null, p.locality ?? p.district, p.city, p.county?.replace(" District", "")];
+  return [...new Set(parts.filter(Boolean) as string[])].slice(0, 4).join(", ") || "Dropped pin";
+}
+
+async function search(q: string): Promise<Place[]> {
+  const r = await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=6&lang=en&lat=${LAHORE[1]}&lon=${LAHORE[0]}`);
+  if (!r.ok) return [];
+  const j = (await r.json()) as { features: PhotonFeature[] };
+  return j.features.map((f) => ({ lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: placeLabel(f.properties) }));
+}
+
+async function reverse(lat: number, lng: number): Promise<string> {
+  try {
+    const r = await fetch(`${PHOTON}/reverse?lat=${lat}&lon=${lng}&lang=en`);
+    const j = (await r.json()) as { features: PhotonFeature[] };
+    return j.features[0] ? placeLabel(j.features[0].properties) : "Dropped pin";
+  } catch {
+    return "Dropped pin";
+  }
+}
+
+/** Search box + map. Tap the map to drop the pin, drag it to fine-tune. */
+export function LocationPicker({ value, onChange }: { value: Place | null; onChange: (p: Place | null) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const marker = useRef<Marker | null>(null);
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<Place[]>([]);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const latest = useRef(onChange);
+  latest.current = onChange;
+
+  const resolve = async (lat: number, lng: number) => {
+    latest.current({ lat, lng, label: "Finding address…" });
+    latest.current({ lat, lng, label: await reverse(lat, lng) });
+  };
+
+  const map = useThemedMap(box, { center: value ? [value.lng, value.lat] : LAHORE, zoom: value ? 15 : 10.5 }, (m) => {
+    m.on("click", (e) => {
+      placePin(e.lngLat.lat, e.lngLat.lng);
+      resolve(e.lngLat.lat, e.lngLat.lng);
+    });
+    if (value) placePin(value.lat, value.lng, 15);
+  });
+
+  function placePin(lat: number, lng: number, zoom?: number) {
+    const m = map.current;
+    if (!m) return;
+    if (!marker.current) {
+      const mk = new maplibregl.Marker({ element: pinElement(), draggable: true, anchor: "bottom" }).setLngLat([lng, lat]).addTo(m);
+      mk.on("dragend", () => {
+        const ll = mk.getLngLat();
+        resolve(ll.lat, ll.lng);
+      });
+      marker.current = mk;
+    } else marker.current.setLngLat([lng, lat]);
+    m.easeTo({ center: [lng, lat], zoom: zoom ?? Math.max(m.getZoom(), 14) });
+  }
+
+  // search-as-you-type (debounced; Photon is a shared free service)
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 3) {
+      setResults([]);
+      return;
+    }
+    const t = setTimeout(async () => {
+      setBusy(true);
+      try {
+        setResults(await search(term));
+        setOpen(true);
+      } finally {
+        setBusy(false);
+      }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const choose = (p: Place) => {
+    setOpen(false);
+    setQ("");
+    placePin(p.lat, p.lng, 15);
+    onChange(p);
+  };
+
+  const locate = () => {
+    setGeoError(null);
+    if (!navigator.geolocation) return setGeoError("Your browser can’t share location.");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        placePin(pos.coords.latitude, pos.coords.longitude, 16);
+        resolve(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => setGeoError("Couldn’t get your location. Search or tap the map instead."),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
+
+  return (
+    <div className="lp">
+      <div className="lp-search">
+        <Search size={16} className="lp-search-icon" aria-hidden="true" />
+        <input className="input" value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => results.length && setOpen(true)}
+          placeholder="Search an area or address, e.g. DHA Phase 5" aria-label="Search pickup location" autoComplete="off" />
+        {busy && <span className="lp-spin" aria-hidden="true" />}
+        {open && results.length > 0 && (
+          <ul className="lp-results" role="listbox">
+            {results.map((r, i) => (
+              <li key={i}>
+                <button type="button" role="option" aria-selected="false" onClick={() => choose(r)}><MapPin size={15} /> {r.label}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="lp-map" ref={box} />
+      <div className="lp-foot">
+        {value ? (
+          <span className="lp-chosen"><MapPin size={15} /> {value.label}</span>
+        ) : (
+          <span className="muted xs">{isTouch() ? "Tap the map to drop a pin. Two fingers move the map." : "Click the map to drop a pin, drag it to adjust."}</span>
+        )}
+        <span className="spacer" />
+        <button type="button" className="btn btn-sm btn-ghost" onClick={locate}><LocateFixed size={14} /> Use my location</button>
+        {value && (
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => { marker.current?.remove(); marker.current = null; onChange(null); }}>
+            <X size={14} /> Clear
+          </button>
+        )}
+      </div>
+      {geoError && <p className="error-text xs">{geoError}</p>}
+    </div>
+  );
+}
+
+/** Admin: all pickup points on one map. */
+export function PickupMap({ points }: { points: { lat: number; lng: number; title: string; sub?: string }[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const markers = useRef<Marker[]>([]);
+  const [ready, setReady] = useState(false);
+  const map = useThemedMap(box, { center: LAHORE, zoom: 9.5 }, () => setReady(true));
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    markers.current.forEach((mk) => mk.remove());
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    markers.current = points.map((p) =>
+      new maplibregl.Marker({ element: pinElement(), anchor: "bottom" })
+        .setLngLat([p.lng, p.lat])
+        .setPopup(new maplibregl.Popup({ offset: 30 }).setHTML(
+          `<b>${esc(p.title)}</b>${p.sub ? `<br>${esc(p.sub)}` : ""}<br><a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`,
+        ))
+        .addTo(m),
+    );
+    if (points.length === 1) m.easeTo({ center: [points[0].lng, points[0].lat], zoom: 13 });
+    else if (points.length > 1) {
+      const b = new maplibregl.LngLatBounds();
+      points.forEach((p) => b.extend([p.lng, p.lat]));
+      m.fitBounds(b, { padding: 40, maxZoom: 13 });
+    }
+  }, [points, ready, map]);
+
+  return <div className="lp-map lp-map-lg" ref={box} />;
+}

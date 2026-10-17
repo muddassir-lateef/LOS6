@@ -1,51 +1,43 @@
-.avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--panel-2); }
-.avatar-fallback { display: inline-grid; place-items: center; font-weight: 800; color: var(--gold); border: 1px solid var(--line); }
+/* Login / loading, and the shared user menu. */
 
-.user-menu { display: inline-flex; align-items: center; gap: 8px; }
-.user-name { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; font-size: 13px; }
+.wordmark { display: inline-flex; align-items: center; gap: 0.45em; line-height: 1; }
+.wordmark-stack { display: flex; flex-direction: column; gap: 0.2em; }
+.wordmark-text { font-weight: 800; color: var(--brand-text); letter-spacing: 0.14em; }
+.wordmark-sub { font-size: 0.42em; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+
+.user-menu { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.user-name { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; font-size: 13px; min-width: 0; }
 .user-name small { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: capitalize; }
 
-/* login / loading */
-.login {
-  min-height: 100vh; display: grid; place-items: center; padding: 16px;
+/* hero: always dark, it sits on the photo */
+.hero-shell {
+  position: relative; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  overflow: hidden; background: #06110c; color: #f3f0e8;
+}
+.hero-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.hero-scrim {
+  position: absolute; inset: 0;
   background:
-    radial-gradient(900px 500px at 50% 110%, rgba(232, 182, 76, 0.14), transparent 60%),
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0 2px, transparent 2px 40px),
-    var(--bg);
+    linear-gradient(180deg, rgba(4, 20, 12, 0.45) 0%, rgba(4, 20, 12, 0.7) 45%, rgba(4, 16, 10, 0.95) 100%),
+    radial-gradient(600px 400px at 50% 55%, rgba(4, 20, 12, 0.35), transparent 70%);
 }
 .login-card {
-  width: min(420px, 100%); text-align: center; padding: 36px 28px 28px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  position: relative; width: min(400px, 100%); text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 32px 24px 24px; border-radius: var(--r-xl);
+  background: rgba(6, 24, 15, 0.66); border: 1px solid rgba(226, 180, 86, 0.3);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  --accent: #e2b456; --accent-strong: #f0c874; --on-accent: #1d1506; --muted: #b3b9c8; --live: #ff7b72;
 }
-.login-brand { font-size: 72px; font-weight: 800; letter-spacing: 0.14em; color: var(--gold); line-height: 1; margin-left: 0.14em; }
-.login-tag { margin: 0 0 14px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; font-weight: 600; }
-.discord-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
-  padding: 12px 18px; font-weight: 700; font-size: 15px; border-radius: 10px;
-  background: #5865f2; border-color: #5865f2; color: white;
-}
+.login-title { font-size: 56px; font-weight: 800; letter-spacing: 0.16em; margin: 6px 0 0 0.16em; color: #f0c874; line-height: 1; }
+.small-title { font-size: 22px; letter-spacing: 0.04em; margin-left: 0; }
+.login-place { font-size: 13px; color: #c9d9cf; letter-spacing: 0.04em; }
+.login-tag { color: #d6cdb8; letter-spacing: 0.18em; text-transform: uppercase; font-size: 12px; font-weight: 600; }
+.login-perks { list-style: none; padding: 0; margin: 10px 0 12px; display: grid; gap: 6px; text-align: left; font-size: 14px; color: #e4e0d6; }
+.login-perks li { display: flex; gap: 10px; align-items: center; }
+.login-perks li::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); background: #e2b456; flex: none; }
+.discord-btn { background: #5865f2; border-color: #5865f2; color: #fff; }
 .discord-btn:hover:not(:disabled) { background: #4752c4; border-color: #4752c4; }
-.login-error { margin: 4px 0 0; }
-.pulse { animation: pulse 1.4s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: 0.35; } }
-
-/* spectator */
-.portal { max-width: 900px; }
-.portal .grid, .portal > .panel { margin-top: 12px; }
-.hello { display: flex; align-items: center; gap: 16px; }
-.hello h1 { margin: 0 0 4px; font-size: 22px; }
-.hello p { margin: 0; }
-.match { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
-.match-team { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 16px; border-radius: 10px; background: var(--panel-2); border-left: 6px solid var(--c); min-width: 0; }
-.match-team.b { justify-content: flex-start; border-left: 0; border-right: 6px solid var(--c); }
-.match-name { font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.match-score { font: 800 30px "JetBrains Mono", monospace; min-width: 30px; text-align: center; }
-.match-mid { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-.match-vs { font-weight: 800; color: var(--gold); letter-spacing: 0.1em; }
-
-@media (max-width: 600px) {
-  .match { grid-template-columns: 1fr; }
-  .match-team, .match-team.b { justify-content: space-between; border-left: 6px solid var(--c); border-right: 0; }
-  .match-team.b { flex-direction: row-reverse; }
-}
+.loading-mark { position: relative; animation: dot-pulse 1.4s ease-in-out infinite; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Crest } from "../../components/Brand";
 import { useHubState } from "../../lib/state";
 import "./overlays.css";
 
@@ -109,11 +110,14 @@ export function ScreenOverlay() {
     <Stage solid>
       <div className="ov-screen">
         <div className="ov-screen-glow" />
+        <div className="ov-screen-crest"><Crest size={110} /></div>
         <div className="ov-screen-brand">LOS6</div>
+        <div className="ov-screen-league">League of Shaheens</div>
         <div className="ov-screen-kicker">{text.kicker}</div>
         <div className="ov-screen-title">{mode === "starting" ? cd.title || text.fallback : text.fallback}</div>
         {mmss && <div className="ov-screen-timer">{left === 0 ? "Any moment now" : mmss}</div>}
         <div className="ov-screen-sub">{cd.subtitle}</div>
+        <div className="ov-screen-place">Lahore, Pakistan · Age of Empires Pakistan</div>
       </div>
     </Stage>
   );
@@ -137,6 +141,77 @@ export function Placeholder() {
         <div className="ph-label">{label}</div>
         <div className="ph-clock">{now.toLocaleTimeString([], { hour12: false })}.{Math.floor(now.getMilliseconds() / 100)}</div>
         <div className="ph-hint">{hint ?? "Test camera · switch to VDO.Ninja in the hub’s Setup tab"}</div>
+      </div>
+    </Stage>
+  );
+}
+
+/** Branded background behind split-screen layouts (Team A/B, Both Pods, Casters + Teams). */
+export function BackdropOverlay() {
+  return (
+    <Stage solid>
+      <div className="ov-backdrop" />
+    </Stage>
+  );
+}
+
+/** "Listening to Team X" badge, shown on the scenes that carry that team's comms. */
+export function CommsOverlay() {
+  const { state } = useHubState();
+  const team = new URLSearchParams(location.search).get("team") === "B" ? "B" : "A";
+  const s = state.scoreboard;
+  const name = team === "A" ? s.teamA : s.teamB;
+  const color = team === "A" ? s.colorA : s.colorB;
+  return (
+    <Stage>
+      <div className="ov-comms" style={{ ["--c" as any]: color }}>
+        <span className="ov-comms-eq" aria-hidden="true"><i /><i /><i /><i /></span>
+        <span className="ov-comms-label">Team comms</span>
+        <span className="ov-comms-team">{name}</span>
+      </div>
+    </Stage>
+  );
+}
+
+
+/**
+ * Frame drawn over a camera inside its framed group scene. It's laid out on the
+ * full 1920x1080 stage but shown scaled down (a PiP is ~25-50% size), so lines
+ * and text are drawn heavy to still read at small sizes.
+ */
+export function FrameOverlay() {
+  const { state } = useHubState();
+  const q = new URLSearchParams(location.search);
+  const team = q.get("team");
+  const s = state.scoreboard;
+  const color = team === "A" ? s.colorA : team === "B" ? s.colorB : "#e2b456";
+  const label = team === "A" ? s.teamA : team === "B" ? s.teamB : q.get("label");
+  return (
+    <Stage>
+      <div className="fr" style={{ ["--c" as any]: color }}>
+        <div className="fr-border" />
+        {(["tl", "tr", "bl", "br"] as const).map((k) => <span key={k} className={`fr-corner fr-${k}`} />)}
+        {label && <div className="fr-tab"><span className="fr-tab-bar" />{label}</div>}
+      </div>
+    </Stage>
+  );
+}
+
+
+/** Badge over a highlight clip playing on the Replay scene. */
+export function ReplayOverlay() {
+  const { state } = useHubState();
+  const r = state.replay;
+  return (
+    <Stage>
+      <div className="rp">
+        <div className="rp-bug"><span className="rp-dot" />Replay</div>
+        {(r.label || r.sub) && (
+          <div className="rp-info">
+            {r.label && <div className="rp-label">{r.label}</div>}
+            {r.sub && <div className="rp-sub">{r.sub}</div>}
+          </div>
+        )}
       </div>
     </Stage>
   );

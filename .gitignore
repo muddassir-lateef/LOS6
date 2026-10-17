@@ -1,5 +1,15 @@
+# deps / builds
+node_modules/
+dist/
+*.tsbuildinfo
 .venv/
 __pycache__/
 *.pyc
+
+# secrets (.env = backend secrets, .env.local = per-app public config)
 .env
+*.local
+
+# local data
 data/
+apps/hub/server/data/

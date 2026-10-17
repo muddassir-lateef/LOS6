@@ -11,7 +11,15 @@ from supabase import create_client
 
 from .parse import PARSER_VERSION, ParsedReplay
 
-MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
+def _find_migrations() -> Path:
+    # The shared schema lives at the monorepo root: <root>/supabase/migrations.
+    for d in Path(__file__).resolve().parents:
+        if (d / "supabase" / "migrations").is_dir():
+            return d / "supabase" / "migrations"
+    raise FileNotFoundError("supabase/migrations not found above " + __file__)
+
+
+MIGRATIONS = _find_migrations()
 
 
 class Store:

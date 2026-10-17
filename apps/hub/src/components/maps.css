@@ -35,3 +35,15 @@
 .maplibregl-popup-content a { color: #7c5410; }
 .map-pin-driver span { background: linear-gradient(135deg, #6ee7b7, #059669); border-color: #fffdf7; }
 .map-pin-driver span::after { background: #fffdf7; }
+
+/* venue marker: gold star badge with a name tag */
+.map-venue { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.map-venue-dot {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: linear-gradient(135deg, #f7dc95, #d9a441); color: #01411c; font-size: 15px; line-height: 1;
+  border: 2px solid #01411c; box-shadow: 0 0 0 3px rgba(247, 220, 149, 0.35), 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+.map-venue-label {
+  padding: 3px 8px; border-radius: 6px; background: #01411c; color: #f7dc95; font-size: 12px; font-weight: 700;
+  white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}

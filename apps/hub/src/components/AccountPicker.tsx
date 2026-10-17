@@ -37,7 +37,8 @@ const toAccount = (p: ApiProfile, extra: Partial<AoeAccount> = {}): AoeAccount =
   ...extra,
 });
 
-export const profileUrl = (id: number) => `https://www.aoe2companion.com/profile/${id}`;
+// aoe2companion routes player pages at /players/<id> (src/app/(main)/players/[profileId]); /profile/<id> is a 404.
+export const profileUrl = (id: number) => `https://www.aoe2companion.com/players/${id}`;
 /**
  * aoe2companion matches the text anywhere in a name and orders by games played,
  * so a short exact name ("Alam") can sit far down the list. Re-rank by match quality:

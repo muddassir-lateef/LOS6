@@ -13,6 +13,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { LocateFixed, MapPin, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { EVENT } from "../lib/event";
 import "./maps.css";
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -28,10 +29,16 @@ const isTouch = () => matchMedia("(pointer: coarse)").matches;
 /** English name if mapped, else the Latin transliteration, never the local script. */
 const LATIN_LABEL = ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]];
 function forceLatinLabels(map: MlMap) {
+  // The stock dark style's labels are dim grey; give every label solid ink and a halo.
+  const dark = isDark();
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.type !== "symbol") continue;
     const tf = map.getLayoutProperty(layer.id, "text-field");
-    if (tf && JSON.stringify(tf).includes("name")) map.setLayoutProperty(layer.id, "text-field", LATIN_LABEL as any);
+    if (!tf) continue;
+    if (JSON.stringify(tf).includes("name")) map.setLayoutProperty(layer.id, "text-field", LATIN_LABEL as any);
+    map.setPaintProperty(layer.id, "text-color", dark ? "#dde8e1" : "#24302a");
+    map.setPaintProperty(layer.id, "text-halo-color", dark ? "rgba(6,17,12,0.92)" : "rgba(255,253,247,0.95)");
+    map.setPaintProperty(layer.id, "text-halo-width", 1.4);
   }
 }
 
@@ -106,11 +113,25 @@ function highlightPakistan(m: MlMap) {
   if (!m.getSource("pakistan")) m.addSource("pakistan", { type: "geojson", data: "/geo/pakistan.json" });
   const firstLabel = m.getStyle().layers?.find((l) => l.type === "symbol")?.id;
   if (!m.getLayer("pakistan-fill")) {
-    m.addLayer({ id: "pakistan-fill", type: "fill", source: "pakistan", paint: { "fill-color": "#1f9d63", "fill-opacity": dark ? 0.16 : 0.12 } }, firstLabel);
+    m.addLayer({ id: "pakistan-fill", type: "fill", source: "pakistan", paint: { "fill-color": "#1f9d63", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, dark ? 0.18 : 0.14, 9, dark ? 0.07 : 0.06, 12, 0.02] } }, firstLabel);
   }
   if (!m.getLayer("pakistan-line")) {
     m.addLayer({ id: "pakistan-line", type: "line", source: "pakistan", paint: { "line-color": dark ? "#e2b456" : "#01411c", "line-width": 1.6, "line-opacity": 0.75 } }, firstLabel);
   }
+}
+
+/** The venue: a labelled gold pin, shown on every map once EVENT.venue has coordinates. */
+const VENUE = EVENT.venue.lat != null && EVENT.venue.lng != null ? { lat: EVENT.venue.lat, lng: EVENT.venue.lng } : null;
+function addVenue(m: MlMap) {
+  if (!VENUE) return null;
+  const el = document.createElement("div");
+  el.className = "map-venue";
+  el.innerHTML = `<span class="map-venue-dot">★</span><span class="map-venue-label">${EVENT.venue.name}</span>`;
+  el.title = `${EVENT.venue.name}, ${EVENT.venue.city} (venue)`;
+  return new maplibregl.Marker({ element: el, anchor: "left", offset: [-14, 0] })
+    .setLngLat([VENUE.lng, VENUE.lat])
+    .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${EVENT.venue.name}</b><br>${EVENT.venue.city} · tournament venue<br><a href="https://www.google.com/maps?q=${VENUE.lat},${VENUE.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`))
+    .addTo(m);
 }
 
 function pinElement(kind?: "driver") {
@@ -166,6 +187,7 @@ export function LocationPicker({ value, onChange }: { value: Place | null; onCha
   };
 
   const map = useThemedMap(box, { center: value ? [value.lng, value.lat] : LAHORE, zoom: value ? 15 : 10.5 }, (m) => {
+    addVenue(m);
     m.on("click", (e) => {
       placePin(e.lngLat.lat, e.lngLat.lng);
       resolve(e.lngLat.lat, e.lngLat.lng);
@@ -269,7 +291,9 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
   const markers = useRef<Marker[]>([]);
   const [ready, setReady] = useState(false);
   // Starts on all of Pakistan; fits to the pins once there are some.
-  const map = useThemedMap(box, { center: [69.3, 30.2], zoom: 4.3 }, () => setReady(true), highlightPakistan);
+  const map = useThemedMap(box, { center: [69.3, 30.2], zoom: 4.3 }, (m) => { addVenue(m); setReady(true); }, highlightPakistan);
+  // fit to the pins and the venue together
+  const fitPoints = VENUE ? [...points, VENUE] : points;
 
   useEffect(() => {
     const m = map.current;
@@ -285,10 +309,10 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
         .addTo(m),
     );
     m.resize(); // measure the real container size before fitting
-    if (points.length === 1) m.jumpTo({ center: [points[0].lng, points[0].lat], zoom: 10.5 });
-    else if (points.length > 1) {
+    if (fitPoints.length === 1) m.jumpTo({ center: [fitPoints[0].lng, fitPoints[0].lat], zoom: 10.5 });
+    else if (fitPoints.length > 1) {
       const b = new maplibregl.LngLatBounds();
-      points.forEach((p) => b.extend([p.lng, p.lat]));
+      fitPoints.forEach((p) => b.extend([p.lng, p.lat]));
       // extra top padding: pins stand up from their point
       m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 12, duration: 0 });
     }
@@ -298,13 +322,13 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
   useEffect(() => {
     const el = box.current;
     const m = map.current;
-    if (!el || !m || !ready || points.length < 2) return;
+    if (!el || !m || !ready || fitPoints.length < 2) return;
     let t: ReturnType<typeof setTimeout>;
     const ro = new ResizeObserver(() => {
       clearTimeout(t);
       t = setTimeout(() => {
         const b = new maplibregl.LngLatBounds();
-        points.forEach((p) => b.extend([p.lng, p.lat]));
+        fitPoints.forEach((p) => b.extend([p.lng, p.lat]));
         m.resize();
         m.fitBounds(b, { padding: { top: 60, bottom: 30, left: 40, right: 40 }, maxZoom: 12, duration: 0 });
       }, 150);

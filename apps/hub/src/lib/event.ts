@@ -13,6 +13,16 @@ export const EVENT = {
   /** Nights people may need a bed for (check-in / check-out bounds). */
   stayFrom: "2026-12-16",
   stayTo: "2026-12-21",
+  /**
+   * Where everyone is going. Set lat/lng (e.g. from a Google Maps link) and the
+   * venue pin appears on the sign-up and admin maps; leave null to hide it.
+   */
+  venue: {
+    name: "GG Gaming Zone",
+    city: "Lahore",
+    lat: null as number | null,
+    lng: null as number | null,
+  },
 };
 
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", o);

@@ -54,11 +54,13 @@ const STAY_DATES = (() => {
   return out;
 })();
 
-export function Register({ auth, existing, onSave, onCancel }: {
+export function Register({ auth, existing, onSave, onCancel, editingFor }: {
   auth: Auth;
   existing: Registration | null;
-  onSave: (d: Draft) => Promise<unknown>;
+  onSave: (d: Draft, nickname?: string | null) => Promise<unknown>;
   onCancel?: () => void;
+  /** Admin editing someone else's sign-up: whose it is (and their nickname). */
+  editingFor?: { username: string | null; display_name: string | null; nickname: string | null; avatar_url: string | null };
 }) {
   useTheme("system");
   const [d, setD] = useState<Draft>(() => {
@@ -73,7 +75,8 @@ export function Register({ auth, existing, onSave, onCancel }: {
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
-  const name = displayName(auth.profile);
+  const name = displayName(editingFor ?? auth.profile);
+  const [nickname, setNickname] = useState(editingFor?.nickname ?? "");
 
   const chooseRole = (attend_as: Draft["attend_as"]) => set({ attend_as, ...(attend_as === "player" ? { days: ALL_DAYS } : {}) });
 
@@ -133,7 +136,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
         pledge_anonymous: pledging ? d.pledge_anonymous : false,
         phone: clean(d.phone),
         notes: clean(d.notes),
-      });
+      }, editingFor ? clean(nickname) : undefined);
     } catch (err: any) {
       setError(err?.message ?? String(err));
     } finally {
@@ -152,12 +155,25 @@ export function Register({ auth, existing, onSave, onCancel }: {
       <form className="sp-main reg-main" onSubmit={submit} noValidate>
         <section className="reg-hero">
           <span className="pill pill-accent"><CalendarDays size={14} /> {dayShort(EVENT.days[0])} – {dayShort(EVENT.days[EVENT.days.length - 1])} · {EVENT.city}</span>
-          <h1 className="display reg-title">{existing ? "Your sign-up" : "Sign up for LOS6"}</h1>
+          <h1 className="display reg-title">{editingFor ? `Edit ${name}’s sign-up` : existing ? "Your sign-up" : "Sign up for LOS6"}</h1>
           <p className="muted">Tell us how you’re joining {EVENT.name} so we can plan seats, casting, transport and beds.</p>
-          <div className="reg-who">
-            <Avatar url={auth.profile?.avatar_url} name={name} size={36} />
-            <span>Signed in as <b>{name}</b> <span className="muted">via Discord</span></span>
-          </div>
+          {editingFor ? (
+            <div className="reg-admin">
+              <div className="reg-who">
+                <Avatar url={editingFor.avatar_url} name={name} size={36} />
+                <span>Editing as admin · <span className="muted">@{editingFor.username} on Discord{editingFor.display_name ? ` (${editingFor.display_name})` : ""}</span></span>
+              </div>
+              <label className="field">Nickname
+                <span className="reg-help">Shown instead of their Discord name across the hub. Leave empty to use the Discord name.</span>
+                <input className="input" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder={editingFor.display_name || editingFor.username || "Nickname"} />
+              </label>
+            </div>
+          ) : (
+            <div className="reg-who">
+              <Avatar url={auth.profile?.avatar_url} name={name} size={36} />
+              <span>Signed in as <b>{name}</b> <span className="muted">via Discord</span></span>
+            </div>
+          )}
         </section>
 
         {/* 1. role */}
@@ -347,7 +363,7 @@ export function Register({ auth, existing, onSave, onCancel }: {
 
         {/* 6. pledge */}
         <Section n={6} icon={HandCoins} title="Support LOS6 (optional)">
-          <p className="reg-help reg-note"><Info size={14} /> Completely optional. Pledges help cover the venue, food and stays, and grow the prize pool. If costs aren’t fully covered closer to the event, we may ask attendees to chip in a fair share, and we’ll be transparent about the numbers. Often others cover it, so don’t let this stop you signing up.</p>
+          <p className="reg-help reg-note"><Info size={14} /> Completely optional. There’s no prize pool: everything collected goes into running the event, like booking the gaming zone, seat charges and equipment. If costs aren’t fully covered closer to the event, we may ask attendees to chip in a fair share, and we’ll be transparent about the numbers. Often others cover it, so don’t let this stop you signing up.</p>
           <Toggle on={pledging} onChange={(v) => { setPledging(v); if (v && !d.pledge_currency) set({ pledge_currency: "PKR" }); }} label="I’d like to pledge towards the event" />
           <Reveal show={pledging}>
             <div className="reg-fields">

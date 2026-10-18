@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MotionRoot } from "./components/Motion";
+import { PaperBackdrop } from "./components/Paper";
 import { MISSING_CONFIG, useAuth } from "./lib/auth";
 import { useMyRegistration } from "./lib/registration";
 import { Control } from "./pages/Control";
@@ -14,6 +15,7 @@ import { Spectator } from "./pages/Spectator";
 export function App() {
   return (
     <MotionRoot>
+      <PaperBackdrop />
       <AppInner />
     </MotionRoot>
   );

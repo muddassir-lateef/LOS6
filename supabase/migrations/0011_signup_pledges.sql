@@ -1,4 +1,4 @@
--- Optional prize-pool pledge in the sign-up form, mirrored into the admin-only
+-- Optional event-fund pledge in the sign-up form, mirrored into the admin-only
 -- donations ledger as a "pledged" entry. Users never write to donations
 -- directly: a security-definer trigger copies their pledge across.
 --

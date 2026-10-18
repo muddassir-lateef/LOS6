@@ -1,0 +1,12 @@
+{
+ "40-units": {
+  "bg": "green",
+  "size": [
+   997,
+   723
+  ],
+  "parts": 8,
+  "expected": 8,
+  "svg_kb": 370
+ }
+}

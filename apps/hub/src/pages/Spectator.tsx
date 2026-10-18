@@ -1,6 +1,6 @@
 import { BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Wordmark } from "../components/Brand";
+import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
 import { displayName, type Auth } from "../lib/auth";
 import { dayShort, defaultHours } from "../lib/event";
@@ -13,12 +13,12 @@ import "./portal.css";
 import "./spectator.css";
 
 type Tab = "home" | "predict" | "polls" | "ranks" | "me";
-const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Home", icon: Home },
-  { id: "predict", label: "Predict", icon: Coins },
-  { id: "polls", label: "Polls", icon: Vote },
-  { id: "ranks", label: "Ranks", icon: Trophy },
-  { id: "me", label: "Me", icon: User },
+const TABS: { id: Tab; label: string; icon: typeof Home; glyph: string }[] = [
+  { id: "home", label: "Home", icon: Home, glyph: "home" },
+  { id: "predict", label: "Predict", icon: Coins, glyph: "predictions" },
+  { id: "polls", label: "Polls", icon: Vote, glyph: "polls" },
+  { id: "ranks", label: "Ranks", icon: Trophy, glyph: "leaderboard" },
+  { id: "me", label: "Me", icon: User, glyph: "profile" },
 ];
 
 function useHashTab(): [Tab, (t: Tab) => void] {
@@ -82,10 +82,10 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
       </main>
 
       <nav className="sp-nav" aria-label="Sections">
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {TABS.map(({ id, label, glyph }) => (
           <button key={id} className="sp-nav-item" aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
             {tab === id && <motion.span layoutId="sp-nav-pill" className="sp-nav-pill" transition={{ type: "spring", stiffness: 480, damping: 36 }} />}
-            <Icon size={22} strokeWidth={tab === id ? 2.4 : 1.8} />
+            <Glyph name={glyph} size={24} />
             <span>{label}</span>
           </button>
         ))}
@@ -119,11 +119,11 @@ function HomeTab({ name, hub, go }: { name: string; hub: ReturnType<typeof useHu
       </section>
 
       <section className="sp-section">
-        <SectionHead icon={Coins} title="How Indie Coin works" />
+        <SectionHead icon={Coins} title="How Indie Coin works" img="/brand/coin-96.webp" />
         <ol className="card sp-steps">
           <li><span>1</span><div><b>Get coins</b><p>Everyone starts with a stack. Voting in polls earns more.</p></div></li>
           <li><span>2</span><div><b>Predict</b><p>Stake coins on game outcomes before they lock.</p></div></li>
-          <li><span>3</span><div><b>Climb</b><p>Top holders get shouted out on stream and win at the end.</p></div></li>
+          <li><span>3</span><div><b>Climb</b><p>Top holders get shouted out on stream and crowned at the end.</p></div></li>
         </ol>
         <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out.</p>
       </section>
@@ -142,10 +142,8 @@ function MatchHero({ s, connected }: { s: Scoreboard; connected: boolean }) {
   );
   return (
     <section className="sp-hero">
-      <picture aria-hidden="true">
-        <source media="(max-width: 700px)" srcSet="/img/hero-sm.webp" />
-        <img src="/img/hero.webp" alt="" />
-      </picture>
+      <span className="sp-hero-skyline" aria-hidden="true" />
+      <Crest size={150} className="sp-hero-crest" />
       <div className="sp-hero-in">
         <div className="sp-hero-top">
           <span className={`pill ${connected ? "pill-live" : ""}`}>
@@ -233,10 +231,10 @@ function Page({ title, icon: Icon, children }: { title: string; icon: typeof Hom
   );
 }
 
-function SectionHead({ icon: Icon, title, onMore }: { icon: typeof Home; title: string; onMore?: () => void }) {
+function SectionHead({ icon: Icon, title, onMore, img }: { icon: typeof Home; title: string; onMore?: () => void; img?: string }) {
   return (
     <div className="sp-section-head">
-      <h2><Icon size={17} /> {title}</h2>
+      <h2>{img ? <img className="sp-section-img" src={img} alt="" width={22} height={22} /> : <Icon size={17} />} {title}</h2>
       {onMore && <button className="btn btn-ghost btn-sm" onClick={onMore}>See all</button>}
     </div>
   );

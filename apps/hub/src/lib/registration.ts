@@ -30,7 +30,7 @@ export type Registration = {
   stay_from: string | null;
   stay_to: string | null;
   accommodation_notes: string | null;
-  pledge_amount: number | null;   // optional prize-pool pledge (mirrored into donations as "pledged")
+  pledge_amount: number | null;   // optional pledge to the event fund (mirrored into donations as "pledged")
   pledge_currency: string | null;
   pledge_anonymous: boolean;
   notes: string | null;
@@ -69,14 +69,24 @@ export function useMyRegistration(userId: string | undefined) {
 
 /** Admin: everyone's registration joined with their Discord profile. */
 export type RegistrationRow = Registration & {
-  profile: { username: string | null; display_name: string | null; avatar_url: string | null } | null;
+  profile: { username: string | null; display_name: string | null; nickname: string | null; avatar_url: string | null } | null;
 };
 
 export async function loadAllRegistrations(): Promise<RegistrationRow[]> {
   const { data, error } = await supabase
     .from("registrations")
-    .select("*, profile:profiles(username, display_name, avatar_url)")
+    .select("*, profile:profiles(username, display_name, nickname, avatar_url)")
     .order("created_at");
   if (error) throw new Error(error.message);
   return data as RegistrationRow[];
+}
+
+/** Admin: overwrite someone else's sign-up, and optionally their nickname. */
+export async function adminSaveRegistration(userId: string, r: Omit<Registration, "user_id" | "created_at" | "updated_at">, nickname?: string | null) {
+  const { error } = await supabase.from("registrations").update({ ...r, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  if (nickname !== undefined) {
+    const { error: e2 } = await supabase.rpc("admin_set_nickname", { target: userId, nick: nickname ?? "" });
+    if (e2) throw new Error(e2.message);
+  }
 }

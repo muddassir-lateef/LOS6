@@ -1,7 +1,27 @@
-import { useEffect, useState } from "react";
-import { Crest } from "../../components/Brand";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { installPaper } from "../../components/Paper";
 import { useHubState } from "../../lib/state";
 import "./overlays.css";
+
+installPaper();
+
+/** Aged dark paper, gold skyline, corner pieces and faint flourishes: the branded full-stage background. */
+function BrandStage({ corners = true }: { corners?: boolean }) {
+  return (
+    <>
+      <div className="ov-paper" />
+      <span className="ov-flourish" style={{ top: 120, left: 120, width: 520, transform: "rotate(-6deg)", ["--m" as any]: "url(/brand/flourish-gold-1.svg)" }} />
+      <span className="ov-flourish" style={{ top: 160, right: 110, width: 460, transform: "rotate(5deg)", ["--m" as any]: "url(/brand/flourish-gold-4.svg)" }} />
+      <span className="ov-flourish" style={{ bottom: 330, left: 220, width: 380, transform: "rotate(3deg)", ["--m" as any]: "url(/brand/flourish-gold-6.svg)" }} />
+      <span className="ov-flourish" style={{ bottom: 360, right: 240, width: 400, transform: "rotate(-4deg)", ["--m" as any]: "url(/brand/flourish-gold-2.svg)" }} />
+      <span className="ov-skyline" />
+      {corners && (["tl", "tr", "bl", "br"] as const).map((k) => (
+        <img key={k} className={`ov-corner ${k}`} src={`/brand/corner-${({ tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" } as const)[k]}.svg`} alt="" />
+      ))}
+    </>
+  );
+}
 
 // All overlays render on a transparent 1920x1080 stage and scale to the
 // browser source size, so they look the same at 720p or 1440p canvases.
@@ -28,10 +48,22 @@ function Stage({ children, solid }: { children: React.ReactNode; solid?: boolean
 export function ScoreboardOverlay() {
   const { state } = useHubState();
   const s = state.scoreboard;
+  const [stamp, setStamp] = useState<{ team: "a" | "b"; key: number } | null>(null);
+  const prev = useRef<{ a: number; b: number } | null>(null);
+  useEffect(() => {
+    const p = prev.current;
+    prev.current = { a: s.scoreA, b: s.scoreB };
+    if (!p) return;
+    const team = s.scoreA > p.a ? "a" : s.scoreB > p.b ? "b" : null;
+    if (!team) return;
+    setStamp({ team, key: Date.now() });
+    const t = setTimeout(() => setStamp(null), 3200);
+    return () => clearTimeout(t);
+  }, [s.scoreA, s.scoreB]);
   const wins = Math.ceil(s.bestOf / 2);
   const pips = (score: number, color: string) =>
     Array.from({ length: wins }, (_, i) => (
-      <span key={i} className="ov-pip" style={{ background: i < score ? color : undefined }} />
+      <span key={i} className="ov-pip" style={i < score ? { background: color, borderColor: "var(--gold-hi)" } : undefined} />
     ));
   return (
     <Stage>
@@ -42,8 +74,10 @@ export function ScoreboardOverlay() {
           <span className="ov-team-score">{s.scoreA}</span>
         </div>
         <div className="ov-mid">
-          <span className="ov-brand">LOS6</span>
-          <span className="ov-sub">{s.title} · Bo{s.bestOf}</span>
+          <div className="ov-mid-in">
+            <img className="ov-mid-crest" src="/brand/logo-icon-192.webp" alt="" />
+            <span className="ov-sub">{s.title} · Bo{s.bestOf}</span>
+          </div>
         </div>
         <div className="ov-team b" style={{ ["--c" as any]: s.colorB }}>
           <span className="ov-team-score">{s.scoreB}</span>
@@ -51,6 +85,17 @@ export function ScoreboardOverlay() {
           <span className="ov-team-name">{s.teamB}</span>
         </div>
       </div>
+      <AnimatePresence>
+        {stamp && s.visible && (
+          <motion.img
+            key={stamp.key} className={`ov-seal ${stamp.team}`} src="/brand/victory-seal.svg" alt=""
+            initial={{ opacity: 0, scale: 2.6, rotate: -28 }}
+            animate={{ opacity: 1, scale: 1, rotate: stamp.team === "a" ? -10 : 10 }}
+            exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.4 } }}
+            transition={{ type: "spring", stiffness: 420, damping: 18 }}
+          />
+        )}
+      </AnimatePresence>
     </Stage>
   );
 }
@@ -61,7 +106,7 @@ export function LowerThirdOverlay() {
   return (
     <Stage>
       <div className={`ov-lt ${l.visible ? "in" : "out"}`}>
-        <div className="ov-lt-bar" />
+        <img className="ov-lt-crest" src="/brand/logo-icon-192.webp" alt="" />
         <div className="ov-lt-body">
           <div className="ov-lt-title">{l.title}</div>
           {l.subtitle && <div className="ov-lt-sub">{l.subtitle}</div>}
@@ -79,7 +124,7 @@ export function CastersOverlay() {
       <div className={`ov-casters ${c.visible ? "in" : "out"}`}>
         {c.names.filter(Boolean).map((n, i) => (
           <div key={i} className="ov-caster">
-            <span className="ov-caster-mic">🎙</span>
+            <span className="ov-caster-mic" aria-hidden="true" />
             <span>{n}</span>
           </div>
         ))}
@@ -108,13 +153,21 @@ export function ScreenOverlay() {
   const mmss = left === null ? null : `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
   return (
     <Stage solid>
+      <BrandStage />
+      <motion.img
+        className="ov-falcon" src="/brand/falcon-flight.svg" alt=""
+        initial={{ x: 2000, y: 0 }} animate={{ x: -400, y: [0, -40, -10, -60] }}
+        transition={{ duration: 22, repeat: Infinity, ease: "linear", repeatDelay: 8 }}
+      />
       <div className="ov-screen">
-        <div className="ov-screen-glow" />
-        <div className="ov-screen-crest"><Crest size={110} /></div>
-        <div className="ov-screen-brand">LOS6</div>
-        <div className="ov-screen-league">League of Shaheens</div>
+        <motion.img
+          className="ov-screen-logo" src="/brand/logo-full.svg" alt="League of Shaheens VI"
+          initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: [1, 1.025, 1], y: 0 }}
+          transition={{ opacity: { duration: 0.8 }, y: { duration: 0.8 }, scale: { duration: 6, repeat: Infinity, ease: "easeInOut" } }}
+        />
         <div className="ov-screen-kicker">{text.kicker}</div>
         <div className="ov-screen-title">{mode === "starting" ? cd.title || text.fallback : text.fallback}</div>
+        <div className="ov-screen-rule" />
         {mmss && <div className="ov-screen-timer">{left === 0 ? "Any moment now" : mmss}</div>}
         <div className="ov-screen-sub">{cd.subtitle}</div>
         <div className="ov-screen-place">Lahore, Pakistan · Age of Empires Pakistan</div>
@@ -150,7 +203,8 @@ export function Placeholder() {
 export function BackdropOverlay() {
   return (
     <Stage solid>
-      <div className="ov-backdrop" />
+      <BrandStage />
+      <img className="ov-backdrop-crest" src="/brand/logo-icon.svg" alt="" />
     </Stage>
   );
 }
@@ -184,13 +238,15 @@ export function FrameOverlay() {
   const q = new URLSearchParams(location.search);
   const team = q.get("team");
   const s = state.scoreboard;
-  const color = team === "A" ? s.colorA : team === "B" ? s.colorB : "#e2b456";
+  const color = team === "A" ? s.colorA : team === "B" ? s.colorB : "#8e1b1b";
   const label = team === "A" ? s.teamA : team === "B" ? s.teamB : q.get("label");
   return (
     <Stage>
       <div className="fr" style={{ ["--c" as any]: color }}>
         <div className="fr-border" />
-        {(["tl", "tr", "bl", "br"] as const).map((k) => <span key={k} className={`fr-corner fr-${k}`} />)}
+        {(["tl", "tr", "bl", "br"] as const).map((k) => (
+          <img key={k} className={`fr-corner fr-${k}`} src={`/brand/corner-${({ tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" } as const)[k]}.svg`} alt="" />
+        ))}
         {label && <div className="fr-tab"><span className="fr-tab-bar" />{label}</div>}
       </div>
     </Stage>

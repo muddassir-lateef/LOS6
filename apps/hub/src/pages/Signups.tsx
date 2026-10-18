@@ -1,8 +1,9 @@
-import { BedDouble, CalendarDays, Car, Download, Mic, RefreshCw, Search, Swords, Users } from "lucide-react";
+import { BedDouble, CalendarDays, Car, Download, Mic, Pencil, RefreshCw, Search, Swords, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { displayName } from "../lib/auth";
+import { displayName, type Auth } from "../lib/auth";
 import { dayLong, dayShort, defaultHours, EVENT, minutesOfDay } from "../lib/event";
-import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
+import { adminSaveRegistration, loadAllRegistrations, type RegistrationRow } from "../lib/registration";
+const Register = lazy(() => import("./Register").then((m) => ({ default: m.Register })));
 const PickupMap = lazy(() => import("../components/Maps").then((m) => ({ default: m.PickupMap })));
 import { profileUrl } from "../components/AccountPicker";
 import { Attendance } from "./Attendance";
@@ -19,10 +20,11 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
 
 const who = (r: RegistrationRow) => (r.profile ? displayName(r.profile as any) : "Unknown");
 
-export function Signups() {
+export function Signups({ auth }: { auth: Auth }) {
   const [rows, setRows] = useState<RegistrationRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [editing, setEditing] = useState<RegistrationRow | null>(null);
 
   const load = useCallback(() => {
     loadAllRegistrations().then(setRows).catch((e) => setError(e.message));
@@ -183,13 +185,13 @@ export function Signups() {
           <div className="tbl-wrap">
             <table className="tbl su-table">
               <thead>
-                <tr><th></th><th>Name</th><th>As</th><th>Days</th><th>Cast</th><th>Transport</th><th>Stay</th><th>WhatsApp</th><th>Notes</th></tr>
+                <tr><th></th><th>Name</th><th>As</th><th>Days</th><th>Cast</th><th>Transport</th><th>Stay</th><th>WhatsApp</th><th>Notes</th><th></th></tr>
               </thead>
               <tbody>
                 {filtered.map((r) => (
                   <tr key={r.user_id}>
                     <td><Avatar url={r.profile?.avatar_url} name={who(r)} size={28} /></td>
-                    <td><b>{who(r)}</b><div className="muted xs">@{r.profile?.username}</div></td>
+                    <td><b>{who(r)}</b><div className="muted xs">@{r.profile?.username}{r.profile?.nickname && r.profile.display_name ? ` · ${r.profile.display_name}` : ""}</div></td>
                     <td>
                       <span className={`pill ${r.attend_as === "player" ? "pill-accent" : ""}`}>{r.attend_as}</span>
                       {r.attend_as === "player" && (r.aoe_accounts?.length ? r.aoe_accounts.map((a) => (
@@ -202,6 +204,7 @@ export function Signups() {
                     <td className="small">{r.needs_accommodation && r.stay_from ? `${dayShort(r.stay_from)} → ${dayShort(r.stay_to!)}` : "—"}</td>
                     <td className="mono small">{r.phone ?? "—"}</td>
                     <td className="muted small su-notes">{[r.notes, r.accommodation_notes].filter(Boolean).join(" · ")}</td>
+                    <td><button className="btn btn-ghost btn-sm" onClick={() => setEditing(r)} aria-label={`Edit ${who(r)}’s sign-up`} title="Edit"><Pencil size={14} /></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -210,6 +213,24 @@ export function Signups() {
           {!rows.length && !error && <p className="muted small">No sign-ups yet. Share the hub link; people sign up right after logging in with Discord.</p>}
         </div>
       </section>
+
+      {editing && (
+        <div className="su-editor" role="dialog" aria-modal="true" aria-label={`Edit ${who(editing)}’s sign-up`}>
+          <Suspense fallback={<p className="muted small" style={{ padding: 24 }}>Loading…</p>}>
+            <Register
+              auth={auth}
+              existing={editing}
+              editingFor={editing.profile ?? { username: null, display_name: null, nickname: null, avatar_url: null }}
+              onCancel={() => setEditing(null)}
+              onSave={async (d, nickname) => {
+                await adminSaveRegistration(editing.user_id, d, nickname);
+                setEditing(null);
+                load();
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
     </>
   );
 }

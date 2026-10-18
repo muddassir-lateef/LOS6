@@ -26,13 +26,13 @@
 .map-pin { width: 28px; height: 38px; cursor: grab; }
 .map-pin span {
   position: absolute; left: 2px; top: 0; width: 24px; height: 24px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-  background: linear-gradient(135deg, #f7dc95, #d9a441); border: 2px solid #01411c; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, #f7dc95, #d9a441); border: 2px solid #5e0f12; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
 }
-.map-pin span::after { content: ""; position: absolute; left: 7px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #01411c; }
+.map-pin span::after { content: ""; position: absolute; left: 7px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #5e0f12; }
 
 .maplibregl-map { font: inherit; }
-.maplibregl-popup-content { color: #102219; font-size: 13px; border-radius: 10px; padding: 10px 14px; }
-.maplibregl-popup-content a { color: #7c5410; }
+.maplibregl-popup-content { color: #2b1d12; font-size: 13px; border-radius: 10px; padding: 10px 14px; }
+.maplibregl-popup-content a { color: #8e1b1b; }
 .map-pin-driver span { background: linear-gradient(135deg, #6ee7b7, #059669); border-color: #fffdf7; }
 .map-pin-driver span::after { background: #fffdf7; }
 
@@ -40,8 +40,8 @@
 .map-venue { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .map-venue-dot {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  background: linear-gradient(135deg, #f7dc95, #d9a441); color: #01411c; font-size: 15px; line-height: 1;
-  border: 2px solid #01411c; box-shadow: 0 0 0 3px rgba(247, 220, 149, 0.35), 0 3px 8px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(135deg, #f7dc95, #d9a441); color: #5e0f12; font-size: 15px; line-height: 1;
+  border: 2px solid #5e0f12; box-shadow: 0 0 0 3px rgba(247, 220, 149, 0.35), 0 3px 8px rgba(0, 0, 0, 0.4);
 }
 
 /* admin map: people markers (avatar + name), anchored at the avatar's centre */
@@ -49,12 +49,12 @@
 .map-person.is-driver { --ring: #10b981; }
 .map-person-face {
   width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: grid; place-items: center;
-  background: #10261c; color: #f7dc95; font: 800 15px var(--font-display, serif);
-  border: 3px solid var(--ring); box-shadow: 0 0 0 2px rgba(6, 17, 12, 0.85), 0 4px 10px rgba(0, 0, 0, 0.45);
+  background: #2b1d12; color: #f0d48f; font: 800 15px var(--font-display, serif);
+  border: 3px solid var(--ring); box-shadow: 0 0 0 2px rgba(43, 29, 18, 0.85), 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 .map-person-name {
   position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%);
-  padding: 2px 7px; border-radius: 999px; background: var(--ring); color: #06110c;
+  padding: 2px 7px; border-radius: 999px; background: var(--ring); color: #1a120b;
   font-size: 11px; font-weight: 800; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); pointer-events: none;
 }

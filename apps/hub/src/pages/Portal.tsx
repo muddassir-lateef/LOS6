@@ -1,5 +1,5 @@
 import { LogOut } from "lucide-react";
-import { Crest } from "../components/Brand";
+import { Crest, Logo } from "../components/Brand";
 import { displayName, type Auth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import "../styles/theme.css";
@@ -38,11 +38,13 @@ function HeroShell({ children }: { children: React.ReactNode }) {
   useTheme(); // apply saved theme before the app shell mounts
   return (
     <main className="hero-shell">
-      <picture className="hero-bg" aria-hidden="true">
-        <source media="(max-width: 700px)" srcSet="/img/hero-sm.webp" />
-        <img src="/img/hero.webp" alt="" />
-      </picture>
-      <div className="hero-scrim" aria-hidden="true" />
+      <span className="hero-skyline" aria-hidden="true" />
+      <motion.img
+        className="hero-falcon" src="/brand/falcon-flight-480.webp" alt="" aria-hidden="true"
+        initial={{ x: "110vw", y: 0, opacity: 0 }}
+        animate={{ x: "-40vw", y: [0, -26, -6, -34], opacity: [0, 0.9, 0.9, 0] }}
+        transition={{ duration: 28, repeat: Infinity, ease: "linear", delay: 1.2, repeatDelay: 6 }}
+      />
       {children}
     </main>
   );
@@ -52,9 +54,13 @@ export function Login({ auth }: { auth: Auth }) {
   return (
     <HeroShell>
       <motion.div className="login-card" initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}>
-        <Crest size={64} />
-        <h1 className="display login-title">LOS6</h1>
-        <p className="login-tag">League of Shaheens · Season 6</p>
+        <Corners />
+        <motion.div initial={{ opacity: 0, scale: 0.85, rotate: -4 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ delay: 0.15, type: "spring", stiffness: 220, damping: 16 }}>
+          <Logo width={190} />
+        </motion.div>
+        <h1 className="sr-only">League of Shaheens VI</h1>
+        <p className="login-tag">17–20 December 2026 · Lahore</p>
+        <span className="ornament" />
         <p className="login-place">Lahore · Age of Empires Pakistan · 4v4 LAN</p>
         <ul className="login-perks">
           <li>Follow every match live</li>
@@ -87,10 +93,11 @@ export function ConfigError({ missing }: { missing: string[] }) {
   return (
     <HeroShell>
       <div className="login-card">
+        <Corners />
         <Crest size={48} />
         <h1 className="display login-title small-title">Setup needed</h1>
         <p className="login-place">This build was made without its Supabase settings:</p>
-        <p className="mono small" style={{ color: "#f0c874" }}>{missing.join(", ")}</p>
+        <p className="mono small" style={{ color: "var(--accent-text)" }}>{missing.join(", ")}</p>
         <p className="muted xs">Add them as environment variables on the host (e.g. Vercel → Settings → Environment Variables), then redeploy.</p>
       </div>
     </HeroShell>
@@ -101,12 +108,24 @@ export function NoAccess({ auth }: { auth: Auth }) {
   return (
     <HeroShell>
       <div className="login-card">
+        <Corners />
         <Crest size={48} />
         <h1 className="display login-title small-title">Something went wrong</h1>
         <p className="error-text small">{auth.error ?? "Your profile couldn’t be loaded."}</p>
         <button className="btn btn-block" onClick={auth.signOut}>Sign out and try again</button>
       </div>
     </HeroShell>
+  );
+}
+
+/** Gold manuscript corner ornaments for a card. */
+function Corners() {
+  return (
+    <>
+      {(["top-left", "top-right", "bottom-left", "bottom-right"] as const).map((c) => (
+        <span key={c} className={`card-corner card-corner-${c}`} aria-hidden="true" />
+      ))}
+    </>
   );
 }
 

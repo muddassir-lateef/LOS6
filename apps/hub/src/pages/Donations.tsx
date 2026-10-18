@@ -161,12 +161,13 @@ export function Donations({ auth }: { auth: Auth }) {
     <>
       <section className="card">
         <div className="card-head">
-          <h2 className="card-title"><HandCoins size={16} /> Prize pool</h2>
+          <h2 className="card-title"><HandCoins size={16} /> Event fund</h2>
           <span className="spacer" />
           <button className="btn btn-sm" onClick={() => { load(); fx.reload(); }}><RefreshCw size={14} /> Refresh</button>
           <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCsv(rows, inPkr)}><Download size={14} /> Export CSV</button>
         </div>
         <div className="card-body stack">
+          <p className="muted small">Money collected to run LOS6: booking the gaming zone, seat charges and equipment. There is no prize pool.</p>
           <div className="dn-totals">
             <div className="dn-total">
               <span className="dn-total-label">Received</span>
@@ -235,7 +236,7 @@ export function Donations({ auth }: { auth: Auth }) {
             </select>
           </label>
           <label className="field dn-notes">Notes
-            <input className="input" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} placeholder="e.g. for the prize pool, sent via brother" />
+            <input className="input" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} placeholder="e.g. towards the venue booking, sent via brother" />
           </label>
           <div className="dn-actions">
             {previewPkr != null && draft.currency !== "PKR" && (
@@ -317,7 +318,7 @@ function downloadCsv(rows: Donation[], inPkr: (d: Donation) => number) {
   const lines = [head, ...rows.map((d) => [d.received_on, d.status ?? "received", d.donor_name, d.amount, d.currency, Math.round(inPkr(d)), d.rate_to_pkr ?? "", d.method ?? "", d.notes ?? ""])];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + lines.map((l) => l.map(esc).join(",")).join("\n")], { type: "text/csv;charset=utf-8" }));
-  a.download = `los6-prize-pool-${today()}.csv`;
+  a.download = `los6-event-fund-${today()}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 }

@@ -30,7 +30,7 @@ const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
-  { id: "donations", label: "Prize pool", icon: HandCoins },
+  { id: "donations", label: "Event fund", icon: HandCoins },
   { id: "users", label: "Users", icon: UsersIcon },
 ];
 
@@ -96,7 +96,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
             {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} auth={auth} />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
-            {tab === "signups" && <Signups />}
+            {tab === "signups" && <Signups auth={auth} />}
             {tab === "donations" && <Donations auth={auth} />}
             {tab === "users" && <Users auth={auth} />}
           </TabPanel>

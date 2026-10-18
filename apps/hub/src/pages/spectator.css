@@ -19,9 +19,18 @@
 .sp-hello { font-size: 15px; color: var(--text-2); margin: 2px 2px 12px; }
 
 /* live match hero */
-.sp-hero { position: relative; border-radius: var(--r-xl); overflow: hidden; background: #06110c; color: #f3f0e8; box-shadow: var(--shadow); isolation: isolate; }
-.sp-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; z-index: -2; }
-.sp-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(4, 22, 13, 0.5), rgba(4, 18, 11, 0.92) 75%); }
+/* always dark: an oxblood-and-ink banner with a gold skyline and the crest as a watermark */
+.sp-hero {
+  position: relative; border-radius: var(--r-xl); overflow: hidden; color: #f6ecd8; isolation: isolate;
+  background: radial-gradient(120% 90% at 50% 0%, #7a1616 0%, #4a0e10 45%, #1f140d 100%);
+  border: 1px solid rgba(212, 172, 90, 0.3);
+  box-shadow: var(--shadow-sm);
+}
+.sp-hero-skyline {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 58%; z-index: -1; background: #d4ac5a; opacity: 0.16;
+  -webkit-mask: url("/brand/skyline.svg") center bottom / auto 100% repeat-x; mask: url("/brand/skyline.svg") center bottom / auto 100% repeat-x;
+}
+.sp-hero-crest { position: absolute; right: -26px; top: -14px; z-index: -1; opacity: 0.13; transform: rotate(8deg); width: 150px; height: auto; }
 .sp-hero-in { padding: 16px 16px 20px; display: flex; flex-direction: column; gap: 18px; }
 .sp-hero-top { display: flex; align-items: center; gap: 10px; }
 .sp-hero .pill { background: rgba(0, 0, 0, 0.35); border-color: rgba(255, 255, 255, 0.18); color: #e6e2d8; }
@@ -30,12 +39,12 @@
 .sp-teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
 .sp-team { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .sp-team.b { align-items: flex-end; text-align: right; }
-.sp-team-bar { width: 36px; height: 4px; border-radius: 4px; background: var(--c); box-shadow: 0 0 12px var(--c); }
-.sp-team-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(17px, 5vw, 22px); line-height: 1.15; overflow-wrap: anywhere; }
+.sp-team-bar { width: 28px; height: 3px; border-radius: 3px; background: var(--c); }
+.sp-team-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(15px, 4.4vw, 22px); line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-pips { display: flex; gap: 5px; }
 .sp-pips i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); }
 .sp-score { display: flex; align-items: center; gap: 6px; font-size: clamp(34px, 11vw, 48px); font-weight: 500; line-height: 1; }
-.sp-score i { font-style: normal; color: #e2b456; opacity: 0.8; font-size: 0.8em; }
+.sp-score i { font-style: normal; color: #d4ac5a; opacity: 0.85; font-size: 0.8em; }
 
 /* sections */
 .sp-section { margin-top: 22px; }
@@ -88,12 +97,11 @@
   font-size: 11px; font-weight: 600; -webkit-tap-highlight-color: transparent;
 }
 .sp-nav-item[aria-current="page"] { color: var(--accent-text); }
-.sp-nav-item[aria-current="page"] svg { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 45%, transparent)); }
 .sp-nav-item:active { background: var(--surface-2); }
 
 /* bigger screens: centre the tab bar under the content column */
 @media (min-width: 700px) {
-  .sp-nav { left: 50%; right: auto; transform: translateX(-50%); width: 560px; bottom: 16px; border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); padding-bottom: 6px; }
+  .sp-nav { left: 50%; right: auto; transform: translateX(-50%); width: 560px; bottom: 16px; border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding-bottom: 6px; }
   .sp-main { padding-top: 24px; }
 }
 
@@ -110,13 +118,13 @@
 .sp-nav-item { position: relative; isolation: isolate; }
 .sp-nav-pill {
   position: absolute; inset: 4px 6px; z-index: -1; border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .sp-nav-item[aria-current="page"] svg { filter: none; }
-.sp-hero { transition: transform 0.3s cubic-bezier(.2,.8,.2,1), box-shadow 0.3s; }
-.sp-hero:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-.sp-hero img { animation: kenburns 24s ease-in-out infinite alternate; }
-@keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
-.sp-team-name { text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
-.sp-score span { background: linear-gradient(180deg, #fff, #f3e2b8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.sp-section-head h2 svg, .sp-page-title svg { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 45%, transparent)); }
+
+/* brand touches */
+.sp-section-img { width: 22px; height: 22px; }
+.sp-page-title { color: var(--brand-text); }
+.sp-section-head h2 { font-family: var(--font-display); letter-spacing: 0.04em; }
+.sp-nav-item .glyph { transition: transform 0.25s cubic-bezier(.2,.8,.2,1); }
+

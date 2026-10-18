@@ -13,3 +13,6 @@ __pycache__/
 # local data
 data/
 apps/hub/server/data/
+
+# original AI renders (source for brand/; kept locally, too big for git)
+brand-raw/

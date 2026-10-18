@@ -18,6 +18,7 @@ export type Profile = {
   discord_id: string | null;
   username: string | null;
   display_name: string | null;
+  nickname?: string | null;       // set by admins; shown instead of the Discord name
   avatar_url: string | null;
   role: Role;
   last_sign_in_at?: string | null;
@@ -104,4 +105,4 @@ export function useAuth(): Auth {
   return { loading, session, profile, error, signIn, signOut };
 }
 
-export const displayName = (p: Profile | null) => p?.display_name || p?.username || "Unknown";
+export const displayName = (p: Pick<Profile, "username" | "display_name" | "nickname"> | null) => p?.nickname || p?.display_name || p?.username || "Unknown";

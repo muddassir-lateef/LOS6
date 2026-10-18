@@ -186,7 +186,7 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
       <div className="card-body stack">
         <p className="muted small">
           In OBS open <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b>, then copy the port and password from <b>Show Connect Info</b>.
-          Use <code>localhost</code> if OBS runs on this computer, otherwise the OBS PC’s LAN address.
+          Use <code>localhost</code> if OBS runs on this computer. {location.protocol === "https:" ? <>The online hub can only reach OBS on <b>this</b> computer; for OBS on another PC, open the hub there or run it locally.</> : "Otherwise use the OBS PC’s LAN address."}
         </p>
         <form className="connect-form" onSubmit={submit}>
           <label className="field">Host<input className="input" value={c.host} onChange={(e) => setC({ ...c, host: e.target.value })} /></label>

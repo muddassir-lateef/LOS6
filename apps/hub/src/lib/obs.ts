@@ -174,16 +174,31 @@ export function useObs() {
     async (c: ObsConnection) => {
       setStatus("connecting");
       setError(null);
-      try {
-        await obs.connect(`ws://${c.host}:${c.port}`, c.password || undefined, {
-          eventSubscriptions: EventSubscription.All,
-        });
-        setStatus("connected");
-        await refreshAll();
-      } catch (e: any) {
+      // The online hub (https) may only open ws:// to this same computer: browsers block
+      // insecure connections from https pages to anything else.
+      if (location.protocol === "https:" && !isLoopback(c.host)) {
         setStatus("disconnected");
-        setError(explain(e, c));
+        setError(REMOTE_FROM_HTTPS);
+        return;
       }
+      // "localhost" can resolve to IPv6 (::1) first, where OBS may not listen: try 127.0.0.1 too.
+      const hosts = c.host.trim().toLowerCase() === "localhost" ? ["127.0.0.1", "localhost"] : [c.host.trim()];
+      let last: any;
+      for (const host of hosts) {
+        try {
+          await obs.connect(`ws://${host}:${c.port}`, c.password || undefined, {
+            eventSubscriptions: EventSubscription.All,
+          });
+          setStatus("connected");
+          await refreshAll();
+          return;
+        } catch (e: any) {
+          last = e;
+          if (e?.code === 4009 || e?.code === 4008 || e?.code === 4007) break; // reached OBS: password problem
+        }
+      }
+      setStatus("disconnected");
+      setError(explain(last, c));
     },
     [obs, refreshAll],
   );
@@ -195,12 +210,23 @@ export function useObs() {
 
 export type Obs = ReturnType<typeof useObs>;
 
+const isLoopback = (host: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/i.test(host.trim());
+
+const REMOTE_FROM_HTTPS =
+  "The online hub can only connect to OBS running on this same computer (host: localhost). " +
+  "Browsers block it from reaching other PCs on the network. Open the hub on the OBS computer, " +
+  "or run the hub locally (npm run dev) to control OBS on another PC.";
+
 function explain(e: any, c: ObsConnection) {
   const code = e?.code;
   if (code === 4009) return "Wrong password. Copy it from OBS → Tools → WebSocket Server Settings → Show Connect Info.";
   if (code === 4008 || code === 4007) return "OBS needs a password. Enter the one from Show Connect Info.";
-  if (code === 1006 || !e?.message)
-    return `Couldn't reach OBS at ws://${c.host}:${c.port}. Is OBS open with “Enable WebSocket server” ticked, and is the port right?`;
+  if (code === 1006 || !e?.message) {
+    const base = `Couldn't reach OBS at ws://${c.host}:${c.port}. Check: OBS is open (version 28 or newer), Tools → WebSocket Server Settings → “Enable WebSocket server” is ticked, and the port matches.`;
+    return location.protocol === "https:"
+      ? `${base} On the online hub the browser also has to allow it: click the icon left of the address bar → allow “Local network access” (Chrome/Edge), then reload the page. Brave: turn Shields off for this site.`
+      : base;
+  }
   return e.message;
 }
 

@@ -1,5 +1,7 @@
 import { BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
+import { InfoView } from "./InfoPages";
 import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
 import { displayName, type Auth } from "../lib/auth";
@@ -12,7 +14,7 @@ import "../styles/theme.css";
 import "./portal.css";
 import "./spectator.css";
 
-type Tab = "home" | "predict" | "polls" | "ranks" | "me";
+type Tab = "home" | "predict" | "polls" | "ranks" | "me" | "info";
 const TABS: { id: Tab; label: string; icon: typeof Home; glyph: string }[] = [
   { id: "home", label: "Home", icon: Home, glyph: "home" },
   { id: "predict", label: "Predict", icon: Coins, glyph: "predictions" },
@@ -22,7 +24,7 @@ const TABS: { id: Tab; label: string; icon: typeof Home; glyph: string }[] = [
 ];
 
 function useHashTab(): [Tab, (t: Tab) => void] {
-  const read = () => (TABS.find((t) => `#${t.id}` === location.hash)?.id ?? "home") as Tab;
+  const read = () => (location.hash === "#info" ? "info" : TABS.find((t) => `#${t.id}` === location.hash)?.id ?? "home") as Tab;
   const [tab, setTab] = useState<Tab>(read);
   useEffect(() => {
     const on = () => setTab(read());
@@ -77,7 +79,12 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
             </Empty>
           </Page>
         )}
-        {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} />}
+        {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} go={go} />}
+        {tab === "info" && (
+          <Page title="Rules & info" icon={BookOpen}>
+            <InfoView />
+          </Page>
+        )}
         </TabPanel>
       </main>
 
@@ -99,6 +106,11 @@ function HomeTab({ name, hub, go }: { name: string; hub: ReturnType<typeof useHu
     <>
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens 6</p>
       <MatchHero s={hub.state.scoreboard} connected={hub.connected} />
+      <button className="card sp-info-link" onClick={() => go("info")}>
+        <BookOpen size={18} />
+        <span><b>Rules & event info</b><span className="muted small">Times, venue, what to bring and the tournament rules</span></span>
+        <span aria-hidden="true">›</span>
+      </button>
 
       <section className="sp-section">
         <SectionHead icon={Coins} title="Predictions" onMore={() => go("predict")} />
@@ -174,7 +186,7 @@ function MatchHero({ s, connected }: { s: Scoreboard; connected: boolean }) {
   );
 }
 
-function MeTab({ auth, theme, setTheme, reg, onEdit }: { auth: Auth; theme: ThemeMode; setTheme: (t: ThemeMode) => void; reg: Registration | null; onEdit: () => void }) {
+function MeTab({ auth, theme, setTheme, reg, onEdit, go }: { auth: Auth; theme: ThemeMode; setTheme: (t: ThemeMode) => void; reg: Registration | null; onEdit: () => void; go: (t: Tab) => void }) {
   const name = displayName(auth.profile);
   const opts: { v: ThemeMode; label: string; icon: typeof Sun }[] = [
     { v: "light", label: "Light", icon: Sun },
@@ -208,6 +220,10 @@ function MeTab({ auth, theme, setTheme, reg, onEdit }: { auth: Auth; theme: Them
             ))}
           </div>
         </div>
+        <button className="sp-list-row sp-link" onClick={() => go("info")}>
+          <span className="row"><BookOpen size={18} /> Rules & event info</span>
+          <span aria-hidden="true">›</span>
+        </button>
         {auth.profile?.role === "admin" && (
           <a className="sp-list-row sp-link" href="/">
             <span className="row"><LayoutDashboard size={18} /> Broadcast dashboard</span>

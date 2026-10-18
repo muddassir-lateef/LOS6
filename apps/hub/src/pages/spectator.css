@@ -128,3 +128,9 @@
 .sp-section-head h2 { font-family: var(--font-display); letter-spacing: 0.04em; }
 .sp-nav-item .glyph { transition: transform 0.25s cubic-bezier(.2,.8,.2,1); }
 
+
+/* home: link to rules & info */
+.sp-info-link { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 14px 16px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.sp-info-link > svg { color: var(--accent-text); flex: none; }
+.sp-info-link > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.sp-info-link:hover { border-color: var(--line-strong); }

@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight, Camera, Circle, ClipboardList, Film, HandCoins, IdCard, Headphones, Headset, Clapperboard, Coffee, Columns2, Eye, Flag, Gamepad2, Hourglass, LayoutGrid, Mic,
   Minus, Monitor, Moon, PictureInPicture2, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon,
-  Tv, Video, Volume2, VolumeX, Wrench,
+  BookOpen, ListChecks, Tv, Video, Volume2, VolumeX, Wrench,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -17,6 +17,8 @@ import { UserMenu } from "./Portal";
 import { Setup } from "./Setup";
 import { HighlightsPanel, useHighlights } from "./Highlights";
 import { Donations } from "./Donations";
+import { Checklist } from "./Checklist";
+import { InfoEditor } from "./InfoPages";
 import { Signups } from "./Signups";
 import { Users } from "./Users";
 import "../styles/theme.css";
@@ -24,13 +26,15 @@ import "./portal.css";
 import "./control.css";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "setup" | "signups" | "donations" | "users";
+type Tab = "live" | "setup" | "signups" | "donations" | "checklist" | "info" | "users";
 
 const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
   { id: "donations", label: "Event fund", icon: HandCoins },
+  { id: "checklist", label: "Checklist", icon: ListChecks },
+  { id: "info", label: "Rules & info", icon: BookOpen },
   { id: "users", label: "Users", icon: UsersIcon },
 ];
 
@@ -98,6 +102,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
             {tab === "donations" && <Donations auth={auth} />}
+            {tab === "checklist" && <Checklist auth={auth} />}
+            {tab === "info" && <InfoEditor auth={auth} />}
             {tab === "users" && <Users auth={auth} />}
           </TabPanel>
         </div>

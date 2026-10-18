@@ -2,12 +2,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { installPaper } from "../../components/Paper";
 import { useHubState } from "../../lib/state";
+import { StingerFrame, useStingerClock } from "./Stinger";
 import "./overlays.css";
 
 installPaper();
 
 /** Aged dark paper, gold skyline, corner pieces and faint flourishes: the branded full-stage background. */
-function BrandStage({ corners = true }: { corners?: boolean }) {
+export function BrandStage({ corners = true }: { corners?: boolean }) {
   return (
     <>
       <div className="ov-paper" />
@@ -25,7 +26,7 @@ function BrandStage({ corners = true }: { corners?: boolean }) {
 
 // All overlays render on a transparent 1920x1080 stage and scale to the
 // browser source size, so they look the same at 720p or 1440p canvases.
-function Stage({ children, solid }: { children: React.ReactNode; solid?: boolean }) {
+export function Stage({ children, solid }: { children: React.ReactNode; solid?: boolean }) {
   const [fit, setFit] = useState({ scale: 1, x: 0, y: 0 });
   useEffect(() => {
     const fit = () => {
@@ -271,4 +272,18 @@ export function ReplayOverlay() {
       </div>
     </Stage>
   );
+}
+
+/**
+ * Stinger transition. /overlay/stinger plays it on a loop (preview);
+ * ?t=<ms> renders a single frame (used to export the OBS video).
+ */
+export function StingerOverlay() {
+  const q = new URLSearchParams(location.search);
+  const [fixed, setFixed] = useState<number | null>(q.has("t") ? Number(q.get("t")) : null);
+  // the exporter steps through frames with window.__setStingerT(ms)
+  useEffect(() => { (window as any).__setStingerT = setFixed; }, []);
+  const t = useStingerClock({ playing: fixed === null, loop: true });
+  const at = fixed ?? t;
+  return <Stage>{at >= 0 && <StingerFrame t={at} />}</Stage>;
 }

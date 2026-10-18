@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight, Camera, Circle, ClipboardList, Film, HandCoins, IdCard, Headphones, Headset, Clapperboard, Coffee, Columns2, Eye, Flag, Gamepad2, Hourglass, LayoutGrid, Mic,
   Minus, Monitor, Moon, PictureInPicture2, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon,
-  Video, Volume2, VolumeX, Wrench,
+  Tv, Video, Volume2, VolumeX, Wrench,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -604,6 +604,18 @@ function OverlayControls({ hub }: { hub: Hub }) {
               <button className="btn" onClick={() => cd.endsAt && patch({ countdown: { endsAt: cd.endsAt + 60000 } })}>+1 min</button>
               <button className="btn btn-ghost" onClick={() => patch({ countdown: { endsAt: null } })}>Clear</button>
             </div>
+          </div>
+
+          <div className="ov-card">
+            <header><Tv size={16} /> Venue TV</header>
+            <Field label="Announcement (scrolls along the bottom of the TVs)" value={state.tv.message} onCommit={(v) => patch({ tv: { message: v } })} />
+            <div className="row">
+              <button className="btn btn-sm btn-ghost" disabled={!state.tv.message} onClick={() => patch({ tv: { message: "" } })}>Clear announcement</button>
+              <span className="spacer" />
+              <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(location.origin + "/tv")}>Copy TV link</button>
+              <a className="btn btn-sm btn-ghost" href="/tv" target="_blank" rel="noreferrer">Open</a>
+            </div>
+            <p className="muted xs">Open the link full screen on each venue TV. It rotates the live score, a QR code to join, the schedule and the countdown.</p>
           </div>
         </div>
       </div>

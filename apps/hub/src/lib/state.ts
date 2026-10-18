@@ -21,12 +21,16 @@ export type Countdown = { title: string; subtitle: string; endsAt: number | null
 /** Text on the REPLAY badge while a highlight plays. */
 export type Replay = { label: string; sub: string };
 
+/** Venue TV screens (/tv): an announcement shown in the ticker. */
+export type Tv = { message: string };
+
 export type HubState = {
   scoreboard: Scoreboard;
   lowerThird: LowerThird;
   casters: Casters;
   countdown: Countdown;
   replay: Replay;
+  tv: Tv;
 };
 
 export const DEFAULT_STATE: HubState = {
@@ -45,6 +49,7 @@ export const DEFAULT_STATE: HubState = {
   casters: { visible: true, names: ["Caster One", "Caster Two"] },
   countdown: { title: "Age of Empires II · 4v4 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
+  tv: { message: "" },
 };
 
 type Patch = { [K in keyof HubState]?: Partial<HubState[K]> };
@@ -56,6 +61,7 @@ function withDefaults(s: Partial<HubState>): HubState {
     casters: { ...DEFAULT_STATE.casters, ...s.casters },
     countdown: { ...DEFAULT_STATE.countdown, ...s.countdown },
     replay: { ...DEFAULT_STATE.replay, ...s.replay },
+    tv: { ...DEFAULT_STATE.tv, ...s.tv },
   };
 }
 

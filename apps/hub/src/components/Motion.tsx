@@ -35,11 +35,12 @@ export function Reveal({ show, children }: { show: boolean; children: React.Reac
     <AnimatePresence initial={false}>
       {show && (
         <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
+          // clip only while opening/closing; once open, dropdowns (e.g. the
+          // account search results) must be able to spill outside the box
+          initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+          animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
+          exit={{ height: 0, opacity: 0, overflow: "hidden" }}
           transition={{ duration: 0.3, ease: EASE }}
-          style={{ overflow: "hidden" }}
         >
           {/* inner wrapper keeps focus rings / shadows from being clipped once open */}
           <div style={{ paddingTop: 2, paddingBottom: 2 }}>{children}</div>

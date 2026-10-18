@@ -1,11 +1,18 @@
 import QRCode from "qrcode";
-import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Hammer, Headphones, Link2, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
+import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { camInputName, commsInputName, commsPushUrl, monitorPushUrl, commsStreamId, commsViewUrl, DEFAULT_COMMS, LOS6_CAMERAS, pushUrl, viewUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
 import type { Auth } from "../lib/auth";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
 import type { Obs } from "../lib/obs";
 import { OVERLAY_URLS, removeLos6, setupObs } from "../lib/setup";
+import { STINGER_CUT_MS } from "./overlays/Stinger";
+
+const STINGER_NAME = "LOS6 Stinger";
+const EXTRA_URLS = [
+  { name: "Venue TV", path: "/tv" },
+  { name: "Stinger preview", path: "/overlay/stinger" },
+];
 import { ConnectPanel } from "./Control";
 
 export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void; auth: Auth }) {
@@ -260,13 +267,15 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
 
       <CameraLinks config={config} />
 
+      <StingerCard obs={obs} />
+
       <section className="card">
         <div className="card-head">
           <h2 className="card-title"><Link2 size={16} /> Overlay URLs</h2>
           <span className="muted xs">OBS browser sources at 1920×1080, or open on a TV</span>
         </div>
         <div className="card-body">
-          {OVERLAY_URLS.map((o) => (
+          {[...OVERLAY_URLS, ...EXTRA_URLS].map((o) => (
             <div key={o.name} className="url-row">
               <span className="url-row-name">{o.name.replace("LOS6 Overlay · ", "")}</span>
               <span className="url">{config.overlayBase + o.path}</span>
@@ -277,6 +286,44 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
         </div>
       </section>
     </>
+  );
+}
+
+/** The falcon-wing stinger: OBS can't create transitions over the websocket, so this walks through the one-time setup. */
+function StingerCard({ obs }: { obs: Obs }) {
+  const has = obs.info.transitions.includes(STINGER_NAME);
+  const active = obs.info.transition === STINGER_NAME;
+  const [msg, setMsg] = useState<string | null>(null);
+  const use = async () => {
+    try {
+      await obs.obs.call("SetCurrentSceneTransition", { transitionName: STINGER_NAME });
+      setMsg("Stinger is now the active transition.");
+    } catch (e: any) {
+      setMsg(e?.message ?? String(e));
+    }
+  };
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2 className="card-title"><Film size={16} /> Stinger transition</h2>
+        <span className="spacer" />
+        {active ? <span className="pill pill-ok">Active</span> : has ? <span className="pill">Added</span> : <span className="pill pill-warn">Not added yet</span>}
+      </div>
+      <div className="card-body stack">
+        <p className="small">A falcon wing sweeps the LOS6 banner across the screen between scenes. One-time setup in OBS:</p>
+        <ol className="small stinger-steps">
+          <li><a href="/brand/los6-stinger.webm" download="los6-stinger.webm">Download los6-stinger.webm</a> and save it on the OBS PC.</li>
+          <li>In OBS, <b>Scene Transitions</b> → <b>+</b> → <b>Stinger</b>, name it <code>{STINGER_NAME}</code>.</li>
+          <li>Video file: the downloaded file. Transition point type: <b>Time (milliseconds)</b>, transition point <code>{STINGER_CUT_MS}</code>.</li>
+          <li>Come back here and press <b>Use stinger</b> (or pick it in OBS).</li>
+        </ol>
+        <div className="row">
+          <button className="btn btn-primary btn-sm" disabled={!has || active || obs.status !== "connected"} onClick={use}>Use stinger</button>
+          <a className="btn btn-sm btn-ghost" href="/overlay/stinger" target="_blank" rel="noreferrer"><ExternalLink size={14} /> Preview</a>
+          {msg && <span className="muted xs">{msg}</span>}
+        </div>
+      </div>
+    </section>
   );
 }
 

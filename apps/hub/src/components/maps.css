@@ -45,7 +45,8 @@
 }
 
 /* admin map: people markers (avatar + name), anchored at the avatar's centre */
-.map-person { --ring: #d9a441; position: relative; width: 36px; height: 36px; cursor: pointer; }
+/* no "position" here either: MapLibre positions markers absolutely (and that anchors the name tag) */
+.map-person { --ring: #d9a441; width: 36px; height: 36px; cursor: pointer; }
 .map-person.is-driver { --ring: #10b981; }
 .map-person-face {
   width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: grid; place-items: center;

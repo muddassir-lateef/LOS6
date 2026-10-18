@@ -316,3 +316,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 
 /* admin: edit someone's sign-up (the sign-up form, full screen) */
 .su-editor { position: fixed; inset: 0; z-index: 200; overflow-y: auto; overscroll-behavior: contain; background: var(--paper) center / cover no-repeat fixed, var(--bg); }
+
+/* stinger setup steps */
+.stinger-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text-2); }
+.stinger-steps code { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); }

@@ -83,7 +83,10 @@ export async function loadAllRegistrations(): Promise<RegistrationRow[]> {
 
 /** Admin: overwrite someone else's sign-up, and optionally their nickname. */
 export async function adminSaveRegistration(userId: string, r: Omit<Registration, "user_id" | "created_at" | "updated_at">, nickname?: string | null) {
-  const { error } = await supabase.from("registrations").update({ ...r, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  // The form is opened with the admin list's row, which also carries the joined
+  // `profile` and the row keys: send only real, editable columns.
+  const { profile: _p, user_id: _u, created_at: _c, updated_at: _up, ...fields } = r as Partial<RegistrationRow>;
+  const { error } = await supabase.from("registrations").update({ ...fields, updated_at: new Date().toISOString() }).eq("user_id", userId);
   if (error) throw new Error(error.message);
   if (nickname !== undefined) {
     const { error: e2 } = await supabase.rpc("admin_set_nickname", { target: userId, nick: nickname ?? "" });

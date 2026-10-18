@@ -10,7 +10,7 @@ import type { Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
-import { COMMS_SCENES, SCENE_ORDER, SLOT_USAGE } from "../lib/setup";
+import { COMMS_SCENES, SCENE_ORDER, SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { useHubState } from "../lib/state";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
@@ -42,6 +42,15 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   const obs = useObs();
   const hub = useHubState(auth.session?.access_token);
   const [config, setConfig] = useConfig();
+  // Whenever camera/comms settings change (or OBS connects), point the OBS camera
+  // sources at the current links, so switching a camera to VDO.Ninja just works.
+  const camKey = JSON.stringify([config.cameras, config.comms, config.vdoPassword, config.overlayBase]);
+  useEffect(() => {
+    if (obs.status !== "connected") return;
+    const t = setTimeout(() => syncCameraSources(obs.obs, config).catch(() => {}), 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [obs.status, camKey]);
   // Tab lives in the URL hash so a reload keeps your place.
   const [tab, setTabState] = useState<Tab>(() => (NAV.find((n) => "#" + n.id === location.hash)?.id ?? "live"));
   const setTab = (t: Tab) => {

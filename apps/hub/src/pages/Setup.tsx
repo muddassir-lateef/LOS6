@@ -5,7 +5,7 @@ import { camInputName, commsInputName, commsPushUrl, monitorPushUrl, commsStream
 import type { Auth } from "../lib/auth";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
 import type { Obs } from "../lib/obs";
-import { OVERLAY_URLS, removeLos6, setupObs } from "../lib/setup";
+import { OVERLAY_URLS, removeLos6, setupObs, syncCameraSources } from "../lib/setup";
 import { STINGER_CUT_MS } from "./overlays/Stinger";
 
 const STINGER_NAME = "LOS6 Stinger";
@@ -73,28 +73,20 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
   };
 
   // Push new URLs into existing camera sources without rebuilding scenes.
+  // (The dashboard also does this automatically whenever the camera settings change.)
   const applyCams = async () => {
     setBusy(true);
-    const out: string[] = [];
-    const { inputs } = await obs.obs.call("GetInputList");
-    const existing = new Set((inputs as { inputName: string }[]).map((i) => i.inputName));
-    for (const c of config.cameras) {
-      const name = camInputName(c);
-      if (!existing.has(name)) {
-        out.push(`• ${c.name}: not in OBS yet (rebuild to add it)`);
-        continue;
-      }
-      await obs.obs.call("SetInputSettings", { inputName: name, inputSettings: { url: viewUrl(c, config) } });
-      out.push(`✔ ${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : "test pattern"}`);
+    try {
+      const { inputs } = await obs.obs.call("GetInputList");
+      const existing = new Set((inputs as { inputName: string }[]).map((i) => i.inputName));
+      const missing = config.cameras.filter((c) => !existing.has(camInputName(c))).map((c) => `• ${c.name}: not in OBS yet (rebuild to add it)`);
+      const changed = await syncCameraSources(obs.obs, config);
+      setLog([...(changed.length ? changed : ["✔ OBS already uses these camera links."]), ...missing]);
+    } catch (e: any) {
+      setLog([`✖ ${e?.message ?? e}`]);
+    } finally {
+      setBusy(false);
     }
-    for (const cm of config.comms) {
-      const name = commsInputName(cm.team);
-      if (!existing.has(name)) continue;
-      await obs.obs.call("SetInputSettings", { inputName: name, inputSettings: { url: commsViewUrl(cm, config) } });
-      out.push(`✔ Team ${cm.team} comms → “${commsStreamId(cm, config)}”`);
-    }
-    setLog(out);
-    setBusy(false);
   };
 
   const comms = config.comms?.length ? config.comms : DEFAULT_COMMS;
@@ -148,8 +140,9 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             <button className="btn" onClick={addCam}><Plus size={15} /> Add camera</button>
             <button className="btn btn-ghost" onClick={loadKit}><PackageOpen size={15} /> Load LOS6 camera kit</button>
             <label className="field" style={{ minWidth: 260, flex: 1, maxWidth: 380 }}>
-              VDO.Ninja password (optional)
-              <input className="input" value={config.vdoPassword} onChange={(e) => setConfig({ ...config, vdoPassword: e.target.value })} placeholder="Stops strangers viewing your cams" />
+              VDO.Ninja password
+              <input className="input mono" value={config.vdoPassword} onChange={(e) => setConfig({ ...config, vdoPassword: e.target.value.trim() })} placeholder="Keeps your cameras private" />
+              <span className="muted xs">Unique to this hub, so your cameras never mix with anyone else’s. The camera links below include it; if you change it, re-open them on the cameras.</span>
             </label>
           </div>
         </div>

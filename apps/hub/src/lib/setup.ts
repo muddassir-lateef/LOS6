@@ -177,6 +177,28 @@ async function addGameCapture(obs: OBSWebSocket, scene: string, previous: Record
  * and sources are untouched). Returns what a rebuild should restore: the user's
  * own sources that sat inside slots, and the game capture's window choice.
  */
+/**
+ * Point the existing LOS6 camera and comms sources in OBS at the current links.
+ * Only sources whose URL actually changed are touched, so nothing reloads needlessly.
+ */
+export async function syncCameraSources(obs: OBSWebSocket, cfg: HubConfig): Promise<string[]> {
+  const out: string[] = [];
+  const { inputs } = await obs.call("GetInputList");
+  const existing = new Set((inputs as { inputName: string }[]).map((i) => i.inputName));
+  const targets = [
+    ...cfg.cameras.map((c) => ({ name: camInputName(c), url: viewUrl(c, cfg), label: `${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : "test pattern"}` })),
+    ...cfg.comms.map((cm) => ({ name: commsInputName(cm.team), url: commsViewUrl(cm, cfg), label: `Team ${cm.team} comms` })),
+  ];
+  for (const t of targets) {
+    if (!existing.has(t.name)) continue;
+    const { inputSettings } = await obs.call("GetInputSettings", { inputName: t.name });
+    if ((inputSettings as { url?: string }).url === t.url) continue;
+    await obs.call("SetInputSettings", { inputName: t.name, inputSettings: { url: t.url } });
+    out.push(`✔ ${t.label}`);
+  }
+  return out;
+}
+
 export async function removeLos6(obs: OBSWebSocket, log: (s: string) => void) {
   const { scenes } = await obs.call("GetSceneList");
   const allScenes = (scenes as { sceneName: string }[]).map((s) => s.sceneName);

@@ -58,12 +58,23 @@ export const DEFAULT_COMMS: Comms[] = [
   { team: "B", source: "camera", cameraId: "bSide", streamId: "los6_commsB" },
 ];
 
+/**
+ * VDO.Ninja stream ids are global: every hub using "los6_a_main" would fight over the
+ * same stream. A password makes VDO.Ninja hash the ids, so each hub gets its own
+ * private namespace. Generated once per browser; the push/view links include it.
+ */
+export function newVdoPassword() {
+  const b = new Uint8Array(8);
+  crypto.getRandomValues(b);
+  return "los6" + [...b].map((x) => x.toString(36).padStart(2, "0")).join("").slice(0, 10);
+}
+
 function defaults(): HubConfig {
   return {
     cameras: TEST_CAMERAS,
     comms: DEFAULT_COMMS,
     monitor: { enabled: false, streamId: "los6_program" },
-    vdoPassword: "",
+    vdoPassword: newVdoPassword(),
     overlayBase: location.origin,
     obs: { host: "localhost", port: 4455, password: "" },
   };
@@ -73,7 +84,11 @@ export function useConfig() {
   const [config, setConfig] = useState<HubConfig>(() => {
     try {
       const raw = localStorage.getItem(KEY);
-      return raw ? { ...defaults(), ...JSON.parse(raw) } : defaults();
+      if (!raw) return defaults();
+      const saved = { ...defaults(), ...JSON.parse(raw) } as HubConfig;
+      // older setups had no password: give them a private one too
+      if (!saved.vdoPassword) saved.vdoPassword = newVdoPassword();
+      return saved;
     } catch {
       return defaults();
     }

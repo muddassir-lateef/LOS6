@@ -26,7 +26,7 @@ const nightsOf = (r: RegistrationRow) =>
 
 type Person = {
   r: RegistrationRow; name: string; player: boolean; days: number; nights: number;
-  share: number; paid: number; pledged: number; toTicket: number; extra: number; owes: number;
+  share: number; paid: number; received: number; pledged: number; toTicket: number; extra: number; owes: number;
   pass: boolean; covered: number; due: number;
 };
 
@@ -94,14 +94,16 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
       if (d.user_id && ids.has(d.user_id)) {
         const m = d.status === "received" ? paidBy : pledgedBy;
         m.set(d.user_id, (m.get(d.user_id) ?? 0) + v);
-      } else if (d.status === "received") outside += v;
+      } else outside += v; // pledged or received: both count as committed
     }
     const passOrder = new Map(passes.map((p, i) => [p.user_id, i]));
     let people: Person[] = base.map((p) => {
       const share = shares.get(p.r.user_id)!;
-      const paid = paidBy.get(p.r.user_id) ?? 0;
+      const received = paidBy.get(p.r.user_id) ?? 0;
+      const pledged = pledgedBy.get(p.r.user_id) ?? 0;
+      const paid = received + pledged; // pledges count as paid; "received" shows what's actually in
       const toTicket = Math.min(paid, share);
-      return { ...p, share, paid, pledged: pledgedBy.get(p.r.user_id) ?? 0, toTicket, extra: Math.max(0, paid - share), owes: Math.max(0, share - paid), pass: passOrder.has(p.r.user_id), covered: 0, due: 0 };
+      return { ...p, share, paid, received, pledged, toTicket, extra: Math.max(0, paid - share), owes: Math.max(0, share - paid), pass: passOrder.has(p.r.user_id), covered: 0, due: 0 };
     });
     const extras = people.reduce((a, p) => a + p.extra, 0);
     const pool = extras + outside;
@@ -152,9 +154,9 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
       </section>
 
       <section className="cs-summary">
-        <Sum label="Tickets paid" value={pkr(calc.collected)} sub={`of ${pkr(calc.budget)}`} />
+        <Sum label="Tickets paid or pledged" value={pkr(calc.collected)} sub={`of ${pkr(calc.budget)}`} />
         <Sum label="Still to collect" value={pkr(calc.due)} sub={`${calc.people.filter((p) => p.due > 0.5).length} people owe`} tone={calc.due > 0.5 ? "warn" : "ok"} />
-        <Sum label="Extras pool" value={pkr(calc.pool)} sub={`${pkr(calc.extras)} extra paid · ${pkr(calc.outside)} from others`} />
+        <Sum label="Extras pool" value={pkr(calc.pool)} sub={`${pkr(calc.extras)} extra paid or pledged · ${pkr(calc.outside)} from others`} />
         <Sum label="Free passes" value={pkr(calc.usedForPasses)} sub={`${calc.people.filter((p) => p.pass).length} passes${calc.short > 0.5 ? ` · short ${pkr(calc.short)}` : ""}`} tone={calc.short > 0.5 ? "warn" : undefined} />
         <Sum label="Pool left" value={pkr(calc.poolLeft)} sub={morePasses ? `enough for ~${morePasses} more free pass${morePasses === 1 ? "" : "es"}` : "no spare passes yet"} tone="ok" />
       </section>
@@ -171,7 +173,7 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
         <div className="card-body">
           <div className="tbl-wrap">
             <table className="tbl cs-people">
-              <thead><tr><th>Name</th><th>As</th><th>Days</th><th>Nights</th><th className="num">Ticket</th><th className="num">Paid</th><th className="num">To ticket</th><th className="num">Extra</th><th>Status</th><th /></tr></thead>
+              <thead><tr><th>Name</th><th>As</th><th>Days</th><th>Nights</th><th className="num">Ticket</th><th className="num">Received</th><th className="num">Pledged</th><th className="num">Total</th><th className="num">To ticket</th><th className="num">Extra</th><th>Status</th><th /></tr></thead>
               <tbody>
                 {shown.map((p) => (
                   <tr key={p.r.user_id}>
@@ -180,7 +182,9 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
                     <td className="mono small">{p.days}</td>
                     <td className="mono small">{p.nights || "—"}</td>
                     <td className="num mono">{pkr(p.share)}</td>
-                    <td className="num mono">{p.paid ? pkr(p.paid) : "—"}</td>
+                    <td className="num mono">{p.received ? pkr(p.received) : "—"}</td>
+                    <td className="num mono">{p.pledged ? <span className="cs-pledged">{pkr(p.pledged)}</span> : "—"}</td>
+                    <td className="num mono">{p.paid ? <b>{pkr(p.paid)}</b> : "—"}</td>
                     <td className="num mono">{p.toTicket ? pkr(p.toTicket) : "—"}</td>
                     <td className="num mono">{p.extra > 0.5 ? <span className="cs-extra">+{pkr(p.extra)}</span> : "—"}</td>
                     <td><Status p={p} /></td>
@@ -191,7 +195,7 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
             </table>
           </div>
           <p className="muted xs" style={{ marginTop: 10 }}>
-            Ticket = this person’s fair share of the budget. Payments linked to a person (sign-up pledges once received, or donations you link to them in the Ledger) pay their ticket first; anything above it goes to the extras pool, together with donations from people who aren’t attending. Free passes are paid from that pool, in the order they were given. Pledges count only once received.
+            Ticket = this person’s fair share of the budget. Payments linked to a person (sign-up pledges once received, or donations you link to them in the Ledger) pay their ticket first; anything above it goes to the extras pool, together with donations from people who aren’t attending. Free passes are paid from that pool, in the order they were given. Pledges count the same as payments here; the Received column shows what has actually come in.
           </p>
         </div>
       </section>
@@ -232,7 +236,7 @@ function Sum({ label, value, sub, tone }: { label: string; value: string; sub: s
 }
 
 function Status({ p }: { p: Person }) {
-  const pledged = p.pledged > 0.5 ? <span className="muted xs"> · pledged {pkr(p.pledged)}</span> : null;
+  const pledged = null;
   if (p.pass) return p.due > 0.5 ? <><span className="pill pill-warn">Free pass · pool short {pkr(p.due)}</span>{pledged}</> : <><span className="pill pill-accent">Free pass</span>{pledged}</>;
   if (p.share < 0.5) return <span className="muted small">—</span>;
   if (p.due <= 0.5) return <span className="pill pill-ok">Paid</span>;
@@ -240,8 +244,8 @@ function Status({ p }: { p: Person }) {
 }
 
 function exportCsv(people: Person[]) {
-  const head = ["Name", "As", "Days", "Nights", "Ticket", "Paid", "To ticket", "Extra", "Free pass", "Covered by pool", "Still owes", "Pledged (not received)", "WhatsApp"];
-  const rows = people.map((p) => [p.name, p.player ? "Player" : "Spectator", p.days, p.nights, Math.round(p.share), Math.round(p.paid), Math.round(p.toTicket), Math.round(p.extra), p.pass ? "yes" : "", Math.round(p.covered), Math.round(p.due), Math.round(p.pledged), p.r.phone ?? ""]);
+  const head = ["Name", "As", "Days", "Nights", "Ticket", "Received", "Pledged", "Total paid/pledged", "To ticket", "Extra", "Free pass", "Covered by pool", "Still owes", "WhatsApp"];
+  const rows = people.map((p) => [p.name, p.player ? "Player" : "Spectator", p.days, p.nights, Math.round(p.share), Math.round(p.received), Math.round(p.pledged), Math.round(p.paid), Math.round(p.toTicket), Math.round(p.extra), p.pass ? "yes" : "", Math.round(p.covered), Math.round(p.due), p.r.phone ?? ""]);
   const esc = (v: unknown) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + [head, ...rows].map((r) => r.map(esc).join(",")).join("\n")], { type: "text/csv;charset=utf-8" }));

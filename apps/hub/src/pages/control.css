@@ -380,3 +380,4 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .md-tick-box { flex: none; margin-top: 2px; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--on-accent); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .md-tick.is-on .md-tick-box { background: var(--ok); border-color: var(--ok); }
 .md-tick.is-on > span { color: var(--muted); text-decoration: line-through; }
+.cs-pledged { color: var(--warn); }

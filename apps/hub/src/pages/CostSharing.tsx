@@ -8,7 +8,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { displayName, supabase, type Auth } from "../lib/auth";
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 
-export type FundDonation = { id: string; status: "pledged" | "received"; user_id?: string | null };
+export type FundDonation = { id: string; status: "pledged" | "received"; user_id?: string | null; donor_name?: string };
+
+/** Lowercase letters/digits only, so "Alamdar", "alamdar_aoe#0" and "ALAMDAR" compare equal. */
+const norm = (s?: string | null) => (s ?? "").toLowerCase().replace(/#\d+$/, "").replace(/[^a-z0-9]/g, "");
+/** Names a person could be listed under in the ledger. */
+function aliases(r: RegistrationRow): string[] {
+  const p = r.profile as any;
+  const user = (p?.username ?? "").replace(/#\d+$/, "");
+  return [p?.nickname, p?.display_name, user, user.split(/[_.]/)[0]].map(norm).filter((x) => x.length >= 3);
+}
 type Split = "everyone" | "players" | "days" | "nights";
 type Line = { id: string; label: string; amount: number; split: Split; position: number };
 type Pass = { user_id: string; note: string | null; created_at: string };
@@ -26,7 +35,7 @@ const nightsOf = (r: RegistrationRow) =>
 
 type Person = {
   r: RegistrationRow; name: string; player: boolean; days: number; nights: number;
-  share: number; paid: number; received: number; pledged: number; toTicket: number; extra: number; owes: number;
+  share: number; paid: number; received: number; pledged: number; matched: boolean; toTicket: number; extra: number; owes: number;
   pass: boolean; covered: number; due: number;
 };
 
@@ -36,6 +45,11 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
   const [passes, setPasses] = useState<Pass[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "owes" | "paid" | "pass">("all");
+  // what donations from people who aren't attending do
+  const [outsideUse, setOutsideUse] = useState<"lower" | "passes">(() => {
+    try { return localStorage.getItem("los6.outsideUse") === "passes" ? "passes" : "lower"; } catch { return "lower"; }
+  });
+  const pickOutside = (v: "lower" | "passes") => { setOutsideUse(v); try { localStorage.setItem("los6.outsideUse", v); } catch {} };
 
   const load = useCallback(async () => {
     try {
@@ -88,14 +102,27 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
       for (const p of base) shares.set(p.r.user_id, shares.get(p.r.user_id)! + (l.amount * weight(p, l.split)) / total);
     }
     const paidBy = new Map<string, number>(), pledgedBy = new Map<string, number>();
+    const byName = new Set<string>(); // people matched to a ledger entry by name (not linked)
+    const outsiders: { name: string; amount: number }[] = [];
     let outside = 0;
     for (const d of donations) {
       const v = inPkr(d);
-      if (d.user_id && ids.has(d.user_id)) {
+      let uid = d.user_id && ids.has(d.user_id) ? d.user_id : null;
+      if (!uid && d.donor_name) {
+        // unlinked entry whose donor name matches exactly one attendee: count it for them
+        const n = norm(d.donor_name);
+        const hits = regs.filter((r) => aliases(r).includes(n));
+        if (hits.length === 1) { uid = hits[0].user_id; byName.add(uid); }
+      }
+      if (uid) {
         const m = d.status === "received" ? paidBy : pledgedBy;
-        m.set(d.user_id, (m.get(d.user_id) ?? 0) + v);
-      } else outside += v; // pledged or received: both count as committed
+        m.set(uid, (m.get(uid) ?? 0) + v);
+      } else { outside += v; outsiders.push({ name: d.donor_name ?? "?", amount: v }); } // pledged or received both count
     }
+    const budget0 = lines.reduce((a, l) => a + l.amount, 0);
+    // outside money can lower every ticket by the same percentage (instead of funding passes)
+    const lowerBy = outsideUse === "lower" && budget0 > 0 ? Math.min(1, outside / budget0) : 0;
+    for (const [k, v] of shares) shares.set(k, v * (1 - lowerBy));
     const passOrder = new Map(passes.map((p, i) => [p.user_id, i]));
     let people: Person[] = base.map((p) => {
       const share = shares.get(p.r.user_id)!;
@@ -103,10 +130,10 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
       const pledged = pledgedBy.get(p.r.user_id) ?? 0;
       const paid = received + pledged; // pledges count as paid; "received" shows what's actually in
       const toTicket = Math.min(paid, share);
-      return { ...p, share, paid, received, pledged, toTicket, extra: Math.max(0, paid - share), owes: Math.max(0, share - paid), pass: passOrder.has(p.r.user_id), covered: 0, due: 0 };
+      return { ...p, share, paid, received, pledged, toTicket, matched: byName.has(p.r.user_id), extra: Math.max(0, paid - share), owes: Math.max(0, share - paid), pass: passOrder.has(p.r.user_id), covered: 0, due: 0 };
     });
     const extras = people.reduce((a, p) => a + p.extra, 0);
-    const pool = extras + outside;
+    const pool = extras + (outsideUse === "passes" ? outside : 0);
     // free passes are paid from the pool in the order they were given
     let left = pool;
     for (const p of [...people].filter((p) => p.pass).sort((a, b) => passOrder.get(a.r.user_id)! - passOrder.get(b.r.user_id)!)) {
@@ -114,10 +141,10 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
       left -= p.covered;
     }
     people = people.map((p) => ({ ...p, due: p.owes - p.covered }));
-    const budget = lines.reduce((a, l) => a + l.amount, 0);
-    const avgShare = people.length ? budget / people.length : 0;
+    const budget = budget0;
+    const avgShare = people.length ? (budget * (1 - lowerBy)) / people.length : 0;
     return {
-      people, budget, avgShare, extras, outside, pool, usedForPasses: pool - left, poolLeft: left, unallocated,
+      people, budget, avgShare, extras, outside, outsiders, lowerBy, pool, usedForPasses: pool - left, poolLeft: left, unallocated,
       collected: people.reduce((a, p) => a + p.toTicket, 0),
       due: people.reduce((a, p) => a + p.due, 0),
       short: people.filter((p) => p.pass && p.due > 0.5).reduce((a, p) => a + p.due, 0),
@@ -153,10 +180,19 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
         </div>
       </section>
 
+      <div className="row cs-outside">
+        <span className="small">Donations from people who aren’t attending:</span>
+        <div className="seg">
+          <button aria-pressed={outsideUse === "lower"} onClick={() => pickOutside("lower")}>Lower everyone’s ticket</button>
+          <button aria-pressed={outsideUse === "passes"} onClick={() => pickOutside("passes")}>Fund free passes</button>
+        </div>
+        {calc.outsiders.length > 0 && <span className="muted xs">{calc.outsiders.map((o) => `${o.name} ${pkr(o.amount)}`).join(" · ")}</span>}
+      </div>
       <section className="cs-summary">
-        <Sum label="Tickets paid or pledged" value={pkr(calc.collected)} sub={`of ${pkr(calc.budget)}`} />
+        <Sum label="Outside donations" value={pkr(calc.outside)} sub={calc.lowerBy ? `lower every ticket by ${Math.round(calc.lowerBy * 100)}%` : `${calc.outsiders.length} donors · fund free passes`} tone="ok" />
+        <Sum label="Tickets paid or pledged" value={pkr(calc.collected)} sub={`of ${pkr(calc.budget * (1 - calc.lowerBy))}${calc.lowerBy ? " after outside help" : ""}`} />
         <Sum label="Still to collect" value={pkr(calc.due)} sub={`${calc.people.filter((p) => p.due > 0.5).length} people owe`} tone={calc.due > 0.5 ? "warn" : "ok"} />
-        <Sum label="Extras pool" value={pkr(calc.pool)} sub={`${pkr(calc.extras)} extra paid or pledged · ${pkr(calc.outside)} from others`} />
+        <Sum label="Extras pool" value={pkr(calc.pool)} sub={`${pkr(calc.extras)} paid above tickets${outsideUse === "passes" ? ` · ${pkr(calc.outside)} from outside` : ""}`} />
         <Sum label="Free passes" value={pkr(calc.usedForPasses)} sub={`${calc.people.filter((p) => p.pass).length} passes${calc.short > 0.5 ? ` · short ${pkr(calc.short)}` : ""}`} tone={calc.short > 0.5 ? "warn" : undefined} />
         <Sum label="Pool left" value={pkr(calc.poolLeft)} sub={morePasses ? `enough for ~${morePasses} more free pass${morePasses === 1 ? "" : "es"}` : "no spare passes yet"} tone="ok" />
       </section>
@@ -177,7 +213,7 @@ export function CostSharing<D extends FundDonation>({ auth, donations, inPkr }: 
               <tbody>
                 {shown.map((p) => (
                   <tr key={p.r.user_id}>
-                    <td><b>{p.name}</b></td>
+                    <td><b>{p.name}</b>{p.matched && <div className="muted xs" title="A ledger entry with this name isn't linked to anyone; it's counted for this person. Link it in the Ledger (Counts towards) to make it explicit.">matched by name</div>}</td>
                     <td className="small">{p.player ? "Player" : "Spectator"}</td>
                     <td className="mono small">{p.days}</td>
                     <td className="mono small">{p.nights || "—"}</td>

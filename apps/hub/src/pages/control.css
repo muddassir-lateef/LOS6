@@ -362,7 +362,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .fund-switch { align-self: flex-start; }
 .cs-budget td { vertical-align: middle; }
 .cs-budget tfoot td { border-top: 2px solid var(--line-strong); padding-top: 10px; }
-.cs-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cs-summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.cs-outside { gap: 10px; }
 @media (max-width: 1100px) { .cs-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cs-sum { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
 .cs-sum-l { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

@@ -75,6 +75,11 @@ export const PUBLIC_HUB = "https://los-6.vercel.app";
 const isLocal = (url: string) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
 const defaultOverlayBase = () => (isLocal(location.origin) ? PUBLIC_HUB : location.origin);
 
+/** JSON with sorted keys: Postgres jsonb reorders keys, so plain JSON.stringify of the
+ * same config differs between what we sent and what comes back. */
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
+
 /** Everything but the OBS connection is shared between admins (hub_config). */
 type Shared = Omit<HubConfig, "obs">;
 const shared = ({ obs: _obs, ...rest }: HubConfig): Shared => rest;
@@ -114,8 +119,8 @@ export function useConfig() {
   useEffect(() => {
     let alive = true;
     const adopt = (remote: Shared) => {
-      lastSync.current = JSON.stringify(remote);
-      setConfig((c) => ({ ...c, ...remote, obs: c.obs }));
+      lastSync.current = stable(remote);
+      setConfig((c) => (stable(shared(c)) === lastSync.current ? c : { ...c, ...remote, obs: c.obs }));
     };
     supabase.from("hub_config").select("config").eq("id", 1).maybeSingle().then(async ({ data, error }) => {
       if (!alive || error || !data) return; // offline or not an admin: keep the local copy
@@ -124,7 +129,7 @@ export function useConfig() {
         // first admin to open the new version: their setup becomes the shared one
         setConfig((c) => {
           const seed = shared({ ...c, overlayBase: isLocal(c.overlayBase) ? PUBLIC_HUB : c.overlayBase });
-          lastSync.current = JSON.stringify(seed);
+          lastSync.current = stable(seed);
           supabase.from("hub_config").update({ config: seed, updated_at: new Date().toISOString() }).eq("id", 1).then(() => {});
           return { ...c, ...seed };
         });
@@ -135,7 +140,7 @@ export function useConfig() {
       .channel("hub_config")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "hub_config", filter: "id=eq.1" }, (msg) => {
         const remote = (msg.new as { config: Shared | null }).config;
-        if (remote && JSON.stringify(remote) !== lastSync.current) adopt(remote);
+        if (remote && stable(remote) !== lastSync.current) adopt(remote);
       })
       .subscribe();
     return () => {
@@ -149,7 +154,7 @@ export function useConfig() {
       localStorage.setItem(KEY, JSON.stringify(config));
     } catch {}
     if (!ready.current) return;
-    const next = JSON.stringify(shared(config));
+    const next = stable(shared(config));
     if (next === lastSync.current) return;
     const t = setTimeout(() => {
       lastSync.current = next;

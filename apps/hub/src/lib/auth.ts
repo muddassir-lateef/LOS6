@@ -54,7 +54,14 @@ export function useAuth(): Auth {
       setSession(data.session);
       if (!data.session) setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "SIGNED_IN") {
+        try {
+          const back = sessionStorage.getItem("los6.returnTo");
+          sessionStorage.removeItem("los6.returnTo");
+          if (back && back !== "/" && back.startsWith("/")) history.replaceState(null, "", back);
+        } catch {}
+      }
       setSession(s);
       if (!s) {
         setProfile(null);
@@ -91,9 +98,14 @@ export function useAuth(): Auth {
 
   const signIn = useCallback(async () => {
     setError(null);
+    try { sessionStorage.setItem("los6.returnTo", location.pathname + location.hash); } catch {}
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
-      options: { redirectTo: location.origin + location.pathname },
+      // Always come back to the site root: Supabase only accepts redirect URLs on its
+      // allow-list and silently falls back to the project's Site URL (localhost in dev)
+      // for anything else, e.g. a deep path or a Vercel preview address.
+      // The page the person started from is restored after login.
+      options: { redirectTo: location.origin + "/" },
     });
     if (error) setError(error.message);
   }, []);

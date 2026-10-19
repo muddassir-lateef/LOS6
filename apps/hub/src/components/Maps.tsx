@@ -318,6 +318,9 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
   const map = useThemedMap(box, { center: [69.3, 30.2], zoom: 4.3 }, (m) => { addVenue(m); setReady(true); }, highlightPakistan);
   // fit to the pins and the venue together
   const fitPoints = VENUE ? [...points, VENUE] : points;
+  // Only redraw/refit when the pins actually change, not on every parent render
+  // (otherwise any re-render resets the admin's zoom).
+  const pinsKey = JSON.stringify(points.map((p) => [p.lat, p.lng, p.title, p.sub, p.kind, p.avatar]));
 
   useEffect(() => {
     const m = map.current;
@@ -340,7 +343,7 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
       // extra top padding: pins stand up from their point
       m.fitBounds(b, { padding: { top: 60, bottom: 50, left: 40, right: 140 }, maxZoom: 12, duration: 0 });
     }
-  }, [points, ready, map]);
+  }, [pinsKey, ready, map]);
 
   // A late container resize would leave the pins off-centre; refit once it settles.
   useEffect(() => {
@@ -348,7 +351,10 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
     const m = map.current;
     if (!el || !m || !ready || fitPoints.length < 2) return;
     let t: ReturnType<typeof setTimeout>;
+    let w = el.clientWidth, h = el.clientHeight;
     const ro = new ResizeObserver(() => {
+      if (el.clientWidth === w && el.clientHeight === h) return;
+      w = el.clientWidth; h = el.clientHeight;
       clearTimeout(t);
       t = setTimeout(() => {
         const b = new maplibregl.LngLatBounds();
@@ -359,7 +365,7 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
     });
     ro.observe(el);
     return () => { ro.disconnect(); clearTimeout(t); };
-  }, [points, ready, map]);
+  }, [pinsKey, ready, map]);
 
   return <div className="lp-map lp-map-lg" ref={box} />;
 }

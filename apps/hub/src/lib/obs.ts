@@ -159,6 +159,14 @@ export function useObs() {
     return () => offs.forEach((f) => f());
   }, [obs, refreshScenes, refreshAudio]);
 
+  // Keep-alive: proxies (the connector's Cloudflare tunnel) drop websockets that sit
+  // idle for ~100 s, e.g. while an admin is just looking at the Setup tab.
+  useEffect(() => {
+    if (status !== "connected") return;
+    const t = setInterval(() => { obs.call("GetVersion").catch(() => {}); }, 25_000);
+    return () => clearInterval(t);
+  }, [obs, status]);
+
   // Stream clock while live
   useEffect(() => {
     if (status !== "connected" || !info.streaming) return;

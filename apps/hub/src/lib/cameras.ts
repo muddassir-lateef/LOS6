@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "./auth";
 
 export type Camera = {
   id: string;
@@ -31,7 +32,7 @@ export type HubConfig = {
   vdoPassword: string;
   /** Where OBS / TVs load overlays from. Must be reachable from the OBS machine. */
   overlayBase: string;
-  obs: { host: string; port: number; password: string };
+  obs: { host: string; port: number; password: string; remote?: string };
 };
 
 const KEY = "los6.config";
@@ -69,35 +70,96 @@ export function newVdoPassword() {
   return "los6" + [...b].map((x) => x.toString(36).padStart(2, "0")).join("").slice(0, 10);
 }
 
+/** The deployed hub. Overlays work from there on any OBS PC (their state is in Supabase). */
+export const PUBLIC_HUB = "https://los-6.vercel.app";
+const isLocal = (url: string) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
+const defaultOverlayBase = () => (isLocal(location.origin) ? PUBLIC_HUB : location.origin);
+
+/** Everything but the OBS connection is shared between admins (hub_config). */
+type Shared = Omit<HubConfig, "obs">;
+const shared = ({ obs: _obs, ...rest }: HubConfig): Shared => rest;
+
 function defaults(): HubConfig {
   return {
     cameras: TEST_CAMERAS,
     comms: DEFAULT_COMMS,
     monitor: { enabled: false, streamId: "los6_program" },
     vdoPassword: newVdoPassword(),
-    overlayBase: location.origin,
+    overlayBase: defaultOverlayBase(),
     obs: { host: "localhost", port: 4455, password: "" },
   };
 }
 
+/**
+ * The broadcast setup (cameras, comms, VDO.Ninja password, overlay address) is one
+ * shared row for all admins, kept in sync live, so two dashboards never fight over
+ * OBS. Only the OBS connection (host/port/password) stays on this device.
+ * localStorage keeps a copy so the page opens instantly and works offline.
+ */
 export function useConfig() {
   const [config, setConfig] = useState<HubConfig>(() => {
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return defaults();
       const saved = { ...defaults(), ...JSON.parse(raw) } as HubConfig;
-      // older setups had no password: give them a private one too
       if (!saved.vdoPassword) saved.vdoPassword = newVdoPassword();
       return saved;
     } catch {
       return defaults();
     }
   });
+  const ready = useRef(false);    // shared copy loaded (or seeded)
+  const lastSync = useRef("");    // shared JSON last seen in / sent to the database
+
+  useEffect(() => {
+    let alive = true;
+    const adopt = (remote: Shared) => {
+      lastSync.current = JSON.stringify(remote);
+      setConfig((c) => ({ ...c, ...remote, obs: c.obs }));
+    };
+    supabase.from("hub_config").select("config").eq("id", 1).maybeSingle().then(async ({ data, error }) => {
+      if (!alive || error || !data) return; // offline or not an admin: keep the local copy
+      if (data.config) adopt(data.config as Shared);
+      else {
+        // first admin to open the new version: their setup becomes the shared one
+        setConfig((c) => {
+          const seed = shared({ ...c, overlayBase: isLocal(c.overlayBase) ? PUBLIC_HUB : c.overlayBase });
+          lastSync.current = JSON.stringify(seed);
+          supabase.from("hub_config").update({ config: seed, updated_at: new Date().toISOString() }).eq("id", 1).then(() => {});
+          return { ...c, ...seed };
+        });
+      }
+      ready.current = true;
+    });
+    const channel = supabase
+      .channel("hub_config")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "hub_config", filter: "id=eq.1" }, (msg) => {
+        const remote = (msg.new as { config: Shared | null }).config;
+        if (remote && JSON.stringify(remote) !== lastSync.current) adopt(remote);
+      })
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(config));
     } catch {}
+    if (!ready.current) return;
+    const next = JSON.stringify(shared(config));
+    if (next === lastSync.current) return;
+    const t = setTimeout(() => {
+      lastSync.current = next;
+      supabase.from("hub_config").update({ config: shared(config), updated_at: new Date().toISOString() }).eq("id", 1).then(({ error }) => {
+        if (error) console.warn("[config]", error.message);
+      });
+    }, 600);
+    return () => clearTimeout(t);
   }, [config]);
+
   return [config, setConfig] as const;
 }
 

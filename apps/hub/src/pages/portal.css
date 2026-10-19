@@ -49,3 +49,6 @@
 .discord-btn:hover:not(:disabled) { background: #4752c4; border-color: #4752c4; }
 .loading-mark { position: relative; animation: dot-pulse 1.4s ease-in-out infinite; }
 
+.login-help { width: 100%; text-align: left; font-size: 13px; color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; }
+.login-help summary { cursor: pointer; font-weight: 600; }
+.login-help ol { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 4px; }

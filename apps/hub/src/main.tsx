@@ -20,6 +20,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/stinger": ov("StingerOverlay"),
   "/tv": lazy(() => import("./pages/overlays/Tv").then((m) => ({ default: m.TvScreen }))),
   "/placeholder": ov("Placeholder"),
+  "/guide": lazy(() => import("./pages/InfoPages").then((m) => ({ default: m.GuidePage }))),
 };
 
 const Page = PUBLIC[location.pathname.replace(/\/$/, "")] ?? App;

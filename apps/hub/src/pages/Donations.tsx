@@ -2,6 +2,9 @@ import { CircleCheck, Download, HandCoins, Pencil, Plus, RefreshCw, Trash2, X } 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
 import { CountUp } from "../components/Motion";
+import { displayName } from "../lib/auth";
+import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
+import { CostSharing } from "./CostSharing";
 
 type Donation = {
   id: string;
@@ -14,17 +17,18 @@ type Donation = {
   method: string | null;
   notes: string | null;
   source?: "manual" | "signup";
+  user_id?: string | null;   // the signed-up person this counts towards (their ticket)
   is_anonymous?: boolean;
   created_at: string;
 };
 
 type Status = "pledged" | "received";
-type Draft = { donor_name: string; amount: string; currency: string; status: Status; received_on: string; method: string; notes: string };
+type Draft = { donor_name: string; amount: string; currency: string; status: Status; received_on: string; method: string; notes: string; user_id: string };
 
 const COMMON = ["PKR", "USD", "GBP", "EUR", "AED", "SAR", "CAD", "AUD", "QAR", "KWD"];
 const METHODS = ["Cash", "Bank transfer", "JazzCash", "Easypaisa", "Raast", "PayPal", "Other"];
 const today = () => new Date().toISOString().slice(0, 10);
-const emptyDraft = (): Draft => ({ donor_name: "", amount: "", currency: "PKR", status: "received", received_on: today(), method: "", notes: "" });
+const emptyDraft = (): Draft => ({ donor_name: "", amount: "", currency: "PKR", status: "received", received_on: today(), method: "", notes: "", user_id: "" });
 
 const pkr = (n: number) => `Rs ${Math.round(n).toLocaleString("en-PK")}`;
 const money = (n: number, cur: string) => `${n.toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${cur}`;
@@ -65,6 +69,14 @@ export function Donations({ auth }: { auth: Auth }) {
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<"all" | Status>("all");
   const fx = useRates();
+  const [view, setView] = useState<"ledger" | "sharing">(() => (sessionStorage.getItem("los6.fundView") === "sharing" ? "sharing" : "ledger"));
+  const [people, setPeople] = useState<RegistrationRow[]>([]);
+  useEffect(() => { loadAllRegistrations().then(setPeople).catch(() => {}); }, []);
+  const nameOf = (id?: string | null) => {
+    const r = id ? people.find((p) => p.user_id === id) : undefined;
+    return r?.profile ? displayName(r.profile as any) : null;
+  };
+  const pickView = (v: "ledger" | "sharing") => { setView(v); try { sessionStorage.setItem("los6.fundView", v); } catch {} };
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("donations").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false });
@@ -122,6 +134,7 @@ export function Donations({ auth }: { auth: Auth }) {
       received_on: draft.received_on,
       method: draft.method || null,
       notes: draft.notes.trim() || null,
+      user_id: draft.user_id || null,
       updated_at: new Date().toISOString(),
     };
     const res = editing
@@ -136,7 +149,7 @@ export function Donations({ auth }: { auth: Auth }) {
 
   const startEdit = (d: Donation) => {
     setEditing(d.id);
-    setDraft({ donor_name: d.donor_name, amount: String(d.amount), currency: d.currency, status: d.status ?? "received", received_on: d.received_on, method: d.method ?? "", notes: d.notes ?? "" });
+    setDraft({ donor_name: d.donor_name, amount: String(d.amount), currency: d.currency, status: d.status ?? "received", received_on: d.received_on, method: d.method ?? "", notes: d.notes ?? "", user_id: d.user_id ?? "" });
     scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -157,8 +170,24 @@ export function Donations({ auth }: { auth: Auth }) {
     else load();
   };
 
+  const viewSwitch = (
+    <div className="seg fund-switch" role="tablist" aria-label="Event fund view">
+      <button role="tab" aria-pressed={view === "ledger"} onClick={() => pickView("ledger")}>Ledger</button>
+      <button role="tab" aria-pressed={view === "sharing"} onClick={() => pickView("sharing")}>Cost sharing</button>
+    </div>
+  );
+  if (view === "sharing") {
+    return (
+      <>
+        {viewSwitch}
+        <CostSharing auth={auth} donations={rows} inPkr={inPkr} />
+      </>
+    );
+  }
+
   return (
     <>
+      {viewSwitch}
       <section className="card">
         <div className="card-head">
           <h2 className="card-title"><HandCoins size={16} /> Event fund</h2>
@@ -229,6 +258,12 @@ export function Donations({ auth }: { auth: Auth }) {
           <label className="field">{draft.status === "pledged" ? "Pledged on" : "Received on"}
             <input className="input" type="date" value={draft.received_on} onChange={(e) => setDraft({ ...draft, received_on: e.target.value })} />
           </label>
+          <label className="field">Counts towards
+            <select className="select" value={draft.user_id} onChange={(e) => setDraft({ ...draft, user_id: e.target.value })}>
+              <option value="">Nobody (general fund)</option>
+              {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.profile ? displayName(p.profile as any) : p.user_id.slice(0, 8)}</option>)}
+            </select>
+          </label>
           <label className="field">Method
             <select className="select" value={draft.method} onChange={(e) => setDraft({ ...draft, method: e.target.value })}>
               <option value="">—</option>
@@ -275,7 +310,7 @@ export function Donations({ auth }: { auth: Auth }) {
                         <span className={`pill ${d.status === "pledged" ? "pill-warn" : "pill-ok"}`}>{d.status === "pledged" ? "Pledged" : "Received"}</span>
                       </td>
                       <td>
-                        <b>{d.donor_name}</b>
+                        <b>{d.donor_name}</b>{d.user_id && nameOf(d.user_id) && nameOf(d.user_id) !== d.donor_name ? <span className="muted xs"> · for {nameOf(d.user_id)}</span> : null}
                         {(d.source === "signup" || d.is_anonymous) && (
                           <div className="dn-tags">
                             {d.source === "signup" && <span className="pill dn-tag">from sign-up</span>}

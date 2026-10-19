@@ -34,7 +34,8 @@ const EMPTY: ObsInfo = {
 
 export type ObsStatus = "disconnected" | "connecting" | "connected";
 
-export type ObsConnection = { host: string; port: number; password: string };
+/** host is a name/IP (ws://host:port) or a full ws:// or wss:// address; remote = obs_hosts id (LOS6 Connector). */
+export type ObsConnection = { host: string; port: number; password: string; remote?: string };
 
 export function useObs() {
   const obsRef = useRef(new OBSWebSocket());
@@ -170,40 +171,93 @@ export function useObs() {
     return () => clearInterval(t);
   }, [obs, status, info.streaming]);
 
-  const connect = useCallback(
-    async (c: ObsConnection) => {
-      setStatus("connecting");
-      setError(null);
-      // The online hub (https) may only open ws:// to this same computer: browsers block
-      // insecure connections from https pages to anything else.
-      if (location.protocol === "https:" && !isLoopback(c.host)) {
-        setStatus("disconnected");
+  // For a remote OBS PC (LOS6 Connector): looks up its current tunnel address, so a
+  // dropped connection can follow the connector to a new address on its own.
+  const resolver = useRef<null | (() => Promise<ObsConnection | null>)>(null);
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  /** One attempt; true when connected. */
+  const attempt = useCallback(
+    async (c: ObsConnection): Promise<boolean> => {
+      const direct = /^wss?:\/\//i.test(c.host.trim());
+      // The online hub (https) may only open insecure ws:// to this same computer;
+      // anything else needs a secure wss:// address (e.g. a connector tunnel).
+      if (location.protocol === "https:" && !direct && !isLoopback(c.host)) {
         setError(REMOTE_FROM_HTTPS);
-        return;
+        return false;
+      }
+      if (location.protocol === "https:" && /^ws:\/\//i.test(c.host.trim())) {
+        setError(REMOTE_FROM_HTTPS);
+        return false;
       }
       // "localhost" can resolve to IPv6 (::1) first, where OBS may not listen: try 127.0.0.1 too.
-      const hosts = c.host.trim().toLowerCase() === "localhost" ? ["127.0.0.1", "localhost"] : [c.host.trim()];
+      const urls = direct
+        ? [c.host.trim().replace(/\/$/, "")]
+        : (c.host.trim().toLowerCase() === "localhost" ? ["127.0.0.1", "localhost"] : [c.host.trim()]).map((h) => `ws://${h}:${c.port}`);
       let last: any;
-      for (const host of hosts) {
+      for (const url of urls) {
         try {
-          await obs.connect(`ws://${host}:${c.port}`, c.password || undefined, {
-            eventSubscriptions: EventSubscription.All,
-          });
+          await obs.connect(url, c.password || undefined, { eventSubscriptions: EventSubscription.All });
           setStatus("connected");
+          setError(null);
           await refreshAll();
-          return;
+          return true;
         } catch (e: any) {
           last = e;
           if (e?.code === 4009 || e?.code === 4008 || e?.code === 4007) break; // reached OBS: password problem
         }
       }
-      setStatus("disconnected");
       setError(explain(last, c));
+      return false;
     },
     [obs, refreshAll],
   );
 
-  const disconnect = useCallback(() => obs.disconnect(), [obs]);
+  const connect = useCallback(
+    async (c: ObsConnection, follow?: () => Promise<ObsConnection | null>) => {
+      clearTimeout(retry.current);
+      resolver.current = follow ?? null;
+      setStatus("connecting");
+      setError(null);
+      if (!(await attempt(c))) setStatus("disconnected");
+    },
+    [attempt],
+  );
+
+  const disconnect = useCallback(() => {
+    resolver.current = null;
+    clearTimeout(retry.current);
+    obs.disconnect();
+  }, [obs]);
+
+  // Lost a remote OBS PC: keep looking up its address and reconnecting for a while.
+  useEffect(() => {
+    const onClosed = () => {
+      if (!resolver.current) return;
+      let tries = 0;
+      const again = async () => {
+        if (!resolver.current) return;
+        tries++;
+        setStatus("connecting");
+        setError(`Lost the connection to OBS. Reconnecting (try ${tries})…`);
+        const c = await resolver.current().catch(() => null);
+        if (c && (await attempt(c))) return;
+        if (tries >= 40) {
+          setStatus("disconnected");
+          setError("Couldn't reconnect to the OBS PC. Check that the LOS6 Connector window is still open there.");
+          resolver.current = null;
+          return;
+        }
+        retry.current = setTimeout(again, 4000);
+      };
+      retry.current = setTimeout(again, 2000);
+    };
+    obs.on("ConnectionClosed", onClosed);
+    return () => {
+      obs.off("ConnectionClosed", onClosed);
+      clearTimeout(retry.current);
+    };
+  }, [obs, attempt]);
 
   return { obs, status, error, info, connect, disconnect, refreshAll };
 }
@@ -223,7 +277,9 @@ function explain(e: any, c: ObsConnection) {
   if (code === 4008 || code === 4007) return "OBS needs a password. Enter the one from Show Connect Info.";
   if (code === 1006 || !e?.message) {
     const base = `Couldn't reach OBS at ws://${c.host}:${c.port}. Check: OBS is open (version 28 or newer), Tools → WebSocket Server Settings → “Enable WebSocket server” is ticked, and the port matches.`;
-    return location.protocol === "https:"
+    return /^wss:/i.test(c.host.trim())
+      ? `Couldn't reach OBS through ${c.host}. Check the LOS6 Connector window on the OBS PC is open and shows “Online”.`
+      : location.protocol === "https:"
       ? `${base} On the online hub the browser also has to allow it: click the icon left of the address bar → allow “Local network access” (Chrome/Edge), then reload the page. Brave: turn Shields off for this site.`
       : base;
   }

@@ -12,6 +12,7 @@ import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
 import { COMMS_SCENES, SCENE_ORDER, SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { useHubState } from "../lib/state";
+import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from "../lib/obsHosts";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
 import { Setup } from "./Setup";
@@ -59,9 +60,11 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   };
   const [theme, setTheme] = useTheme("dark");
 
-  // Auto-connect with saved settings.
+  // Auto-connect: to the remote OBS PC used last time, otherwise the saved direct settings.
   useEffect(() => {
-    obs.connect(config.obs);
+    const remote = config.obs.remote;
+    if (remote) resolveRemote(remote).then((c) => c && obs.connect(c, () => resolveRemote(remote)));
+    else obs.connect(config.obs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -184,26 +187,86 @@ function TopBar({ obs, hub, title }: { obs: Obs; hub: Hub; title: string }) {
 
 export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void }) {
   const [c, setC] = useState(config.obs);
+  const { hosts, error: hostsError, claim, remove } = useObsHosts();
+  const [code, setCode] = useState("");
+  const [pairMsg, setPairMsg] = useState<string | null>(null);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    setConfig({ ...config, obs: c });
-    obs.connect(c);
+    const local = { host: c.host, port: c.port, password: c.password };
+    setConfig({ ...config, obs: local });
+    obs.connect(local);
   };
+  const connectRemote = (h: ObsHost) => {
+    setConfig({ ...config, obs: { ...config.obs, remote: h.id } });
+    obs.connect(toConnection(h), () => resolveRemote(h.id));
+  };
+  const pair = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPairMsg(null);
+    try {
+      const name = await claim(code);
+      setPairMsg(`Paired with ${name}. It shows up above.`);
+      setCode("");
+    } catch (err: any) {
+      setPairMsg(err.message);
+    }
+  };
+  const connecting = obs.status === "connecting";
   return (
     <section className="card">
       <div className="card-head"><h2 className="card-title"><Monitor size={16} /> Connect to OBS</h2></div>
       <div className="card-body stack">
-        <p className="muted small">
-          In OBS open <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b>, then copy the port and password from <b>Show Connect Info</b>.
-          Use <code>localhost</code> if OBS runs on this computer. {location.protocol === "https:" ? <>The online hub can only reach OBS on <b>this</b> computer; for OBS on another PC, open the hub there or run it locally.</> : "Otherwise use the OBS PC’s LAN address."}
-        </p>
-        <form className="connect-form" onSubmit={submit}>
-          <label className="field">Host<input className="input" value={c.host} onChange={(e) => setC({ ...c, host: e.target.value })} /></label>
-          <label className="field" style={{ width: 110 }}>Port<input className="input" type="number" value={c.port} onChange={(e) => setC({ ...c, port: Number(e.target.value) })} /></label>
-          <label className="field">Password<input className="input" type="password" value={c.password} onChange={(e) => setC({ ...c, password: e.target.value })} /></label>
-          <button className="btn btn-primary" disabled={obs.status === "connecting"}>{obs.status === "connecting" ? "Connecting…" : "Connect"}</button>
-          {obs.status === "connected" && <button type="button" className="btn" onClick={obs.disconnect}>Disconnect</button>}
-        </form>
+        <div className="obs-hosts">
+          <h3 className="su-h3">OBS PCs (from anywhere)</h3>
+          {hosts.length === 0 && <p className="muted small">No OBS PC paired yet. Run the LOS6 Connector on the streaming PC, then pair it below.</p>}
+          {hosts.map((h) => {
+            const online = isOnline(h);
+            const current = obs.status === "connected" && config.obs.remote === h.id;
+            return (
+              <div key={h.id} className="obs-host">
+                <span className={`dot ${online ? "dot-ok" : ""}`} />
+                <div className="obs-host-name"><b>{h.name}</b><span className="muted xs">{online ? "Online" : `Offline · last seen ${new Date(h.last_seen).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</span></div>
+                <span className="spacer" />
+                {current ? (
+                  <button type="button" className="btn btn-sm" onClick={obs.disconnect}>Disconnect</button>
+                ) : (
+                  <button type="button" className="btn btn-sm btn-primary" disabled={!online || connecting} onClick={() => connectRemote(h)}>Connect</button>
+                )}
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Forget ${h.name}`} title="Forget this PC"
+                  onClick={() => confirm(`Forget ${h.name}? It will need to be paired again.`) && remove(h.id)}>×</button>
+              </div>
+            );
+          })}
+          {hostsError && <p className="error-text small">{hostsError}</p>}
+          <details className="obs-pair">
+            <summary>Pair an OBS PC</summary>
+            <ol className="small stinger-steps">
+              <li>On the streaming PC, download <a href="/downloads/LOS6-Connector.cmd" download>LOS6-Connector.cmd</a> and double-click it. (Windows may warn about an unknown file: <b>More info → Run anyway</b>.)</li>
+              <li>It sets up OBS, opens a secure tunnel and shows a 6-digit code.</li>
+              <li>Enter the code here. Any admin can then connect to that PC from anywhere, as long as the connector window stays open.</li>
+            </ol>
+            <form className="row" onSubmit={pair}>
+              <input className="input mono" style={{ width: 140 }} inputMode="numeric" placeholder="123 456" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Pairing code" />
+              <button className="btn btn-sm" disabled={code.replace(/\D/g, "").length !== 6}>Pair</button>
+              {pairMsg && <span className="small">{pairMsg}</span>}
+            </form>
+          </details>
+        </div>
+
+        <details className="obs-direct" open={!hosts.length}>
+          <summary>This computer (direct)</summary>
+          <p className="muted small">
+            In OBS open <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b>, then copy the port and password from <b>Show Connect Info</b>.
+            Use <code>localhost</code> if OBS runs on this computer. {location.protocol === "https:" ? <>For OBS on another PC, use the connector above.</> : "Otherwise use the OBS PC’s LAN address."}
+          </p>
+          <form className="connect-form" onSubmit={submit}>
+            <label className="field">Host<input className="input" value={c.host} onChange={(e) => setC({ ...c, host: e.target.value })} /></label>
+            <label className="field" style={{ width: 110 }}>Port<input className="input" type="number" value={c.port} onChange={(e) => setC({ ...c, port: Number(e.target.value) })} /></label>
+            <label className="field">Password<input className="input" type="password" value={c.password} onChange={(e) => setC({ ...c, password: e.target.value })} /></label>
+            <button className="btn btn-primary" disabled={connecting}>{connecting ? "Connecting…" : "Connect"}</button>
+            {obs.status === "connected" && !config.obs.remote && <button type="button" className="btn" onClick={obs.disconnect}>Disconnect</button>}
+          </form>
+        </details>
         {obs.error && <p className="error-text small" role="alert">{obs.error}</p>}
       </div>
     </section>

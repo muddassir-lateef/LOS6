@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "./auth";
 
 export type Scoreboard = {
   visible: boolean;
@@ -65,65 +66,53 @@ function withDefaults(s: Partial<HubState>): HubState {
   };
 }
 
+/** Same shallow merge the database does in hub_patch: per top-level key. */
+function merge(state: HubState, patch: Patch): HubState {
+  const next: any = { ...state };
+  for (const [k, v] of Object.entries(patch)) next[k] = { ...(next[k] ?? {}), ...v };
+  return next;
+}
+
 /**
- * Live hub state, shared by the dashboard, overlays and TVs. Reconnects on its own.
+ * Live hub state, shared by every admin's dashboard, the overlays, TVs and the
+ * spectator app: one row in Supabase (hub_state), pushed to everyone over Realtime.
+ * There is exactly one broadcast, wherever the pages are opened from.
  * Pass the admin's access token to be allowed to change it; without one it's read-only.
  */
 export function useHubState(token?: string) {
   const [state, setState] = useState<HubState>(DEFAULT_STATE);
   const [connected, setConnected] = useState(false);
-  const [canEdit, setCanEdit] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
-  const ws = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    let closed = false;
-    let retry: ReturnType<typeof setTimeout>;
-    const open = () => {
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      const sock = new WebSocket(`${proto}://${location.host}/los6-state`);
-      ws.current = sock;
-      sock.onopen = () => {
-        setConnected(true);
-        if (tokenRef.current) {
-          setChecking(true);
-          sock.send(JSON.stringify({ type: "auth", token: tokenRef.current }));
-        }
-      };
-      sock.onmessage = (e) => {
-        const msg = JSON.parse(e.data);
-        if (msg.type === "state") setState(withDefaults(msg.state));
-        if (msg.type === "auth") {
-          setCanEdit(msg.role === "admin");
-          setChecking(false);
-        }
-        if (msg.type === "error") console.warn("[hub]", msg.message);
-      };
-      sock.onclose = () => {
-        setConnected(false);
-        setCanEdit(false);
-        if (!closed) retry = setTimeout(open, 1000);
-      };
-    };
-    open();
+    let alive = true;
+    const load = () =>
+      supabase.from("hub_state").select("state").eq("id", 1).maybeSingle().then(({ data }) => {
+        if (alive && data) setState(withDefaults(data.state ?? {}));
+      });
+    load();
+    const channel = supabase
+      .channel("hub_state")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "hub_state", filter: "id=eq.1" }, (msg) => {
+        setState(withDefaults((msg.new as { state: Partial<HubState> }).state ?? {}));
+      })
+      .subscribe((status) => {
+        if (!alive) return;
+        setConnected(status === "SUBSCRIBED");
+        if (status === "SUBSCRIBED") load(); // catch anything missed while reconnecting
+      });
     return () => {
-      closed = true;
-      clearTimeout(retry);
-      ws.current?.close();
+      alive = false;
+      supabase.removeChannel(channel);
     };
   }, []);
 
-  // Re-authenticate when the token changes (sign-in, refresh) on an open socket.
-  useEffect(() => {
-    const sock = ws.current;
-    if (token && sock?.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ type: "auth", token }));
-  }, [token]);
-
   const patch = (p: Patch) => {
-    ws.current?.send(JSON.stringify({ type: "patch", patch: p }));
+    setState((s) => merge(s, p)); // feels instant; the database echo confirms it
+    supabase.rpc("hub_patch", { patch: p }).then(({ data, error }) => {
+      if (error) console.warn("[hub]", error.message);
+      else if (data) setState(withDefaults(data as Partial<HubState>));
+    });
   };
 
-  return { state, patch, connected, canEdit, checking };
+  return { state, patch, connected, canEdit: !!token && connected, checking: false };
 }

@@ -72,7 +72,16 @@ export function Login({ auth }: { auth: Auth }) {
           Continue with Discord
         </button>
         {auth.error && <p className="error-text small" role="alert">{auth.error}</p>}
+        <details className="login-help">
+          <summary>Can’t remember your Discord login?</summary>
+          <ol>
+            <li>Open the <b>Discord app</b> on your phone (you’re probably still logged in there).</li>
+            <li>Tap your profile picture → <b>Account</b>. Your <b>email</b> and username are shown there.</li>
+            <li>Come back, press <b>Continue with Discord</b>, enter that email and tap <b>Forgot your password?</b> Discord emails you a reset link.</li>
+          </ol>
+        </details>
         <p className="muted xs">We only use your Discord name and avatar.</p>
+        <a className="xs" href="/guide">Event info, rules and what to bring (no sign-in needed)</a>
       </motion.div>
     </HeroShell>
   );

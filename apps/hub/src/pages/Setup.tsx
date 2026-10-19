@@ -195,7 +195,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
           </label>
           {lanHint && (
             <p className="muted small">
-              <code>localhost</code> only works if OBS runs on <i>this</i> computer. If OBS is on another PC, use this machine’s LAN address (e.g. <code>http://192.168.1.20:5173</code>).
+              <code>localhost</code> only works while the hub runs on the OBS computer itself. The online hub (<code>https://los-6.vercel.app</code>) works from any OBS PC.
             </p>
           )}
           <p className="muted small">

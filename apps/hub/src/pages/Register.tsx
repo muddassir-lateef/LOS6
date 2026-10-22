@@ -1,7 +1,7 @@
 import { BedDouble, CalendarDays, Car, Check, Gamepad2, HandCoins, Info, Lock, Mic, MessageCircle, Swords, UserRound, Users } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { AccountPicker } from "../components/AccountPicker";
-import { Wordmark } from "../components/Brand";
+import { Glyph, Wordmark } from "../components/Brand";
 import { Reveal } from "../components/Motion";
 // The map (Leaflet) only downloads once someone switches transport on.
 const LocationPicker = lazy(() => import("../components/Maps").then((m) => ({ default: m.LocationPicker })));
@@ -177,10 +177,10 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
         </section>
 
         {/* 1. role */}
-        <Section n={1} icon={UserRound} title="I’m coming as">
+        <Section n={1} icon={UserRound} glyph="profile" title="I’m coming as">
           <div className="reg-choice" role="radiogroup" aria-label="Coming as">
-            <Choice on={d.attend_as === "player"} onClick={() => chooseRole("player")} icon={Swords} title="Player" sub="Competing in a 4v4 team" />
-            <Choice on={d.attend_as === "spectator"} onClick={() => chooseRole("spectator")} icon={Users} title="Spectator" sub="Watching, cheering, predicting" />
+            <Choice on={d.attend_as === "player"} onClick={() => chooseRole("player")} icon={Swords} art="/brand/unit-knight.webp" title="Player" sub="Competing in a 4v4 team" />
+            <Choice on={d.attend_as === "spectator"} onClick={() => chooseRole("spectator")} icon={Users} art="/brand/unit-king.webp" title="Spectator" sub="Watching, cheering, predicting" />
           </div>
           <Reveal show={d.attend_as === "player"}>
             <div className="reg-fields">
@@ -207,7 +207,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
         </Section>
 
         {/* 2. days */}
-        <Section n={2} icon={CalendarDays} title="When will you be there?"
+        <Section n={2} icon={CalendarDays} glyph="schedule" title="When will you be there?"
           hint={isPlayer ? undefined : "Pick the days you’re coming, and the hours if it’s not the whole day."}>
           <MonthPicker selected={d.days.map((x) => x.date)} onToggle={toggleDay} locked={isPlayer} />
           {isPlayer && (
@@ -250,7 +250,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
         </Section>
 
         {/* 3. casting */}
-        <Section n={3} icon={Mic} title="Casting" hint="We’re building a casting team. Players can cast games they’re not in.">
+        <Section n={3} icon={Mic} glyph="casting" title="Casting" hint="We’re building a casting team. Players can cast games they’re not in.">
           <Toggle on={d.can_cast} onChange={(v) => set({ can_cast: v, cast_sets: v ? d.cast_sets ?? 1 : null })} label="I’m available to help cast" />
           <Reveal show={d.can_cast}>
             <div className="field">How many sets could you cast per day, on average?
@@ -266,7 +266,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
         </Section>
 
         {/* 4. logistics */}
-        <Section n={4} icon={Car} title="Travel & stay" hint="Share a ride, offer one, or tell us if you need a place to sleep.">
+        <Section n={4} icon={Car} glyph="transport" title="Travel & stay" hint="Share a ride, offer one, or tell us if you need a place to sleep.">
           <div className="field">Ride sharing
             <span className="reg-help reg-note"><Info size={14} /> We don’t run transport ourselves. This helps us connect people travelling from the same area, so you can share a car and split fuel costs.</span>
             <div className="seg reg-seg reg-seg-3" role="radiogroup" aria-label="Transport">
@@ -362,7 +362,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
         </Section>
 
         {/* 6. pledge */}
-        <Section n={6} icon={HandCoins} title="Support LOS6 (optional)">
+        <Section n={6} icon={HandCoins} glyph="prize-pool" title="Support LOS6 (optional)">
           <p className="reg-help reg-note"><Info size={14} /> Completely optional. There’s no prize pool: everything collected goes into running the event, like booking the gaming zone, seat charges and equipment. If costs aren’t fully covered closer to the event, we may ask attendees to chip in a fair share, and we’ll be transparent about the numbers. Often others cover it, so don’t let this stop you signing up.</p>
           <Toggle on={pledging} onChange={(v) => { setPledging(v); if (v && !d.pledge_currency) set({ pledge_currency: "PKR" }); }} label="I’d like to pledge towards the event" />
           <Reveal show={pledging}>
@@ -401,20 +401,20 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
   );
 }
 
-function Section({ n, icon: Icon, title, hint, children }: { n: number; icon: typeof Mic; title: string; hint?: string; children: React.ReactNode }) {
+function Section({ n, icon: Icon, glyph, title, hint, children }: { n: number; icon: typeof Mic; glyph?: string; title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="card reg-section" aria-labelledby={`reg-s${n}`}>
-      <h2 id={`reg-s${n}`} className="reg-h"><span className="reg-n">{n}</span><Icon size={18} /> {title}</h2>
+      <h2 id={`reg-s${n}`} className="reg-h"><span className="reg-n">{n}</span>{glyph ? <Glyph name={glyph} size={20} className="reg-glyph" /> : <Icon size={18} />} {title}</h2>
       {hint && <p className="muted small reg-hint">{hint}</p>}
       <div className="stack">{children}</div>
     </section>
   );
 }
 
-function Choice({ on, onClick, icon: Icon, title, sub }: { on: boolean; onClick: () => void; icon: typeof Mic; title: string; sub: string }) {
+function Choice({ on, onClick, icon: Icon, art, title, sub }: { on: boolean; onClick: () => void; icon: typeof Mic; art?: string; title: string; sub: string }) {
   return (
-    <button type="button" role="radio" aria-checked={on} className={`reg-card ${on ? "is-on" : ""}`} onClick={onClick}>
-      <Icon size={26} />
+    <button type="button" role="radio" aria-checked={on} className={`reg-card ${on ? "is-on" : ""}${art ? " has-art" : ""}`} onClick={onClick}>
+      {art ? <img className="reg-card-art" src={art} alt="" width={74} height={95} /> : <Icon size={26} />}
       <b>{title}</b>
       <span className="muted small">{sub}</span>
       {on && <span className="reg-card-check"><Check size={14} /></span>}

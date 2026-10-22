@@ -271,3 +271,5 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .tv-ticker-track { flex: 1; overflow: hidden; white-space: pre; font-size: 28px; font-weight: 600; color: var(--ink); }
 .tv-ticker-track span { display: inline-block; padding-left: 40px; animation: tv-marquee 45s linear infinite; }
 @keyframes tv-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tv-score { position: relative; isolation: isolate; }
+.tv-swords { position: absolute; left: 50%; top: 50%; width: 340px; height: auto; transform: translate(-50%, -50%); opacity: .12; z-index: -1; pointer-events: none; }

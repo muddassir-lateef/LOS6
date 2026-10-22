@@ -126,11 +126,11 @@ function addVenue(m: MlMap) {
   if (!VENUE) return null;
   const el = document.createElement("div");
   el.className = "map-venue";
-  el.innerHTML = `<span class="map-venue-dot">★</span>`;
+  el.innerHTML = `<img class="map-venue-pin" src="/brand/pin-venue.webp" alt="" width="34" height="52">`;
   el.title = `${EVENT.venue.name}, ${EVENT.venue.city} (venue)`;
-  return new maplibregl.Marker({ element: el, anchor: "center" })
+  return new maplibregl.Marker({ element: el, anchor: "bottom" })
     .setLngLat([VENUE.lng, VENUE.lat])
-    .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${EVENT.venue.name}</b><br>${EVENT.venue.city} · tournament venue<br><a href="https://www.google.com/maps?q=${VENUE.lat},${VENUE.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`))
+    .setPopup(new maplibregl.Popup({ offset: 46 }).setHTML(`<b>${EVENT.venue.name}</b><br>${EVENT.venue.city} · tournament venue<br><a href="https://www.google.com/maps?q=${VENUE.lat},${VENUE.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`))
     .addTo(m);
 }
 
@@ -327,14 +327,25 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
     if (!m || !ready) return;
     markers.current.forEach((mk) => mk.remove());
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-    markers.current = points.map((p) =>
-      new maplibregl.Marker({ element: personElement(p), anchor: "center" })
+    // People at the same spot (e.g. one bus terminal) would hide each other: fan them
+    // out in a small ring around the point, a fixed number of pixels at any zoom.
+    const spot = (p: { lat: number; lng: number }) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`; // ~10 m
+    const groups = new Map<string, number>();
+    points.forEach((p) => groups.set(spot(p), (groups.get(spot(p)) ?? 0) + 1));
+    const seen = new Map<string, number>();
+    markers.current = points.map((p) => {
+      const n = groups.get(spot(p))!;
+      const i = seen.get(spot(p)) ?? 0;
+      seen.set(spot(p), i + 1);
+      const r = n > 1 ? 24 + 4 * n : 0;
+      const a = (2 * Math.PI * i) / n - Math.PI / 2;
+      return new maplibregl.Marker({ element: personElement(p), anchor: "center", offset: [Math.round(r * Math.cos(a)), Math.round(r * Math.sin(a))] })
         .setLngLat([p.lng, p.lat])
         .setPopup(new maplibregl.Popup({ offset: 24 }).setHTML(
           `<b>${esc(p.title)}</b>${p.sub ? `<br>${esc(p.sub)}` : ""}<br><a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noreferrer">Open in Google Maps</a>`,
         ))
-        .addTo(m),
-    );
+        .addTo(m);
+    });
     m.resize(); // measure the real container size before fitting
     if (fitPoints.length === 1) m.jumpTo({ center: [fitPoints[0].lng, fitPoints[0].lat], zoom: 10.5 });
     else if (fitPoints.length > 1) {

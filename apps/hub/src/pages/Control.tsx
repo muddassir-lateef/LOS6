@@ -12,6 +12,7 @@ import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
 import { COMMS_SCENES, SCENE_ORDER, SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { useHubState } from "../lib/state";
+import { usePublishedTeams } from "../lib/publishedTeams";
 import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from "../lib/obsHosts";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
@@ -21,18 +22,20 @@ import { Donations } from "./Donations";
 import { Checklist } from "./Checklist";
 import { InfoEditor } from "./InfoPages";
 import { Signups } from "./Signups";
+import { Teams } from "./Teams";
 import { Users } from "./Users";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "setup" | "signups" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "setup" | "signups" | "teams" | "donations" | "checklist" | "info" | "users";
 
 const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
+  { id: "teams", label: "Teams", icon: Flag },
   { id: "donations", label: "Event fund", icon: HandCoins },
   { id: "checklist", label: "Checklist", icon: ListChecks },
   { id: "info", label: "Rules & info", icon: BookOpen },
@@ -113,6 +116,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} auth={auth} />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
+            {tab === "teams" && <Teams auth={auth} />}
             {tab === "donations" && <Donations auth={auth} />}
             {tab === "checklist" && <Checklist auth={auth} />}
             {tab === "info" && <InfoEditor auth={auth} />}
@@ -169,10 +173,6 @@ function TopBar({ obs, hub, title }: { obs: Obs; hub: Hub; title: string }) {
       </div>
       {status === "connected" && (
         <div className="dash-actions">
-          <button className={`btn btn-sm ${info.studioMode ? "btn-on" : ""}`} aria-pressed={info.studioMode}
-            onClick={() => call("SetStudioModeEnabled", { studioModeEnabled: !info.studioMode })}>
-            <Columns2 size={15} /> Studio {info.studioMode ? "on" : "off"}
-          </button>
           <button className={`btn btn-sm ${info.recording ? "btn-danger" : ""}`} onClick={toggleRecord}>
             {info.recording ? <Square size={13} fill="currentColor" /> : <Circle size={13} fill="currentColor" />} {info.recording ? "Stop rec" : "Record"}
           </button>
@@ -294,13 +294,14 @@ function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfi
   const call = obs.obs.call.bind(obs.obs);
   const hl = useHighlights(obs, hub, auth);
 
-  // Clips need the buffer already rolling, so start it as soon as we see it's enabled but stopped.
-  const triedRb = useRef(false);
+  // Clips need the buffer already rolling: start it if it's enabled but stopped when we
+  // first connect. Only that first look counts: if it stops later, someone stopped it on
+  // purpose (e.g. another admin changing the clip length restarts it), so don't fight them.
+  const firstRb = useRef<boolean | null | undefined>(undefined);
   useEffect(() => {
-    if (info.replayBuffer === false && !triedRb.current) {
-      triedRb.current = true;
-      call("StartReplayBuffer").catch(() => {});
-    }
+    if (info.replayBuffer === null || firstRb.current !== undefined) return;
+    firstRb.current = info.replayBuffer;
+    if (info.replayBuffer === false) call("StartReplayBuffer").catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info.replayBuffer]);
 
@@ -314,15 +315,19 @@ function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfi
     ...info.scenes.filter((s) => !s.startsWith(SCENE_PREFIX)),
   ];
 
-  const pick = (scene: string) =>
-    info.studioMode ? call("SetCurrentPreviewScene", { sceneName: scene }) : call("SetCurrentProgramScene", { sceneName: scene });
+  // One screen: scene buttons cut straight to air with the selected transition.
+  // The hub doesn't use OBS studio mode; switch it off if someone turned it on in OBS.
+  useEffect(() => {
+    if (info.studioMode) call("SetStudioModeEnabled", { studioModeEnabled: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info.studioMode]);
+  const pick = (scene: string) => call("SetCurrentProgramScene", { sceneName: scene });
 
   const transition = async (name?: string) => {
     if (name) await call("SetCurrentSceneTransition", { transitionName: name });
-    if (info.studioMode) await call("TriggerStudioModeTransition");
   };
 
-  // Keyboard: 1-9 pick scene, Space/Enter = take (studio mode).
+  // Keyboard: 1-9 put a scene on air, H = clip.
   const latest = useRef({ scenes, pick, transition, clip: hl.clip });
   latest.current = { scenes, pick, transition, clip: hl.clip };
   useEffect(() => {
@@ -334,9 +339,6 @@ function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfi
       } else if (/^[1-9]$/.test(e.key)) {
         const s = latest.current.scenes[Number(e.key) - 1];
         if (s) latest.current.pick(s);
-      } else if ((e.key === " " || e.key === "Enter") && !t.closest("button, a")) {
-        e.preventDefault();
-        latest.current.transition();
       }
     };
     addEventListener("keydown", onKey);
@@ -347,15 +349,14 @@ function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfi
 
   return (
     <div className="live-grid">
-      <Monitors obs={obs} onTake={transition} config={config} />
+      <Monitors obs={obs} config={config} />
 
       <section className="card live-scenes">
         <div className="card-head">
           <h2 className="card-title"><Clapperboard size={16} /> Scenes</h2>
           <span className="spacer" />
           <span className="muted xs kbd-help">
-            <span className="kbd">1</span>–<span className="kbd">9</span> {info.studioMode ? "preview" : "go live"} · <span className="kbd">H</span> clip
-            {info.studioMode && <> · <span className="kbd">Space</span> take</>}
+            <span className="kbd">1</span>–<span className="kbd">9</span> go live · <span className="kbd">H</span> clip
           </span>
         </div>
         <div className="card-body">
@@ -367,17 +368,16 @@ function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfi
           <div className="scenes">
             {scenes.map((s, i) => {
               const isProg = s === info.program;
-              const isPrev = info.studioMode && s === info.preview && !isProg;
               const Icon = SCENE_ICON[sceneLabel(s)] ?? LayoutGrid;
               return (
-                <button key={s} className={`scene ${isProg ? "is-program" : isPrev ? "is-preview" : ""}`} onClick={() => pick(s)}>
+                <button key={s} className={`scene ${isProg ? "is-program" : ""}`} onClick={() => pick(s)}>
                   <span className="scene-top">
                     <Icon size={18} />
                     {i < 9 && <span className="kbd">{i + 1}</span>}
                   </span>
                   <span className="scene-name">{sceneLabel(s)}</span>
                   {COMMS_SCENES[sceneLabel(s)] && <span className="scene-comms"><Headset size={12} /> Comms</span>}
-                  <span className="scene-state">{isProg ? "On air" : isPrev ? "Preview" : " "}</span>
+                  <span className="scene-state">{isProg ? "On air" : " "}</span>
                 </button>
               );
             })}
@@ -446,50 +446,32 @@ function useLiveShot(obs: Obs, source: string | null, enabled: boolean, maxFps =
   return frame;
 }
 
-function Monitors({ obs, onTake, config }: { obs: Obs; onTake: (t?: string) => void; config: HubConfig }) {
+function Monitors({ obs, config }: { obs: Obs; config: HubConfig }) {
   const { info } = obs;
   const liveProgram = !!config.monitor?.enabled;
   const prog = useLiveShot(obs, info.program, !liveProgram);
-  const prev = useLiveShot(obs, info.preview, info.studioMode);
-
   return (
-    <section className="card monitors">
-      <div className="monitor is-preview">
-        {info.studioMode ? (
-          <>
-            {prev && <img src={prev} alt="" />}
-            <span className="monitor-tag">Preview</span>
-            <span className="monitor-name">{sceneLabel(info.preview)}</span>
-          </>
-        ) : (
-          <div className="monitor-empty">
-            <Columns2 size={28} />
-            <b>Studio mode is off</b>
-            <span className="small">Scene buttons cut straight to air. Turn studio mode on to preview first.</span>
-          </div>
-        )}
-      </div>
-      <div className="xfade">
-        <span className="muted xs xfade-label">{info.studioMode ? "Take to air" : "Transition"}</span>
-        {info.transitions.map((t) => (
-          <button
-            key={t}
-            className={`btn ${t === info.transition ? "btn-primary" : ""} ${info.studioMode ? "btn-lg" : "btn-sm"}`}
-            onClick={() => (info.studioMode ? onTake(t) : obs.obs.call("SetCurrentSceneTransition", { transitionName: t }))}
-          >
-            {info.studioMode ? t.toUpperCase() : t}
-          </button>
-        ))}
-      </div>
+    <section className="card monitors monitors-single">
       <div className="monitor is-program">
         {liveProgram ? (
           <iframe className="monitor-video" src={monitorViewUrl(config)} title="Program monitor" allow="autoplay" />
         ) : (
           prog && <img src={prog} alt="" />
         )}
-        <span className="monitor-tag">Program{liveProgram ? " · live" : ""}</span>
+        <span className="monitor-tag">On air{liveProgram ? " · live" : ""}</span>
         <span className="monitor-name">{sceneLabel(info.program)}</span>
       </div>
+      {info.transitions.length > 1 && (
+        <div className="xfade xfade-row">
+          <span className="muted xs xfade-label">Transition</span>
+          {info.transitions.map((t) => (
+            <button key={t} className={`btn btn-sm ${t === info.transition ? "btn-primary" : ""}`} aria-pressed={t === info.transition}
+              onClick={() => obs.obs.call("SetCurrentSceneTransition", { transitionName: t })}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -581,6 +563,7 @@ function Toggle({ on, onClick, labels = ["On screen", "Hidden"] }: { on: boolean
 
 function OverlayControls({ hub }: { hub: Hub }) {
   const { state, patch } = hub;
+  const teams = usePublishedTeams();
   const s = state.scoreboard;
   const l = state.lowerThird;
   const c = state.casters;
@@ -612,7 +595,23 @@ function OverlayControls({ hub }: { hub: Hub }) {
         )}
         <div className="ov-grid">
           <div className="ov-card">
-            <header><Gamepad2 size={16} /> Scoreboard <Toggle on={s.visible} onClick={() => patch({ scoreboard: { visible: !s.visible } })} /></header>
+            <header><img className="ov-card-art" src="/brand/vs.webp" alt="" width={22} height={24} /> Scoreboard <Toggle on={s.visible} onClick={() => patch({ scoreboard: { visible: !s.visible } })} /></header>
+            {teams && teams.length > 1 && (
+              <div className="ov-row score-pick">
+                {(["A", "B"] as const).map((side) => (
+                  <label key={side} className="field grow">Team {side}
+                    <select className="select" value={teams.findIndex((t) => t.name === (side === "A" ? s.teamA : s.teamB))}
+                      onChange={(e) => {
+                        const t = teams[Number(e.target.value)];
+                        if (t) patch({ scoreboard: side === "A" ? { teamA: t.name, colorA: t.color } : { teamB: t.name, colorB: t.color } });
+                      }}>
+                      <option value={-1}>Pick a team…</option>
+                      {teams.map((t, i) => <option key={i} value={i}>{t.name}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
             {(["A", "B"] as const).map((side) => (
               <div key={side} className="score-row">
                 <input type="color" className="input-color" aria-label={`Team ${side} colour`} value={side === "A" ? s.colorA : s.colorB}

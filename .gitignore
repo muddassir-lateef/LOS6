@@ -16,3 +16,6 @@ apps/hub/server/data/
 
 # original AI renders (source for brand/; kept locally, too big for git)
 brand-raw/
+
+# local player analysis (spreadsheets + caches), never committed
+services/replays/analysis/

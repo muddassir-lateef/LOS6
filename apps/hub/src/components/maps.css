@@ -60,3 +60,5 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); pointer-events: none;
 }
 .map-person:hover { z-index: 5; }
+.map-venue-pin { display: block; width: 34px; height: auto; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .45)); }
+.map-venue:hover { z-index: 6; }

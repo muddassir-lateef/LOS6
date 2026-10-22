@@ -5,7 +5,7 @@
 
 import { Backpack, BookOpen, Check, Eye, Info, Pencil, Save, ScrollText } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { Wordmark } from "../components/Brand";
+import { Glyph, Wordmark } from "../components/Brand";
 import { PaperBackdrop } from "../components/Paper";
 import { supabase, type Auth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
@@ -17,10 +17,10 @@ import "./control.css";
 type Slug = "info" | "players" | "rules";
 export type SitePage = { slug: Slug; title: string; body: string; updated_at: string };
 const ORDER: Slug[] = ["info", "players", "rules"];
-const TAB: Record<Slug, { label: string; icon: typeof Info }> = {
-  info: { label: "Event info", icon: Info },
-  players: { label: "What to bring", icon: Backpack },
-  rules: { label: "Rules", icon: ScrollText },
+const TAB: Record<Slug, { label: string; icon: typeof Info; glyph: string }> = {
+  info: { label: "Event info", icon: Info, glyph: "schedule" },
+  players: { label: "What to bring", icon: Backpack, glyph: "prize-pool" },
+  rules: { label: "Rules", icon: ScrollText, glyph: "polls" },
 };
 
 export async function loadPages(): Promise<SitePage[]> {
@@ -110,8 +110,8 @@ export function InfoView({ initial = "info" }: { initial?: Slug }) {
     <div className="stack">
       <div className="seg guide-tabs" role="tablist">
         {pages.map((p) => {
-          const { label, icon: Icon } = TAB[p.slug] ?? { label: p.title, icon: Info };
-          return <button key={p.slug} role="tab" aria-pressed={page?.slug === p.slug} onClick={() => setTab(p.slug)}><Icon size={14} /> {label}</button>;
+          const { label, glyph } = TAB[p.slug] ?? { label: p.title, glyph: "schedule" };
+          return <button key={p.slug} role="tab" aria-pressed={page?.slug === p.slug} onClick={() => setTab(p.slug)}><Glyph name={glyph} size={16} /> {label}</button>;
         })}
       </div>
       {page && <article className="card card-pad"><Markdown text={page.body} tickKey={page.slug} /></article>}

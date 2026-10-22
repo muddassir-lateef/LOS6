@@ -139,6 +139,7 @@ function LivePanel({ state, connected }: { state: HubState; connected: boolean }
           {pips(s.scoreA, s.colorA)}
         </div>
         <div className="tv-score mono">
+          <img className="tv-swords" src="/brand/crossed-swords.webp" alt="" />
           <motion.span key={"a" + s.scoreA} initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{s.scoreA}</motion.span>
           <i>:</i>
           <motion.span key={"b" + s.scoreB} initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{s.scoreB}</motion.span>

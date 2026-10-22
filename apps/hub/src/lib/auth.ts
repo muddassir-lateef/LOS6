@@ -117,4 +117,7 @@ export function useAuth(): Auth {
   return { loading, session, profile, error, signIn, signOut };
 }
 
-export const displayName = (p: Pick<Profile, "username" | "display_name" | "nickname"> | null) => p?.nickname || p?.display_name || p?.username || "Unknown";
+/** Names made only of spaces or invisible characters don't count. */
+const real = (s?: string | null) => (s && /[\p{L}\p{N}]/u.test(s) ? s.trim() : null);
+export const displayName = (p: Pick<Profile, "username" | "display_name" | "nickname"> | null) =>
+  real(p?.nickname) ?? real(p?.display_name) ?? real(p?.username?.replace(/#0$/, "")) ?? "Unknown";

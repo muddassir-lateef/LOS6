@@ -44,6 +44,10 @@ export function useObs() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<ObsInfo>(EMPTY);
   const set = (p: Partial<ObsInfo>) => setInfo((i) => ({ ...i, ...p }));
+  // obs-websocket-js closes the old socket at the start of every connect(), and a failed
+  // attempt closes too: those fire ConnectionClosed like a real drop. While we're inside
+  // our own attempt (or disconnecting on purpose), closes are expected and ignored.
+  const inAttempt = useRef(false);
 
   const refreshScenes = useCallback(async () => {
     const r = await obs.call("GetSceneList");
@@ -152,6 +156,7 @@ export function useObs() {
         setInfo((i) => ({ ...i, audio: i.audio.map((a) => (a.name === d.inputName ? { ...a, volumeDb: d.inputVolumeDb } : a)) })),
       ),
       on("ConnectionClosed", (e) => {
+        if (inAttempt.current) return;
         setStatus("disconnected");
         if (e?.code && e.code !== 1000) setError(`Connection closed (${e.code}${e.message ? `: ${e.message}` : ""})`);
       }),
@@ -183,6 +188,7 @@ export function useObs() {
   // dropped connection can follow the connector to a new address on its own.
   const resolver = useRef<null | (() => Promise<ObsConnection | null>)>(null);
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const retrying = useRef(false); // only one reconnect loop at a time
 
   /** One attempt; true when connected. */
   const attempt = useCallback(
@@ -203,17 +209,23 @@ export function useObs() {
         ? [c.host.trim().replace(/\/$/, "")]
         : (c.host.trim().toLowerCase() === "localhost" ? ["127.0.0.1", "localhost"] : [c.host.trim()]).map((h) => `ws://${h}:${c.port}`);
       let last: any;
-      for (const url of urls) {
-        try {
-          await obs.connect(url, c.password || undefined, { eventSubscriptions: EventSubscription.All });
-          setStatus("connected");
-          setError(null);
-          await refreshAll();
-          return true;
-        } catch (e: any) {
-          last = e;
-          if (e?.code === 4009 || e?.code === 4008 || e?.code === 4007) break; // reached OBS: password problem
+      inAttempt.current = true;
+      try {
+        for (const url of urls) {
+          try {
+            await obs.connect(url, c.password || undefined, { eventSubscriptions: EventSubscription.All });
+            inAttempt.current = false;
+            setStatus("connected");
+            setError(null);
+            await refreshAll();
+            return true;
+          } catch (e: any) {
+            last = e;
+            if (e?.code === 4009 || e?.code === 4008 || e?.code === 4007) break; // reached OBS: password problem
+          }
         }
+      } finally {
+        inAttempt.current = false;
       }
       setError(explain(last, c));
       return false;
@@ -224,6 +236,7 @@ export function useObs() {
   const connect = useCallback(
     async (c: ObsConnection, follow?: () => Promise<ObsConnection | null>) => {
       clearTimeout(retry.current);
+      retrying.current = false;
       resolver.current = follow ?? null;
       setStatus("connecting");
       setError(null);
@@ -234,6 +247,7 @@ export function useObs() {
 
   const disconnect = useCallback(() => {
     resolver.current = null;
+    retrying.current = false;
     clearTimeout(retry.current);
     obs.disconnect();
   }, [obs]);
@@ -241,16 +255,25 @@ export function useObs() {
   // Lost a remote OBS PC: keep looking up its address and reconnecting for a while.
   useEffect(() => {
     const onClosed = () => {
-      if (!resolver.current) return;
+      // our own connect()/failed attempt, or already reconnecting: not a new drop
+      if (!resolver.current || inAttempt.current || retrying.current) return;
+      retrying.current = true;
       let tries = 0;
       const again = async () => {
-        if (!resolver.current) return;
+        if (!resolver.current || !retrying.current) {
+          retrying.current = false;
+          return;
+        }
         tries++;
         setStatus("connecting");
         setError(`Lost the connection to OBS. Reconnecting (try ${tries})…`);
         const c = await resolver.current().catch(() => null);
-        if (c && (await attempt(c))) return;
+        if (c && (await attempt(c))) {
+          retrying.current = false;
+          return;
+        }
         if (tries >= 40) {
+          retrying.current = false;
           setStatus("disconnected");
           setError("Couldn't reconnect to the OBS PC. Check that the LOS6 Connector window is still open there.");
           resolver.current = null;

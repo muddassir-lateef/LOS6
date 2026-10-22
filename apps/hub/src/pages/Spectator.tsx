@@ -1,7 +1,8 @@
-import { BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
+import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InfoView } from "./InfoPages";
+import { usePublishedTeams } from "../lib/publishedTeams";
 import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
 import { displayName, type Auth } from "../lib/auth";
@@ -57,9 +58,10 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
 
       <main className="sp-main">
         <TabPanel id={tab} className="stagger">
-        {tab === "home" && <HomeTab name={name} hub={hub} go={go} />}
+        {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
+            <img className="sp-coin-hero" src="/brand/coin-96.webp" alt="" width={84} height={84} aria-hidden="true" />
             <Empty icon={Coins} title="No predictions open">
               Before each game the casters open predictions: who wins, first to Castle Age, game length. Stake Indie Coins and win more if you’re right.
             </Empty>
@@ -74,6 +76,11 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         )}
         {tab === "ranks" && (
           <Page title="Leaderboard" icon={Trophy}>
+            <div className="sp-medals" aria-hidden="true">
+              <img src="/brand/medal-silver.webp" alt="" width={72} height={72} />
+              <img src="/brand/medal-gold.webp" alt="" width={92} height={92} />
+              <img src="/brand/medal-bronze.webp" alt="" width={72} height={72} />
+            </div>
             <Empty icon={Trophy} title="The race hasn’t started">
               The richest Indie Coin holders show up here, and on the big screen at the venue.
             </Empty>
@@ -101,11 +108,33 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
   );
 }
 
-function HomeTab({ name, hub, go }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void }) {
+/** The published teams, with the viewer's own team first and highlighted. */
+function TeamsSection({ me }: { me?: string }) {
+  const teams = usePublishedTeams();
+  if (!teams?.length) return null;
+  const mine = teams.findIndex((t) => t.players.some((p) => p.user_id === me));
+  const order = mine >= 0 ? [teams[mine], ...teams.filter((_, i) => i !== mine)] : teams;
+  return (
+    <section className="sp-section">
+      <SectionHead icon={Users} title="Teams" />
+      <div className="sp-teams-list">
+        {order.map((t, i) => (
+          <div key={t.name + i} className={`card sp-teamcard${mine >= 0 && i === 0 ? " is-mine" : ""}`} style={{ ["--c" as any]: t.color }}>
+            <div className="sp-teamcard-head"><span className="sp-teamcard-bar" /><b>{t.name}</b>{mine >= 0 && i === 0 && <span className="pill pill-accent">Your team</span>}</div>
+            <ul>{t.players.map((p) => <li key={p.user_id}><Avatar url={p.avatar} name={p.name} size={24} /> {p.name}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function HomeTab({ name, hub, go, me }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string }) {
   return (
     <>
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens 6</p>
       <MatchHero s={hub.state.scoreboard} connected={hub.connected} />
+      <TeamsSection me={me} />
       <button className="card sp-info-link" onClick={() => go("info")}>
         <BookOpen size={18} />
         <span><b>Rules & event info</b><span className="muted small">Times, venue, what to bring and the tournament rules</span></span>
@@ -282,6 +311,7 @@ function RegistrationCard({ reg, onEdit }: { reg: Registration | null; onEdit: (
   };
   return (
     <div className="card sp-reg">
+      <img className="sp-reg-seal" src="/brand/seal-oxblood.webp" alt="Signed up" width={74} height={76} />
       <div className="sp-reg-head">
         <ClipboardList size={18} /> <b>Your sign-up</b>
         <button className="btn btn-sm" onClick={onEdit}><Pencil size={14} /> Edit</button>

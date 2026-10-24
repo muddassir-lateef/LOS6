@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight, Camera, Circle, ClipboardList, Film, HandCoins, IdCard, Headphones, Headset, Clapperboard, Coffee, Columns2, Eye, Flag, Gamepad2, Hourglass, LayoutGrid, Mic,
   Minus, Monitor, Moon, PictureInPicture2, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon,
-  BookOpen, ListChecks, Tv, Video, Volume2, VolumeX, Wrench,
+  BookOpen, ListChecks, Tv, UtensilsCrossed, Video, Volume2, VolumeX, Wrench,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -23,19 +23,23 @@ import { Checklist } from "./Checklist";
 import { InfoEditor } from "./InfoPages";
 import { Signups } from "./Signups";
 import { Teams } from "./Teams";
+import { Schedule } from "./Schedule";
+import { FoodStay } from "./FoodStay";
 import { Users } from "./Users";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "setup" | "signups" | "teams" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "donations" | "checklist" | "info" | "users";
 
 const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
   { id: "teams", label: "Teams", icon: Flag },
+  { id: "schedule", label: "Schedule", icon: Hourglass },
+  { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed },
   { id: "donations", label: "Event fund", icon: HandCoins },
   { id: "checklist", label: "Checklist", icon: ListChecks },
   { id: "info", label: "Rules & info", icon: BookOpen },
@@ -117,6 +121,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
             {tab === "teams" && <Teams auth={auth} />}
+            {tab === "schedule" && <Schedule />}
+            {tab === "foodstay" && <FoodStay />}
             {tab === "donations" && <Donations auth={auth} />}
             {tab === "checklist" && <Checklist auth={auth} />}
             {tab === "info" && <InfoEditor auth={auth} />}

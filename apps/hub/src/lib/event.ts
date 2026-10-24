@@ -6,8 +6,8 @@ export const EVENT = {
   city: "Lahore",
   /** Playing days, local time (PKT). */
   days: ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"],
-  /** Rough day schedule: play starts ~1 pm on the first day, runs late each night. */
-  firstDayStart: "13:00",
+  /** Rough day schedule: check-in 2 pm on the first day (play from ~3:30 pm), runs late each night. */
+  firstDayStart: "14:00",
   dayStart: "11:00",
   dayEnd: "02:00", // past midnight
   /** Nights people may need a bed for (check-in / check-out bounds). */

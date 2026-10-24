@@ -31,7 +31,7 @@ class Store:
 
     def migrate(self):
         for f in sorted(MIGRATIONS.glob("*.sql")):
-            self.db.execute(f.read_text())
+            self.db.execute(f.read_text(encoding="utf-8"))
         if not any(b.name == self.bucket_name for b in self.sb.storage.list_buckets()):
             self.sb.storage.create_bucket(self.bucket_name, options={"public": False})
 

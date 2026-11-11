@@ -1,0 +1,35 @@
+/* ---------- LahoreStage: animated brand background ---------- */
+.lh-glow { position: absolute; inset: 0; background: radial-gradient(1100px 520px at 50% 92%, rgba(212,172,90,.30), rgba(142,27,27,.16) 45%, transparent 75%); animation: lh-breathe 9s ease-in-out infinite; }
+@keyframes lh-breathe { 50% { opacity: .7; } }
+.lh-haze { position: absolute; left: 0; right: 0; bottom: 0; height: 900px; background: linear-gradient(180deg, transparent, rgba(26,14,10,.35) 35%, rgba(20,12,8,.55) 75%); }
+.lh-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 420px; background: linear-gradient(180deg, transparent, rgba(14,9,6,.5) 30%, rgba(14,9,6,.72)); }
+/* Mughal Lahore layers (keyed art in /brand/lahore/) */
+.lh-mosque { position: absolute; left: -60px; bottom: 230px; height: 400px; opacity: .55; filter: brightness(.55) sepia(.35); }
+.lh-fort { position: absolute; left: 50%; bottom: 110px; width: 1500px; margin-left: -750px; transform-origin: 50% 100%; animation: lh-push 50s ease-in-out infinite alternate; }
+@keyframes lh-push { from { transform: scale(1); } to { transform: scale(1.05) translateY(6px); } }
+.lh-city { position: absolute; left: -40px; bottom: -545px; width: 2000px; animation: lh-sway-x 70s ease-in-out infinite alternate; }
+@keyframes lh-sway-x { to { transform: translateX(-40px); } }
+.lh-lantern { position: absolute; top: -70px; transform-origin: 50% 0; animation: lh-swing 7s ease-in-out infinite alternate; }
+.lh-lantern img { height: 100%; filter: drop-shadow(0 0 24px rgba(240,212,143,.55)) drop-shadow(0 12px 18px rgba(0,0,0,.6)); }
+.lh-lantern::after { content: ""; position: absolute; left: 50%; top: 62%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; background: radial-gradient(closest-side, rgba(240,212,143,.35), transparent); animation: lh-flicker 3.1s ease-in-out infinite; }
+.lh-lantern.l1 { left: 70px; height: 330px; }
+.lh-lantern.l2 { right: 70px; height: 290px; animation-duration: 8.5s; animation-delay: -3s; }
+@keyframes lh-swing { from { rotate: -2.5deg; } to { rotate: 2.5deg; } }
+@keyframes lh-flicker { 0%, 100% { opacity: .9; } 40% { opacity: .65; } 55% { opacity: 1; } 70% { opacity: .75; } }
+.lh-motes i { position: absolute; bottom: -20px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 10px var(--gold); opacity: 0; animation: lh-rise linear infinite; }
+@keyframes lh-rise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .7; } 80% { opacity: .35; } 100% { transform: translate(60px, -900px); opacity: 0; } }
+.lh-falcon { position: absolute; top: 210px; left: 0; width: 220px; opacity: .55; filter: drop-shadow(0 10px 20px rgba(0,0,0,.5)); }
+.lh-scene { position: absolute; inset: 0; }
+.lh-mosque.r { left: auto; right: -60px; scale: -1 1; }
+/* road: the fort with the elephant procession, full bleed */
+.lh-road { position: absolute; left: -40px; bottom: -40px; width: 2000px; transform-origin: 50% 70%; animation: lh-push 60s ease-in-out infinite alternate; }
+/* old city: Delhi-gate style quarter as the main layer */
+.lh-gate { position: absolute; left: -20px; bottom: -70px; width: 1960px; transform-origin: 50% 100%; animation: lh-push 55s ease-in-out infinite alternate; }
+.lh-shade.soft { height: 300px; background: linear-gradient(180deg, transparent, rgba(14,9,6,.55)); }
+
+/* torches: wall torches with a flickering pool of light */
+.lh-torch { position: absolute; }
+.lh-torch img { display: block; height: 100%; filter: drop-shadow(0 0 18px rgba(240,170,90,.5)) drop-shadow(0 10px 14px rgba(0,0,0,.6)); }
+.lh-torch.flip img { scale: -1 1; }
+.lh-torch::after { content: ""; position: absolute; left: 50%; top: 14%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,190,110,.32), rgba(212,120,60,.1) 60%, transparent); mix-blend-mode: screen; animation: lh-flicker 1.7s ease-in-out infinite; pointer-events: none; }
+.lh-torch.flip::after { animation-delay: -.8s; animation-duration: 2.1s; }

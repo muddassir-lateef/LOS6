@@ -1,0 +1,190 @@
+// The tournament's series (best-of sets): results, standings and the bracket,
+// read live by the overlays (public) and edited by admins in the Live tab.
+
+import { useEffect, useState } from "react";
+import { supabase } from "./auth";
+import { usePublishedTeams, type PublishedTeam } from "./publishedTeams";
+
+export type Series = {
+  id: string;
+  code: string;
+  label: string;
+  stage: "group" | "semi" | "final" | "show";
+  team_a: number | null;
+  team_b: number | null;
+  seed_a: string | null;
+  seed_b: string | null;
+  best_of: number;
+  score_a: number;
+  score_b: number;
+  status: "upcoming" | "live" | "done";
+  starts_at: string | null;
+  position: number;
+};
+
+export const STAGE_LABEL: Record<Series["stage"], string> = { group: "Group stage", semi: "Semi-final", final: "Grand final", show: "Show match" };
+
+/** Live list of series, in running order. */
+export function useSeries() {
+  const [rows, setRows] = useState<Series[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      supabase.from("series").select("*").order("position").then(({ data }) => {
+        if (alive && data) setRows(data as Series[]);
+      });
+    load();
+    const ch = supabase.channel("series-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "series" }, load)
+      .subscribe((s) => s === "SUBSCRIBED" && load());
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, []);
+  return rows;
+}
+
+export async function updateSeries(id: string, patch: Partial<Series>) {
+  const { error } = await supabase.from("series").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+const FALLBACK_COLORS = ["#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#f97316", "#14b8a6"];
+
+/** Published teams, or Team A–E placeholders until teams are published. */
+export function useTeamsOrPlaceholders(count = 5): PublishedTeam[] {
+  const teams = usePublishedTeams();
+  if (teams?.length) return teams;
+  return Array.from({ length: count }, (_, i) => ({ name: `Team ${String.fromCharCode(65 + i)}`, color: FALLBACK_COLORS[i], players: [] }));
+}
+
+export type StandingRow = { team: number; played: number; wins: number; losses: number; gw: number; gl: number };
+
+/** Group-stage table: series wins, then game difference, then games won. */
+export function standings(series: Series[], teamCount: number): StandingRow[] {
+  const rows: StandingRow[] = Array.from({ length: teamCount }, (_, team) => ({ team, played: 0, wins: 0, losses: 0, gw: 0, gl: 0 }));
+  for (const s of series) {
+    if (s.stage !== "group" || s.status !== "done" || s.team_a === null || s.team_b === null) continue;
+    const a = rows[s.team_a], b = rows[s.team_b];
+    if (!a || !b) continue;
+    a.played++; b.played++;
+    a.gw += s.score_a; a.gl += s.score_b; b.gw += s.score_b; b.gl += s.score_a;
+    if (s.score_a > s.score_b) { a.wins++; b.losses++; } else if (s.score_b > s.score_a) { b.wins++; a.losses++; }
+  }
+  return rows.sort((x, y) => y.wins - x.wins || (y.gw - y.gl) - (x.gw - x.gl) || y.gw - x.gw || x.team - y.team);
+}
+
+export const winnerOf = (s: Series): number | null =>
+  s.status !== "done" ? null : s.score_a > s.score_b ? s.team_a : s.score_b > s.score_a ? s.team_b : null;
+
+/**
+ * Who plays on one side of a series: the team set on it, or what its seed
+ * resolves to ("2nd" once the group stage is over, "Winner SF1" once SF1 is done).
+ */
+export function sideTeam(s: Series, side: "a" | "b", all: Series[], teamCount: number): number | null {
+  const set = side === "a" ? s.team_a : s.team_b;
+  if (set !== null) return set;
+  const seed = (side === "a" ? s.seed_a : s.seed_b) ?? "";
+  const place = /^(\d)(st|nd|rd|th)$/.exec(seed);
+  if (place) {
+    const group = all.filter((x) => x.stage === "group");
+    if (!group.length || group.some((x) => x.status !== "done")) return null;
+    return standings(all, teamCount)[Number(place[1]) - 1]?.team ?? null;
+  }
+  const win = /^Winner (\w+)$/.exec(seed);
+  if (win) {
+    const from = all.find((x) => x.code === win[1]);
+    return from ? winnerOf({ ...from, team_a: sideTeam(from, "a", all, teamCount), team_b: sideTeam(from, "b", all, teamCount) }) : null;
+  }
+  return null;
+}
+
+/** The series on air, else the next one to play. */
+export function currentSeries(all: Series[]) {
+  return all.find((s) => s.status === "live") ?? all.find((s) => s.status === "upcoming") ?? null;
+}
+
+/** The next series after the one on air (for "Up next"). */
+export function nextSeries(all: Series[]) {
+  return all.find((s) => s.status === "upcoming") ?? null;
+}
+
+/** Head-to-head between two teams in finished series. */
+export function headToHead(all: Series[], a: number, b: number, teamCount: number) {
+  let wa = 0, wb = 0;
+  for (const s of all) {
+    if (s.status !== "done") continue;
+    const ta = sideTeam(s, "a", all, teamCount), tb = sideTeam(s, "b", all, teamCount);
+    const w = winnerOf({ ...s, team_a: ta, team_b: tb });
+    if (!((ta === a && tb === b) || (ta === b && tb === a))) continue;
+    if (w === a) wa++; else if (w === b) wb++;
+  }
+  return { a: wa, b: wb };
+}
+
+export const lahoreTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "");
+
+// ---------- polls ----------
+
+export type Poll = {
+  id: string;
+  kind: "poll" | "predict";
+  question: string;
+  options: string[];
+  status: "draft" | "open" | "locked" | "closed";
+  answer: number | null;
+  counts: Record<string, number>;
+  created_at: string;
+};
+
+/** Live polls, newest first. */
+export function usePolls() {
+  const [rows, setRows] = useState<Poll[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      supabase.from("polls").select("*").order("created_at", { ascending: false }).limit(50).then(({ data }) => {
+        if (alive && data) setRows(data as Poll[]);
+      });
+    load();
+    const ch = supabase.channel("polls-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, load)
+      .subscribe((s) => s === "SUBSCRIBED" && load());
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, []);
+  return rows;
+}
+
+export const pollTotal = (p: Poll) => Object.values(p.counts ?? {}).reduce((a, b) => a + b, 0);
+
+/** The viewer's own votes, by poll id. */
+export function useMyVotes(userId: string | undefined) {
+  const [votes, setVotes] = useState<Record<string, number>>({});
+  const load = () => {
+    if (!userId) return;
+    supabase.from("poll_votes").select("poll_id, choice").eq("user_id", userId).then(({ data }) => {
+      if (data) setVotes(Object.fromEntries(data.map((v) => [v.poll_id, v.choice])));
+    });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [userId]);
+  const vote = async (pollId: string, choice: number) => {
+    setVotes((v) => ({ ...v, [pollId]: choice }));
+    const { error } = await supabase.from("poll_votes").upsert({ poll_id: pollId, user_id: userId, choice });
+    if (error) { load(); throw new Error(error.message); }
+  };
+  return { votes, vote };
+}
+
+// ---------- donors ----------
+
+/** Names for the "thank you" ticker (received, not private, not hidden by an admin). */
+export function useStreamDonors(refreshMs = 60_000) {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    const load = () => supabase.rpc("stream_donors").then(({ data }) => data && setNames(data as string[]));
+    load();
+    const t = setInterval(load, refreshMs);
+    return () => clearInterval(t);
+  }, [refreshMs]);
+  return names;
+}

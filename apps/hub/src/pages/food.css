@@ -1,0 +1,114 @@
+/* Food guide (FoodGuide.tsx): hub Food tab and the public /food page. */
+
+.fg { display: flex; flex-direction: column; gap: 14px; }
+
+/* next meal / serving now */
+.fg-hero {
+  position: relative; overflow: hidden; border-radius: 18px; padding: 18px 18px 16px; color: #f6ecd8;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(240, 212, 143, .22), transparent 55%),
+    linear-gradient(140deg, #8e1b1b 0%, #5e0f12 55%, #2b1d12 100%);
+  border: 1px solid rgba(240, 212, 143, .45); box-shadow: 0 14px 34px -14px rgba(94, 15, 18, .7);
+}
+.fg-hero::after { /* a faint fork-and-knife watermark */
+  content: ""; position: absolute; right: -14px; bottom: -18px; width: 150px; height: 150px; opacity: .1;
+  background: #f0d48f; -webkit-mask: url(/brand/glyph-food.svg) center / contain no-repeat; mask: url(/brand/glyph-food.svg) center / contain no-repeat;
+}
+.fg-hero-kicker { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #f0d48f; }
+.fg-hero-title { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.15; }
+.fg-hero-when { margin-top: 2px; font-size: 14px; opacity: .85; }
+.fg-hero-places { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; position: relative; z-index: 1; }
+.fg-hero-place { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 10px; border-top: 1px solid rgba(240, 212, 143, .25); }
+.fg-hero-place b { font-size: 18px; flex-basis: 100%; }
+.fg-hero-place > span:not(.fg-hero-actions) { font-size: 13px; opacity: .85; }
+.fg-hero-sponsor { color: #f0d48f; opacity: 1 !important; font-weight: 700; }
+.fg-hero-actions { display: flex; gap: 8px; flex-basis: 100%; margin-top: 4px; }
+.fg-btn-gold { background: linear-gradient(135deg, #f7dc95, #d4ac5a); color: #3a1508; border-color: #f0d48f; font-weight: 800; }
+.fg-btn-light { color: #f6ecd8; border-color: rgba(246, 236, 216, .35); }
+.fg-pulse { width: 9px; height: 9px; border-radius: 50%; background: #ff6b5b; box-shadow: 0 0 0 0 rgba(255, 107, 91, .7); animation: fg-pulse 1.6s infinite; flex: none; display: inline-block; }
+@keyframes fg-pulse { 70% { box-shadow: 0 0 0 9px rgba(255, 107, 91, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 107, 91, 0); } }
+
+/* day picker */
+.fg-days { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+.fg-days::-webkit-scrollbar { display: none; }
+.fg-day {
+  flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 7px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit;
+  transition: background .2s, border-color .2s, transform .2s;
+}
+.fg-day:active { transform: scale(.97); }
+.fg-day-wd { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fg-day-n { font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.05; }
+.fg-day-dots { display: flex; gap: 3px; height: 5px; }
+.fg-day-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+.fg-day[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 8px 18px -10px var(--accent); }
+.fg-day[aria-selected="true"] .fg-day-wd { color: rgba(255, 255, 255, .8); }
+.fg-day[aria-selected="true"] .fg-day-dots i { background: #f0d48f; }
+
+.fg-day-title { font-family: var(--font-display); font-size: 20px; color: var(--brand-text, var(--text)); margin: 4px 2px 0; }
+
+/* timeline */
+.fg-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.fg-slot { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; position: relative; padding-bottom: 16px; }
+.fg-rail { position: relative; display: flex; flex-direction: column; align-items: flex-end; padding-top: 10px; padding-right: 18px; }
+.fg-rail::after { /* the line down the timeline */
+  content: ""; position: absolute; right: 0; top: 34px; bottom: -26px; width: 2px; background: linear-gradient(var(--gold), color-mix(in srgb, var(--gold) 20%, transparent));
+}
+.fg-slot:last-child .fg-rail::after { display: none; }
+.fg-time { font-family: var(--font-display); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.fg-until { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.fg-node {
+  position: absolute; right: -13px; top: 6px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; z-index: 1;
+  background: var(--surface); border: 2px solid var(--gold); color: var(--gold-text);
+}
+.fg-slot.is-live .fg-node, .fg-slot.is-next .fg-node { background: var(--accent); border-color: #f0d48f; color: #fff; }
+.fg-slot.is-done { opacity: .55; }
+.fg-cards { display: flex; flex-direction: column; min-width: 0; padding-left: 8px; }
+.fg-options { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--gold-text); margin: 4px 0 8px; }
+.fg-or { display: flex; align-items: center; gap: 10px; margin: 8px 0; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.fg-or::before, .fg-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* meal card */
+.fg-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-left: 3px solid var(--gold); transition: box-shadow .25s, border-color .25s; }
+.fg-card.is-picked { border-left-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent), var(--shadow); }
+.fg-card-head { display: flex; align-items: center; gap: 8px; }
+.fg-card-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-text); margin-right: auto; }
+.fg-card-head .pill { display: inline-flex; align-items: center; gap: 6px; }
+.fg-card-main { display: flex; gap: 12px; align-items: flex-start; }
+.fg-n {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0;
+  background: linear-gradient(135deg, #f7dc95, #d9a441); color: #5e0f12; border: 2px solid #5e0f12; font: 800 16px var(--font-display);
+}
+.fg-card.is-picked .fg-n { background: linear-gradient(135deg, #d63a37, #8e1b1b); color: #f6ecd8; border-color: #f0d48f; }
+.fg-card-text { min-width: 0; }
+.fg-vendor { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.2; margin: 0; }
+.fg-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.fg-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.fg-walk { color: var(--ok, #2f8f4e) !important; font-weight: 700; }
+.fg-sponsor {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-sm); font-size: 13px;
+  background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--gold-text); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+}
+.fg-note { margin: 0; font-size: 13px; color: var(--text-2, var(--text)); }
+.fg-menu { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fg-menu-label { flex-basis: 100%; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.fg-chip { padding: 4px 10px; border-radius: 999px; font-size: 13px; background: var(--surface-2); border: 1px solid var(--line); }
+.fg-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
+
+.fg-always h3 { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 16px; margin: 0 0 6px; }
+.fg-always { padding: 14px; }
+.fg-always ul { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
+.fg-foot { display: flex; align-items: center; gap: 6px; justify-content: center; }
+
+/* home: next meal card */
+.fg-next {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; cursor: pointer; font: inherit; color: var(--text);
+  border-left: 3px solid var(--gold);
+}
+.fg-next.is-live { border-left-color: var(--accent); }
+.fg-next-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--accent); color: #f6ecd8; }
+.fg-next-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.fg-next-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fg-next-kicker { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-text); }
+.fg-next-cta { font-size: 13px; font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+@media (max-width: 420px) { .fg-next-cta { display: none; } .fg-slot { grid-template-columns: 62px minmax(0, 1fr); } .fg-vendor { font-size: 19px; } }

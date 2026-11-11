@@ -25,6 +25,21 @@ export type Replay = { label: string; sub: string };
 /** Venue TV screens (/tv): an announcement shown in the ticker. */
 export type Tv = { message: string };
 
+/** Live civ/map draft from aoe2cm.net. hostIsA: the draft's host is the scoreboard's Team A. */
+export type Draft = { id: string; hostIsA: boolean };
+
+/**
+ * Extra broadcast moments. Each *Key is a timestamp: changing it replays that
+ * animation on the overlay. poll: which poll the poll overlay shows (null = hidden).
+ */
+export type Show = {
+  introKey: number;
+  standingsView: "table" | "bracket" | "towers";
+  trophyKey: number;
+  champion: number | null;
+  poll: string | null;
+};
+
 export type HubState = {
   scoreboard: Scoreboard;
   lowerThird: LowerThird;
@@ -32,6 +47,8 @@ export type HubState = {
   countdown: Countdown;
   replay: Replay;
   tv: Tv;
+  draft: Draft;
+  show: Show;
 };
 
 export const DEFAULT_STATE: HubState = {
@@ -51,6 +68,8 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 4v4 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "" },
+  draft: { id: "", hostIsA: true },
+  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null },
 };
 
 type Patch = { [K in keyof HubState]?: Partial<HubState[K]> };
@@ -63,6 +82,8 @@ function withDefaults(s: Partial<HubState>): HubState {
     countdown: { ...DEFAULT_STATE.countdown, ...s.countdown },
     replay: { ...DEFAULT_STATE.replay, ...s.replay },
     tv: { ...DEFAULT_STATE.tv, ...s.tv },
+    draft: { ...DEFAULT_STATE.draft, ...s.draft },
+    show: { ...DEFAULT_STATE.show, ...s.show },
   };
 }
 
@@ -91,7 +112,7 @@ export function useHubState(token?: string) {
       });
     load();
     const channel = supabase
-      .channel("hub_state")
+      .channel("hub_state-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "hub_state", filter: "id=eq.1" }, (msg) => {
         setState(withDefaults((msg.new as { state: Partial<HubState> }).state ?? {}));
       })

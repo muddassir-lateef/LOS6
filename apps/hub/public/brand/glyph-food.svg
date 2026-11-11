@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<!-- fork and knife, solid shapes like the other glyphs (used as a CSS mask) -->
+<path d="M26 8 h7 v30 h4 V8 h7 v30 h4 V8 h7 v34 c0 9 -6 15 -13 17 V116 a6 6 0 0 1 -12 0 V59 c-7 -2 -11 -8 -11 -17 V8 z"/>
+<path d="M84 6 c14 6 22 24 20 54 l-1 6 h-11 V116 a6 6 0 0 1 -12 0 V12 c0 -4 2 -6 4 -6 z"/>
+</svg>

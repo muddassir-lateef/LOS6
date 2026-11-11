@@ -62,7 +62,9 @@ export function useObs() {
     });
     const slots: Slot[] = [];
     for (const scene of names.filter((n) => n.startsWith(SLOT_PREFIX))) {
-      const { sceneItems } = await obs.call("GetSceneItemList", { sceneName: scene });
+      // a rebuild removes scenes while this runs: skip any that just went away
+      const sceneItems = await obs.call("GetSceneItemList", { sceneName: scene }).then((r) => r.sceneItems, () => null);
+      if (!sceneItems) continue;
       slots.push({
         scene,
         label: scene.slice(SLOT_PREFIX.length),

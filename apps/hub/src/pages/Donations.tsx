@@ -19,6 +19,8 @@ type Donation = {
   source?: "manual" | "signup";
   user_id?: string | null;   // the signed-up person this counts towards (their ticket)
   is_anonymous?: boolean;
+  /** name thanked in the break screen's ticker (received, not private) */
+  on_stream?: boolean;
   created_at: string;
 };
 
@@ -163,6 +165,11 @@ export function Donations({ auth }: { auth: Auth }) {
     else load();
   };
 
+  const toggleStream = async (d: Donation) => {
+    const { error } = await supabase.from("donations").update({ on_stream: d.on_stream === false }).eq("id", d.id);
+    if (error) setError(error.message);
+    else load();
+  };
   const remove = async (d: Donation) => {
     if (!confirm(`Delete ${d.donor_name}’s donation of ${money(d.amount, d.currency)}?`)) return;
     const { error } = await supabase.from("donations").delete().eq("id", d.id);
@@ -311,12 +318,16 @@ export function Donations({ auth }: { auth: Auth }) {
                       </td>
                       <td>
                         <b>{d.donor_name}</b>{d.user_id && nameOf(d.user_id) && nameOf(d.user_id) !== d.donor_name ? <span className="muted xs"> · for {nameOf(d.user_id)}</span> : null}
-                        {(d.source === "signup" || d.is_anonymous) && (
-                          <div className="dn-tags">
-                            {d.source === "signup" && <span className="pill dn-tag">from sign-up</span>}
-                            {d.is_anonymous && <span className="pill dn-tag">keep private</span>}
-                          </div>
-                        )}
+                        <div className="dn-tags">
+                          {d.source === "signup" && <span className="pill dn-tag">from sign-up</span>}
+                          {d.is_anonymous && <span className="pill dn-tag">keep private</span>}
+                          {!d.is_anonymous && d.status === "received" && (
+                            <button className={`pill dn-tag dn-stream${d.on_stream === false ? " is-off" : ""}`} onClick={() => toggleStream(d)}
+                              title="Names (never amounts) of people who gave are thanked in the stream's break-screen ticker">
+                              {d.on_stream === false ? "not thanked on stream" : "thanked on stream"}
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="mono" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{money(Number(d.amount), d.currency)}</td>
                       <td className="mono" style={{ textAlign: "right", whiteSpace: "nowrap" }}>

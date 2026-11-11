@@ -1,0 +1,105 @@
+// Live civ/map draft from aoe2cm.net (Captains Mode). Its public API answers
+// with CORS *, so the overlay reads it straight from the browser source.
+
+import { useEffect, useState } from "react";
+
+/** "https://aoe2cm.net/draft/rePSr", ".../spectate/rePSr" or "rePSr" → "rePSr". */
+export function draftId(input: string) {
+  const s = input.trim();
+  const m = /aoe2cm\.net\/(?:draft|spectate)\/([A-Za-z0-9]+)/.exec(s);
+  return m ? m[1] : /^[A-Za-z0-9]{3,12}$/.test(s) ? s : "";
+}
+
+export type DraftAction = "pick" | "ban" | "snipe" | "steal" | "other";
+export type DraftEntry = { side: "host" | "guest"; action: DraftAction; option: string | null; name: string; image: string | null; random: boolean };
+export type DraftTurn = { side: "host" | "guest" | "none"; action: DraftAction; hidden: boolean };
+
+export type LiveDraft = {
+  title: string;
+  host: string;
+  guest: string;
+  entries: DraftEntry[];
+  turns: DraftTurn[];
+  next: number; // index of the turn being played
+  done: boolean;
+  isMaps: boolean;
+};
+
+const act = (a: string): DraftAction => {
+  const x = a.toLowerCase();
+  return x === "pick" || x === "ban" || x === "snipe" || x === "steal" ? x : "other";
+};
+const sideOf = (p: string) => (p === "HOST" ? "host" : p === "GUEST" ? "guest" : "none");
+const pretty = (id: string) => id.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+function parse(d: any): LiveDraft {
+  const preset = d.preset ?? {};
+  const options = new Map<string, { name: string; image: string | null }>();
+  let isMaps = false;
+  for (const pool of preset.pools ?? []) {
+    for (const o of pool.draftOptions ?? []) {
+      options.set(o.id, { name: o.name ?? pretty(o.id), image: o.imageUrls?.emblem ?? o.imageUrls?.unit ?? null });
+      if (!/civemblem/i.test(o.imageUrls?.emblem ?? "")) isMaps = true;
+    }
+  }
+  const turns: DraftTurn[] = (preset.turns ?? [])
+    .map((t: any) => ({ side: sideOf(t.player), action: act(t.action ?? ""), hidden: !!t.hidden }))
+    .filter((t: DraftTurn) => t.side !== "none" && t.action !== "other");
+  const entries: DraftEntry[] = (d.events ?? [])
+    .filter((e: any) => e.actionType && act(e.actionType) !== "other" && (e.player === "HOST" || e.player === "GUEST"))
+    .map((e: any) => {
+      const id: string | null = e.chosenOptionId ?? null;
+      const hidden = !id || /^HIDDEN/i.test(id);
+      const known = id ? options.get(id) : undefined;
+      return {
+        side: e.player === "HOST" ? "host" : "guest",
+        action: act(e.actionType),
+        option: hidden ? null : id,
+        name: hidden ? "Hidden" : known?.name ?? pretty(id!),
+        image: hidden ? null : known?.image ?? `https://aoe2cm.net/images/civemblems/${id!.toLowerCase()}.png`,
+        random: !!e.isRandomlyChosen,
+      } satisfies DraftEntry;
+    });
+  return {
+    title: preset.name ?? "Draft",
+    host: d.nameHost || "Host",
+    guest: d.nameGuest || "Guest",
+    entries,
+    turns,
+    next: entries.length,
+    done: entries.length >= turns.length && turns.length > 0,
+    isMaps,
+  };
+}
+
+/** Polls the draft every 2 s while it runs, every 20 s once it's finished. */
+export function useAoeDraft(id: string) {
+  const [draft, setDraft] = useState<LiveDraft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setDraft(null);
+    setError(null);
+    if (!id) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      let wait = 2000;
+      try {
+        const r = await fetch(`https://aoe2cm.net/api/draft/${id}`, { cache: "no-store" });
+        if (!r.ok) throw new Error(r.status === 404 ? "Draft not found" : `aoe2cm.net answered ${r.status}`);
+        const d = parse(await r.json());
+        if (!alive) return;
+        setDraft(d);
+        setError(null);
+        if (d.done) wait = 20000;
+      } catch (e) {
+        if (alive) setError((e as Error).message);
+        wait = 5000;
+      }
+      if (alive) timer = setTimeout(tick, wait);
+    };
+    tick();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [id]);
+  return { draft, error };
+}

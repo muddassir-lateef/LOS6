@@ -1,26 +1,31 @@
+import { UtensilsCrossed } from "lucide-react";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InfoView } from "./InfoPages";
+import { FoodGuide, NextMealCard } from "./FoodGuide";
 import { usePublishedTeams } from "../lib/publishedTeams";
+import { TeamCrest } from "../lib/teamLogos";
 import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
 import { displayName, type Auth } from "../lib/auth";
 import { dayShort, defaultHours } from "../lib/event";
 import type { Registration } from "../lib/registration";
 import { useHubState, type Scoreboard } from "../lib/state";
+import { pollTotal, useMyVotes, usePolls, type Poll } from "../lib/series";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
 import "../styles/theme.css";
 import "./portal.css";
 import "./spectator.css";
 
-type Tab = "home" | "predict" | "polls" | "ranks" | "me" | "info";
+type Tab = "home" | "predict" | "polls" | "ranks" | "food" | "me" | "info";
 const TABS: { id: Tab; label: string; icon: typeof Home; glyph: string }[] = [
   { id: "home", label: "Home", icon: Home, glyph: "home" },
   { id: "predict", label: "Predict", icon: Coins, glyph: "predictions" },
   { id: "polls", label: "Polls", icon: Vote, glyph: "polls" },
   { id: "ranks", label: "Ranks", icon: Trophy, glyph: "leaderboard" },
+  { id: "food", label: "Food", icon: UtensilsCrossed, glyph: "food" },
   { id: "me", label: "Me", icon: User, glyph: "profile" },
 ];
 
@@ -45,6 +50,10 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
   const [tab, go] = useHashTab();
   const hub = useHubState();
   const name = displayName(auth.profile);
+  const polls = usePolls() ?? [];
+  const my = useMyVotes(auth.profile?.id);
+  const predicts = polls.filter((p) => p.kind === "predict");
+  const plainPolls = polls.filter((p) => p.kind === "poll");
 
   return (
     <div className="sp">
@@ -58,20 +67,24 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
 
       <main className="sp-main">
         <TabPanel id={tab} className="stagger">
-        {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} />}
+        {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} predicts={predicts} polls={plainPolls} my={my} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
             <img className="sp-coin-hero" src="/brand/coin-96.webp" alt="" width={84} height={84} aria-hidden="true" />
-            <Empty icon={Coins} title="No predictions open">
-              Before each game the casters open predictions: who wins, first to Castle Age, game length. Stake Indie Coins and win more if you’re right.
-            </Empty>
+            {predicts.length ? <PollList polls={predicts} my={my} /> : (
+              <Empty icon={Coins} title="No predictions open">
+                Before each game the casters open predictions: who wins, first to Castle Age, game length. Stake Indie Coins and win more if you’re right.
+              </Empty>
+            )}
           </Page>
         )}
         {tab === "polls" && (
           <Page title="Polls" icon={Vote}>
-            <Empty icon={Vote} title="No polls right now">
-              MVP votes, map picks and fun questions pop up here during the show. Every vote earns you Indie Coins.
-            </Empty>
+            {plainPolls.length ? <PollList polls={plainPolls} my={my} /> : (
+              <Empty icon={Vote} title="No polls right now">
+                MVP votes, map picks and fun questions pop up here during the show. Every vote earns you Indie Coins.
+              </Empty>
+            )}
           </Page>
         )}
         {tab === "ranks" && (
@@ -87,6 +100,11 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
           </Page>
         )}
         {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} go={go} />}
+        {tab === "food" && (
+          <Page title="Food & dining" icon={UtensilsCrossed}>
+            <FoodGuide />
+          </Page>
+        )}
         {tab === "info" && (
           <Page title="Rules & info" icon={BookOpen}>
             <InfoView />
@@ -120,7 +138,7 @@ function TeamsSection({ me }: { me?: string }) {
       <div className="sp-teams-list">
         {order.map((t, i) => (
           <div key={t.name + i} className={`card sp-teamcard${mine >= 0 && i === 0 ? " is-mine" : ""}`} style={{ ["--c" as any]: t.color }}>
-            <div className="sp-teamcard-head"><span className="sp-teamcard-bar" /><b>{t.name}</b>{mine >= 0 && i === 0 && <span className="pill pill-accent">Your team</span>}</div>
+            <div className="sp-teamcard-head"><TeamCrest name={t.name} className="sp-teamcard-crest" /><span className="sp-teamcard-bar" /><b>{t.name}</b>{mine >= 0 && i === 0 && <span className="pill pill-accent">Your team</span>}</div>
             <ul>{t.players.map((p) => <li key={p.user_id}><Avatar url={p.avatar} name={p.name} size={24} /> {p.name}</li>)}</ul>
           </div>
         ))}
@@ -129,11 +147,16 @@ function TeamsSection({ me }: { me?: string }) {
   );
 }
 
-function HomeTab({ name, hub, go, me }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string }) {
+type MyVotes = ReturnType<typeof useMyVotes>;
+
+function HomeTab({ name, hub, go, me, predicts, polls, my }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes }) {
+  const openPredict = predicts.filter((p) => p.status === "open").slice(0, 1);
+  const openPoll = polls.filter((p) => p.status === "open").slice(0, 1);
   return (
     <>
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens 6</p>
       <MatchHero s={hub.state.scoreboard} connected={hub.connected} />
+      <NextMealCard onOpen={() => go("food")} />
       <TeamsSection me={me} />
       <button className="card sp-info-link" onClick={() => go("info")}>
         <BookOpen size={18} />
@@ -143,20 +166,24 @@ function HomeTab({ name, hub, go, me }: { name: string; hub: ReturnType<typeof u
 
       <section className="sp-section">
         <SectionHead icon={Coins} title="Predictions" onMore={() => go("predict")} />
-        <div className="card">
-          <Empty icon={Swords} title="Waiting for the next game" compact>
-            Predictions open right before each game starts.
-          </Empty>
-        </div>
+        {openPredict.length ? <PollList polls={openPredict} my={my} /> : (
+          <div className="card">
+            <Empty icon={Swords} title="Waiting for the next game" compact>
+              Predictions open right before each game starts.
+            </Empty>
+          </div>
+        )}
       </section>
 
       <section className="sp-section">
         <SectionHead icon={Vote} title="Polls" onMore={() => go("polls")} />
-        <div className="card">
-          <Empty icon={Vote} title="No polls right now" compact>
-            You’ll get a heads-up on stream when one opens.
-          </Empty>
-        </div>
+        {openPoll.length ? <PollList polls={openPoll} my={my} /> : (
+          <div className="card">
+            <Empty icon={Vote} title="No polls right now" compact>
+              You’ll get a heads-up on stream when one opens.
+            </Empty>
+          </div>
+        )}
       </section>
 
       <section className="sp-section">
@@ -169,6 +196,45 @@ function HomeTab({ name, hub, go, me }: { name: string; hub: ReturnType<typeof u
         <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out.</p>
       </section>
     </>
+  );
+}
+
+/** Vote while a poll is open; see the split once you've voted or it locks. */
+function PollList({ polls, my }: { polls: Poll[]; my: MyVotes }) {
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="sp-polls">
+      {polls.map((p) => {
+        const mine = my.votes[p.id];
+        const total = pollTotal(p);
+        const reveal = mine !== undefined || p.status !== "open";
+        return (
+          <div key={p.id} className={`card sp-poll is-${p.status}`}>
+            <div className="sp-poll-top">
+              <span className={`pill ${p.status === "open" ? "pill-live" : ""}`}>{p.status === "open" ? "Open" : p.status === "locked" ? "Locked" : "Result"}</span>
+              <span className="muted xs">{total} vote{total === 1 ? "" : "s"}</span>
+            </div>
+            <b className="sp-poll-q">{p.question}</b>
+            <div className="sp-poll-opts">
+              {p.options.map((o, i) => {
+                const pct = total ? Math.round(((p.counts?.[i] ?? 0) / total) * 100) : 0;
+                return (
+                  <button key={i} className={`sp-poll-opt${mine === i ? " is-mine" : ""}${p.answer === i ? " is-answer" : ""}`} disabled={p.status !== "open"}
+                    aria-pressed={mine === i} onClick={() => my.vote(p.id, i).then(() => setErr(null), (e) => setErr(e.message))}>
+                    {reveal && <span className="sp-poll-fill" style={{ width: `${pct}%` }} />}
+                    <span className="sp-poll-o">{o}{p.answer === i ? " ✓" : ""}</span>
+                    {reveal && <span className="mono">{pct}%</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {mine !== undefined && p.status === "open" && <span className="muted xs">You can change your vote until it locks.</span>}
+            {p.answer !== null && mine !== undefined && <span className={`xs ${mine === p.answer ? "sp-poll-right" : "muted"}`}>{mine === p.answer ? "You called it!" : "Not this time."}</span>}
+          </div>
+        );
+      })}
+      {err && <p className="error-text small" role="alert">{err}</p>}
+    </div>
   );
 }
 

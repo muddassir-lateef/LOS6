@@ -26,7 +26,10 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
   const say = (s: string) => setLog((l) => [...l, s]);
   const connected = obs.status === "connected";
   const hasBuild = obs.info.slots.length > 0;
-  const lanHint = /^(localhost|127\.)/.test(new URL(config.overlayBase).hostname);
+  // the address is being typed, so it can be half a URL: never let that crash the page
+  const overlayHost = (() => { try { return new URL(config.overlayBase).hostname; } catch { return ""; } })();
+  const lanHint = /^(localhost|127\.)/.test(overlayHost);
+  const badBase = !overlayHost;
 
   const setCam = (i: number, p: Partial<Camera>) =>
     setConfig({ ...config, cameras: config.cameras.map((c, j) => (j === i ? { ...c, ...p } : c)) });
@@ -42,6 +45,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
 
   const build = async (opts: { skipConfirm?: boolean; useSaved?: boolean } = {}) => {
     if (hasBuild && !opts.skipConfirm && !confirm("Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect.")) return;
+    if (badBase) { setLog([`✖ The overlay address “${config.overlayBase}” isn’t a full web address. Use e.g. http://localhost:5173 or https://los-6.vercel.app`]); return; }
     setBusy(true);
     setLog([]);
     try {
@@ -192,6 +196,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
           <label className="field" style={{ maxWidth: 520 }}>
             Overlay base URL: where OBS loads overlays from
             <input className="input mono" value={config.overlayBase} onChange={(e) => setConfig({ ...config, overlayBase: e.target.value.replace(/\/$/, "") })} />
+            {badBase && <span className="error-text xs">Needs to start with http:// or https://</span>}
           </label>
           {lanHint && (
             <p className="muted small">

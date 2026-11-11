@@ -13,7 +13,7 @@ export function usePublishedTeams() {
         if (alive) setTeams(((data?.data as { teams?: PublishedTeam[] } | null)?.teams) ?? null);
       });
     load();
-    const ch = supabase.channel("published_teams")
+    const ch = supabase.channel("published_teams-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "published_teams" }, load)
       .subscribe();
     return () => { alive = false; supabase.removeChannel(ch); };

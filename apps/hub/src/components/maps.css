@@ -62,3 +62,21 @@
 .map-person:hover { z-index: 5; }
 .map-venue-pin { display: block; width: 34px; height: auto; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .45)); }
 .map-venue:hover { z-index: 6; }
+
+/* food guide: numbered gold disc + name tag; the chosen one turns oxblood */
+.map-food { display: flex; align-items: center; gap: 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.map-food-n {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; z-index: 1;
+  background: linear-gradient(135deg, #f7dc95, #d9a441); color: #5e0f12; font: 800 16px var(--font-display, serif);
+  border: 2px solid #5e0f12; box-shadow: 0 0 0 3px rgba(247, 220, 149, 0.3), 0 4px 10px rgba(0, 0, 0, 0.45);
+  transition: transform .2s;
+}
+.map-food-name {
+  margin-left: -10px; padding: 3px 9px 3px 16px; border-radius: 0 999px 999px 0; background: #2b1d12; color: #f6ecd8;
+  font-size: 12px; font-weight: 700; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.map-food.is-on { z-index: 2; }
+.map-food.is-on .map-food-n { background: linear-gradient(135deg, #d63a37, #8e1b1b); color: #f6ecd8; border-color: #f0d48f; transform: scale(1.15); }
+.map-food.is-on .map-food-name { background: #8e1b1b; }
+.food-map { height: clamp(240px, 42vh, 380px); }

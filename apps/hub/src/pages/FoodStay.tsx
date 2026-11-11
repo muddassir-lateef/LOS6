@@ -15,6 +15,8 @@ type Meal = {
   contact_name: string | null; contact_phone: string | null; handled_by: string | null; menu: string | null;
   headcount: number | null; price_per_head: number | null; extra_cost: number; paid_by: Pay; sponsor: string | null;
   status: "idea" | "quoted" | "confirmed" | "paid"; notes: string | null;
+  // shown to players in the food guide (/food)
+  ends: string | null; map_url: string | null; lat: number | null; lng: number | null; public_note: string | null; hidden: boolean;
 };
 type Stay = {
   id: string; name: string; status: "shortlist" | "booked" | "paid" | "dropped"; link: string | null; address: string | null;
@@ -140,7 +142,13 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
 
   const save = async (d: Partial<Meal>) => {
     if (!d.title?.trim()) return setError("Give the meal a name.");
-    const { id, ...row } = d as Meal;
+    const { id, ...raw } = d as Meal;
+    const row = { ...raw, hidden: String(raw.hidden) === "true" };
+    // a full Google Maps link carries the pin: use it when no pin was typed
+    if (row.map_url && (row.lat == null || row.lng == null)) {
+      const c = row.map_url.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ?? row.map_url.match(/@(-?[\d.]+),(-?[\d.]+)/);
+      if (c) { row.lat = Number(c[1]); row.lng = Number(c[2]); }
+    }
     const q = id ? supabase.from("meals").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id) : supabase.from("meals").insert(row);
     const { error } = await q;
     if (error) return setError(error.message);
@@ -196,12 +204,13 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
               <ul className="fs-list">
                 {[...g.list].sort((a, b) => sortT(a) - sortT(b)).map((m) => (
                   <li key={m.id} className="fs-item">
-                    <div className="fs-time mono">{m.at ? ampm(m.at) : "—"}</div>
+                    <div className="fs-time mono">{m.at ? ampm(m.at) : "—"}{m.ends && <span className="muted xs"><br />to {ampm(m.ends)}</span>}</div>
                     <div className="fs-main">
                       <div className="sc-title">
                         <b>{m.title}</b>
                         <span className={`pill ${statusCls(m.status)}`}>{MEAL_STATUS[m.status]}</span>
                         <span className={`pill ${PAY[m.paid_by].cls}`}>{m.paid_by === "sponsor" && m.sponsor ? `Sponsored by ${m.sponsor}` : PAY[m.paid_by].label}</span>
+                        {m.hidden && <span className="pill">Hidden from players</span>}
                       </div>
                       <div className="sc-meta small muted">
                         {m.vendor && <span><b>{m.vendor}</b></span>}
@@ -209,8 +218,11 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
                         {m.contact_name && <span>{m.contact_name}</span>}
                         <PhoneLinks phone={m.contact_phone} />
                         {m.handled_by && <span>arranged by {m.handled_by}</span>}
+                        {m.map_url && <a href={m.map_url} target="_blank" rel="noreferrer">Map <ExternalLink size={11} /></a>}
+                        {m.map_url && m.lat == null && <span className="pill pill-warn">no pin: distance not shown</span>}
                       </div>
                       {m.menu && <p className="sc-notes small"><b>Menu:</b> {m.menu}</p>}
+                      {m.public_note && <p className="sc-notes small"><b>Players see:</b> {m.public_note}</p>}
                       {m.notes && <p className="sc-notes small muted">{m.notes}</p>}
                     </div>
                     <div className="fs-cost">
@@ -240,9 +252,13 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
           fields={[
             { k: "title", label: "Meal", wide: true, placeholder: "e.g. Dinner, Live barbeque, Breakfast" },
             { k: "day", label: "Day", type: "select", options: [["", "No day yet / all days"], ...EVENT.days.map((d) => [d, dayLabel(d)] as [string, string]), ...[EVENT.stayFrom, EVENT.stayTo].map((d) => [d, dayLabel(d)] as [string, string])] },
-            { k: "at", label: "Time", type: "time" },
+            { k: "at", label: "Starts", type: "time" },
+            { k: "ends", label: "Ends", type: "time" },
             { k: "vendor", label: "Restaurant / caterer", placeholder: "e.g. Bundu Khan" },
-            { k: "place", label: "Where", placeholder: "e.g. At the venue, delivered" },
+            { k: "place", label: "Where", placeholder: "e.g. At the venue, PIA Road" },
+            { k: "map_url", label: "Google Maps link", wide: true, placeholder: "https://maps.app.goo.gl/…" },
+            { k: "lat", label: "Pin latitude", type: "number", placeholder: "e.g. 31.4439 (for the distance)" },
+            { k: "lng", label: "Pin longitude", type: "number", placeholder: "e.g. 74.2777" },
             { k: "contact_name", label: "Contact person" },
             { k: "contact_phone", label: "Contact number", placeholder: "0300 1234567" },
             { k: "handled_by", label: "Who on our side talked to them" },
@@ -253,7 +269,9 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
             { k: "extra_cost", label: "Extra cost (Rs)", type: "number", placeholder: "delivery, setup", zero: true },
             { k: "paid_by", label: "Who pays", type: "select", options: [["fund", "Event fund"], ["sponsor", "A sponsor"], ["self", "Everyone pays their own"]] },
             { k: "sponsor", label: "Sponsor", placeholder: "who’s paying for it", show: (d) => d.paid_by === "sponsor" },
-            { k: "notes", label: "Notes", type: "textarea", wide: true, placeholder: "dietary needs, quantities, quote details…" },
+            { k: "public_note", label: "Note for players", type: "textarea", wide: true, placeholder: "shown in the food guide, e.g. Walk over together after match 2" },
+            { k: "hidden", label: "Food guide", type: "select", options: [["false", "Show to players"], ["true", "Hide from players"]] },
+            { k: "notes", label: "Notes (admins only)", type: "textarea", wide: true, placeholder: "dietary needs, quantities, quote details…" },
           ]} />
       )}
     </>

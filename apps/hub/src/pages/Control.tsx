@@ -1,7 +1,8 @@
 import {
   ArrowLeftRight, Camera, Circle, ClipboardList, Film, HandCoins, IdCard, Headphones, Headset, Clapperboard, Coffee, Columns2, Eye, Flag, Gamepad2, Hourglass, LayoutGrid, Mic,
   Minus, Monitor, Moon, PictureInPicture2, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon,
-  BookOpen, ListChecks, Tv, UtensilsCrossed, Video, Volume2, VolumeX, Wrench,
+  BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Video, Volume2, VolumeX, Wrench,
+  Swords, ListOrdered, Trophy, Wand2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -25,13 +26,15 @@ import { Signups } from "./Signups";
 import { Teams } from "./Teams";
 import { Schedule } from "./Schedule";
 import { FoodStay } from "./FoodStay";
+import { Venue } from "./Venue";
 import { Users } from "./Users";
+import { BroadcastControls } from "./BroadcastControls";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
 
 const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
@@ -40,6 +43,7 @@ const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
   { id: "teams", label: "Teams", icon: Flag },
   { id: "schedule", label: "Schedule", icon: Hourglass },
   { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed },
+  { id: "venue", label: "Venue plan", icon: MapIcon },
   { id: "donations", label: "Event fund", icon: HandCoins },
   { id: "checklist", label: "Checklist", icon: ListChecks },
   { id: "info", label: "Rules & info", icon: BookOpen },
@@ -123,6 +127,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "teams" && <Teams auth={auth} />}
             {tab === "schedule" && <Schedule />}
             {tab === "foodstay" && <FoodStay />}
+            {tab === "venue" && <Venue />}
             {tab === "donations" && <Donations auth={auth} />}
             {tab === "checklist" && <Checklist auth={auth} />}
             {tab === "info" && <InfoEditor auth={auth} />}
@@ -292,6 +297,11 @@ const SCENE_ICON: Record<string, typeof Radio> = {
   Replay: Film,
   BRB: Coffee,
   Ending: Flag,
+  Versus: Swords,
+  Draft: ListChecks,
+  Break: Timer,
+  Standings: ListOrdered,
+  Champions: Trophy,
 };
 const sceneLabel = (s: string | null) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
 
@@ -394,6 +404,7 @@ function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfi
       <HighlightsPanel obs={obs} hl={hl} hub={hub} />
       {hasLos6 && <Cameras obs={obs} config={config} />}
       <OverlayControls hub={hub} />
+      <BroadcastControls hub={hub} />
       <Mixer obs={obs} />
     </div>
   );
@@ -714,6 +725,7 @@ const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LO
 function Mixer({ obs }: { obs: Obs }) {
   const { info } = obs;
   const [showAll, setShowAll] = useState(false);
+  const [tools, setTools] = useState<string | null>(null);
   if (!info.audio.length) return null;
   const real = info.audio.filter(isRealAudio);
   const shown = showAll ? info.audio : real;
@@ -742,14 +754,86 @@ function Mixer({ obs }: { obs: Obs }) {
                 <div className="ch-top">
                   <span className="ch-name" title={a.name}>{a.name}</span>
                   <span className="ch-db mono">{a.volumeDb <= -100 ? "−∞" : a.volumeDb.toFixed(1)} dB</span>
+                  <button className="btn btn-icon btn-sm btn-ghost" aria-pressed={tools === a.name} aria-label={`Audio tools for ${a.name}`} title="Voice polish, ducking, sync offset"
+                    onClick={() => setTools(tools === a.name ? null : a.name)}><Wand2 size={14} /></button>
                 </div>
                 <input type="range" min={-60} max={0} step={0.5} value={Math.max(-60, a.volumeDb)} aria-label={`${a.name} volume`}
                   onChange={(e) => obs.obs.call("SetInputVolume", { inputName: a.name, inputVolumeDb: Number(e.target.value) })} />
+                {tools === a.name && <AudioTools obs={obs} input={a.name} mics={real.map((r) => r.name).filter((n) => n !== a.name)} />}
               </div>
             </div>
           ))}
         </div>
+        <p className="muted xs" style={{ marginTop: 10 }}>
+          <Wand2 size={12} /> on a channel: <b>Voice polish</b> for mics (noise removal, compressor, limiter at −1 dB), <b>Duck under</b> for game sound (drops it while a caster talks), and a sync offset to line voices up with the cameras.
+        </p>
       </div>
     </section>
+  );
+}
+
+// OBS filters the hub adds and removes. Names start with "LOS6" so a rebuild of
+// the scenes leaves them alone on the user's own mic and game audio sources.
+const VOICE_FILTERS: { name: string; kind: string; settings: Record<string, string | number> }[] = [
+  { name: "LOS6 Voice · Noise", kind: "noise_suppress_filter_v2", settings: { method: "rnnoise" } },
+  { name: "LOS6 Voice · Compressor", kind: "compressor_filter", settings: { ratio: 4, threshold: -20, attack_time: 6, release_time: 80, output_gain: 2, sidechain_source: "none" } },
+  { name: "LOS6 Voice · Limiter", kind: "limiter_filter", settings: { threshold: -1, release_time: 60 } },
+];
+const DUCK_FILTER = "LOS6 Ducking";
+
+function AudioTools({ obs, input, mics }: { obs: Obs; input: string; mics: string[] }) {
+  const call = obs.obs.call.bind(obs.obs);
+  const [filters, setFilters] = useState<{ name: string; settings: Record<string, unknown> }[] | null>(null);
+  const [offset, setOffset] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = async () => {
+    try {
+      const { filters } = await call("GetSourceFilterList", { sourceName: input });
+      setFilters((filters as any[]).map((f) => ({ name: f.filterName, settings: f.filterSettings })));
+      const { inputAudioSyncOffset } = await call("GetInputAudioSyncOffset", { inputName: input });
+      setOffset(inputAudioSyncOffset as number);
+    } catch (e) { setErr((e as Error).message); }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [input]);
+  if (!filters) return err ? <p className="error-text xs">{err}</p> : null;
+
+  const has = (n: string) => filters.some((f) => f.name === n);
+  const polished = VOICE_FILTERS.every((f) => has(f.name));
+  const duck = filters.find((f) => f.name === DUCK_FILTER);
+  const act = async (fn: () => Promise<unknown>) => {
+    try { setErr(null); await fn(); await load(); } catch (e) { setErr((e as Error).message); }
+  };
+  const togglePolish = () => act(async () => {
+    for (const f of VOICE_FILTERS) {
+      if (polished) await call("RemoveSourceFilter", { sourceName: input, filterName: f.name });
+      else if (!has(f.name)) await call("CreateSourceFilter", { sourceName: input, filterName: f.name, filterKind: f.kind, filterSettings: f.settings });
+    }
+  });
+  const setDuck = (mic: string) => act(async () => {
+    if (duck) await call("RemoveSourceFilter", { sourceName: input, filterName: DUCK_FILTER });
+    if (mic) await call("CreateSourceFilter", {
+      sourceName: input, filterName: DUCK_FILTER, filterKind: "compressor_filter",
+      filterSettings: { ratio: 8, threshold: -32, attack_time: 10, release_time: 450, output_gain: 0, sidechain_source: mic },
+    });
+  });
+
+  return (
+    <div className="ch-tools">
+      <button className={`btn btn-sm ${polished ? "btn-on" : ""}`} aria-pressed={polished} onClick={togglePolish}>
+        <span className="dot" /> Voice polish
+      </button>
+      <label className="field ch-tool-f">Duck under
+        <select className="select" value={(duck?.settings.sidechain_source as string) ?? ""} onChange={(e) => setDuck(e.target.value)}>
+          <option value="">Off</option>
+          {mics.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </label>
+      <label className="field ch-tool-f">Sync offset (ms)
+        <input className="input" type="number" step={10} value={offset ?? 0} onChange={(e) => setOffset(Number(e.target.value))}
+          onBlur={() => act(() => call("SetInputAudioSyncOffset", { inputName: input, inputAudioSyncOffset: offset ?? 0 }))} />
+      </label>
+      {err && <p className="error-text xs">{err}</p>}
+    </div>
   );
 }

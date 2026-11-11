@@ -2,13 +2,15 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { installPaper } from "../../components/Paper";
 import { useHubState } from "../../lib/state";
+import { LahoreStage, sceneParam, type LahoreScene } from "./Lahore";
+import { TeamCrest } from "../../lib/teamLogos";
 import { StingerFrame, useStingerClock } from "./Stinger";
 import "./overlays.css";
 
 installPaper();
 
 /** Aged dark paper, gold skyline, corner pieces and faint flourishes: the branded full-stage background. */
-export function BrandStage({ corners = true }: { corners?: boolean }) {
+export function BrandStage({ corners = true, skyline = true }: { corners?: boolean; skyline?: boolean }) {
   return (
     <>
       <div className="ov-paper" />
@@ -16,7 +18,7 @@ export function BrandStage({ corners = true }: { corners?: boolean }) {
       <span className="ov-flourish" style={{ top: 160, right: 110, width: 460, transform: "rotate(5deg)", ["--m" as any]: "url(/brand/flourish-gold-4.svg)" }} />
       <span className="ov-flourish" style={{ bottom: 330, left: 220, width: 380, transform: "rotate(3deg)", ["--m" as any]: "url(/brand/flourish-gold-6.svg)" }} />
       <span className="ov-flourish" style={{ bottom: 360, right: 240, width: 400, transform: "rotate(-4deg)", ["--m" as any]: "url(/brand/flourish-gold-2.svg)" }} />
-      <span className="ov-skyline" />
+      {skyline && <span className="ov-skyline" />}
       {corners && (["tl", "tr", "bl", "br"] as const).map((k) => (
         <img key={k} className={`ov-corner ${k}`} src={`/brand/corner-${({ tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" } as const)[k]}.svg`} alt="" />
       ))}
@@ -48,7 +50,9 @@ export function Stage({ children, solid }: { children: React.ReactNode; solid?: 
 
 export function ScoreboardOverlay() {
   const { state } = useHubState();
-  const s = state.scoreboard;
+  // ?a=…&b=… previews other team names without touching the live scoreboard
+  const q = new URLSearchParams(location.search);
+  const s = { ...state.scoreboard, teamA: q.get("a") ?? state.scoreboard.teamA, teamB: q.get("b") ?? state.scoreboard.teamB };
   const [stamp, setStamp] = useState<{ team: "a" | "b"; key: number } | null>(null);
   const prev = useRef<{ a: number; b: number } | null>(null);
   useEffect(() => {
@@ -70,6 +74,7 @@ export function ScoreboardOverlay() {
     <Stage>
       <div className={`ov-score ${s.visible ? "in" : "out"}`}>
         <div className="ov-team a" style={{ ["--c" as any]: s.colorA }}>
+          <TeamCrest name={s.teamA} className="ov-team-crest" />
           <span className="ov-team-name">{s.teamA}</span>
           <span className="ov-pips">{pips(s.scoreA, s.colorA)}</span>
           <span className="ov-team-score">{s.scoreA}</span>
@@ -84,6 +89,7 @@ export function ScoreboardOverlay() {
           <span className="ov-team-score">{s.scoreB}</span>
           <span className="ov-pips">{pips(s.scoreB, s.colorB)}</span>
           <span className="ov-team-name">{s.teamB}</span>
+          <TeamCrest name={s.teamB} className="ov-team-crest" />
         </div>
       </div>
       <AnimatePresence>
@@ -139,6 +145,8 @@ const SCREEN_TEXT = {
   brb: { kicker: "Be right back", fallback: "Be right back" },
   ending: { kicker: "Thanks for watching", fallback: "See you next time" },
 };
+// each screen gets its own Lahore scene behind it
+const SCREEN_SCENE: Record<keyof typeof SCREEN_TEXT, LahoreScene> = { starting: "road", brb: "oldcity", ending: "fort" };
 
 export function ScreenOverlay() {
   const { state } = useHubState();
@@ -154,25 +162,31 @@ export function ScreenOverlay() {
   const mmss = left === null ? null : `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
   return (
     <Stage solid>
-      <BrandStage />
-      <motion.img
-        className="ov-falcon" src="/brand/falcon-flight.svg" alt=""
-        initial={{ x: 2000, y: 0 }} animate={{ x: -400, y: [0, -40, -10, -60] }}
-        transition={{ duration: 22, repeat: Infinity, ease: "linear", repeatDelay: 8 }}
-      />
+      <LahoreStage scene={sceneParam(SCREEN_SCENE[mode] ?? "road")} />
+      <div className="ov-screen-scrim" />
+      {/* art on the left: the logo framed in the ivory Mughal arch, or the Badshahi card while on a break */}
+      {mode === "brb" ? (
+        <motion.img className="ov-screen-card" src="/brand/lahore/mosque-card.webp" alt=""
+          initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: [0, -8, 0] }}
+          transition={{ opacity: { duration: 0.9 }, y: { duration: 8, repeat: Infinity, ease: "easeInOut" } }} />
+      ) : (
+        <motion.div className="ov-screen-arch" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1 }}>
+          <img className="ov-screen-arch-frame" src="/brand/lahore/arch-ivory.webp" alt="" />
+          <motion.img
+            className="ov-screen-logo" src="/brand/logo-full.svg" alt="League of Shaheens VI"
+            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, scale: [1, 1.025, 1], y: 0 }}
+            transition={{ opacity: { duration: 0.8, delay: 0.3 }, y: { duration: 0.8, delay: 0.3 }, scale: { duration: 6, repeat: Infinity, ease: "easeInOut" } }}
+          />
+        </motion.div>
+      )}
       <div className="ov-screen">
-        <motion.img
-          className="ov-screen-logo" src="/brand/logo-full.svg" alt="League of Shaheens VI"
-          initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: [1, 1.025, 1], y: 0 }}
-          transition={{ opacity: { duration: 0.8 }, y: { duration: 0.8 }, scale: { duration: 6, repeat: Infinity, ease: "easeInOut" } }}
-        />
         <div className="ov-screen-kicker">{text.kicker}</div>
         <div className="ov-screen-title">{mode === "starting" ? cd.title || text.fallback : text.fallback}</div>
         <div className="ov-screen-rule" />
         {mmss && <div className="ov-screen-timer">{left === 0 ? "Any moment now" : mmss}</div>}
         <div className="ov-screen-sub">{cd.subtitle}</div>
-        <div className="ov-screen-place">Lahore, Pakistan · Age of Empires Pakistan</div>
       </div>
+      <div className="ov-screen-place">Lahore, Pakistan · Age of Empires Pakistan</div>
     </Stage>
   );
 }

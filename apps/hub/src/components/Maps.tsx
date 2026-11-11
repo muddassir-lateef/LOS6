@@ -380,3 +380,59 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
 
   return <div className="lp-map lp-map-lg" ref={box} />;
 }
+
+export type FoodSpot = { id: string; lat: number; lng: number; n: number; title: string; sub?: string; url?: string | null };
+
+/**
+ * Players' food guide: numbered pins for the meals of a day plus the venue. Fits
+ * them all; `selected` flies to one spot, `onSelect` reports taps on a pin.
+ */
+export function FoodMap({ spots, selected, onSelect }: { spots: FoodSpot[]; selected?: string | null; onSelect?: (id: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const markers = useRef<{ id: string; el: HTMLElement; mk: Marker }[]>([]);
+  const [ready, setReady] = useState(false);
+  const map = useThemedMap(box, { center: VENUE ? [VENUE.lng, VENUE.lat] : LAHORE, zoom: 13 }, (m) => { addVenue(m); setReady(true); });
+  const key = JSON.stringify(spots.map((s) => [s.id, s.lat, s.lng, s.n, s.title]));
+  const fit = (m: MlMap) => {
+    const pts = VENUE ? [...spots, VENUE] : spots;
+    if (!pts.length) return;
+    const b = new maplibregl.LngLatBounds();
+    pts.forEach((p) => b.extend([p.lng, p.lat]));
+    m.resize();
+    m.fitBounds(b, { padding: { top: 70, bottom: 40, left: 50, right: 50 }, maxZoom: 15.5, duration: 600 });
+  };
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    markers.current.forEach((x) => x.mk.remove());
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    markers.current = spots.map((s) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "map-food";
+      el.innerHTML = `<span class="map-food-n">${s.n}</span><span class="map-food-name">${esc(s.title)}</span>`;
+      el.addEventListener("click", () => onSelect?.(s.id));
+      const mk = new maplibregl.Marker({ element: el, anchor: "left", offset: [-17, 0] })
+        .setLngLat([s.lng, s.lat])
+        .setPopup(new maplibregl.Popup({ offset: 22 }).setHTML(
+          `<b>${esc(s.title)}</b>${s.sub ? `<br>${esc(s.sub)}` : ""}<br><a href="${s.url ?? `https://www.google.com/maps?q=${s.lat},${s.lng}`}" target="_blank" rel="noreferrer">Open in Google Maps</a>`,
+        ))
+        .addTo(m);
+      return { id: s.id, el, mk };
+    });
+    fit(m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ready]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    markers.current.forEach((x) => x.el.classList.toggle("is-on", x.id === selected));
+    const s = spots.find((x) => x.id === selected);
+    if (s) m.flyTo({ center: [s.lng, s.lat], zoom: Math.max(m.getZoom(), 15), duration: 800 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, ready, key]);
+
+  return <div ref={box} className="lp-map food-map" />;
+}

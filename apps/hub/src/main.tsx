@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 const App = lazy(() => import("./App").then((m) => ({ default: m.App })));
 const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "Placeholder") =>
   lazy(() => import("./pages/overlays/Overlays").then((m) => ({ default: m[name] })));
+const bc = (name: "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay") =>
+  lazy(() => import("./pages/overlays/Broadcast").then((m) => ({ default: m[name] })));
 
 const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>> = {
   "/overlay/scoreboard": ov("ScoreboardOverlay"),
@@ -16,11 +18,20 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/backdrop": ov("BackdropOverlay"),
   "/overlay/comms": ov("CommsOverlay"),
   "/overlay/frame": ov("FrameOverlay"),
+  "/overlay/3d": lazy(() => import("./pages/overlays/three/Preview3D").then((m) => ({ default: m.Preview3D }))),
   "/overlay/replay": ov("ReplayOverlay"),
   "/overlay/stinger": ov("StingerOverlay"),
+  "/overlay/versus": bc("VersusOverlay"),
+  "/overlay/draft": bc("DraftOverlay"),
+  "/overlay/break": bc("BreakOverlay"),
+  "/overlay/standings": bc("StandingsOverlay"),
+  "/overlay/poll": bc("PollOverlay"),
+  "/overlay/champions": bc("ChampionsOverlay"),
+  "/overlay/backdrop3d": bc("Backdrop3DOverlay"),
   "/tv": lazy(() => import("./pages/overlays/Tv").then((m) => ({ default: m.TvScreen }))),
   "/placeholder": ov("Placeholder"),
   "/guide": lazy(() => import("./pages/InfoPages").then((m) => ({ default: m.GuidePage }))),
+  "/food": lazy(() => import("./pages/FoodGuide").then((m) => ({ default: m.FoodPage }))),
 };
 
 const Page = PUBLIC[location.pathname.replace(/\/$/, "")] ?? App;

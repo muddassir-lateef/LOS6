@@ -22,7 +22,7 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
   font-family: "Inter Variable", Inter, system-ui, sans-serif; color: var(--ink);
 }
 .ov-solid { background: #140e0a; }
-.ov-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.ov-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
 .gold-text { background: linear-gradient(180deg, var(--gold-hi), var(--gold) 60%, var(--gold-deep)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 
 /* animated in/out shared by all widgets */
@@ -59,6 +59,7 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 }
 .ov-team.a { justify-content: flex-end; border-left: 8px solid var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%); padding-left: 34px; }
 .ov-team.b { justify-content: flex-start; border-right: 8px solid var(--c); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); padding-right: 34px; }
+.ov-team-crest { height: 58px; width: auto; margin: 0 -4px; flex: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
 .ov-team-name { font-family: var(--display); font-weight: 800; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .ov-team-score {
   display: grid; place-items: center; width: 54px; height: 50px; border-radius: 6px;
@@ -110,18 +111,25 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .ov-caster-mic { width: 34px; height: 34px; background: var(--gold); -webkit-mask: url("/brand/glyph-casting.svg") center / contain no-repeat; mask: url("/brand/glyph-casting.svg") center / contain no-repeat; }
 
 /* ---------- full screens (starting / brb / ending) ---------- */
-.ov-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+/* art on the left (x 110-970), text column on the right (x 1000-1800) */
+.ov-screen-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14,9,6,.3), rgba(14,9,6,.55) 45%, rgba(14,9,6,.82) 70%, rgba(14,9,6,.88)); }
+.ov-screen-arch { position: absolute; left: 150px; top: 120px; width: 800px; height: 820px; }
+.ov-screen-arch-frame { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 24px 50px rgba(0,0,0,.7)); }
+/* the arch's opening is x 26-74%, y 25-93% of the frame */
+.ov-screen-arch::before { content: ""; position: absolute; left: 26%; right: 26%; top: 25%; bottom: 7%; background: radial-gradient(closest-side, rgba(240,212,143,.28), rgba(26,17,11,.75)); }
+.ov-screen-logo { position: absolute; left: 50%; top: 59%; width: 330px; height: auto; margin: -180px 0 0 -165px; filter: drop-shadow(0 18px 40px rgba(0,0,0,.6)); }
+.ov-screen-card { position: absolute; left: 100px; top: 290px; width: 880px; filter: drop-shadow(0 24px 50px rgba(0,0,0,.7)); }
+.ov-screen { position: absolute; left: 1000px; right: 110px; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .ov-screen > * { position: relative; }
-.ov-screen-logo { width: 360px; height: auto; filter: drop-shadow(0 18px 40px rgba(0,0,0,.6)); }
 .ov-screen-kicker { margin-top: 26px; font-size: 28px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: var(--gold); }
-.ov-screen-title { margin-top: 14px; font-family: var(--display); font-size: 64px; font-weight: 800; letter-spacing: .03em; }
+.ov-screen-title { margin-top: 14px; font-family: var(--display); font-size: 64px; line-height: 1.1; font-weight: 800; letter-spacing: .03em; }
 .ov-screen-rule { width: 420px; height: 34px; margin-top: 10px; background: var(--gold); opacity: .8; -webkit-mask: url("/brand/header-2.svg") center / contain no-repeat; mask: url("/brand/header-2.svg") center / contain no-repeat; }
 .ov-screen-timer {
   margin-top: 26px; font-family: "JetBrains Mono", monospace; font-size: 92px; font-variant-numeric: tabular-nums;
   padding: 6px 44px; background: rgba(26,17,11,.7); box-shadow: var(--trim), 0 0 0 1px rgba(212,172,90,.3);
 }
 .ov-screen-sub { margin-top: 30px; font-size: 28px; color: #d9c9ad; }
-.ov-screen-place { position: absolute !important; bottom: 46px; left: 0; right: 0; text-align: center; font-size: 22px; letter-spacing: .26em; text-transform: uppercase; color: #cdb88f; opacity: .8; }
+.ov-screen-place { position: absolute; bottom: 46px; left: 1000px; right: 110px; text-align: center; font-size: 22px; letter-spacing: .26em; text-transform: uppercase; color: #cdb88f; opacity: .8; }
 .ov-falcon { position: absolute; top: 140px; left: 0; width: 300px; height: auto; opacity: .9; filter: drop-shadow(0 12px 22px rgba(0,0,0,.5)); }
 
 /* ---------- placeholder (test camera / game feed) ---------- */

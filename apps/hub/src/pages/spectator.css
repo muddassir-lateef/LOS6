@@ -155,7 +155,27 @@
 .sp-teamcard.is-mine { grid-column: 1 / -1; border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
 .sp-teamcard-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .sp-teamcard-head b { font-family: var(--font-display); font-size: 16px; }
+.sp-teamcard-crest { height: 44px; width: auto; flex: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
+.sp-teamcard-crest + .sp-teamcard-bar { display: none; }
 .sp-teamcard-bar { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
 .sp-teamcard ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .sp-teamcard.is-mine ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sp-teamcard li { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---------- polls & predictions ---------- */
+.sp-polls { display: flex; flex-direction: column; gap: 10px; }
+.sp-poll { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.sp-poll-top { display: flex; align-items: center; justify-content: space-between; }
+.sp-poll-q { font-size: 17px; line-height: 1.3; }
+.sp-poll-opts { display: flex; flex-direction: column; gap: 6px; }
+.sp-poll-opt {
+  position: relative; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; overflow: hidden;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.sp-poll-opt:disabled { cursor: default; }
+.sp-poll-opt.is-mine { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sp-poll-opt.is-answer { border-color: #2e7d32; }
+.sp-poll-fill { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 22%, transparent); transition: width .5s ease; }
+.sp-poll-o { position: relative; flex: 1; }
+.sp-poll-opt .mono { position: relative; }
+.sp-poll-right { color: #2e7d32; font-weight: 700; }

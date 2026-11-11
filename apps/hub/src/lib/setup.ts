@@ -29,7 +29,8 @@ const SLOTS: SlotDef[] = [
   { name: "Feature", defaultCam: 5 },
 ];
 
-type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending";
+type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
+  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "poll" | "champions";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -41,6 +42,13 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   starting: "/overlay/screen?mode=starting",
   brb: "/overlay/screen?mode=brb",
   ending: "/overlay/screen?mode=ending",
+  backdrop3d: "/overlay/backdrop3d",
+  versus: "/overlay/versus",
+  draft: "/overlay/draft",
+  break: "/overlay/break",
+  standings: "/overlay/standings",
+  poll: "/overlay/poll",
+  champions: "/overlay/champions",
 };
 const OVERLAY_NAME: Record<Overlay, string> = {
   backdrop: "LOS6 Overlay · Backdrop",
@@ -53,6 +61,13 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   starting: "LOS6 Overlay · Starting Soon",
   brb: "LOS6 Overlay · BRB",
   ending: "LOS6 Overlay · Ending",
+  backdrop3d: "LOS6 Overlay · 3D Backdrop",
+  versus: "LOS6 Overlay · Versus",
+  draft: "LOS6 Overlay · Draft",
+  break: "LOS6 Overlay · Break",
+  standings: "LOS6 Overlay · Standings",
+  poll: "LOS6 Overlay · Poll",
+  champions: "LOS6 Overlay · Champions",
 };
 
 // comms: that team's voice feed. It only exists in the scenes that list it, so OBS
@@ -84,6 +99,7 @@ const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
     { slot: `Team ${team} Cam`, box: { x: 0.012, y: 0.45, w: 0.28, h: 0.28 } },
     { overlay: "scoreboard" },
     { overlay: team === "A" ? "commsA" : "commsB" },
+    { overlay: "poll" },
     { overlay: "lowerthird" },
     { comms: team },
   ],
@@ -92,7 +108,7 @@ const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
 // Bottom layer first. PiP sits mid-left, clear of the AoE2 minimap and score panel.
 const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Starting Soon", layers: [{ overlay: "starting" }] },
-  { name: "Casters", layers: [{ slot: "Desk" }, { overlay: "casters" }, { overlay: "lowerthird" }] },
+  { name: "Casters", layers: [{ slot: "Desk" }, { overlay: "casters" }, { overlay: "poll" }, { overlay: "lowerthird" }] },
   {
     name: "Casters + Teams",
     layers: [
@@ -104,13 +120,14 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
       { overlay: "lowerthird" },
     ],
   },
-  { name: "Game", layers: [{ slot: "Game" }, { overlay: "scoreboard" }, { overlay: "lowerthird" }] },
+  { name: "Game", layers: [{ slot: "Game" }, { overlay: "scoreboard" }, { overlay: "poll" }, { overlay: "lowerthird" }] },
   {
     name: "Game + PiP",
     layers: [
       { slot: "Game" },
       { slot: "PiP", box: { x: 0.012, y: 0.5, w: 0.24, h: 0.24 } },
       { overlay: "scoreboard" },
+      { overlay: "poll" },
       { overlay: "lowerthird" },
     ],
   },
@@ -128,6 +145,13 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
     ],
   },
   { name: REPLAY_SCENE, layers: [{ media: "replay" }, { overlay: "replay" }] },
+  // Before a set: the versus intro (plays each time it's cut to), then the civ draft with the casters on top.
+  { name: "Versus", layers: [{ overlay: "versus" }] },
+  { name: "Draft", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" }] },
+  // Between sets: up next, countdown, crowd cam, standings, donor ticker.
+  { name: "Break", layers: [{ overlay: "backdrop3d" }, { slot: "Feature", box: { x: 0.552, y: 0.148, w: 0.406, h: 0.406 } }, { overlay: "break" }] },
+  { name: "Standings", layers: [{ overlay: "backdrop3d" }, { overlay: "standings" }] },
+  { name: "Champions", layers: [{ overlay: "champions" }] },
   { name: "BRB", layers: [{ overlay: "brb" }] },
   { name: "Ending", layers: [{ overlay: "ending" }] },
 ];

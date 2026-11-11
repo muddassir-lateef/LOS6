@@ -37,5 +37,7 @@ un-mixing edge colours, splitting multi-asset sheets, and tracing to SVG (vtrace
 | 48 | ornament-corners | parts: top-left, top-right, bottom-left, bottom-right |
 | 49 | ornament-headers | parts: header-1…4 |
 | 51 | wax-seals | parts: oxblood, gold, ink |
+| 57–61 | lahore-fort, badshahi-mosque, walled-city, mughal-arch, lanterns-torches | Mughal Lahore scene layers. Kept as keyed WebP (too detailed to trace) in `apps/hub/public/brand/lahore/` (57b → fort-road, 58b → mosque-card, 59b → city-gate, 60b → arch-ivory) |
+| 62–73 | team-lahore … team-peshawar, then the same with -badge | Team crests: emblem (no text) and badge (name banner) per city. Keyed WebP in `apps/hub/public/brand/teams/` (`<city>.webp`, `<city>-badge.webp`; Multan was shot on magenta). Picked by the city in the team name (`lib/teamLogos.tsx`). Other generations kept in `brand-raw/teamlogos/` |
 
 Not generated yet: 50 ink-marks, 52–56 social and merch templates.

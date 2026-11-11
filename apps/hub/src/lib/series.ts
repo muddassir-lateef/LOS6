@@ -56,20 +56,38 @@ export function useTeamsOrPlaceholders(count = 5): PublishedTeam[] {
   return Array.from({ length: count }, (_, i) => ({ name: `Team ${String.fromCharCode(65 + i)}`, color: FALLBACK_COLORS[i], players: [] }));
 }
 
-export type StandingRow = { team: number; played: number; wins: number; losses: number; gw: number; gl: number };
+export type StandingRow = { team: number; played: number; wins: number; losses: number; gw: number; gl: number; points: number };
 
-/** Group-stage table: series wins, then game difference, then games won. */
+/** How many teams go from the group stage to the Grand Final. */
+export const FINALISTS = 2;
+
+/**
+ * Group-stage table (full round-robin, best of 3). Points per series: 2–0 win 3,
+ * 2–1 win 2, 1–2 loss 1, 0–2 loss 0, so every map counts. Ranking: points, then
+ * head-to-head when exactly two teams are level, then map difference, then maps won.
+ */
 export function standings(series: Series[], teamCount: number): StandingRow[] {
-  const rows: StandingRow[] = Array.from({ length: teamCount }, (_, team) => ({ team, played: 0, wins: 0, losses: 0, gw: 0, gl: 0 }));
+  const rows: StandingRow[] = Array.from({ length: teamCount }, (_, team) => ({ team, played: 0, wins: 0, losses: 0, gw: 0, gl: 0, points: 0 }));
+  const beat = new Set<string>(); // "winner>loser"
   for (const s of series) {
     if (s.stage !== "group" || s.status !== "done" || s.team_a === null || s.team_b === null) continue;
     const a = rows[s.team_a], b = rows[s.team_b];
     if (!a || !b) continue;
     a.played++; b.played++;
     a.gw += s.score_a; a.gl += s.score_b; b.gw += s.score_b; b.gl += s.score_a;
-    if (s.score_a > s.score_b) { a.wins++; b.losses++; } else if (s.score_b > s.score_a) { b.wins++; a.losses++; }
+    const [w, l, lostMaps] = s.score_a > s.score_b ? [a, b, s.score_b] : s.score_b > s.score_a ? [b, a, s.score_a] : [null, null, 0];
+    if (w && l) {
+      w.wins++; l.losses++;
+      w.points += lostMaps ? 2 : 3;
+      l.points += lostMaps ? 1 : 0;
+      beat.add(`${w.team}>${l.team}`);
+    }
   }
-  return rows.sort((x, y) => y.wins - x.wins || (y.gw - y.gl) - (x.gw - x.gl) || y.gw - x.gw || x.team - y.team);
+  const level = (p: number) => rows.filter((r) => r.points === p).length;
+  return rows.sort((x, y) =>
+    y.points - x.points ||
+    (level(x.points) === 2 ? (beat.has(`${y.team}>${x.team}`) ? 1 : beat.has(`${x.team}>${y.team}`) ? -1 : 0) : 0) ||
+    (y.gw - y.gl) - (x.gw - x.gl) || y.gw - x.gw || x.team - y.team);
 }
 
 export const winnerOf = (s: Series): number | null =>

@@ -8,7 +8,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { draftId, useAoeDraft, type DraftEntry, type LiveDraft } from "../../lib/draft";
 import {
   currentSeries, headToHead, lahoreTime, nextSeries, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries,
-  useStreamDonors, useTeamsOrPlaceholders, winnerOf, type Poll, type Series, type StandingRow,
+  useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow,
 } from "../../lib/series";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
@@ -156,7 +156,7 @@ export function VersusOverlay() {
   const rec = (i: number) => {
     const at = rows.findIndex((r) => r.team === i);
     const r = rows[at];
-    return r && r.played ? `${r.wins}–${r.losses} · ${ordinal(at + 1)}` : null;
+    return r && r.played ? `${r.points} pts · ${r.wins}–${r.losses} · ${ordinal(at + 1)}` : null;
   };
   const h2h = ia >= 0 && ib >= 0 ? headToHead(series, ia, ib, teams.length) : { a: 0, b: 0 };
   const side = (name: string, color: string, i: number) => ({ name, color, players: i >= 0 ? teams[i].players : [], record: i >= 0 ? rec(i) : null });
@@ -376,13 +376,13 @@ export function BreakOverlay() {
 function MiniStandings({ rows, teams }: { rows: StandingRow[]; teams: PublishedTeam[] }) {
   return (
     <>
-      <div className="bc-mini-head"><span>Standings</span><span>W–L</span><span>Games</span></div>
+      <div className="bc-mini-head"><span>Standings</span><span>Pts</span><span>W–L</span></div>
       {rows.map((r, i) => (
         <motion.div key={r.team} layout className="bc-mini-row" style={{ ["--c" as any]: teams[r.team]?.color, height: Math.min(47, Math.floor(220 / rows.length)) }}>
           <span className="bc-mini-pos">{i + 1}</span>
           <span className="bc-mini-name"><i /><TeamCrest name={teams[r.team]?.name} className="bc-mini-crest" />{teams[r.team]?.name}</span>
+          <span className="mono bc-mini-pts">{r.points}</span>
           <span className="mono">{r.wins}–{r.losses}</span>
-          <span className="mono">{r.gw}–{r.gl}</span>
         </motion.div>
       ))}
     </>
@@ -429,7 +429,7 @@ export function StandingsOverlay() {
         <AnimatePresence mode="wait">
           <motion.div key={view} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.45 }}>
             {view === "table" && <StandingsTable rows={rows} teams={teams} series={series} />}
-            {view === "bracket" && <Bracket series={series} teams={teams} />}
+            {view === "bracket" && <Bracket series={series} teams={teams} rows={rows} />}
             {view === "towers" && <Towers rows={rows} teams={teams} />}
           </motion.div>
         </AnimatePresence>
@@ -444,25 +444,25 @@ function StandingsTable({ rows, teams, series }: { rows: StandingRow[]; teams: P
     series.filter((s) => s.stage === "group" && s.status === "done" && (s.team_a === t || s.team_b === t)).map((s) => (winnerOf(s) === t ? "W" : "L")).slice(-4);
   return (
     <div className="bc-panel bc-table">
-      <div className="bc-tr bc-th"><span>#</span><span>Team</span><span>Played</span><span>Won</span><span>Lost</span><span>Games</span><span>Form</span></div>
+      <div className="bc-tr bc-th"><span>#</span><span>Team</span><span>Played</span><span>W–L</span><span>Maps</span><span>Points</span><span>Form</span></div>
       {rows.map((r, i) => (
-        <motion.div key={r.team} layout className={`bc-tr${i < 4 ? " is-through" : ""}`} style={{ ["--c" as any]: teams[r.team]?.color }}
+        <motion.div key={r.team} layout className={`bc-tr${i < FINALISTS ? " is-through" : ""}`} style={{ ["--c" as any]: teams[r.team]?.color }}
           initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }}>
           <span className="bc-pos">{i + 1}</span>
           <span className="bc-tname"><i /><TeamCrest name={teams[r.team]?.name} className="bc-t-crest" />{teams[r.team]?.name}</span>
           <span className="mono">{r.played}</span>
-          <span className="mono bc-w">{r.wins}</span>
-          <span className="mono">{r.losses}</span>
+          <span className="mono">{r.wins}–{r.losses}</span>
           <span className="mono">{r.gw}–{r.gl}</span>
+          <span className="mono bc-w">{r.points}</span>
           <span className="bc-form">{form(r.team).map((f, j) => <b key={j} className={f}>{f}</b>)}</span>
         </motion.div>
       ))}
-      <div className="bc-table-foot">Top 4 go to the semi-finals</div>
+      <div className="bc-table-foot">Top {FINALISTS} go to the Grand Final · 2–0 win 3 pts, 2–1 win 2, 1–2 loss 1</div>
     </div>
   );
 }
 
-function Bracket({ series, teams }: { series: Series[]; teams: PublishedTeam[] }) {
+function Bracket({ series, teams, rows }: { series: Series[]; teams: PublishedTeam[]; rows: StandingRow[] }) {
   const semis = series.filter((s) => s.stage === "semi");
   const final = series.find((s) => s.stage === "final");
   const card = (s: Series) => {
@@ -479,6 +479,36 @@ function Bracket({ series, teams }: { series: Series[]; teams: PublishedTeam[] }
       </div>
     );
   };
+  // no semi-finals (round-robin straight to the final): the race for the two final spots
+  if (!semis.length) {
+    const group = series.filter((s) => s.stage === "group");
+    const left = group.filter((s) => s.status !== "done").length;
+    const second = rows[FINALISTS - 1]?.points ?? 0;
+    return (
+      <div className="bc-race">
+        <div className="bc-panel bc-race-list">
+          <div className="bc-bk-label">Race to the Grand Final · {left ? `${left} match${left === 1 ? "" : "es"} left` : "group stage done"}</div>
+          {rows.map((r, i) => {
+            const t = teams[r.team];
+            const tag = i < FINALISTS ? (left ? "In a final spot" : "Finalist") : left ? (second - r.points ? `${second - r.points} pts behind` : "Level on points") : "Out";
+            return (
+              <div key={r.team} className={`bc-race-row${i < FINALISTS ? " is-in" : ""}`} style={{ ["--c" as any]: t?.color }}>
+                <span className="bc-pos">{i + 1}</span>
+                <TeamCrest name={t?.name} className="bc-race-crest" />
+                <span className="bc-race-name">{t?.name}</span>
+                <span className="bc-race-tag">{tag}</span>
+                <b className="mono">{r.points}</b>
+              </div>
+            );
+          })}
+        </div>
+        <div className="bc-bk-final">
+          {final && card(final)}
+          <img className="bc-bk-trophy" src="/brand/medal-gold.webp" alt="" />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="bc-bracket">
       <div className="bc-bk-col">{semis.map((s) => <div key={s.id}>{card(s)}</div>)}</div>
@@ -496,7 +526,7 @@ function Bracket({ series, teams }: { series: Series[]; teams: PublishedTeam[] }
 function Towers({ rows, teams }: { rows: StandingRow[]; teams: PublishedTeam[] }) {
   // keep team order fixed (by team, not rank) so towers grow in place
   const ordered = [...rows].sort((a, b) => a.team - b.team);
-  const data = useMemo(() => ordered.map((r) => ({ name: teams[r.team]?.name ?? "", color: teams[r.team]?.color ?? NEUTRAL, value: r.wins * 3 + r.gw * 0.5 + 0.6 })),
+  const data = useMemo(() => ordered.map((r) => ({ name: teams[r.team]?.name ?? "", color: teams[r.team]?.color ?? NEUTRAL, value: r.points + r.gw * 0.25 + 0.6 })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(ordered), teams]);
   const rank = (t: number) => rows.findIndex((r) => r.team === t) + 1;
@@ -509,7 +539,7 @@ function Towers({ rows, teams }: { rows: StandingRow[]; teams: PublishedTeam[] }
             <TeamCrest name={teams[r.team]?.name} className="bc-tw-crest" />
             <span className="bc-tw-rank">{ordinal(rank(r.team))}</span>
             <span className="bc-tw-name">{teams[r.team]?.name}</span>
-            <span className="bc-tw-rec mono">{r.wins}–{r.losses}</span>
+            <span className="bc-tw-rec mono">{r.points} pts · {r.wins}–{r.losses}</span>
           </div>
         ))}
       </div>

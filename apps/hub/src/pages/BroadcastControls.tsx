@@ -109,7 +109,7 @@ function SeriesCard({ hub }: { hub: Hub }) {
           );
         })}
       </div>
-      <p className="muted xs">Go live fills the scoreboard. While a series is on air, its score follows the scoreboard; standings, the bracket and the break screen update by themselves. Playoff slots fill from the standings and semi results.</p>
+      <p className="muted xs">Go live fills the scoreboard. While a series is on air, its score follows the scoreboard; standings, the bracket and the break screen update by themselves. The Grand Final fills with the top 2 from the standings once the group stage is done.</p>
       {err && <p className="error-text small" role="alert">{err}</p>}
     </div>
   );

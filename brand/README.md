@@ -39,5 +39,6 @@ un-mixing edge colours, splitting multi-asset sheets, and tracing to SVG (vtrace
 | 51 | wax-seals | parts: oxblood, gold, ink |
 | 57–61 | lahore-fort, badshahi-mosque, walled-city, mughal-arch, lanterns-torches | Mughal Lahore scene layers. Kept as keyed WebP (too detailed to trace) in `apps/hub/public/brand/lahore/` (57b → fort-road, 58b → mosque-card, 59b → city-gate, 60b → arch-ivory) |
 | 62–73 | team-lahore … team-peshawar, then the same with -badge | Team crests: emblem (no text) and badge (name banner) per city. Keyed WebP in `apps/hub/public/brand/teams/` (`<city>.webp`, `<city>-badge.webp`; Multan was shot on magenta). Picked by the city in the team name (`lib/teamLogos.tsx`). Other generations kept in `brand-raw/teamlogos/` |
+| (wiki) | map icons | The nine pool maps' in-game previews (transparent diamonds) from the AoE2 wiki (static.wikia.nocookie.net, `Rm_<map>.png`), trimmed to WebP in `apps/hub/public/brand/maps/`. Not ours: game art, credit Age of Empires II |
 
 Not generated yet: 50 ink-marks, 52–56 social and merch templates.

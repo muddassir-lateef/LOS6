@@ -12,6 +12,7 @@ import {
 } from "../../lib/series";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
+import { findMap, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../../lib/maps";
 import { useHubState } from "../../lib/state";
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, Stage } from "./Overlays";
@@ -284,7 +285,7 @@ function DraftCard({ e, small }: { e: DraftEntry; small?: boolean }) {
   return (
     <motion.div className={`bc-dcard${small ? " is-ban" : ""}`} layout
       initial={{ opacity: 0, scale: 1.6, rotateY: 90 }} animate={{ opacity: 1, scale: 1, rotateY: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>
-      {e.image ? <img src={e.image} alt="" /> : <span className="bc-dcard-q">?</span>}
+      {findMap(e.name) ? <img src={mapIcon(findMap(e.name)!.slug)} alt="" /> : e.image ? <img src={e.image} alt="" /> : <span className="bc-dcard-q">?</span>}
       <span className="bc-dcard-name">{e.name}</span>
       {e.random && <span className="bc-dcard-tag">Random</span>}
       {e.action === "snipe" && <span className="bc-dcard-tag">Sniped</span>}
@@ -401,6 +402,78 @@ function DonorTicker({ names }: { names: string[] }) {
         <span key={line} style={{ animationDuration: `${dur}s` }}>{line}   ◆   {line}   ◆   </span>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- map pool
+
+/**
+ * The map pool: Arabia (admin pick) plus the eight drafted maps. During a map draft
+ * on aoe2cm (the draft link set in the hub) bans and picks show live on the cards.
+ */
+export function MapPoolOverlay() {
+  const { state } = useHubState();
+  const s = state.scoreboard;
+  const id = draftId(new URLSearchParams(location.search).get("draft") ?? state.draft.id);
+  const { draft } = useAoeDraft(id);
+  const left = state.draft.hostIsA ? "host" : "guest";
+  const marks = new Map<string, { action: "pick" | "ban"; team: string; color: string }>();
+  // ?demo shows a made-up ban and pick, to check the stamps without a live draft
+  if (new URLSearchParams(location.search).has("demo")) {
+    marks.set("hideout", { action: "ban", team: s.teamA, color: s.colorA });
+    marks.set("black-forest", { action: "pick", team: s.teamB, color: s.colorB });
+  }
+  if (draft?.isMaps) {
+    for (const e of draft.entries) {
+      const m = findMap(e.name);
+      if (!m) continue;
+      const team = e.side === left ? s.teamA : s.teamB, color = e.side === left ? s.colorA : s.colorB;
+      if (e.action === "ban" || e.action === "snipe") marks.set(m.slug, { action: "ban", team, color });
+      else if (e.action === "pick" || e.action === "steal") marks.set(m.slug, { action: "pick", team, color });
+    }
+  }
+  const admin = MAP_POOL[0];
+  const drafted = MAP_POOL.slice(1);
+  const card = (m: PoolMap, i: number) => {
+    const mk = marks.get(m.slug);
+    return (
+      <motion.div key={m.slug} className={`bc-mp-card k-${m.kind}${mk ? ` is-${mk.action}` : ""}`} style={{ ["--c" as any]: mk?.color }}
+        initial={{ opacity: 0, y: 40, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.5 + i * 0.08, type: "spring", stiffness: 120, damping: 16 }}>
+        <span className="bc-mp-kind">{KIND_LABEL[m.kind]}</span>
+        <img className="bc-mp-icon" src={mapIcon(m.slug)} alt="" />
+        <div className="bc-mp-name">{m.name}</div>
+        <div className="bc-mp-hook">{m.hook}</div>
+        <AnimatePresence>
+          {mk && (
+            <motion.div key={mk.action} className="bc-mp-stamp" initial={{ opacity: 0, scale: 2.2, rotate: -18 }} animate={{ opacity: 1, scale: 1, rotate: -8 }} transition={{ type: "spring", stiffness: 260, damping: 15 }}>
+              <b>{mk.action === "ban" ? "Banned" : "Picked"}</b><span>{mk.team}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    );
+  };
+  return (
+    <Stage>
+      <div className="bc-mp">
+        <div className="bc-scrim" />
+        <header className="bc-st-head">
+          <Kicker>{draft?.isMaps ? `Map draft · ${draft.done ? "done" : "live"}` : "League of Shaheens VI"}</Kicker>
+          <h1 className="bc-st-title">The Map Pool</h1>
+        </header>
+        <Torch n={2} flip style={{ left: 300, top: 34, height: 200 }} />
+        <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
+        <motion.section className="bc-mp-admin" initial={{ opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }}>
+          <span className="bc-mp-kind">Admin pick</span>
+          <img className="bc-mp-icon big" src={mapIcon(admin.slug)} alt="" />
+          <div className="bc-mp-name big">{admin.name}</div>
+          <div className="bc-mp-hook">{admin.hook}</div>
+          <ul className="bc-mp-facts">{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+        </motion.section>
+        <section className="bc-mp-grid">{drafted.map(card)}</section>
+        <div className="bc-mp-foot">The other maps are drafted on aoe2cm: bans first, then picks</div>
+      </div>
+    </Stage>
   );
 }
 

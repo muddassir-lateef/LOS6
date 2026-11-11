@@ -234,3 +234,40 @@
 .bc-race-tag { font-family: var(--body, inherit); font-size: 16px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(246,236,216,.6); }
 .bc-race-row.is-in .bc-race-tag { color: var(--gold); }
 .bc-race .bc-bk-final { position: relative; height: 520px; display: flex; flex-direction: column; justify-content: center; }
+
+/* map pool (MapPoolOverlay) */
+.bc-mp { position: absolute; inset: 0; }
+.bc-mp-admin {
+  position: absolute; left: 110px; top: 250px; width: 440px; height: 700px; padding: 26px 30px; display: flex; flex-direction: column; align-items: center; text-align: center;
+  background: var(--panel-flat); box-shadow: var(--trim), 0 0 0 3px var(--gold), 0 0 60px rgba(212,172,90,.3);
+}
+.bc-mp-kind { font-size: 16px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); }
+.bc-mp-icon { width: 100%; height: auto; filter: drop-shadow(0 14px 22px rgba(0,0,0,.6)); }
+.bc-mp-icon.big { width: 350px; margin: 12px 0 4px; }
+.bc-mp-name { font-family: var(--display); font-size: 30px; font-weight: 800; letter-spacing: .03em; line-height: 1.1; }
+.bc-mp-name.big { font-size: 54px; }
+.bc-mp-hook { margin-top: 6px; font-size: 18px; line-height: 1.35; color: rgba(246,236,216,.82); }
+.bc-mp-facts { list-style: none; margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid rgba(212,172,90,.35); display: grid; gap: 8px; font-size: 19px; color: var(--gold-hi); }
+.bc-mp-grid { position: absolute; left: 600px; right: 110px; top: 250px; height: 700px; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; gap: 20px; }
+.bc-mp-card {
+  position: relative; padding: 16px 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; overflow: hidden;
+  background: var(--panel-flat); box-shadow: var(--trim), 0 18px 40px rgba(0,0,0,.45); transition: filter .4s, opacity .4s;
+}
+.bc-mp-card .bc-mp-icon { width: 200px; margin: 6px 0 4px; }
+.bc-mp-card .bc-mp-name { font-size: 25px; white-space: nowrap; }
+.bc-mp-card .bc-mp-kind { font-size: 13px; }
+.bc-mp-card.k-closed .bc-mp-kind { color: #d9a07a; }
+.bc-mp-card.k-hybrid .bc-mp-kind { color: #9fc48a; }
+.bc-mp-card.k-open .bc-mp-kind { color: #8fb6d9; }
+.bc-mp-card .bc-mp-hook { font-size: 16px; }
+.bc-mp-card.is-ban > :not(.bc-mp-stamp) { filter: grayscale(.95) brightness(.5); }
+.bc-mp-card.is-pick { box-shadow: var(--trim), 0 0 0 4px var(--c, var(--gold)), 0 0 46px color-mix(in srgb, var(--c, #d4ac5a) 60%, transparent); }
+.bc-mp-stamp {
+  position: absolute; left: 50%; top: 92px; translate: -50% 0; padding: 8px 22px 10px; display: flex; flex-direction: column; align-items: center;
+  border: 4px solid; border-radius: 10px; background: rgba(20,12,8,.82); box-shadow: 0 10px 30px rgba(0,0,0,.6);
+}
+.bc-mp-stamp b { font-family: var(--display); font-size: 34px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.bc-mp-stamp span { font-size: 15px; font-weight: 700; letter-spacing: .08em; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-mp-card.is-ban .bc-mp-stamp { border-color: #e04a3f; color: #ff7a6e; }
+.bc-mp-card.is-pick .bc-mp-stamp { border-color: var(--c, var(--gold)); color: #f6ecd8; }
+.bc-mp-foot { position: absolute; left: 600px; right: 110px; bottom: 60px; text-align: center; font-size: 18px; letter-spacing: .1em; color: rgba(246,236,216,.6); }

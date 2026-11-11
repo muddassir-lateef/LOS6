@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 const App = lazy(() => import("./App").then((m) => ({ default: m.App })));
 const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "Placeholder") =>
   lazy(() => import("./pages/overlays/Overlays").then((m) => ({ default: m[name] })));
-const bc = (name: "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay") =>
+const bc = (name: "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay") =>
   lazy(() => import("./pages/overlays/Broadcast").then((m) => ({ default: m[name] })));
 
 const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>> = {
@@ -25,13 +25,15 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/draft": bc("DraftOverlay"),
   "/overlay/break": bc("BreakOverlay"),
   "/overlay/standings": bc("StandingsOverlay"),
+  "/overlay/mappool": bc("MapPoolOverlay"),
   "/overlay/poll": bc("PollOverlay"),
   "/overlay/champions": bc("ChampionsOverlay"),
   "/overlay/backdrop3d": bc("Backdrop3DOverlay"),
   "/tv": lazy(() => import("./pages/overlays/Tv").then((m) => ({ default: m.TvScreen }))),
   "/placeholder": ov("Placeholder"),
   "/guide": lazy(() => import("./pages/InfoPages").then((m) => ({ default: m.GuidePage }))),
-  "/food": lazy(() => import("./pages/FoodGuide").then((m) => ({ default: m.FoodPage }))),
+  "/public": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
+  "/food": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
 };
 
 const Page = PUBLIC[location.pathname.replace(/\/$/, "")] ?? App;

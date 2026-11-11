@@ -30,7 +30,7 @@ const SLOTS: SlotDef[] = [
 ];
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
-  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "poll" | "champions";
+  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "mappool" | "poll" | "champions";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -47,6 +47,7 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   draft: "/overlay/draft",
   break: "/overlay/break",
   standings: "/overlay/standings",
+  mappool: "/overlay/mappool",
   poll: "/overlay/poll",
   champions: "/overlay/champions",
 };
@@ -66,6 +67,7 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   draft: "LOS6 Overlay · Draft",
   break: "LOS6 Overlay · Break",
   standings: "LOS6 Overlay · Standings",
+  mappool: "LOS6 Overlay · Map Pool",
   poll: "LOS6 Overlay · Poll",
   champions: "LOS6 Overlay · Champions",
 };
@@ -151,6 +153,7 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   // Between sets: up next, countdown, crowd cam, standings, donor ticker.
   { name: "Break", layers: [{ overlay: "backdrop3d" }, { slot: "Feature", box: { x: 0.552, y: 0.148, w: 0.406, h: 0.406 } }, { overlay: "break" }] },
   { name: "Standings", layers: [{ overlay: "backdrop3d" }, { overlay: "standings" }] },
+  { name: "Map Pool", layers: [{ overlay: "backdrop3d" }, { overlay: "mappool" }] },
   { name: "Champions", layers: [{ overlay: "champions" }] },
   { name: "BRB", layers: [{ overlay: "brb" }] },
   { name: "Ending", layers: [{ overlay: "ending" }] },

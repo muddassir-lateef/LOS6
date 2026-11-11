@@ -1,14 +1,11 @@
 // The players' food guide: every meal of the event with its time, place, menu,
 // distance from the venue and one-tap Google Maps links. Reads the public view
 // meals_public (no costs or contacts); admins edit meals in Dashboard → Food & stay.
-// Shown as the Food tab in the hub and on its own at /food for sharing.
+// Shown as the Food tab in the hub and on the public page (/public#food, /food).
 
-import { Clock, Coffee, CupSoda, Flame, MapPin, Navigation, Share2, Soup, Sparkles, UtensilsCrossed } from "lucide-react";
+import { Clock, Coffee, CupSoda, Flame, MapPin, Navigation, Soup, Sparkles, UtensilsCrossed } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/auth";
-import { Wordmark } from "../components/Brand";
-import { PaperBackdrop } from "../components/Paper";
-import { useTheme } from "../lib/theme";
 import "../styles/theme.css";
 import "./portal.css";
 import "./spectator.css";
@@ -295,70 +292,5 @@ export function NextMealCard({ onOpen }: { onOpen: () => void }) {
       </span>
       <span className="fg-next-cta">Food plan →</span>
     </button>
-  );
-}
-
-/** /food: the same guide without signing in, for sharing the link anywhere. */
-export function FoodPage() {
-  useTheme("system");
-  const { meals } = usePublicMeals();
-  const [copied, setCopied] = useState(false);
-  const dated = (meals ?? []).filter((m) => m.day && m.at);
-  const places = new Set(dated.map((m) => m.vendor ?? m.place).filter(Boolean)).size;
-  const days = new Set(dated.map((m) => m.day)).size;
-  const share = async () => {
-    const url = location.origin + "/food";
-    const text = "LOS6 food plan: every meal, where and when";
-    try {
-      if (navigator.share) await navigator.share({ title: "LOS6 · Food plan", text, url });
-      else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
-    } catch { /* closed the share sheet */ }
-  };
-  return (
-    <div className="sp fp">
-      <PaperBackdrop />
-      <header className="sp-bar fp-bar">
-        <Wordmark size={20} sub />
-        <span className="spacer" />
-        <button className="btn btn-sm fp-share" onClick={share}><Share2 size={14} /> {copied ? "Link copied" : "Share"}</button>
-        <a className="btn btn-sm btn-ghost" href="/">Open the hub</a>
-      </header>
-
-      {/* Lahore at dusk: the brand scene layers (brand-raw 57–61), no new art */}
-      <section className="fp-hero">
-        <div className="fp-sky" />
-        <img className="fp-mosque" src="/brand/lahore/mosque.webp" alt="" />
-        <img className="fp-fort" src="/brand/lahore/fort.webp" alt="" />
-        <div className="fp-haze" />
-        <img className="fp-city" src="/brand/lahore/city.webp" alt="" />
-        <div className="fp-fade" />
-        <div className="fp-lantern l"><img src="/brand/lahore/lantern-2.webp" alt="" /></div>
-        <div className="fp-lantern r"><img src="/brand/lahore/lantern-1.webp" alt="" /></div>
-        <div className="fp-motes" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-(i * 1.7) % 9}s`, animationDuration: `${8 + (i % 5) * 2}s` }} />)}</div>
-        <div className="fp-hero-text">
-          <img className="fp-crest" src="/brand/logo-icon-192.webp" alt="" width={64} height={64} />
-          <div className="fp-kicker">League of Shaheens VI · Lahore</div>
-          <h1 className="fp-title">The Food Plan</h1>
-          <div className="fp-orn" aria-hidden="true" />
-          <p className="fp-sub">Every meal of the tournament: where, when and how to get there.</p>
-          {dated.length > 0 && (
-            <div className="fp-stats">
-              <span><b>{dated.length}</b> meals</span>
-              <span><b>{places}</b> places</span>
-              <span><b>{days}</b> days</span>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <main className="sp-main fp-main">
-        <FoodGuide />
-        <footer className="fp-foot">
-          <img src="/brand/logo-icon-96.webp" alt="" width={40} height={40} />
-          <span>League of Shaheens VI · {EVENT.venue.name}, {EVENT.venue.city}</span>
-          <a href="/">Open the LOS6 hub →</a>
-        </footer>
-      </main>
-    </div>
   );
 }

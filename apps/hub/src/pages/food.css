@@ -112,3 +112,89 @@
 .fg-next-kicker { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-text); }
 .fg-next-cta { font-size: 13px; font-weight: 700; color: var(--accent-text); white-space: nowrap; }
 @media (max-width: 420px) { .fg-next-cta { display: none; } .fg-slot { grid-template-columns: 62px minmax(0, 1fr); } .fg-vendor { font-size: 19px; } }
+
+/* the all-days map and its numbered list */
+.fg-map { display: flex; flex-direction: column; gap: 10px; }
+.fg-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.fg-legend-item {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); transition: color .2s, border-color .2s, background .2s;
+}
+.fg-legend-item.is-day { color: var(--text); border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+.fg-legend-item.is-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); }
+.fg-legend-n {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: linear-gradient(135deg, #f7dc95, #d9a441); color: #5e0f12; border: 1.5px solid #5e0f12; font: 800 12px var(--font-display);
+}
+.fg-legend-item.is-on .fg-legend-n { background: linear-gradient(135deg, #d63a37, #8e1b1b); color: #f6ecd8; border-color: #f0d48f; }
+.fg-legend-day { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-text); }
+
+/* section titles: centred with a gold ornament underneath */
+.fg-day-title { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; margin-top: 10px; }
+.fg-day-title::after {
+  content: ""; width: min(240px, 70%); height: 22px;
+  background: linear-gradient(90deg, #9c7425, #f0d48f 50%, #9c7425);
+  -webkit-mask: url(/brand/header-2.svg) center / contain no-repeat; mask: url(/brand/header-2.svg) center / contain no-repeat;
+}
+
+/* ---- public page (/food) ---- */
+.fp-bar { position: sticky; top: 0; z-index: 20; }
+.fp-share { gap: 6px; }
+.fp-hero {
+  position: relative; overflow: hidden; isolation: isolate; height: clamp(460px, 78vw, 620px);
+  margin: 0 auto; max-width: 1100px; color: #f6ecd8;
+}
+@media (min-width: 1100px) { .fp-hero { border-radius: 0 0 28px 28px; } }
+.fp-sky {
+  position: absolute; inset: 0; z-index: -2;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 78%, rgba(255, 196, 110, .55), transparent 70%),
+    linear-gradient(180deg, #160d09 0%, #3a1110 30%, #7a2416 58%, #c0662c 80%, #e3a35a 100%);
+}
+.fp-mosque { position: absolute; left: -6%; bottom: 30%; width: 62%; opacity: .32; filter: brightness(.45) sepia(.4); z-index: -1; }
+.fp-fort {
+  position: absolute; left: 50%; bottom: 17%; width: min(118%, 980px); translate: -50% 0; z-index: -1;
+  animation: fp-push 40s ease-in-out infinite alternate; transform-origin: 50% 100%;
+}
+@keyframes fp-push { to { transform: scale(1.06); } }
+.fp-haze { position: absolute; inset: auto 0 0; height: 55%; z-index: -1; background: linear-gradient(transparent, rgba(26, 14, 10, .45) 45%, rgba(20, 12, 8, .6)); }
+.fp-city { position: absolute; left: 50%; bottom: -6%; width: max(140%, 760px); translate: -50% 0; z-index: -1; }
+.fp-fade { position: absolute; inset: auto 0 0; height: 34%; z-index: -1; background: linear-gradient(transparent, var(--bg) 92%); }
+.fp-lantern { position: absolute; top: -8px; height: clamp(150px, 30vw, 240px); transform-origin: 50% 0; animation: fp-swing 6s ease-in-out infinite alternate; z-index: 0; }
+.fp-lantern img { height: 100%; filter: drop-shadow(0 0 18px rgba(255, 190, 90, .55)); }
+.fp-lantern.l { left: 3%; }
+.fp-lantern.r { right: 3%; height: clamp(130px, 26vw, 210px); animation-delay: -2.5s; }
+@keyframes fp-swing { from { rotate: -3deg; } to { rotate: 3deg; } }
+.fp-motes i { position: absolute; bottom: 20%; width: 4px; height: 4px; border-radius: 50%; background: #f0d48f; box-shadow: 0 0 8px #f0d48f; opacity: 0; animation: fp-rise linear infinite; }
+@keyframes fp-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-340px); opacity: 0; } }
+.fp-hero-text { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 34px 20px 0; }
+.fp-crest { filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .6)); }
+.fp-kicker { margin-top: 8px; font-size: 12px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #f0d48f; }
+.fp-title {
+  margin: 4px 0 0; font-family: var(--font-display); font-weight: 700; line-height: 1.05; font-size: clamp(40px, 11vw, 76px);
+  background: linear-gradient(180deg, #fff3cf 10%, #f0d48f 45%, #c08a2e 90%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .55));
+}
+.fp-orn {
+  width: min(280px, 70vw); height: 26px; margin-top: 6px;
+  background: linear-gradient(90deg, #9c7425, #f0d48f 50%, #9c7425);
+  -webkit-mask: url(/brand/header-2.svg) center / contain no-repeat; mask: url(/brand/header-2.svg) center / contain no-repeat;
+}
+.fp-sub { margin: 8px 0 0; max-width: 420px; font-size: 15px; color: rgba(246, 236, 216, .9); text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
+.fp-stats { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+.fp-stats span {
+  padding: 5px 12px; border-radius: 999px; font-size: 13px; background: rgba(26, 17, 11, .55); border: 1px solid rgba(240, 212, 143, .45);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.fp-stats b { font-family: var(--font-display); color: #f0d48f; font-size: 15px; }
+.fp-main { margin-top: -70px; position: relative; z-index: 2; padding-bottom: 40px; }
+.fp-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 26px; text-align: center; font-size: 13px; color: var(--muted); }
+.fp-foot a { color: var(--accent-text); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .fp-fort, .fp-lantern, .fp-motes i { animation: none; } }
+/* wide screens: keep the rooftops and fort below the headline */
+@media (min-width: 760px) {
+  .fp-hero { height: 600px; }
+  .fp-fort { width: 62%; bottom: 14%; }
+  .fp-city { width: 112%; bottom: -46%; }
+  .fp-mosque { width: 44%; bottom: 34%; }
+}

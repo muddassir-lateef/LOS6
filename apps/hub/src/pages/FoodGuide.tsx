@@ -3,7 +3,7 @@
 // meals_public (no costs or contacts); admins edit meals in Dashboard → Food & stay.
 // Shown as the Food tab in the hub and on its own at /food for sharing.
 
-import { Clock, Coffee, CupSoda, Flame, MapPin, Navigation, Soup, Sparkles, UtensilsCrossed } from "lucide-react";
+import { Clock, Coffee, CupSoda, Flame, MapPin, Navigation, Share2, Soup, Sparkles, UtensilsCrossed } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/auth";
 import { Wordmark } from "../components/Brand";
@@ -110,7 +110,7 @@ export function FoodGuide() {
   const [day, setDay] = useState<string | null>(() => new URLSearchParams(location.search).get("day"));
   const shown = day ?? (live[0] ?? upcoming)?.day ?? days[0] ?? null;
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => setPicked(null), [shown]);
+  useEffect(() => setPicked((p) => (p && dated.find((m) => m.id === p)?.day === shown ? p : null)), [shown, dated]);
 
   if (error) return <p className="error-text small">{error}</p>;
   if (!meals) return <p className="muted small">Loading the food plan…</p>;
@@ -123,14 +123,33 @@ export function FoodGuide() {
     const last = slots[slots.length - 1];
     if (last && last[0].at === m.at) last.push(m); else slots.push([m]);
   }
-  const numbered = list.filter((m) => m.lat != null && m.lng != null);
-  const spots = numbered.map((m, i) => ({ id: m.id, lat: m.lat!, lng: m.lng!, n: i + 1, title: m.vendor ?? m.title, sub: `${m.title} · ${ampm(m.at!)}`, url: mapLink(m) }));
+  // one map for every day: pins numbered in order through the whole event
+  const spots = dated.filter((m) => m.lat != null && m.lng != null).map((m, i) => ({
+    id: m.id, lat: m.lat!, lng: m.lng!, n: i + 1, day: m.day!, title: m.vendor ?? m.title, tag: dayTab(m.day!),
+    sub: `${dayLong(m.day!)} · ${m.title} · ${ampm(m.at!)}`, url: mapLink(m),
+  }));
   const numberOf = (id: string) => spots.find((s) => s.id === id)?.n;
   const hero = live.length ? live : upcoming ? dated.filter((m) => m.day === upcoming.day && m.at === upcoming.at) : [];
 
   return (
     <div className="fg">
       {hero.length > 0 && <Hero meals={hero} now={now} />}
+
+      {spots.length > 0 && (
+        <section className="fg-map">
+          <h2 className="fg-day-title">Every food spot</h2>
+          <Suspense fallback={<div className="lp-map food-map" />}>
+            <FoodMap spots={spots} day={shown} selected={picked} onSelect={(id) => { setPicked(id); const m = dated.find((x) => x.id === id); if (m?.day) setDay(m.day); }} />
+          </Suspense>
+          <ol className="fg-legend">
+            {spots.map((s) => (
+              <li key={s.id}><button className={`fg-legend-item${s.day === shown ? " is-day" : ""}${picked === s.id ? " is-on" : ""}`} onClick={() => { setDay(s.day); setPicked(s.id); }}>
+                <span className="fg-legend-n">{s.n}</span><span className="fg-legend-day">{s.tag}</span>{s.title}
+              </button></li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <div className="fg-days" role="tablist" aria-label="Day">
         {days.map((d) => {
@@ -149,11 +168,6 @@ export function FoodGuide() {
       {shown && (
         <>
           <h2 className="fg-day-title">{dayLong(shown)}</h2>
-          {spots.length > 0 && (
-            <Suspense fallback={<div className="lp-map food-map" />}>
-              <FoodMap spots={spots} selected={picked} onSelect={setPicked} />
-            </Suspense>
-          )}
           <ol className="fg-timeline">
             {slots.map((slot) => (
               <li key={slot[0].id} className={`fg-slot is-${status(slot[0])}`}>
@@ -167,7 +181,7 @@ export function FoodGuide() {
                   {slot.map((m, i) => (
                     <div key={m.id}>
                       {i > 0 && <div className="fg-or"><span>or</span></div>}
-                      <MealCard m={m} st={status(m)} n={numberOf(m.id)} picked={picked === m.id} onPick={() => setPicked(m.id)} />
+                      <MealCard m={m} st={status(m)} n={numberOf(m.id)} picked={picked === m.id} onPick={() => { setPicked(m.id); document.querySelector(".fg-map")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
                     </div>
                   ))}
                 </div>
@@ -284,20 +298,66 @@ export function NextMealCard({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** /food: the same guide without signing in, for sharing the link in WhatsApp. */
+/** /food: the same guide without signing in, for sharing the link anywhere. */
 export function FoodPage() {
   useTheme("system");
+  const { meals } = usePublicMeals();
+  const [copied, setCopied] = useState(false);
+  const dated = (meals ?? []).filter((m) => m.day && m.at);
+  const places = new Set(dated.map((m) => m.vendor ?? m.place).filter(Boolean)).size;
+  const days = new Set(dated.map((m) => m.day)).size;
+  const share = async () => {
+    const url = location.origin + "/food";
+    const text = "LOS6 food plan: every meal, where and when";
+    try {
+      if (navigator.share) await navigator.share({ title: "LOS6 · Food plan", text, url });
+      else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    } catch { /* closed the share sheet */ }
+  };
   return (
-    <div className="sp">
+    <div className="sp fp">
       <PaperBackdrop />
-      <header className="sp-bar">
+      <header className="sp-bar fp-bar">
         <Wordmark size={20} sub />
         <span className="spacer" />
-        <a className="btn btn-sm" href="/">Open the hub</a>
+        <button className="btn btn-sm fp-share" onClick={share}><Share2 size={14} /> {copied ? "Link copied" : "Share"}</button>
+        <a className="btn btn-sm btn-ghost" href="/">Open the hub</a>
       </header>
-      <main className="sp-main">
-        <h1 className="sp-page-title"><UtensilsCrossed size={22} /> Food & dining</h1>
+
+      {/* Lahore at dusk: the brand scene layers (brand-raw 57–61), no new art */}
+      <section className="fp-hero">
+        <div className="fp-sky" />
+        <img className="fp-mosque" src="/brand/lahore/mosque.webp" alt="" />
+        <img className="fp-fort" src="/brand/lahore/fort.webp" alt="" />
+        <div className="fp-haze" />
+        <img className="fp-city" src="/brand/lahore/city.webp" alt="" />
+        <div className="fp-fade" />
+        <div className="fp-lantern l"><img src="/brand/lahore/lantern-2.webp" alt="" /></div>
+        <div className="fp-lantern r"><img src="/brand/lahore/lantern-1.webp" alt="" /></div>
+        <div className="fp-motes" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-(i * 1.7) % 9}s`, animationDuration: `${8 + (i % 5) * 2}s` }} />)}</div>
+        <div className="fp-hero-text">
+          <img className="fp-crest" src="/brand/logo-icon-192.webp" alt="" width={64} height={64} />
+          <div className="fp-kicker">League of Shaheens VI · Lahore</div>
+          <h1 className="fp-title">The Food Plan</h1>
+          <div className="fp-orn" aria-hidden="true" />
+          <p className="fp-sub">Every meal of the tournament: where, when and how to get there.</p>
+          {dated.length > 0 && (
+            <div className="fp-stats">
+              <span><b>{dated.length}</b> meals</span>
+              <span><b>{places}</b> places</span>
+              <span><b>{days}</b> days</span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <main className="sp-main fp-main">
         <FoodGuide />
+        <footer className="fp-foot">
+          <img src="/brand/logo-icon-96.webp" alt="" width={40} height={40} />
+          <span>League of Shaheens VI · {EVENT.venue.name}, {EVENT.venue.city}</span>
+          <a href="/">Open the LOS6 hub →</a>
+        </footer>
       </main>
     </div>
   );

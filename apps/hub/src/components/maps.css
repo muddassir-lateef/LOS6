@@ -77,6 +77,18 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 .map-food.is-on { z-index: 2; }
+.map-food.is-dim { opacity: .4; }
+.map-food-name small { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #f0d48f; }
 .map-food.is-on .map-food-n { background: linear-gradient(135deg, #d63a37, #8e1b1b); color: #f6ecd8; border-color: #f0d48f; transform: scale(1.15); }
 .map-food.is-on .map-food-name { background: #8e1b1b; }
 .food-map { height: clamp(240px, 42vh, 380px); }
+
+/* a food pin that stepped aside: gold line + dot back to its real spot */
+.map-food.is-moved::before {
+  content: ""; position: absolute; left: 16px; width: 2px; top: var(--lead-top); height: var(--lead-len);
+  background: linear-gradient(#f0d48f, #d9a441); box-shadow: 0 0 4px rgba(0, 0, 0, .6); z-index: 0;
+}
+.map-food.is-moved::after {
+  content: ""; position: absolute; left: 13px; top: var(--dot-top); width: 8px; height: 8px; border-radius: 50%;
+  background: #f0d48f; border: 2px solid #5e0f12; z-index: 0;
+}

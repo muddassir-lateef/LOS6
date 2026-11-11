@@ -381,13 +381,14 @@ export function PickupMap({ points }: { points: { lat: number; lng: number; titl
   return <div className="lp-map lp-map-lg" ref={box} />;
 }
 
-export type FoodSpot = { id: string; lat: number; lng: number; n: number; title: string; sub?: string; url?: string | null };
+export type FoodSpot = { id: string; lat: number; lng: number; n: number; title: string; tag?: string; sub?: string; url?: string | null; day?: string };
 
 /**
- * Players' food guide: numbered pins for the meals of a day plus the venue. Fits
- * them all; `selected` flies to one spot, `onSelect` reports taps on a pin.
+ * Players' food guide: numbered pins for every meal plus the venue, fitted to all
+ * of them. `day` fades the other days' pins; `selected` flies to one spot and
+ * `onSelect` reports taps on a pin.
  */
-export function FoodMap({ spots, selected, onSelect }: { spots: FoodSpot[]; selected?: string | null; onSelect?: (id: string) => void }) {
+export function FoodMap({ spots, day, selected, onSelect }: { spots: FoodSpot[]; day?: string | null; selected?: string | null; onSelect?: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const markers = useRef<{ id: string; el: HTMLElement; mk: Marker }[]>([]);
   const [ready, setReady] = useState(false);
@@ -411,7 +412,7 @@ export function FoodMap({ spots, selected, onSelect }: { spots: FoodSpot[]; sele
       const el = document.createElement("button");
       el.type = "button";
       el.className = "map-food";
-      el.innerHTML = `<span class="map-food-n">${s.n}</span><span class="map-food-name">${esc(s.title)}</span>`;
+      el.innerHTML = `<span class="map-food-n">${s.n}</span><span class="map-food-name">${s.tag ? `<small>${esc(s.tag)}</small> ` : ""}${esc(s.title)}</span>`;
       el.addEventListener("click", () => onSelect?.(s.id));
       const mk = new maplibregl.Marker({ element: el, anchor: "left", offset: [-17, 0] })
         .setLngLat([s.lng, s.lat])
@@ -421,18 +422,47 @@ export function FoodMap({ spots, selected, onSelect }: { spots: FoodSpot[]; sele
         .addTo(m);
       return { id: s.id, el, mk };
     });
+    // Places a few metres apart (e.g. two next to the venue) would hide each other:
+    // at every zoom, step a label up or down until it's clear of the ones before it
+    // and of the venue pin, with a thin line back to its real spot.
+    const declutter = () => {
+      const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      if (VENUE) { const v = m.project([VENUE.lng, VENUE.lat]); boxes.push({ x0: v.x - 18, y0: v.y - 54, x1: v.x + 18, y1: v.y }); }
+      const hit = (b: (typeof boxes)[number]) => boxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1);
+      const order = [...markers.current].sort((a, b) => (spots.find((x) => x.id === a.id)?.n ?? 0) - (spots.find((x) => x.id === b.id)?.n ?? 0));
+      for (const x of order) {
+        const pt = m.project(x.mk.getLngLat());
+        const w = x.el.offsetWidth || 160;
+        const at = (dy: number) => ({ x0: pt.x - 17, y0: pt.y + dy - 19, x1: pt.x - 17 + w, y1: pt.y + dy + 19 });
+        const dy = [0, -42, 42, -84, 84, -126, 126, -168, 168].find((d) => !hit(at(d))) ?? 0;
+        boxes.push(at(dy));
+        x.mk.setOffset([-17, dy]);
+        x.el.classList.toggle("is-moved", dy !== 0);
+        x.el.style.setProperty("--lead-top", dy < 0 ? "50%" : `calc(50% - ${dy}px)`);
+        x.el.style.setProperty("--lead-len", `${Math.abs(dy)}px`);
+        x.el.style.setProperty("--dot-top", `calc(50% - ${dy}px - 4px)`);
+      }
+    };
+    m.on("zoom", declutter);
+    m.once("idle", declutter);
     fit(m);
+    declutter();
+    return () => { m.off("zoom", declutter); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready]);
 
   useEffect(() => {
     const m = map.current;
     if (!m || !ready) return;
-    markers.current.forEach((x) => x.el.classList.toggle("is-on", x.id === selected));
+    markers.current.forEach((x) => {
+      x.el.classList.toggle("is-on", x.id === selected);
+      const s = spots.find((p) => p.id === x.id);
+      x.el.classList.toggle("is-dim", !!day && !!s?.day && s.day !== day && x.id !== selected);
+    });
     const s = spots.find((x) => x.id === selected);
     if (s) m.flyTo({ center: [s.lng, s.lat], zoom: Math.max(m.getZoom(), 15), duration: 800 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, ready, key]);
+  }, [selected, day, ready, key]);
 
   return <div ref={box} className="lp-map food-map" />;
 }

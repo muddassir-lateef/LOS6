@@ -15,6 +15,7 @@ type Meal = {
   contact_name: string | null; contact_phone: string | null; handled_by: string | null; menu: string | null;
   headcount: number | null; price_per_head: number | null; extra_cost: number; paid_by: Pay; sponsor: string | null;
   status: "idea" | "quoted" | "confirmed" | "paid"; notes: string | null;
+  cost: number | null; // agreed total with the restaurant
   // shown to players in the food guide (/food)
   ends: string | null; map_url: string | null; lat: number | null; lng: number | null; public_note: string | null; hidden: boolean;
 };
@@ -46,7 +47,7 @@ const PAY: Record<Pay, { label: string; cls: string }> = {
   sponsor: { label: "Sponsored", cls: "pill-ok" },
   self: { label: "Everyone pays own", cls: "" },
 };
-const MEAL_STATUS = { idea: "Idea", quoted: "Quote in", confirmed: "Confirmed", paid: "Paid" } as const;
+const MEAL_STATUS = { idea: "Not booked", quoted: "Talking", confirmed: "Confirmed", paid: "Paid" } as const;
 const STAY_STATUS = { shortlist: "Shortlisted", booked: "Booked", paid: "Paid", dropped: "Dropped" } as const;
 const AREAS = { venue: "Venue", food: "Food", stay: "Accommodation", transport: "Transport", other: "Other" } as const;
 const statusCls = (s: string) => (s === "paid" ? "pill-ok" : s === "confirmed" || s === "booked" ? "pill-accent" : s === "dropped" ? "" : "pill-warn");
@@ -104,7 +105,7 @@ export function FoodStay() {
         <button role="tab" aria-pressed={view === "contacts"} onClick={() => pick("contacts")}><BookUser size={14} /> Contacts</button>
       </div>
       {error && <p className="error-text small" role="alert">{error}</p>}
-      {view === "food" && <FoodView regs={regs} budget={budget.find((l) => /food/i.test(l.label))} onBudget={(n) => setBudgetLine(/food/i, "Food", "days", n)} />}
+      {view === "food" && <FoodView budget={budget.find((l) => /food/i.test(l.label))} onBudget={(n) => setBudgetLine(/food/i, "Food", "days", n)} />}
       {view === "stay" && <StayView regs={regs} budget={budget.find((l) => /bed|stay|accom/i.test(l.label))} onBudget={(n) => setBudgetLine(/bed|stay|accom/i, "Beds", "nights", n)} />}
       {view === "contacts" && <ContactsView />}
     </>
@@ -113,42 +114,40 @@ export function FoodStay() {
 
 /* ------------------------------------------------------------------ food */
 
-function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?: BudgetLine; onBudget: (n: number) => void }) {
+function FoodView({ budget, onBudget }: { budget?: BudgetLine; onBudget: (n: number) => void }) {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Partial<Meal> | null>(null);
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("meals").select("*").order("day", { nullsFirst: false }).order("at");
     if (error) setError(error.message);
-    else setMeals((data as Meal[]).map((m) => ({ ...m, price_per_head: num(m.price_per_head), extra_cost: Number(m.extra_cost) })));
+    else setMeals((data as Meal[]).map((m) => ({ ...m, cost: num(m.cost) })));
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const attending = (day: string | null) => (day ? regs.filter((r) => r.days?.some((d) => d.date === day)).length : regs.length);
-  const heads = (m: Meal) => m.headcount ?? attending(m.day);
-  const cost = (m: Meal) => heads(m) * (m.price_per_head ?? 0) + m.extra_cost;
-  const priced = (m: Meal) => m.price_per_head != null || m.extra_cost > 0;
-
   const totals = useMemo(() => {
-    const t = { fund: 0, sponsor: 0, self: 0, unpriced: 0, open: 0 };
+    const t = { agreed: 0, paid: 0, fund: 0, open: 0, unpriced: 0 };
     for (const m of meals) {
-      t[m.paid_by] += cost(m);
-      if (!priced(m)) t.unpriced++;
-      if (m.status === "idea" || m.status === "quoted") t.open++;
+      const c = m.cost ?? 0;
+      t.agreed += c;
+      if (m.status === "paid") t.paid += c;
+      if (m.paid_by === "fund") t.fund += c;
+      if (m.status !== "confirmed" && m.status !== "paid") t.open++;
+      if (m.cost == null && m.paid_by !== "self") t.unpriced++;
     }
     return t;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meals, regs]);
+  }, [meals]);
 
-  const save = async (d: Partial<Meal>) => {
+  const save = async (d: Partial<Meal> & { pin?: string | null }) => {
     if (!d.title?.trim()) return setError("Give the meal a name.");
-    const { id, ...raw } = d as Meal;
-    const row = { ...raw, hidden: String(raw.hidden) === "true" };
-    // a full Google Maps link carries the pin: use it when no pin was typed
-    if (row.map_url && (row.lat == null || row.lng == null)) {
-      const c = row.map_url.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ?? row.map_url.match(/@(-?[\d.]+),(-?[\d.]+)/);
-      if (c) { row.lat = Number(c[1]); row.lng = Number(c[2]); }
-    }
+    const { id, pin, ...raw } = d as Meal & { pin?: string | null };
+    const row: Partial<Meal> = { ...raw, hidden: String(raw.hidden) === "true" };
+    // the pin (for the distance on the players' page): typed "lat, lng", or read from a full Google Maps link
+    const typed = pin?.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+    const fromUrl = row.map_url?.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ?? row.map_url?.match(/@(-?[\d.]+),(-?[\d.]+)/);
+    const c = typed ?? fromUrl;
+    if (c) { row.lat = Number(c[1]); row.lng = Number(c[2]); }
+    else if (!pin) { row.lat = null; row.lng = null; }
     const q = id ? supabase.from("meals").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id) : supabase.from("meals").insert(row);
     const { error } = await q;
     if (error) return setError(error.message);
@@ -159,6 +158,8 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
     const { error } = await supabase.from("meals").delete().eq("id", m.id);
     if (error) setError(error.message); else load();
   };
+  const edit = (m: Partial<Meal>) => setEditing({ ...m, pin: m.lat != null && m.lng != null ? `${m.lat}, ${m.lng}` : "" } as Partial<Meal>);
+  const blank = (day: string | null): Partial<Meal> => ({ day, title: "", paid_by: "fund", status: "idea", hidden: false });
 
   const days = [...new Set([...EVENT.days, ...meals.map((m) => m.day).filter(Boolean) as string[]])].sort();
   const groups = [...days.map((d) => ({ key: d, label: dayLabel(d), list: meals.filter((m) => m.day === d) })),
@@ -169,14 +170,13 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
     <>
       {error && <p className="error-text small" role="alert">{error}</p>}
       <section className="cs-summary">
-        <Sum label="From the event fund" value={pkr(totals.fund)} sub={budget ? `budget line “${budget.label}”: ${pkr(budget.amount)}` : "no Food line in the budget yet"} tone={budget && totals.fund > budget.amount ? "warn" : undefined} />
-        <Sum label="Sponsored" value={pkr(totals.sponsor)} sub={`${meals.filter((m) => m.paid_by === "sponsor").length} meal(s) covered by sponsors`} tone="ok" />
-        <Sum label="Everyone pays own" value={pkr(totals.self)} sub={`${meals.filter((m) => m.paid_by === "self").length} meal(s)`} />
-        <Sum label="Still to sort" value={String(totals.open)} sub={`not confirmed yet · ${totals.unpriced} without a price`} tone={totals.open ? "warn" : "ok"} />
+        <Sum label="Agreed with restaurants" value={pkr(totals.agreed)} sub={totals.unpriced ? `${totals.unpriced} meal(s) without a price yet` : "every meal has a price"} tone={totals.unpriced ? "warn" : undefined} />
+        <Sum label="Paid" value={pkr(totals.paid)} sub={`still to pay: ${pkr(totals.agreed - totals.paid)}`} tone={totals.agreed && totals.paid >= totals.agreed ? "ok" : undefined} />
+        <Sum label="Not confirmed" value={String(totals.open)} sub={totals.open ? "meals still to book" : "all booked"} tone={totals.open ? "warn" : "ok"} />
       </section>
-      {Math.round(totals.fund) !== Math.round(budget?.amount ?? 0) && totals.fund > 0 && (
+      {totals.fund > 0 && Math.round(totals.fund) !== Math.round(budget?.amount ?? 0) && (
         <div className="row fs-budget-hint small">
-          <span>The event fund’s Food budget is {pkr(budget?.amount ?? 0)}; the meals below planned from the fund come to {pkr(totals.fund)}.</span>
+          <span>Meals paid from the event fund come to {pkr(totals.fund)}; the fund’s Food budget says {pkr(budget?.amount ?? 0)}.</span>
           <button className="btn btn-sm" onClick={() => onBudget(totals.fund)}>Set Food budget to {pkr(totals.fund)}</button>
         </div>
       )}
@@ -185,8 +185,8 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
         <div className="card-head">
           <h2 className="card-title"><UtensilsCrossed size={16} /> Meals</h2>
           <span className="spacer" />
-          <span className="muted xs">Headcount defaults to the people signed up for that day</span>
-          <button className="btn btn-sm btn-primary" onClick={() => setEditing({ day: EVENT.days[0], title: "", paid_by: "fund", status: "idea", extra_cost: 0 })}><Plus size={14} /> Add meal</button>
+          <a className="btn btn-sm btn-ghost" href="/food" target="_blank" rel="noreferrer"><ExternalLink size={14} /> Players’ food page</a>
+          <button className="btn btn-sm btn-primary" onClick={() => edit(blank(EVENT.days[0]))}><Plus size={14} /> Add meal</button>
         </div>
       </section>
 
@@ -194,10 +194,9 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
         <section key={g.key} className="card">
           <div className="card-head">
             <h2 className="sc-day-title">{g.label}</h2>
-            {g.key !== "none" && <span className="muted xs">{attending(g.key)} people signed up</span>}
             <span className="spacer" />
-            <span className="muted xs mono">{pkr(g.list.reduce((a, m) => a + cost(m), 0))}</span>
-            <button className="btn btn-ghost btn-sm" onClick={() => setEditing({ day: g.key === "none" ? null : g.key, title: "", paid_by: "fund", status: "idea", extra_cost: 0 })}><Plus size={14} /> Add</button>
+            <span className="muted xs mono">{pkr(g.list.reduce((a, m) => a + (m.cost ?? 0), 0))}</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => edit(blank(g.key === "none" ? null : g.key))}><Plus size={14} /> Add</button>
           </div>
           <div className="card-body">
             {g.list.length === 0 ? <p className="muted small">No meals planned.</p> : (
@@ -207,31 +206,28 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
                     <div className="fs-time mono">{m.at ? ampm(m.at) : "—"}{m.ends && <span className="muted xs"><br />to {ampm(m.ends)}</span>}</div>
                     <div className="fs-main">
                       <div className="sc-title">
-                        <b>{m.title}</b>
+                        <b>{m.vendor ?? m.title}</b>
+                        {m.vendor && <span className="muted small">{m.title}</span>}
                         <span className={`pill ${statusCls(m.status)}`}>{MEAL_STATUS[m.status]}</span>
-                        <span className={`pill ${PAY[m.paid_by].cls}`}>{m.paid_by === "sponsor" && m.sponsor ? `Sponsored by ${m.sponsor}` : PAY[m.paid_by].label}</span>
+                        {m.paid_by !== "fund" && <span className={`pill ${PAY[m.paid_by].cls}`}>{m.paid_by === "sponsor" && m.sponsor ? `Sponsored by ${m.sponsor}` : PAY[m.paid_by].label}</span>}
                         {m.hidden && <span className="pill">Hidden from players</span>}
                       </div>
                       <div className="sc-meta small muted">
-                        {m.vendor && <span><b>{m.vendor}</b></span>}
-                        {m.place && <span>{m.place}</span>}
-                        {m.contact_name && <span>{m.contact_name}</span>}
+                        {m.contact_name ? <span><b>{m.contact_name}</b></span> : <span className="fs-missing">no contact person yet</span>}
                         <PhoneLinks phone={m.contact_phone} />
-                        {m.handled_by && <span>arranged by {m.handled_by}</span>}
+                        {m.place && <span>{m.place}</span>}
                         {m.map_url && <a href={m.map_url} target="_blank" rel="noreferrer">Map <ExternalLink size={11} /></a>}
-                        {m.map_url && m.lat == null && <span className="pill pill-warn">no pin: distance not shown</span>}
                       </div>
                       {m.menu && <p className="sc-notes small"><b>Menu:</b> {m.menu}</p>}
                       {m.public_note && <p className="sc-notes small"><b>Players see:</b> {m.public_note}</p>}
                       {m.notes && <p className="sc-notes small muted">{m.notes}</p>}
                     </div>
                     <div className="fs-cost">
-                      <b className="mono">{priced(m) ? pkr(cost(m)) : "no price"}</b>
-                      <span className="muted xs">{heads(m)} people{m.headcount == null ? " (sign-ups)" : ""}{m.price_per_head != null ? ` × ${pkr(m.price_per_head)}` : ""}{m.extra_cost ? ` + ${pkr(m.extra_cost)}` : ""}</span>
+                      <b className="mono">{m.cost != null ? pkr(m.cost) : m.paid_by === "self" ? "—" : "no price"}</b>
+                      <span className="muted xs">{m.paid_by === "self" ? "everyone pays own" : m.status === "paid" ? "paid" : m.cost != null ? "to pay" : ""}</span>
                     </div>
                     <div className="sc-actions">
-                      <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setEditing(m)} title="Edit"><Pencil size={14} /></button>
-                      <button className="btn btn-ghost btn-icon btn-sm" onClick={() => { const { id: _id, ...rest } = m; setEditing({ ...rest, title: `${m.title} (copy)` }); }} title="Duplicate"><Copy size={14} /></button>
+                      <button className="btn btn-ghost btn-icon btn-sm" onClick={() => edit(m)} title="Edit"><Pencil size={14} /></button>
                       <button className="btn btn-ghost btn-icon btn-sm" onClick={() => remove(m)} title="Delete"><Trash2 size={14} /></button>
                     </div>
                   </li>
@@ -244,34 +240,25 @@ function FoodView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
 
       {editing && (
         <RecordEditor title={editing.id ? "Edit meal" : "Add a meal"} value={editing} onCancel={() => setEditing(null)} onSave={save}
-          hint={(d) => {
-            const h = num(d.headcount) ?? attending((d.day as string) || null);
-            const total = h * (num(d.price_per_head) ?? 0) + (num(d.extra_cost) ?? 0);
-            return `${h} people${d.headcount === "" || d.headcount == null ? " (signed up that day)" : ""} → ${pkr(total)}`;
-          }}
           fields={[
-            { k: "title", label: "Meal", wide: true, placeholder: "e.g. Dinner, Live barbeque, Breakfast" },
-            { k: "day", label: "Day", type: "select", options: [["", "No day yet / all days"], ...EVENT.days.map((d) => [d, dayLabel(d)] as [string, string]), ...[EVENT.stayFrom, EVENT.stayTo].map((d) => [d, dayLabel(d)] as [string, string])] },
+            { k: "title", label: "Meal", placeholder: "e.g. Breakfast, Dinner, Live barbeque" },
+            { k: "vendor", label: "Restaurant / caterer", placeholder: "e.g. Butt Karahi" },
+            { k: "day", label: "Day", type: "select", options: [["", "No day yet / all days"], ...[...new Set([...EVENT.days, EVENT.stayTo])].map((d) => [d, dayLabel(d)] as [string, string])] },
             { k: "at", label: "Starts", type: "time" },
             { k: "ends", label: "Ends", type: "time" },
-            { k: "vendor", label: "Restaurant / caterer", placeholder: "e.g. Bundu Khan" },
-            { k: "place", label: "Where", placeholder: "e.g. At the venue, PIA Road" },
+            { k: "place", label: "Area", placeholder: "e.g. PIA Road, at the venue" },
             { k: "map_url", label: "Google Maps link", wide: true, placeholder: "https://maps.app.goo.gl/…" },
-            { k: "lat", label: "Pin latitude", type: "number", placeholder: "e.g. 31.4439 (for the distance)" },
-            { k: "lng", label: "Pin longitude", type: "number", placeholder: "e.g. 74.2777" },
-            { k: "contact_name", label: "Contact person" },
-            { k: "contact_phone", label: "Contact number", placeholder: "0300 1234567" },
-            { k: "handled_by", label: "Who on our side talked to them" },
+            { k: "pin", label: "Pin (lat, lng), for the distance", wide: true, placeholder: "e.g. 31.4439, 74.2777 (in Google Maps: long-press the place, copy the numbers)" },
+            { k: "contact_name", label: "Contact person", placeholder: "who we deal with there" },
+            { k: "contact_phone", label: "Their number", placeholder: "0300 1234567" },
+            { k: "cost", label: "Agreed cost (Rs)", type: "number", placeholder: "total for the meal" },
             { k: "status", label: "Status", type: "select", options: Object.entries(MEAL_STATUS) },
-            { k: "menu", label: "Menu", type: "textarea", wide: true, placeholder: "e.g. Chicken karahi, daal, naan, raita, salad, cold drinks" },
-            { k: "headcount", label: "Headcount", type: "number", placeholder: "blank = sign-ups that day" },
-            { k: "price_per_head", label: "Price per head (Rs)", type: "number" },
-            { k: "extra_cost", label: "Extra cost (Rs)", type: "number", placeholder: "delivery, setup", zero: true },
             { k: "paid_by", label: "Who pays", type: "select", options: [["fund", "Event fund"], ["sponsor", "A sponsor"], ["self", "Everyone pays their own"]] },
             { k: "sponsor", label: "Sponsor", placeholder: "who’s paying for it", show: (d) => d.paid_by === "sponsor" },
-            { k: "public_note", label: "Note for players", type: "textarea", wide: true, placeholder: "shown in the food guide, e.g. Walk over together after match 2" },
-            { k: "hidden", label: "Food guide", type: "select", options: [["false", "Show to players"], ["true", "Hide from players"]] },
-            { k: "notes", label: "Notes (admins only)", type: "textarea", wide: true, placeholder: "dietary needs, quantities, quote details…" },
+            { k: "menu", label: "Menu (players see it)", type: "textarea", wide: true, placeholder: "comma separated, e.g. Chicken karahi, naan, raita, cold drinks" },
+            { k: "public_note", label: "Note for players", wide: true, placeholder: "e.g. Walk over together after match 2" },
+            { k: "hidden", label: "Players’ food page", type: "select", options: [["false", "Show"], ["true", "Hide"]] },
+            { k: "notes", label: "Notes (admins only)", type: "textarea", wide: true, placeholder: "deal details, advance paid, quantities…" },
           ]} />
       )}
     </>

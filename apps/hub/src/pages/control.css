@@ -482,6 +482,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .fs-item { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
 .fs-item:last-child { border-bottom: 0; }
 .fs-time { font-size: 14px; font-weight: 700; padding-top: 2px; }
+.fs-missing { color: var(--warn); font-style: italic; }
 .fs-cost { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 2px; }
 .fs-phone { display: inline-flex; align-items: center; gap: 8px; }
 .fs-phone a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); text-decoration: none; }

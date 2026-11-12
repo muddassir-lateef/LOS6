@@ -22,7 +22,8 @@ import { PRIZES } from "../src/lib/prizes.js";
 export const MODEL = "accounts/fireworks/models/deepseek-v4p1-flash";
 const FIREWORKS = "https://api.fireworks.ai/inference/v1/chat/completions";
 
-export type Mode = "spectator" | "crew";
+/** spectator: answers only · crew: runs the broadcast · admin: crew + reads everything, edits after Allow, never deletes */
+export type Mode = "spectator" | "crew" | "admin";
 type Env = Record<string, string | undefined>;
 type ChatMsg =
   | { role: "user" | "assistant"; content: string | null; tool_calls?: ToolCall[] }
@@ -91,6 +92,13 @@ How to work:
 - If OBS isn't connected, tools that need OBS aren't available: say "Connect OBS on the Live tab first".
 - Questions about how the dashboard works: answer briefly from the facts below and the crew guide's logic (Live tab: Scenes, Instant replay, Highlights, Overlays, Show → Series / Polls & predictions / Standings, Venue TV).`;
 
+const ADMIN = `You are working with an ADMIN (Copilot · Admin). Besides the broadcast you can look up and change the rest of the event:
+- Read freely (these change nothing): signups.read, teams.read, schedule.read, fund.read, food.read, users.read, checklist.read, activity.read. Read before you edit, so you use real ids and current values.
+- Every edit or add (schedule, checklist, fund entries, meals, nicknames, roles, the team lock) shows the admin an Allow/Deny prompt with the exact change. Make each edit one clear tool call with only the fields that change.
+- Deleting anything is not available to you at all, and neither is making someone an admin. If asked, say so and point to the tab where a person can do it (Schedule, Checklist, Event fund, Food & stay, Users, Teams).
+- Money: amounts are in the currency given; totals from fund.read are in PKR. The money is the "Event fund", never a prize pool.
+- Personal details (WhatsApp numbers, pledges) are for organising: give them when the admin asks, don't volunteer them.`;
+
 // ---------------------------------------------------------------- Supabase (as the signed-in person)
 
 const supaUrl = (env: Env) => (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
@@ -116,16 +124,17 @@ export async function handleAssistant(req: Request, env: Env): Promise<Response>
 
   let body: { mode?: Mode; messages?: ChatMsg[]; context?: unknown; tools?: ToolDef[] };
   try { body = await req.json(); } catch { return json(400, { error: "Bad request" }); }
-  const mode: Mode = body.mode === "crew" ? "crew" : "spectator";
+  const mode: Mode = body.mode === "admin" ? "admin" : body.mode === "crew" ? "crew" : "spectator";
+  const staff = mode !== "spectator";
 
   // Keep requests small and well-formed: the last 30 messages, text clipped.
   const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-30).flatMap((m): ChatMsg[] => {
     if (m?.role === "user") return [{ role: "user", content: clip(m.content, 2000) }];
     if (m?.role === "assistant") {
-      const calls = mode === "crew" && Array.isArray(m.tool_calls) ? m.tool_calls.slice(0, 8) : undefined;
+      const calls = staff && Array.isArray(m.tool_calls) ? m.tool_calls.slice(0, 8) : undefined;
       return [{ role: "assistant", content: clip(m.content, 4000) || null, ...(calls?.length ? { tool_calls: calls } : {}) }];
     }
-    if (m?.role === "tool" && mode === "crew") return [{ role: "tool", content: clip(m.content, 2000), tool_call_id: clip(m.tool_call_id, 100) }];
+    if (m?.role === "tool" && staff) return [{ role: "tool", content: clip(m.content, 2000), tool_call_id: clip(m.tool_call_id, 100) }];
     return [];
   });
   // A history that starts with tool results (after clipping) would be rejected by the model.
@@ -143,13 +152,15 @@ export async function handleAssistant(req: Request, env: Env): Promise<Response>
   }
   const usage = (await tick.json()) as { used: number; limit: number };
 
-  const tools = mode === "crew" && Array.isArray(body.tools)
+  const tools = staff && Array.isArray(body.tools)
     ? body.tools.slice(0, 64).filter((t) => t?.type === "function" && /^[\w-]{1,64}$/.test(t.function?.name ?? ""))
     : [];
   const context = JSON.stringify(body.context ?? {}).slice(0, 24_000);
 
   const system = [
-    mode === "crew" ? CREW : SPECTATOR,
+    mode === "admin" ? `${CREW}
+
+${ADMIN}` : mode === "crew" ? CREW : SPECTATOR,
     eventFacts(),
     await sitePages(env, token),
   ].join("\n\n");
@@ -162,7 +173,7 @@ export async function handleAssistant(req: Request, env: Env): Promise<Response>
       model: MODEL,
       reasoning_effort: "none",
       temperature: 0.3,
-      max_tokens: mode === "crew" ? 1200 : 700,
+      max_tokens: staff ? 1200 : 700,
       // fixed part first (cacheable), then what changes every call
       messages: [
         { role: "system", content: system },

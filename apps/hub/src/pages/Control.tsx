@@ -148,7 +148,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           </TabPanel>
         </div>
       </div>
-      <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} />
+      <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} />
     </div>
   );
 }

@@ -6,7 +6,8 @@
 import { supabase } from "./auth";
 import type { ActionParam, BroadcastAction } from "./actions";
 
-export type Mode = "spectator" | "crew";
+/** spectator: Ask Shaheen · crew: Copilot · admin: Copilot · Admin (reads everything, edits after Allow, never deletes) */
+export type Mode = "spectator" | "crew" | "admin";
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 export type ChatMsg =
   | { role: "user"; content: string }
@@ -58,9 +59,9 @@ export function toolDefs(actions: BroadcastAction[]) {
 }
 
 /** Writes one Copilot action to the activity log (best effort). */
-export function logAction(entry: { action: string; args: unknown; risk: string; outcome: "done" | "failed" | "denied"; reply?: string }) {
+export function logAction(entry: { mode?: Mode; action: string; args: unknown; risk: string; outcome: "done" | "failed" | "denied"; reply?: string }) {
   supabase.auth.getUser().then(({ data }) => {
     if (!data.user) return;
-    supabase.from("assistant_log").insert({ user_id: data.user.id, mode: "crew", kind: "action", ...entry }).then(() => {});
+    supabase.from("assistant_log").insert({ user_id: data.user.id, mode: entry.mode ?? "crew", kind: "action", ...entry }).then(() => {});
   });
 }

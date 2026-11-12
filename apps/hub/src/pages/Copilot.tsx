@@ -10,6 +10,7 @@ import { Check, CircleAlert, Loader2, Lock, Send, ShieldQuestion, Sparkles, Tras
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChatText } from "../components/ChatText";
 import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assistant";
+import { adminActions } from "../lib/adminActions";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { pot } from "../lib/coins";
@@ -22,6 +23,11 @@ type Hub = ReturnType<typeof useHubState>;
 type Step = { id: string; action: string; label: string; risk: string; args: Record<string, unknown>; state: "running" | "asking" | "done" | "failed" | "denied"; note?: string };
 type Entry = { kind: "user"; text: string } | { kind: "assistant"; text: string } | { kind: "steps"; steps: Step[] } | { kind: "error"; text: string };
 
+const ADMIN_SUGGESTIONS = [
+  "Who still needs a ride on day 1?",
+  "How much is in the event fund so far?",
+  "What's left on the checklist?",
+];
 const SUGGESTIONS = [
   "Put the next match on the scoreboard",
   "Open a who-wins prediction for this game",
@@ -30,7 +36,13 @@ const SUGGESTIONS = [
   "Tell the venue TVs that food is here",
 ];
 
-export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub: Hub; config: HubConfig; hl: ReplayControls; open: boolean; onClose: () => void }) {
+/**
+ * admin: Copilot · Admin. On top of the broadcast it reads every area (sign-ups, fund,
+ * food & stay, users…) and can add or edit records, each only after an Allow click.
+ * Crew get the broadcast part only. Neither can delete anything.
+ */
+export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId }: { obs: Obs; hub: Hub; config: HubConfig; hl: ReplayControls; open: boolean; onClose: () => void; admin: boolean; meId: string | null }) {
+  const mode = admin ? "admin" : "crew";
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
   const polls = usePolls() ?? [];
@@ -47,7 +59,8 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
   const actions = useMemo(() => [
     ...(connected ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
-  ], [connected, obs, hub, config, hl, series, teams, polls]);
+    ...(admin ? adminActions({ id: meId }) : []),
+  ], [connected, obs, hub, config, hl, series, teams, polls, admin, meId]);
   const live = useRef({ actions, context: () => ({}) as unknown });
   live.current.actions = actions;
   live.current.context = () => {
@@ -90,7 +103,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
     history.current = [...history.current, { role: "user", content: q }];
     try {
       for (let round = 0; round < 8; round++) {
-        const reply = await ask("crew", history.current, live.current.context(), toolDefs(live.current.actions));
+        const reply = await ask(mode, history.current, live.current.context(), toolDefs(live.current.actions));
         setUsage(reply.usage);
         const m = reply.message;
         history.current = [...history.current, { role: "assistant", content: m.content || null, ...(m.tool_calls.length ? { tool_calls: m.tool_calls } : {}) }];
@@ -121,18 +134,18 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
             if (!ok) {
               result = "Denied: the person chose not to do this. Don't retry unless they ask again.";
               updateStep(st.id, { state: "denied" });
-              logAction({ action: a.id, args: st.args, risk: a.risk, outcome: "denied" });
+              logAction({ mode, action: a.id, args: st.args, risk: a.risk, outcome: "denied" });
             } else {
               try {
                 updateStep(st.id, { state: "running" });
                 result = (await a.run(st.args)) || "Done.";
                 updateStep(st.id, { state: "done" });
-                logAction({ action: a.id, args: st.args, risk: a.risk, outcome: "done" });
+                logAction({ mode, action: a.id, args: st.args, risk: a.risk, outcome: "done" });
               } catch (e) {
                 const err = (e as Error).message ?? String(e);
                 result = `Failed: ${err}`;
                 updateStep(st.id, { state: "failed", note: err });
-                logAction({ action: a.id, args: st.args, risk: a.risk, outcome: "failed", reply: err });
+                logAction({ mode, action: a.id, args: st.args, risk: a.risk, outcome: "failed", reply: err });
               }
             }
           }
@@ -157,8 +170,8 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
       <header className="cop-head">
         <img src="/brand/logo-icon-96.webp" alt="" width={28} height={28} />
         <div className="cop-title">
-          <b className="display">Copilot</b>
-          <span className="muted xs">Runs the show with you. Asks before anything big.</span>
+          <b className="display">Copilot{admin && <span className="cop-tier"> · Admin</span>}</b>
+          <span className="muted xs">{admin ? "The whole event. Edits ask you first; it never deletes." : "Runs the show with you. Asks before anything big."}</span>
         </div>
         {entries.length > 0 && <button className="btn btn-ghost btn-icon btn-sm" onClick={clear} aria-label="Clear the conversation" title="Clear"><Trash2 size={15} /></button>}
         <button className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close Copilot"><X size={16} /></button>
@@ -172,9 +185,12 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
             <ul className="cop-legend">
               <li><Check size={14} /> Routine things (scenes, replays, scores, polls) happen straight away.</li>
               <li><ShieldQuestion size={14} /> Going live, paying out predictions or finishing a series ask you first.</li>
-              <li><Lock size={14} /> It can’t delete anything or touch teams, users, the fund or food.</li>
+              {admin ? <>
+                <li><ShieldQuestion size={14} /> It can look up sign-ups, teams, the schedule, the fund, food &amp; stay, users and the checklist. Any edit or add (schedule, checklist, fund, meals, nicknames, roles, team lock) asks you first and shows the exact change.</li>
+                <li><Lock size={14} /> It can’t delete anything or make anyone an admin.</li>
+              </> : <li><Lock size={14} /> It can’t delete anything or touch teams, users, the fund or food.</li>}
             </ul>
-            <div className="cop-chips">{SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>
+            <div className="cop-chips">{[...(admin ? ADMIN_SUGGESTIONS : []), ...SUGGESTIONS].slice(0, 6).map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>
             {!connected && <p className="muted xs">OBS isn’t connected, so scene, replay and stream commands won’t work until it is.</p>}
           </div>
         )}
@@ -203,7 +219,12 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
           <div className="cop-ask" role="alertdialog" aria-label={`Allow ${asking.step.label}?`}>
             <div className="row"><span className="cop-ask-tag">Needs your OK</span><span className="mono xs muted">{asking.step.action} · sensitive</span></div>
             <b>{asking.step.label}?</b>
-            <span className="small">{live.current.actions.find((a) => a.id === asking.step.action)?.description}{argText(asking.step.args) ? ` (${argText(asking.step.args)})` : ""}</span>
+            <span className="small">{live.current.actions.find((a) => a.id === asking.step.action)?.description}</span>
+            {Object.keys(asking.step.args).length > 0 && (
+              <dl className="cop-ask-args">
+                {Object.entries(asking.step.args).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{typeof v === "string" ? v : JSON.stringify(v)}</dd></div>)}
+              </dl>
+            )}
             <div className="row">
               <button className="btn btn-primary grow" onClick={() => asking.resolve(true)}>Allow</button>
               <button className="btn grow" onClick={() => asking.resolve(false)}>Deny</button>

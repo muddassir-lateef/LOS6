@@ -327,3 +327,12 @@ html:has(.hb), html:has(.hb) body { background: #5a4636; margin: 0; }
 .hb-prizes:not(.big) { flex: 1; grid-auto-rows: 1fr; }
 .hb-prizes:not(.big) .hb-prize { grid-template-columns: 40mm 1fr; }
 .hb-prizes:not(.big) .hb-prize-stage img { max-height: 30mm; }
+.hb-prizes:not(.big) { flex: none; grid-auto-rows: auto; gap: 2.8mm; }
+.hb-prizes:not(.big) .hb-prize { grid-template-columns: 36mm 1fr; }
+.hb-prizes:not(.big) .hb-prize-stage img { max-height: 24mm; }
+.hb-prizes:not(.big) .hb-prize-text { padding: 1.8mm 2.6mm; gap: .5mm; }
+.hb-prizes:not(.big) .hb-prize ul { gap: .7mm; }
+.hb-prize-foot { flex-wrap: wrap; row-gap: 0; }
+.hb-page:has(.hb-prizes:not(.big)) .hb-title { margin-bottom: 3mm; }
+/* one shared bitmap for the paper (the SVG texture got rasterised again on every PDF page) */
+.hb-page:not(.hb-cover) { background: #f6efe1 url(/brand/handbook-paper.jpg) center / 100% 100% no-repeat; }

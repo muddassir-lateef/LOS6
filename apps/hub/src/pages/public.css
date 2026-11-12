@@ -243,3 +243,5 @@
 .pub-prize-foot span { font-size: 12px; color: var(--muted); }
 .pub-prize-foot i { font-style: normal; font-weight: 800; color: var(--text); }
 .pub-prize-note { text-align: center; margin-top: 14px; }
+
+@media (max-width: 420px) { .pub-pdf { padding-inline: 8px; } .pub-hub { display: none; } }

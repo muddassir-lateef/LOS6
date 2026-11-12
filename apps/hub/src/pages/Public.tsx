@@ -3,7 +3,7 @@
 // only public data: schedule_public, published_teams, series, meals_public,
 // site_pages. Always dark, with the Lahore scene from the broadcast up top.
 
-import { BookOpen, CalendarDays, ChevronRight, Clock, Flag, Gift, Map as MapIcon, Radio, Share2, Sparkles, Swords, Trophy, Tv, UtensilsCrossed } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, Clock, Download, Flag, Gift, Map as MapIcon, Radio, Share2, Sparkles, Swords, Trophy, Tv, UtensilsCrossed } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Glyph, Wordmark } from "../components/Brand";
 import { PaperBackdrop } from "../components/Paper";
@@ -103,6 +103,7 @@ export function PublicPage() {
       <header className="sp-bar pub-bar">
         <Wordmark size={20} sub />
         <span className="spacer" />
+        <a className="btn btn-sm btn-ghost pub-pdf" href="/LOS6-Handbook.pdf" download><Download size={14} /> Handbook</a>
         <button className="btn btn-sm pub-share" onClick={share}><Share2 size={14} /> {copied ? "Link copied" : "Share"}</button>
         <a className="btn btn-sm btn-ghost pub-hub" href="/">Hub</a>
       </header>
@@ -163,7 +164,7 @@ export function PublicPage() {
           <img src="/brand/logo-icon-96.webp" alt="" width={46} height={46} />
           <b>League of Shaheens VI</b>
           <span>{EVENT.venue.name}, {EVENT.venue.city} · 17–20 December 2026</span>
-          <span className="pub-foot-links"><a href="/">Open the LOS6 hub</a> · <button onClick={share}>Share this page</button></span>
+          <span className="pub-foot-links"><a href="/LOS6-Handbook.pdf" download>Download the handbook (PDF)</a> · <a href="/">Open the LOS6 hub</a> · <button onClick={share}>Share this page</button></span>
         </footer>
       </main>
     </div>

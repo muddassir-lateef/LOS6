@@ -1,0 +1,231 @@
+// Dashboard → Copilot: the crew's AI assistant, a sidebar on every dashboard tab.
+// Tell it what to do ("put M3 on the scoreboard and open a who-wins prediction");
+// it calls the same named actions the buttons use (lib/actions.ts):
+//   safe       runs straight away and shows a tick
+//   sensitive  waits for Allow / Deny here first
+//   anything destructive isn't an action at all, so it can't be asked for
+// Every action and its outcome goes to assistant_log.
+
+import { Check, CircleAlert, Loader2, Lock, Send, ShieldQuestion, Sparkles, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChatText } from "../components/ChatText";
+import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assistant";
+import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
+import type { HubConfig } from "../lib/cameras";
+import { pot } from "../lib/coins";
+import { SCENE_PREFIX, type Obs } from "../lib/obs";
+import { lahoreTime, pollTotal, sideName, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
+import type { useHubState } from "../lib/state";
+
+type Hub = ReturnType<typeof useHubState>;
+type Step = { id: string; action: string; label: string; risk: string; args: Record<string, unknown>; state: "running" | "asking" | "done" | "failed" | "denied"; note?: string };
+type Entry = { kind: "user"; text: string } | { kind: "assistant"; text: string } | { kind: "steps"; steps: Step[] } | { kind: "error"; text: string };
+
+const SUGGESTIONS = [
+  "Put the next match on the scoreboard",
+  "Open a who-wins prediction for this game",
+  "Instant replay the last 20 seconds",
+  "Show the Indie Coin leaderboard on Standings",
+  "Tell the venue TVs that food is here",
+];
+
+export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub: Hub; config: HubConfig; hl: ReplayControls; open: boolean; onClose: () => void }) {
+  const series = useSeries() ?? [];
+  const teams = useTeamsOrPlaceholders();
+  const polls = usePolls() ?? [];
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
+  const [asking, setAsking] = useState<{ step: Step; resolve: (ok: boolean) => void } | null>(null);
+  const history = useRef<ChatMsg[]>([]);
+  const end = useRef<HTMLDivElement>(null);
+  const connected = obs.status === "connected";
+
+  // The latest actions and context, read when a tool call arrives (the loop outlives renders).
+  const actions = useMemo(() => [
+    ...(connected ? broadcastActions({ obs, hub, config, replay: hl }) : []),
+    ...showActions({ hub, series, teams, polls }),
+  ], [connected, obs, hub, config, hl, series, teams, polls]);
+  const live = useRef({ actions, context: () => ({}) as unknown });
+  live.current.actions = actions;
+  live.current.context = () => {
+    const s = hub.state;
+    const info = obs.info;
+    return {
+      obs: connected ? {
+        connected: true, onAir: sceneLabel(info.program), streaming: info.streaming, recording: info.recording,
+        replayBuffer: info.replayBuffer, scenes: info.scenes.map((x) => (x.startsWith(SCENE_PREFIX) ? sceneLabel(x) : x)),
+      } : { connected: false, note: "OBS isn't connected: scene, replay, audio and stream tools are unavailable." },
+      scoreboard: { teamA: s.scoreboard.teamA, teamB: s.scoreboard.teamB, score: `${s.scoreboard.scoreA}-${s.scoreboard.scoreB}`, bestOf: s.scoreboard.bestOf, title: s.scoreboard.title },
+      series: series.map((x) => ({
+        code: x.code, label: x.label, teams: `${sideName(x, "a", series, teams)} vs ${sideName(x, "b", series, teams)}`, bestOf: x.best_of,
+        status: x.status, score: x.status === "upcoming" ? undefined : `${x.score_a}-${x.score_b}`, starts: x.starts_at ? lahoreTime(x.starts_at) : undefined,
+      })),
+      polls: polls.slice(0, 8).map((p) => ({
+        id: p.id, kind: p.kind, question: p.question, options: p.options, status: p.status, votes: pollTotal(p),
+        answer: p.answer === null ? null : p.options[p.answer], pot: p.kind === "predict" ? pot(p).total : undefined, onStream: s.show.poll === p.id,
+      })),
+      lowerThird: s.lowerThird.visible ? s.lowerThird.title : "hidden",
+      standingsView: s.show.standingsView, venueTv: s.tv, draftOnStream: s.draft.id || null,
+    };
+  };
+
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [entries, asking]);
+
+  const updateStep = (id: string, patch: Partial<Step>) =>
+    setEntries((es) => es.map((e) => (e.kind === "steps" ? { ...e, steps: e.steps.map((st) => (st.id === id ? { ...st, ...patch } : st)) } : e)));
+
+  const send = async (msg: string) => {
+    const q = msg.trim();
+    if (!q || busy) return;
+    setText("");
+    setBusy(true);
+    setEntries((es) => [...es, { kind: "user", text: q }]);
+    const before = history.current;
+    history.current = [...history.current, { role: "user", content: q }];
+    try {
+      for (let round = 0; round < 8; round++) {
+        const reply = await ask("crew", history.current, live.current.context(), toolDefs(live.current.actions));
+        setUsage(reply.usage);
+        const m = reply.message;
+        history.current = [...history.current, { role: "assistant", content: m.content || null, ...(m.tool_calls.length ? { tool_calls: m.tool_calls } : {}) }];
+        if (m.content?.trim()) setEntries((es) => [...es, { kind: "assistant", text: m.content }]);
+        if (!m.tool_calls.length) break;
+
+        const steps: Step[] = m.tool_calls.map((c) => {
+          const a = live.current.actions.find((x) => x.id === actionId(c.function.name));
+          let args: Record<string, unknown> = {};
+          try { args = JSON.parse(c.function.arguments || "{}"); } catch { /* bad args: the action reports it */ }
+          return { id: c.id, action: actionId(c.function.name), label: a?.label ?? c.function.name, risk: a?.risk ?? "unknown", args, state: "running" };
+        });
+        setEntries((es) => [...es, { kind: "steps", steps }]);
+
+        for (const st of steps) {
+          const a: BroadcastAction | undefined = live.current.actions.find((x) => x.id === st.action);
+          let result: string;
+          if (!a) {
+            result = `Not available: ${st.action}${connected ? "" : " (OBS isn't connected)"}`;
+            updateStep(st.id, { state: "failed", note: "Not available" });
+          } else {
+            let ok = true;
+            if (a.risk === "sensitive") {
+              updateStep(st.id, { state: "asking" });
+              ok = await new Promise<boolean>((resolve) => setAsking({ step: st, resolve }));
+              setAsking(null);
+            }
+            if (!ok) {
+              result = "Denied: the person chose not to do this. Don't retry unless they ask again.";
+              updateStep(st.id, { state: "denied" });
+              logAction({ action: a.id, args: st.args, risk: a.risk, outcome: "denied" });
+            } else {
+              try {
+                updateStep(st.id, { state: "running" });
+                await a.run(st.args);
+                result = "Done.";
+                updateStep(st.id, { state: "done" });
+                logAction({ action: a.id, args: st.args, risk: a.risk, outcome: "done" });
+              } catch (e) {
+                const err = (e as Error).message ?? String(e);
+                result = `Failed: ${err}`;
+                updateStep(st.id, { state: "failed", note: err });
+                logAction({ action: a.id, args: st.args, risk: a.risk, outcome: "failed", reply: err });
+              }
+            }
+          }
+          history.current = [...history.current, { role: "tool", tool_call_id: st.id, content: result }];
+        }
+        // let the hub state settle so the next round sees the change
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    } catch (e) {
+      setEntries((es) => [...es, { kind: "error", text: (e as Error).message }]);
+      // forget the failed turn so the next message starts clean (anything already done stays done)
+      history.current = before;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = () => { history.current = []; setEntries([]); };
+
+  return (
+    <aside className={`cop${open ? " is-open" : ""}`} aria-label="Copilot" aria-hidden={!open}>
+      <header className="cop-head">
+        <img src="/brand/logo-icon-96.webp" alt="" width={28} height={28} />
+        <div className="cop-title">
+          <b className="display">Copilot</b>
+          <span className="muted xs">Runs the show with you. Asks before anything big.</span>
+        </div>
+        {entries.length > 0 && <button className="btn btn-ghost btn-icon btn-sm" onClick={clear} aria-label="Clear the conversation" title="Clear"><Trash2 size={15} /></button>}
+        <button className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close Copilot"><X size={16} /></button>
+      </header>
+
+      <div className="cop-body">
+        {!entries.length && (
+          <div className="cop-empty">
+            <Sparkles size={22} />
+            <p>Tell it what you need in plain words. It presses the same buttons you would.</p>
+            <ul className="cop-legend">
+              <li><Check size={14} /> Routine things (scenes, replays, scores, polls) happen straight away.</li>
+              <li><ShieldQuestion size={14} /> Going live, paying out predictions or finishing a series ask you first.</li>
+              <li><Lock size={14} /> It can’t delete anything or touch teams, users, the fund or food.</li>
+            </ul>
+            <div className="cop-chips">{SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>
+            {!connected && <p className="muted xs">OBS isn’t connected, so scene, replay and stream commands won’t work until it is.</p>}
+          </div>
+        )}
+        {entries.map((e, i) =>
+          e.kind === "user" ? <div key={i} className="cop-user">{e.text}</div>
+          : e.kind === "assistant" ? <div key={i} className="cop-bot"><ChatText text={e.text} /></div>
+          : e.kind === "error" ? <div key={i} className="cop-err" role="alert"><CircleAlert size={15} /> {e.text}</div>
+          : (
+            <ul key={i} className="cop-steps">
+              {e.steps.map((st) => (
+                <li key={st.id} className={`is-${st.state}`}>
+                  <span className="cop-step-ic">
+                    {st.state === "done" ? <Check size={15} /> : st.state === "failed" ? <CircleAlert size={15} /> : st.state === "denied" ? <X size={15} /> : st.state === "asking" ? <ShieldQuestion size={15} /> : <Loader2 size={15} className="spin" />}
+                  </span>
+                  <span className="cop-step-l">
+                    {st.label}{argText(st.args) && <span className="muted"> · {argText(st.args)}</span>}
+                    {st.note && <span className="cop-step-note">{st.note}</span>}
+                  </span>
+                  <span className="cop-step-id mono">{st.state === "denied" ? "denied" : st.action}</span>
+                </li>
+              ))}
+            </ul>
+          ),
+        )}
+        {asking && (
+          <div className="cop-ask" role="alertdialog" aria-label={`Allow ${asking.step.label}?`}>
+            <div className="row"><span className="cop-ask-tag">Needs your OK</span><span className="mono xs muted">{asking.step.action} · sensitive</span></div>
+            <b>{asking.step.label}?</b>
+            <span className="small">{live.current.actions.find((a) => a.id === asking.step.action)?.description}{argText(asking.step.args) ? ` (${argText(asking.step.args)})` : ""}</span>
+            <div className="row">
+              <button className="btn btn-primary grow" onClick={() => asking.resolve(true)}>Allow</button>
+              <button className="btn grow" onClick={() => asking.resolve(false)}>Deny</button>
+            </div>
+          </div>
+        )}
+        {busy && !asking && <div className="cop-typing" aria-live="polite"><Loader2 size={14} className="spin" /> Working…</div>}
+        <div ref={end} />
+      </div>
+
+      <form className="cop-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+        <div className="cop-ctx">
+          <span>{connected ? `On air: ${sceneLabel(obs.info.program) || "—"}` : "OBS not connected"}</span>
+          <span>{series.find((x) => x.status === "live")?.label ?? "No series on air"} · {hub.state.scoreboard.scoreA}–{hub.state.scoreboard.scoreB}</span>
+          {usage && <span title="Messages today">{usage.used}/{usage.limit}</span>}
+        </div>
+        <div className="row">
+          <label htmlFor="cop-in" className="sr-only">Tell Copilot what to do</label>
+          <input id="cop-in" className="input grow" placeholder="Ask or tell it what to do…" value={text} onChange={(e) => setText(e.target.value)} disabled={busy} autoComplete="off" />
+          <button className="btn btn-primary btn-icon" disabled={busy || !text.trim()} aria-label="Send"><Send size={16} /></button>
+        </div>
+      </form>
+    </aside>
+  );
+}
+
+const argText = (a: Record<string, unknown>) =>
+  Object.values(a).filter((v) => v !== undefined && v !== null && v !== "").map((v) => String(v)).join(", ").slice(0, 80);

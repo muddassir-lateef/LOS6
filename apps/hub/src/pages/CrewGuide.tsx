@@ -111,6 +111,8 @@ export function CrewGuide() {
           <dd><b>Scoreboard</b> (teams, colours, score, best-of), <b>Lower third</b> (a name strip), <b>Casters</b> (names on the desk scene), <b>Countdown</b> (Starting Soon timer) and <b>Venue TV</b>.</dd>
           <dt>Show</dt>
           <dd>The series on air, the versus intro, the draft, the standings screen, the champions reveal, and <b>Polls &amp; predictions</b>.</dd>
+          <dt>Copilot</dt>
+          <dd>The <b>Copilot</b> button in the top bar opens an assistant on the right, on any tab. Type what you want in plain words (“put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “tell the TVs food is here”). It presses the same buttons you would: routine things happen straight away; going live, paying out a prediction or finishing a series ask you to <b>Allow</b> or <b>Deny</b> first. It can’t delete anything. Check what it did in the list it shows.</dd>
           <dt>Mixer</dt>
           <dd>Volume and mute for every audio input, if a mic needs a quick fix.</dd>
         </dl>

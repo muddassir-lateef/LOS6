@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Camera, HardHat, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Minus, Monitor, Moon, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Minus, Monitor, Moon, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -28,6 +28,7 @@ import { Venue } from "./Venue";
 import { Users } from "./Users";
 import { BroadcastControls } from "./BroadcastControls";
 import { SceneDeck } from "./SceneDeck";
+import { Copilot } from "./Copilot";
 import { CrewGuide } from "./CrewGuide";
 import "../styles/theme.css";
 import "./portal.css";
@@ -74,6 +75,10 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     setTabState(t);
   };
   const [theme, setTheme] = useTheme("dark");
+  // Replays live here (not in the Live tab) so Copilot can use them from any tab.
+  const hl = useHighlights(obs, hub, auth);
+  const [copilot, setCopilot] = useState(() => { try { return localStorage.getItem("los6.copilot") === "1"; } catch { return false; } });
+  const toggleCopilot = (v: boolean) => { setCopilot(v); try { localStorage.setItem("los6.copilot", v ? "1" : "0"); } catch {} };
 
   // Auto-connect: to the remote OBS PC used last time, otherwise the saved direct settings.
   useEffect(() => {
@@ -84,7 +89,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   }, []);
 
   return (
-    <div className="dash">
+    <div className={`dash${copilot ? " with-copilot" : ""}`}>
       <aside className="dash-side">
         <div className="dash-brand">
           <Wordmark size={20} sub />
@@ -112,7 +117,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       </aside>
 
       <div className="dash-main">
-        <TopBar obs={obs} hub={hub} title={nav.find((n) => n.id === tab)!.label} />
+        <TopBar obs={obs} hub={hub} title={nav.find((n) => n.id === tab)!.label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)} />
         <div className="dash-content">
           {reg === null && (
             <div className="card dash-signup">
@@ -126,7 +131,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           )}
           <TabPanel id={tab} className="dash-tab stagger">
             {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} auth={auth} />}
+            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
             {tab === "crew" && <CrewGuide />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
@@ -141,6 +146,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           </TabPanel>
         </div>
       </div>
+      <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} />
     </div>
   );
 }
@@ -162,7 +168,7 @@ function ThemeSwitch({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: Them
   );
 }
 
-function TopBar({ obs, hub, title }: { obs: Obs; hub: Hub; title: string }) {
+function TopBar({ obs, hub, title, copilot, onCopilot }: { obs: Obs; hub: Hub; title: string; copilot: boolean; onCopilot: () => void }) {
   const { info, status } = obs;
   const call = obs.obs.call.bind(obs.obs);
   const [err, setErr] = useState<string | null>(null);
@@ -189,6 +195,9 @@ function TopBar({ obs, hub, title }: { obs: Obs; hub: Hub; title: string }) {
           <span className="dot" /> Overlays {!hub.connected ? "offline" : hub.canEdit ? "synced" : hub.checking ? "checking…" : "read-only"}
         </span>
       </div>
+      <button className={`btn btn-sm ${copilot ? "btn-on" : ""}`} onClick={onCopilot} aria-pressed={copilot} title="Copilot: tell it what to do">
+        <Sparkles size={14} /> Copilot
+      </button>
       {status === "connected" && (
         <div className="dash-actions">
           <button className={`btn btn-sm ${info.recording ? "btn-danger" : ""}`} onClick={toggleRecord}>
@@ -294,10 +303,9 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
 
 const sceneLabel = (s: string | null) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
 
-function Live({ obs, hub, config, setConfig, auth }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; auth: Auth }) {
+function Live({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights> }) {
   const { info } = obs;
   const call = obs.obs.call.bind(obs.obs);
-  const hl = useHighlights(obs, hub, auth);
 
   // Clips need the buffer already rolling: start it if it's enabled but stopped when we
   // first connect. Only that first look counts: if it stops later, someone stopped it on

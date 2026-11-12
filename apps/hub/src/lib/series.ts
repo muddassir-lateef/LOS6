@@ -47,6 +47,37 @@ export async function updateSeries(id: string, patch: Partial<Series>) {
   if (error) throw new Error(error.message);
 }
 
+/** A side's display name: the team, or its seed ("1st", "TBD") until it's known. */
+export function sideName(s: Series, side: "a" | "b", all: Series[], teams: PublishedTeam[]) {
+  const t = sideTeam(s, side, all, teams.length);
+  return t !== null ? teams[t]?.name ?? "TBD" : (side === "a" ? s.seed_a : s.seed_b) ?? "TBD";
+}
+
+/**
+ * Puts a series on air: marks it live (any other live series goes back to upcoming,
+ * keeping its score, never finished), locks in the teams its seeds resolved to, and
+ * fills the scoreboard. Used by Show → Series and by Copilot.
+ */
+export async function putOnScoreboard(
+  s: Series, all: Series[], teams: PublishedTeam[],
+  patch: (p: { scoreboard: Record<string, unknown> }) => void, current: { colorA: string; colorB: string },
+) {
+  const live = all.find((x) => x.status === "live");
+  if (live && live.id !== s.id) await updateSeries(live.id, { status: "upcoming" });
+  const ta = sideTeam(s, "a", all, teams.length), tb = sideTeam(s, "b", all, teams.length);
+  // lock in the teams a seed resolved to, so later results can't move them
+  await updateSeries(s.id, { status: "live", team_a: ta, team_b: tb });
+  const A = ta !== null ? teams[ta] : null, B = tb !== null ? teams[tb] : null;
+  patch({
+    scoreboard: {
+      teamA: A?.name ?? sideName(s, "a", all, teams), teamB: B?.name ?? sideName(s, "b", all, teams),
+      colorA: A?.color ?? current.colorA, colorB: B?.color ?? current.colorB,
+      scoreA: s.score_a, scoreB: s.score_b, bestOf: s.best_of,
+      title: s.stage === "group" ? `${STAGE_LABEL.group} · ${s.label}` : s.label,
+    },
+  });
+}
+
 const FALLBACK_COLORS = ["#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#f97316", "#14b8a6"];
 
 /** Published teams, or Team A–F placeholders until teams are published. */

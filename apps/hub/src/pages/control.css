@@ -634,3 +634,49 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .tv-ctl-row input { accent-color: var(--accent); }
 .users-role { width: auto; min-height: 32px; padding-block: 4px; font-size: 13px; }
 .dash-top-err { flex-basis: 100%; margin: 4px 0 0; display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Copilot sidebar (Copilot.tsx) ---------- */
+.dash.with-copilot { grid-template-columns: 232px minmax(0, 1fr) 400px; }
+.cop { display: none; }
+.cop.is-open { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border-left: 1px solid var(--line); }
+.cop-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.cop-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cop-title b { font-size: 16px; color: var(--accent-text); }
+.cop-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+.cop-empty { display: flex; flex-direction: column; gap: 10px; color: var(--text-2); }
+.cop-empty > svg { color: var(--accent); }
+.cop-empty p { margin: 0; }
+.cop-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.cop-legend li { display: flex; gap: 8px; align-items: flex-start; }
+.cop-legend svg { flex: none; margin-top: 3px; color: var(--accent); }
+.cop-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cop-chips .chip { min-height: 32px; text-align: left; }
+.cop-user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--accent) 16%, var(--surface-2)); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cop-bot p, .cop-bot ul, .cop-bot ol { margin: 0 0 6px; }
+.cop-bot ul, .cop-bot ol { padding-left: 20px; }
+.cop-err { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: var(--r-sm); background: var(--live-soft); color: var(--live); font-size: 13px; }
+.cop-steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.cop-steps li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; background: var(--surface-2); font-size: 13px; }
+.cop-steps li + li { border-top: 1px solid var(--line); }
+.cop-step-ic { flex: none; margin-top: 2px; display: inline-flex; }
+.cop-steps li.is-done .cop-step-ic { color: var(--ok); }
+.cop-steps li.is-failed .cop-step-ic, .cop-steps li.is-denied .cop-step-ic { color: var(--live); }
+.cop-steps li.is-asking .cop-step-ic { color: var(--warn); }
+.cop-step-l { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cop-step-note { display: block; color: var(--live); font-size: 12px; }
+.cop-step-id { flex: none; font-size: 11px; color: var(--muted); }
+.cop-ask { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-sm); background: var(--warn-soft); border: 1px solid var(--warn); }
+.cop-ask-tag { padding: 2px 8px; border-radius: 999px; background: var(--warn); color: #2b1d12; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.cop-ask .row { gap: 8px; }
+.cop-typing { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.cop-form { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+.cop-ctx { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--text-2); }
+.cop-ctx span { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); }
+.cop-form .row { gap: 8px; flex-wrap: nowrap; }
+.spin { animation: cop-spin 1s linear infinite; }
+@keyframes cop-spin { to { transform: rotate(360deg); } }
+@media (max-width: 1300px) { .dash.with-copilot { grid-template-columns: 232px minmax(0, 1fr) 340px; } }
+@media (max-width: 1000px) {
+  .dash.with-copilot { grid-template-columns: minmax(0, 1fr); }
+  .cop.is-open { position: fixed; z-index: 60; inset: 0 0 0 auto; width: min(420px, 100vw); height: 100dvh; box-shadow: -20px 0 40px -10px rgba(0, 0, 0, .5); }
+}

@@ -17,6 +17,7 @@ import { useHubState, type Scoreboard } from "../lib/state";
 import { lahoreTime, pollTotal, sideTeam, useMyVotes, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series } from "../lib/series";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
+import { AskShaheen } from "../components/AskShaheen";
 import "../styles/theme.css";
 import "./portal.css";
 import "./spectator.css";
@@ -121,6 +122,8 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         )}
         </TabPanel>
       </main>
+
+      <AskShaheen state={hub.state} wallet={wallet} name={name} />
 
       <nav className="sp-nav" aria-label="Sections">
         {TABS.map(({ id, label, glyph }) => (

@@ -8,7 +8,7 @@ import { supabase } from "../lib/auth";
 import { coinFmt, oddsFor, oddsLabel, pot } from "../lib/coins";
 import { draftId } from "../lib/draft";
 import {
-  pollTotal, sideTeam, STAGE_LABEL, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
+  pollTotal, putOnScoreboard, sideTeam, STAGE_LABEL, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
 } from "../lib/series";
 import type { useHubState } from "../lib/state";
 
@@ -62,22 +62,8 @@ function SeriesCard({ hub }: { hub: Hub }) {
   };
 
   const goLive = async (s: Series) => {
-    const ta = sideTeam(s, "a", all, teams.length), tb = sideTeam(s, "b", all, teams.length);
-    if (live && live.id !== s.id) {
-      if (!confirm(`${live.label} is on the scoreboard (${live.score_a}–${live.score_b}). Take it off and put ${s.label} on instead? ${live.label} keeps its score and stays unfinished.`)) return;
-      await updateSeries(live.id, { status: "upcoming" });
-    }
-    // lock in the teams a seed resolved to, so later results can't move them
-    await updateSeries(s.id, { status: "live", team_a: ta, team_b: tb });
-    const A = ta !== null ? teams[ta] : null, B = tb !== null ? teams[tb] : null;
-    patch({
-      scoreboard: {
-        teamA: A?.name ?? nameOf(s, "a"), teamB: B?.name ?? nameOf(s, "b"),
-        colorA: A?.color ?? sb.colorA, colorB: B?.color ?? sb.colorB,
-        scoreA: s.score_a, scoreB: s.score_b, bestOf: s.best_of,
-        title: s.stage === "group" ? `${STAGE_LABEL.group} · ${s.label}` : s.label,
-      },
-    });
+    if (live && live.id !== s.id && !confirm(`${live.label} is on the scoreboard (${live.score_a}–${live.score_b}). Take it off and put ${s.label} on instead? ${live.label} keeps its score and stays unfinished.`)) return;
+    await putOnScoreboard(s, all, teams, patch, sb);
   };
   const finish = (s: Series) => updateSeries(s.id, { status: "done", score_a: sb.scoreA, score_b: sb.scoreB });
   const wins = live ? Math.ceil(live.best_of / 2) : 0;

@@ -7,14 +7,18 @@
 // Destructive operations (rebuilding or removing OBS scenes, deleting data) are not
 // actions on purpose: they stay manual in the Setup tab.
 
+import { supabase } from "./auth";
 import type { HubConfig } from "./cameras";
+import type { PublishedTeam } from "./publishedTeams";
+import { putOnScoreboard, updateSeries, type Poll, type Series } from "./series";
+import { TV_PANELS, type HubState } from "./state";
 import { SCENE_PREFIX, type Obs } from "./obs";
 import { audioPlan } from "./sceneProfiles";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
 export type Risk = "safe" | "sensitive";
-export type ActionParam = { name: string; type: "string" | "number" | "boolean"; description: string; optional?: boolean };
+export type ActionParam = { name: string; type: "string" | "number" | "boolean"; description: string; optional?: boolean; enum?: string[] };
 export type BroadcastAction = {
   id: string;
   label: string;
@@ -106,5 +110,90 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
     { id: "record.stop", label: "Stop recording", risk: "sensitive", description: "Stop the OBS recording.", run: async () => { await call("StopRecord"); } },
     { id: "stream.start", label: "Go live", risk: "sensitive", description: "Start streaming to the platform.", run: async () => { await call("StartStream"); } },
     { id: "stream.stop", label: "End the stream", risk: "sensitive", description: "Stop streaming. Viewers are cut off.", run: async () => { await call("StopStream"); } },
+  ];
+}
+
+/**
+ * The show itself (no OBS needed): series on the scoreboard, polls and predictions,
+ * the standings screen, the venue TVs. Copilot gets these next to the OBS actions.
+ * Settling a prediction and finishing a series move coins and results: sensitive.
+ */
+export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedTeam[]; polls: Poll[] }): BroadcastAction[] {
+  const { hub, series, teams, polls } = ctx;
+  const sb = hub.state.scoreboard;
+  const findSeries = (code: unknown) => {
+    const c = String(code ?? "").trim().toLowerCase();
+    const s = series.find((x) => x.code.toLowerCase() === c || x.label.toLowerCase() === c || x.label.toLowerCase() === `match ${c.replace(/^m/, "")}`);
+    if (!s) throw new Error(`No series “${code}”. Use a code like M3 or GF.`);
+    return s;
+  };
+  const findPoll = (id: unknown) => {
+    const p = polls.find((x) => x.id === id) ?? polls.find((x) => x.question.toLowerCase() === String(id ?? "").toLowerCase());
+    if (!p) throw new Error(`No poll “${id}”.`);
+    return p;
+  };
+  const setPoll = async (p: Poll, patch: Partial<Poll>) => {
+    const { error } = await supabase.from("polls").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", p.id);
+    if (error) throw new Error(error.message);
+  };
+  const live = () => series.find((x) => x.status === "live");
+  return [
+    {
+      id: "series.scoreboard", label: "Put a series on the scoreboard", risk: "safe",
+      description: "Make a series the one on air: fills the scoreboard with its teams, colours and best-of. Any other live series goes back to upcoming with its score kept.",
+      params: [{ name: "code", type: "string", description: "Series code, e.g. M3 or GF" }],
+      run: async (a) => putOnScoreboard(findSeries(a?.code), series, teams, hub.patch, sb),
+    },
+    {
+      id: "series.finish", label: "Finish the series on air", risk: "sensitive",
+      description: "Record the series on air as finished with the scoreboard's score. Standings change.",
+      run: async () => {
+        const s = live();
+        if (!s) throw new Error("No series is on air.");
+        await updateSeries(s.id, { status: "done", score_a: sb.scoreA, score_b: sb.scoreB });
+      },
+    },
+    {
+      id: "poll.open", label: "Open a poll or prediction", risk: "safe",
+      description: "Create a poll (voters earn coins) or a prediction (voters stake coins) and put it on stream.",
+      params: [
+        { name: "kind", type: "string", description: "poll or predict", enum: ["poll", "predict"] },
+        { name: "question", type: "string", description: "The question" },
+        { name: "options", type: "string", description: "2 to 6 options separated by |, e.g. \"Team A | Team B\"" },
+      ],
+      run: async (a) => {
+        const options = String(a?.options ?? "").split("|").map((o) => o.trim()).filter(Boolean).slice(0, 6);
+        if (options.length < 2) throw new Error("A poll needs at least two options.");
+        const { data, error } = await supabase.from("polls")
+          .insert({ question: String(a?.question ?? "").trim(), options, kind: a?.kind === "poll" ? "poll" : "predict" }).select("id").single();
+        if (error) throw new Error(error.message);
+        hub.patch({ show: { poll: data.id } });
+      },
+    },
+    { id: "poll.lock", label: "Lock a poll", risk: "safe", description: "Stop voting (do it when the game starts).",
+      params: [{ name: "poll", type: "string", description: "Poll id from the context" }], run: async (a) => setPoll(findPoll(a?.poll), { status: "locked" }) },
+    {
+      id: "poll.settle", label: "Pay out a prediction", risk: "sensitive",
+      description: "Mark the right answer. Closes the poll and pays Indie Coins to the people who called it.",
+      params: [{ name: "poll", type: "string", description: "Poll id" }, { name: "answer", type: "string", description: "The option that was right, exactly as written" }],
+      run: async (a) => {
+        const p = findPoll(a?.poll);
+        const i = p.options.findIndex((o) => o.toLowerCase() === String(a?.answer ?? "").trim().toLowerCase());
+        if (i < 0) throw new Error(`“${a?.answer}” isn’t one of: ${p.options.join(", ")}`);
+        await setPoll(p, { answer: i, status: "closed" });
+      },
+    },
+    { id: "poll.show", label: "Show a poll on stream", risk: "safe", description: "Put a poll in the corner of the stream and on the venue TVs.",
+      params: [{ name: "poll", type: "string", description: "Poll id" }], run: async (a) => hub.patch({ show: { poll: findPoll(a?.poll).id } }) },
+    { id: "poll.hide", label: "Hide the poll", risk: "safe", description: "Take the poll off the stream.", run: async () => hub.patch({ show: { poll: null } }) },
+    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, or the Indie Coin leaderboard (results screen).",
+      params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins"] }],
+      run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
+    { id: "intro.replay", label: "Replay the versus intro", risk: "safe", description: "Play the Versus scene's team intro again.", run: async () => hub.patch({ show: { introKey: Date.now() } }) },
+    { id: "tv.announce", label: "Announce on the venue TVs", risk: "safe", description: "Scroll a message along the bottom of every venue TV. Empty text clears it.",
+      params: [{ name: "message", type: "string", description: "Short message, e.g. \"Food is here!\"" }], run: async (a) => hub.patch({ tv: { message: String(a?.message ?? "").slice(0, 200) } }) },
+    { id: "tv.pin", label: "Pin a venue TV panel", risk: "safe", description: "Hold one panel on every venue TV, or go back to rotating.",
+      params: [{ name: "panel", type: "string", description: "Panel, or none to rotate", enum: [...TV_PANELS, "none"] }],
+      run: async (a) => hub.patch({ tv: { pin: (TV_PANELS as readonly string[]).includes(String(a?.panel)) ? (a?.panel as HubState["tv"]["pin"]) : null } }) },
   ];
 }

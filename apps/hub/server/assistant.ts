@@ -1,0 +1,199 @@
+// The AI assistant's server half: POST /api/assistant.
+//   Vercel runs it as api/assistant.ts; `npm run dev` runs the same code inside Vite.
+//
+// One model call per request. The browser runs the conversation loop: for Copilot it
+// executes the tool calls itself (they drive OBS and the overlays, which live in the
+// browser), asks Allow/Deny for sensitive ones, then sends the results back here.
+//
+// What this file guarantees, whatever the browser sends:
+//   - the Fireworks key never leaves the server
+//   - only signed-in people get answers, within a daily limit (assistant_tick in Supabase)
+//   - Copilot (tools) only for admins and crew; spectators never get tools
+//   - the persona, rules and event knowledge come from here, not from the browser
+//
+// Env: FIREWORKS_API_KEY (server only), and the Supabase URL + publishable key
+// (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY, already set for the site).
+
+import { ADMIN_MAP, DRAFT_MAPS } from "../src/lib/cmPresets.js";
+import { EVENT } from "../src/lib/event.js";
+import { MAP_POOL } from "../src/lib/maps.js";
+import { PRIZES } from "../src/lib/prizes.js";
+
+export const MODEL = "accounts/fireworks/models/deepseek-v4p1-flash";
+const FIREWORKS = "https://api.fireworks.ai/inference/v1/chat/completions";
+
+export type Mode = "spectator" | "crew";
+type Env = Record<string, string | undefined>;
+type ChatMsg =
+  | { role: "user" | "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "tool"; content: string; tool_call_id: string };
+type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+type ToolDef = { type: "function"; function: { name: string; description: string; parameters: Record<string, unknown> } };
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+// ---------------------------------------------------------------- knowledge
+
+const lahoreNow = () =>
+  new Date().toLocaleString("en-GB", { timeZone: "Asia/Karachi", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true });
+
+/** The fixed facts every answer can lean on. Stays identical between calls, so Fireworks can cache it. */
+function eventFacts() {
+  const prizes = PRIZES.map((p) => `${p.qty > 1 ? `${p.qty}× ` : ""}${p.brand} ${p.name} (${p.kind})`).join("; ");
+  const maps = MAP_POOL.map((m) => `${m.name} (${m.kind}): ${m.hook}`).join("\n- ");
+  return `# League of Shaheens VI (LOS6)
+- An Age of Empires II: Definitive Edition 3v3 LAN tournament by the Pakistani AoE2 community.
+- Dates: ${EVENT.days.join(", ")} (Thursday to Sunday). Day 1 from ${EVENT.firstDayStart}, other days from ${EVENT.dayStart}, play runs late (until ~2 am).
+- Venue: ${EVENT.venue.name}, ${EVENT.city}. Time zone: Pakistan (PKT, UTC+5).
+- Format: 6 teams of 3. Full round robin: 15 matches, each a Best of 3. Then a Best of 5 Grand Final between the top 2. Win 2–0 = 3 points, win 2–1 = 2, lose 1–2 = 1, lose 0–2 = 0.
+- Maps: ${ADMIN_MAP} is always game 1 (admin pick). The others are drafted once per match by the two captains on the hub (each bans 1 and picks 1; in the Grand Final each picks 2): ${DRAFT_MAPS.join(", ")}.
+- Civs: drafted once per match too. Each team bans 2, then picks in a snake order. No mirrors.
+- Map pool details:
+- ${maps}
+- Prizes: donated gaming gear handed out across the tournament, most to players, some to spectators: ${prizes}.
+- Money: there is no prize pool. Money collected is the "Event fund" and pays for the venue, seats and equipment.
+- The hub (this app): live scores, schedule, standings, polls, predictions, food plan, rules. Public page: /public. Venue TVs show /tv.
+- Indie Coin: a just-for-fun currency, never real money, can't be bought or cashed out. Everyone starts with 1,000. Voting in a poll earns 10. Predictions take a stake (at least 10); when the crew marks the right answer, the people who called it split the whole pot by stake and always get at least 1.5× back. The leaderboard is on the Ranks tab, on stream and on the venue TVs.`;
+}
+
+let pagesCache: { at: number; text: string } | null = null;
+/** Rules, event info and "what to bring", as the organisers wrote them (cached 5 minutes). */
+async function sitePages(env: Env, token: string) {
+  if (pagesCache && Date.now() - pagesCache.at < 300_000) return pagesCache.text;
+  const r = await fetch(`${supaUrl(env)}/rest/v1/site_pages?select=title,body&order=slug`, { headers: supaHeaders(env, token) }).catch(() => null);
+  const rows = r?.ok ? ((await r.json()) as { title: string; body: string }[]) : [];
+  const text = rows.map((p) => `## ${p.title}\n${p.body.trim()}`).join("\n\n");
+  pagesCache = { at: Date.now(), text };
+  return text;
+}
+
+const SPECTATOR = `You are Shaheen, the friendly guide inside the LOS6 hub app, talking to a spectator or player.
+How to answer:
+- Short and clear: 1–4 sentences, or a short list. Plain words. Use **bold** for key facts like times and team names.
+- Answer in the language the person writes in (English, Urdu or Roman Urdu).
+- Only use the facts below and the LIVE CONTEXT. If something isn't there, say you don't know and suggest asking an organiser. Never invent times, scores, results or rules.
+- Times are Pakistan time. Say "1:30 pm", not "13:30".
+- Predictions: you may explain odds and the rules, but never tell someone what to bet on or claim to know who'll win.
+- Age of Empires II strategy questions (civs, maps, build orders) are welcome: give brief, sensible general advice.
+- Stay on LOS6, Age of Empires and the event. Politely decline anything else.
+- You can't change anything in the app; point people to the right tab (Home, Predict, Polls, Ranks, Food, Me).`;
+
+const CREW = `You are Copilot, the assistant in the LOS6 broadcast dashboard. You help the broadcast crew and admins run the live stream by calling tools.
+How to work:
+- When asked to do something, call the tools straight away; don't ask for confirmation yourself. Sensitive tools show the person an Allow/Deny prompt automatically.
+- Use exact names from the LIVE CONTEXT (scene names, series codes, poll ids). If a request is ambiguous, ask one short question instead of guessing.
+- Several steps in one request: call the tools in a sensible order (e.g. put the series on the scoreboard before opening a prediction about it).
+- After tools run, report in one or two short lines what happened. If a tool failed or was denied, say so plainly.
+- You can't delete anything, change teams, users or roles, or touch the Event fund, food or accommodation. If asked, say it isn't available to you and where a person can do it (e.g. Setup → Delete all LOS6 scenes, Teams tab, Users tab).
+- If OBS isn't connected, tools that need OBS aren't available: say "Connect OBS on the Live tab first".
+- Questions about how the dashboard works: answer briefly from the facts below and the crew guide's logic (Live tab: Scenes, Instant replay, Highlights, Overlays, Show → Series / Polls & predictions / Standings, Venue TV).`;
+
+// ---------------------------------------------------------------- Supabase (as the signed-in person)
+
+const supaUrl = (env: Env) => (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
+const supaKey = (env: Env) => env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+const supaHeaders = (env: Env, token: string) => ({ apikey: supaKey(env), Authorization: `Bearer ${token}`, "Content-Type": "application/json" });
+
+async function supaError(r: Response) {
+  const t = await r.text();
+  try { return (JSON.parse(t) as { message?: string }).message ?? t; } catch { return t; }
+}
+
+// ---------------------------------------------------------------- the handler
+
+const clip = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : "");
+
+export async function handleAssistant(req: Request, env: Env): Promise<Response> {
+  if (req.method !== "POST") return json(405, { error: "POST only" });
+  if (!env.FIREWORKS_API_KEY) return json(500, { error: "The assistant isn't set up yet (FIREWORKS_API_KEY missing on the server)." });
+  if (!supaUrl(env) || !supaKey(env)) return json(500, { error: "The assistant can't reach the database (Supabase settings missing on the server)." });
+
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return json(401, { error: "Sign in to use the assistant." });
+
+  let body: { mode?: Mode; messages?: ChatMsg[]; context?: unknown; tools?: ToolDef[] };
+  try { body = await req.json(); } catch { return json(400, { error: "Bad request" }); }
+  const mode: Mode = body.mode === "crew" ? "crew" : "spectator";
+
+  // Keep requests small and well-formed: the last 30 messages, text clipped.
+  const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-30).flatMap((m): ChatMsg[] => {
+    if (m?.role === "user") return [{ role: "user", content: clip(m.content, 2000) }];
+    if (m?.role === "assistant") {
+      const calls = mode === "crew" && Array.isArray(m.tool_calls) ? m.tool_calls.slice(0, 8) : undefined;
+      return [{ role: "assistant", content: clip(m.content, 4000) || null, ...(calls?.length ? { tool_calls: calls } : {}) }];
+    }
+    if (m?.role === "tool" && mode === "crew") return [{ role: "tool", content: clip(m.content, 2000), tool_call_id: clip(m.tool_call_id, 100) }];
+    return [];
+  });
+  // A history that starts with tool results (after clipping) would be rejected by the model.
+  while (messages.length && messages[0].role !== "user") messages.shift();
+  if (!messages.length) return json(400, { error: "Nothing to answer" });
+
+  // Who's asking, and are they within today's limit? (Also refuses Copilot to non-staff.)
+  const tick = await fetch(`${supaUrl(env)}/rest/v1/rpc/assistant_tick`, {
+    method: "POST", headers: supaHeaders(env, token), body: JSON.stringify({ p_mode: mode }),
+  });
+  if (!tick.ok) {
+    const msg = await supaError(tick);
+    const status = tick.status === 401 || /JWT|sign in/i.test(msg) ? 401 : /limit/i.test(msg) ? 429 : 403;
+    return json(status, { error: status === 401 ? "Sign in again to use the assistant." : msg });
+  }
+  const usage = (await tick.json()) as { used: number; limit: number };
+
+  const tools = mode === "crew" && Array.isArray(body.tools)
+    ? body.tools.slice(0, 64).filter((t) => t?.type === "function" && /^[\w-]{1,64}$/.test(t.function?.name ?? ""))
+    : [];
+  const context = JSON.stringify(body.context ?? {}).slice(0, 24_000);
+
+  const system = [
+    mode === "crew" ? CREW : SPECTATOR,
+    eventFacts(),
+    await sitePages(env, token),
+  ].join("\n\n");
+
+  const t0 = Date.now();
+  const fw = await fetch(FIREWORKS, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.FIREWORKS_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      reasoning_effort: "none",
+      temperature: 0.3,
+      max_tokens: mode === "crew" ? 1200 : 700,
+      // fixed part first (cacheable), then what changes every call
+      messages: [
+        { role: "system", content: system },
+        { role: "system", content: `LIVE CONTEXT (now: ${lahoreNow()}, Pakistan time):\n${context}` },
+        ...messages,
+      ],
+      ...(tools.length ? { tools, tool_choice: "auto" } : {}),
+    }),
+  }).catch((e) => e as Error);
+  if (fw instanceof Error || !fw.ok) {
+    const detail = fw instanceof Error ? fw.message : `${fw.status} ${(await fw.text()).slice(0, 300)}`;
+    console.error("[assistant] fireworks:", detail);
+    return json(502, { error: "The assistant is busy right now. Try again in a moment." });
+  }
+  const out = (await fw.json()) as {
+    choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+  };
+  const msg = out.choices?.[0]?.message ?? {};
+  const reply = { role: "assistant" as const, content: msg.content ?? "", tool_calls: tools.length ? msg.tool_calls ?? [] : [] };
+
+  // Log the turn (as the person, so RLS applies). Fire and forget.
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  fetch(`${supaUrl(env)}/rest/v1/assistant_log`, {
+    method: "POST", headers: { ...supaHeaders(env, token), Prefer: "return=minimal" },
+    body: JSON.stringify({
+      mode, kind: "chat",
+      prompt: messages[messages.length - 1].role === "user" ? clip(lastUser?.content, 2000) : null,
+      reply: clip(reply.content, 4000) || (reply.tool_calls.length ? `[tools: ${reply.tool_calls.map((c) => c.function.name).join(", ")}]` : null),
+      tokens_in: out.usage?.prompt_tokens ?? null, tokens_out: out.usage?.completion_tokens ?? null,
+      tokens_cached: out.usage?.prompt_tokens_details?.cached_tokens ?? null,
+    }),
+  }).catch(() => {});
+
+  return json(200, { message: reply, usage, ms: Date.now() - t0 });
+}

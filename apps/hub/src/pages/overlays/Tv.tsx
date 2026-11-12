@@ -1,7 +1,7 @@
 // Venue TV mode (/tv): a hands-off screen for the TVs at the venue. Rotates through
 // what's on now and what's next, with the stinger playing between panels:
 //
-//   live       the score on air, and the match after it
+//   live       the score on air, and the match after it (only while a series is live)
 //   today      today's matches with times and results
 //   standings  the group table (top 2 to the Grand Final)
 //   coins      the Indie Coin leaderboard
@@ -106,7 +106,7 @@ export function TvScreen() {
   const meal = nextMeal(meals, now);
   const countdownLive = !!state.countdown.endsAt && state.countdown.endsAt > now.getTime();
   const has: Record<TvPanel, boolean> = {
-    live: true,
+    live: series.some((s) => s.status === "live"), // between shows the scoreboard still holds the last match
     today: true, // falls back to the four days when there are no matches today
     standings: series.some((s) => s.stage === "group" && s.status !== "upcoming"),
     coins: !!board?.length,

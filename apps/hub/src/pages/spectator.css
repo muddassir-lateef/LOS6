@@ -207,3 +207,5 @@
 .sp-board-rank.m2 { background: #c3c7cc; color: #22262b; }
 .sp-board-rank.m3 { background: #c4834e; color: #2b1d12; }
 .sp-board-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sp-score-vs i { font-size: .55em; letter-spacing: .04em; }

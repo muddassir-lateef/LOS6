@@ -14,7 +14,7 @@ import { coinFmt, MIN_ODDS, MIN_STAKE, oddsFor, oddsLabel, START_COINS, useLeade
 import { dayShort, defaultHours } from "../lib/event";
 import type { Registration } from "../lib/registration";
 import { useHubState, type Scoreboard } from "../lib/state";
-import { pollTotal, useMyVotes, usePolls, type Poll } from "../lib/series";
+import { lahoreTime, pollTotal, sideTeam, useMyVotes, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series } from "../lib/series";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
 import "../styles/theme.css";
@@ -165,8 +165,8 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
   const openPoll = polls.filter((p) => p.status === "open").slice(0, 1);
   return (
     <>
-      <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens 6</p>
-      <MatchHero s={hub.state.scoreboard} connected={hub.connected} />
+      <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens VI</p>
+      <HomeHero hub={hub} />
       <LiveDraftCard id={draftId(hub.state.draft.id)} />
       <NextMealCard onOpen={() => go("food")} />
       <nav className="sp-quick" aria-label="Event pages">
@@ -359,7 +359,33 @@ function Ranks({ wallet, onPredict }: { wallet: Wallet | null; onPredict: () => 
   );
 }
 
-function MatchHero({ s, connected }: { s: Scoreboard; connected: boolean }) {
+/**
+ * The match card on Home. While a series is on air: the live scoreboard. Otherwise
+ * the next scheduled match (no score), or the last result once everything's played.
+ * The scoreboard alone isn't enough: between shows it still holds whatever was last on it.
+ */
+function HomeHero({ hub }: { hub: ReturnType<typeof useHubState> }) {
+  const series = useSeries();
+  const teams = useTeamsOrPlaceholders();
+  if (!series) return <MatchHero s={hub.state.scoreboard} connected={hub.connected} mode="live" />;
+  if (series.some((x) => x.status === "live")) return <MatchHero s={hub.state.scoreboard} connected={hub.connected} mode="live" />;
+  const next = series.find((x) => x.status === "upcoming");
+  const last = [...series].reverse().find((x) => x.status === "done");
+  const show: Series | undefined = next ?? last;
+  if (!show) return null;
+  const side = (k: "a" | "b") => {
+    const i = sideTeam(show, k, series, teams.length);
+    return i !== null ? teams[i] : { name: (k === "a" ? show.seed_a : show.seed_b) ?? "TBD", color: "#8a7a64" };
+  };
+  const A = side("a"), B = side("b");
+  const sb: Scoreboard = {
+    ...hub.state.scoreboard, title: show.label, bestOf: show.best_of,
+    teamA: A.name, teamB: B.name, colorA: A.color, colorB: B.color, scoreA: show.score_a, scoreB: show.score_b,
+  };
+  return <MatchHero s={sb} connected={hub.connected} mode={next ? "next" : "done"} when={next?.starts_at ? lahoreTime(next.starts_at) : undefined} />;
+}
+
+function MatchHero({ s, connected, mode, when }: { s: Scoreboard; connected: boolean; mode: "live" | "next" | "done"; when?: string }) {
   const wins = Math.ceil(s.bestOf / 2);
   const pips = (score: number, color: string) => (
     <span className="sp-pips" aria-label={`${score} of ${wins} wins`}>
@@ -374,27 +400,33 @@ function MatchHero({ s, connected }: { s: Scoreboard; connected: boolean }) {
       <Crest size={150} className="sp-hero-crest" />
       <div className="sp-hero-in">
         <div className="sp-hero-top">
-          <span className={`pill ${connected ? "pill-live" : ""}`}>
-            <span className={`dot ${connected ? "dot-pulse" : ""}`} />
-            {connected ? "Live" : "Offline"}
-          </span>
-          <span className="sp-hero-meta">{s.title} · Bo{s.bestOf}</span>
+          {mode === "live" ? (
+            <span className={`pill ${connected ? "pill-live" : ""}`}>
+              <span className={`dot ${connected ? "dot-pulse" : ""}`} />
+              {connected ? "Live" : "Offline"}
+            </span>
+          ) : <span className="pill">{mode === "next" ? "Up next" : "Last result"}</span>}
+          <span className="sp-hero-meta">{s.title} · Bo{s.bestOf}{when ? ` · ${when}` : ""}</span>
         </div>
         <div className="sp-teams">
           <div className="sp-team" style={{ ["--c" as any]: s.colorA }}>
             <span className="sp-team-bar" />
             <span className="sp-team-name">{s.teamA}</span>
-            {pips(s.scoreA, s.colorA)}
+            {mode !== "next" && pips(s.scoreA, s.colorA)}
           </div>
-          <div className="sp-score mono" aria-label={`Score ${s.scoreA} to ${s.scoreB}`}>
-            <span><CountUp value={s.scoreA} /></span>
-            <i>:</i>
-            <span><CountUp value={s.scoreB} /></span>
-          </div>
+          {mode === "next" ? (
+            <div className="sp-score mono sp-score-vs" aria-label="versus"><i>vs</i></div>
+          ) : (
+            <div className="sp-score mono" aria-label={`Score ${s.scoreA} to ${s.scoreB}`}>
+              <span><CountUp value={s.scoreA} /></span>
+              <i>:</i>
+              <span><CountUp value={s.scoreB} /></span>
+            </div>
+          )}
           <div className="sp-team b" style={{ ["--c" as any]: s.colorB }}>
             <span className="sp-team-bar" />
             <span className="sp-team-name">{s.teamB}</span>
-            {pips(s.scoreB, s.colorB)}
+            {mode !== "next" && pips(s.scoreB, s.colorB)}
           </div>
         </div>
       </div>

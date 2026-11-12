@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { clampTiming, DEFAULT_TIMING, type Timing, type TimingKey } from "./limits";
 
 export type Scoreboard = {
   visible: boolean;
@@ -13,7 +14,8 @@ export type Scoreboard = {
   bestOf: number;
 };
 
-export type LowerThird = { visible: boolean; title: string; subtitle: string };
+/** until: when it hides by itself (ms timestamp; null = until hidden). */
+export type LowerThird = { visible: boolean; title: string; subtitle: string; until: number | null };
 
 export type Casters = { visible: boolean; names: string[] };
 
@@ -49,6 +51,8 @@ export type Show = {
   trophyKey: number;
   champion: number | null;
   poll: string | null;
+  /** When the poll leaves the stream by itself (ms timestamp; null = until hidden). */
+  pollUntil: number | null;
 };
 
 export type HubState = {
@@ -60,6 +64,8 @@ export type HubState = {
   tv: Tv;
   draft: Draft;
   show: Show;
+  /** The crew's timing settings (lib/limits.ts keeps them in range). */
+  timing: Timing;
 };
 
 export const DEFAULT_STATE: HubState = {
@@ -74,13 +80,14 @@ export const DEFAULT_STATE: HubState = {
     colorB: "#ef4444",
     bestOf: 3,
   },
-  lowerThird: { visible: false, title: "Welcome to League of Shaheens VI", subtitle: "Lahore · Age of Empires II · 3v3 LAN" },
+  lowerThird: { visible: false, title: "Welcome to League of Shaheens VI", subtitle: "Lahore · Age of Empires II · 3v3 LAN", until: null },
   casters: { visible: true, names: ["Caster One", "Caster Two"] },
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [] },
   draft: { id: "", hostIsA: true },
-  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null },
+  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null },
+  timing: DEFAULT_TIMING,
 };
 
 type Patch = { [K in keyof HubState]?: Partial<HubState[K]> };
@@ -95,6 +102,8 @@ function withDefaults(s: Partial<HubState>): HubState {
     tv: { ...DEFAULT_STATE.tv, ...s.tv },
     draft: { ...DEFAULT_STATE.draft, ...s.draft },
     show: { ...DEFAULT_STATE.show, ...s.show },
+    // whatever is stored, read it back in range
+    timing: Object.fromEntries((Object.keys(DEFAULT_TIMING) as TimingKey[]).map((k) => [k, clampTiming(k, { ...DEFAULT_TIMING, ...s.timing }[k])])) as Timing,
   };
 }
 

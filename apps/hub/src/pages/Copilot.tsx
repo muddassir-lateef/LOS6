@@ -13,6 +13,7 @@ import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assista
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { pot } from "../lib/coins";
+import { describeTiming, rangeText, TIMING, type TimingKey } from "../lib/limits";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { lahoreTime, pollTotal, sideName, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import type { useHubState } from "../lib/state";
@@ -62,12 +63,15 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
         code: x.code, label: x.label, teams: `${sideName(x, "a", series, teams)} vs ${sideName(x, "b", series, teams)}`, bestOf: x.best_of,
         status: x.status, score: x.status === "upcoming" ? undefined : `${x.score_a}-${x.score_b}`, starts: x.starts_at ? lahoreTime(x.starts_at) : undefined,
       })),
+      pollOnStream: s.show.poll ? { id: s.show.poll, question: polls.find((p) => p.id === s.show.poll)?.question } : null,
       polls: polls.slice(0, 8).map((p) => ({
-        id: p.id, kind: p.kind, question: p.question, options: p.options, status: p.status, votes: pollTotal(p),
+        id: p.id, created: new Date(p.created_at).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" }), kind: p.kind, question: p.question, options: p.options, status: p.status, votes: pollTotal(p),
         answer: p.answer === null ? null : p.options[p.answer], pot: p.kind === "predict" ? pot(p).total : undefined, onStream: s.show.poll === p.id,
       })),
       lowerThird: s.lowerThird.visible ? s.lowerThird.title : "hidden",
       standingsView: s.show.standingsView, venueTv: s.tv, draftOnStream: s.draft.id || null,
+      pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
+      timings: Object.fromEntries((Object.keys(TIMING) as TimingKey[]).map((k) => [k, `${describeTiming(k, s.timing[k])} (allowed ${rangeText(k)})`])),
     };
   };
 
@@ -121,8 +125,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose }: { obs: Obs; hub
             } else {
               try {
                 updateStep(st.id, { state: "running" });
-                await a.run(st.args);
-                result = "Done.";
+                result = (await a.run(st.args)) || "Done.";
                 updateStep(st.id, { state: "done" });
                 logAction({ action: a.id, args: st.args, risk: a.risk, outcome: "done" });
               } catch (e) {

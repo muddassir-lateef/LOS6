@@ -38,7 +38,10 @@ export const actionId = (name: string) => name.replace(/__/g, ".");
 
 const schema = (params: ActionParam[] = []) => ({
   type: "object",
-  properties: Object.fromEntries(params.map((p) => [p.name, { type: p.type, description: p.description, ...(p.enum ? { enum: p.enum } : {}) }])),
+  properties: Object.fromEntries(params.map((p) => [p.name, {
+    type: p.type, description: p.description,
+    ...(p.enum ? { enum: p.enum } : {}), ...(p.min !== undefined ? { minimum: p.min } : {}), ...(p.max !== undefined ? { maximum: p.max } : {}),
+  }])),
   required: params.filter((p) => !p.optional).map((p) => p.name),
 });
 

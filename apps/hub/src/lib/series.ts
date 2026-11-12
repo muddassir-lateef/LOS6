@@ -184,6 +184,8 @@ export type Poll = {
   counts: Record<string, number>;
   /** Indie Coins staked per option (predictions). */
   pots: Record<string, number>;
+  /** Voting closes by itself at this time (null = until the crew locks it). */
+  closes_at: string | null;
   created_at: string;
 };
 
@@ -204,6 +206,12 @@ export function usePolls() {
   }, []);
   return rows;
 }
+
+/** Voting is open: status open and its window (if any) hasn't run out. */
+export const pollOpen = (p: Poll, now = Date.now()) => p.status === "open" && (!p.closes_at || now < Date.parse(p.closes_at));
+/** Seconds of voting left (null = no window). */
+export const pollLeft = (p: Poll, now = Date.now()) => (p.closes_at && p.status === "open" ? Math.max(0, Math.ceil((Date.parse(p.closes_at) - now) / 1000)) : null);
+export const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 
 export const pollTotal = (p: Poll) => Object.values(p.counts ?? {}).reduce((a, b) => a + b, 0);
 

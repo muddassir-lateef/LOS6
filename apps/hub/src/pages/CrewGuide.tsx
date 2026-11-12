@@ -108,7 +108,7 @@ export function CrewGuide() {
           <dt>Cameras</dt>
           <dd>Live previews of each camera and which slot it feeds.</dd>
           <dt>Overlays</dt>
-          <dd><b>Scoreboard</b> (teams, colours, score, best-of), <b>Lower third</b> (a name strip), <b>Casters</b> (names on the desk scene), <b>Countdown</b> (Starting Soon timer) and <b>Venue TV</b>.</dd>
+          <dd><b>Scoreboard</b> (teams, colours, score, best-of), <b>Lower third</b> (a name strip), <b>Casters</b> (names on the desk scene), <b>Countdown</b> (Starting Soon timer) and <b>Venue TV</b>. Things that come and go have a time box next to them: how long the lower third stays, how long a poll stays on stream, when prediction voting closes, how long each TV panel shows. Each box only accepts a safe range (it tells you which), and 0 means “until I hide it”. Copilot can change them too (“keep polls on screen for 2 minutes”).</dd>
           <dt>Show</dt>
           <dd>The series on air, the versus intro, the draft, the standings screen, the champions reveal, and <b>Polls &amp; predictions</b>.</dd>
           <dt>Copilot</dt>

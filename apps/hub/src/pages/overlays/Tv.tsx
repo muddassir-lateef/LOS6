@@ -25,9 +25,10 @@ import { supabase } from "../../lib/auth";
 import { coinFmt, oddsFor, oddsLabel, pot, useLeaderboard } from "../../lib/coins";
 import { dayLong, EVENT } from "../../lib/event";
 import {
-  FINALISTS, pollTotal, sideTeam, standings, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
+  FINALISTS, mmss, pollLeft, pollOpen, pollTotal, sideTeam, standings, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
 } from "../../lib/series";
 import { TV_PANELS, useHubState, type HubState, type TvPanel } from "../../lib/state";
+import { clampTiming } from "../../lib/limits";
 import { TeamCrest } from "../../lib/teamLogos";
 import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
@@ -87,12 +88,14 @@ function nextMeal(meals: Meal[], now: Date) {
 
 export function TvScreen() {
   const q = new URLSearchParams(location.search);
-  const rotateMs = Math.max(5, Number(q.get("rotate") ?? 15)) * 1000;
+  const rotateParam = q.get("rotate");
   const useStinger = q.get("stinger") !== "0";
   const only = q.get("panels")?.split(",").filter((p): p is TvPanel => (TV_PANELS as readonly string[]).includes(p));
   const joinUrl = q.get("join") ?? location.origin;
 
   const { state, connected } = useHubState();
+  // ?rotate= wins (for one TV); otherwise the crew's setting in Live → Venue TV
+  const rotateMs = clampTiming("tvRotateSecs", rotateParam ?? state.timing.tvRotateSecs) * 1000;
   const now = useNow(1000);
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
@@ -102,7 +105,7 @@ export function TvScreen() {
 
   const today = eventDay(now);
   const todays = series.filter((s) => s.starts_at && eventDay(s.starts_at) === today);
-  const onAirPoll = polls.find((p) => p.id === state.show.poll) ?? null;
+  const onAirPoll = (!state.show.pollUntil || Date.now() < state.show.pollUntil ? polls.find((p) => p.id === state.show.poll) : null) ?? null;
   const meal = nextMeal(meals, now);
   const countdownLive = !!state.countdown.endsAt && state.countdown.endsAt > now.getTime();
   const has: Record<TvPanel, boolean> = {
@@ -365,11 +368,12 @@ function PollPanel({ p, url }: { p: Poll; url: string }) {
   const qr = useQr(url + "/spectator#" + (p.kind === "predict" ? "predict" : "polls"), 320);
   const total = pollTotal(p);
   const coins = p.kind === "predict" ? pot(p) : null;
-  const open = p.status === "open";
+  const open = pollOpen(p);
+  const left = pollLeft(p);
   return (
     <div className="tv-poll">
       <div className="tv-poll-main">
-        <Kicker>{p.kind === "predict" ? "Prediction" : "Poll"} · {open ? "Vote now" : p.answer !== null ? "Result" : "Votes locked"}</Kicker>
+        <Kicker>{p.kind === "predict" ? "Prediction" : "Poll"} · {open ? (left !== null ? `Vote now · ${mmss(left)} left` : "Vote now") : p.answer !== null ? "Result" : "Votes locked"}</Kicker>
         <h2 className="tv-h2 tv-poll-q">{p.question}</h2>
         <div className="tv-poll-opts">
           {p.options.map((o, i) => {

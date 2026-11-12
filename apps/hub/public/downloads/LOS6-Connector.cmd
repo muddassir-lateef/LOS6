@@ -124,12 +124,22 @@ function Start-Tunnel {
     for ($i = 0; $i -lt 90; $i++) {
         Start-Sleep -Seconds 1
         if (Test-Path $log) {
-            $m = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
-            if ($m) { return @{ proc = $proc; url = $m.Matches[0].Value } }
+            # The tunnel's own address, never api.trycloudflare.com: that one only shows up in
+            # cloudflared's error lines when Cloudflare refuses a tunnel (e.g. too many restarts).
+            $m = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' -AllMatches |
+                ForEach-Object { $_.Matches } | ForEach-Object { $_.Value } |
+                Where-Object { $_ -ne 'https://api.trycloudflare.com' } | Select-Object -First 1
+            if ($m) { return @{ proc = $proc; url = $m } }
         }
         if ($proc.HasExited) { break }
     }
     try { $proc.Kill() } catch {}
+    # Say why, so the window isn't a silent retry loop.
+    $script:tunnelError = ''
+    if (Test-Path $log) {
+        $err = Select-String -Path $log -Pattern 'ERR|error|failed|429' | Select-Object -Last 1
+        if ($err) { $script:tunnelError = ($err.Line -replace '^\S+\s+', '').Trim() }
+    }
     return $null
 }
 
@@ -150,7 +160,15 @@ try {
         if (-not $tunnel -or $tunnel.proc.HasExited) {
             Say '  Opening a secure tunnel to OBS...'
             $tunnel = Start-Tunnel
-            if (-not $tunnel) { Say '  Could not open the tunnel. Retrying in 10 seconds...' 'Red'; Start-Sleep -Seconds 10; continue }
+            if (-not $tunnel) {
+                Say '  Could not open the tunnel.' 'Red'
+                if ($script:tunnelError) { Say ('  Cloudflare said: ' + $script:tunnelError) 'DarkGray' }
+                # 429 = Cloudflare is limiting quick tunnels from this network: wait longer before trying again
+                $wait = if ($script:tunnelError -match '429|Too Many') { 60 } else { 10 }
+                Say ("  Retrying in $wait seconds... (the hub shows this PC as offline meanwhile)") 'Yellow'
+                Start-Sleep -Seconds $wait
+                continue
+            }
         }
         try {
             $r = Rpc 'obs_announce' @{ p_secret = $dev.secret; p_name = $dev.name; p_url = $tunnel.url; p_password = $obsPassword; p_code = $code }

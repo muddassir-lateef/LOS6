@@ -2,7 +2,8 @@ import QRCode from "qrcode";
 import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { camInputName, commsInputName, commsPushUrl, monitorPushUrl, commsStreamId, commsViewUrl, DEFAULT_COMMS, LOS6_CAMERAS, pushUrl, viewUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
-import type { Auth } from "../lib/auth";
+import { isFullAdmin, type Auth } from "../lib/auth";
+import { TournamentReset } from "../components/TournamentReset";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
 import type { Obs } from "../lib/obs";
 import { OVERLAY_URLS, removeLos6, setupObs, syncCameraSources } from "../lib/setup";
@@ -291,6 +292,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
           ))}
         </div>
       </section>
+      {isFullAdmin(auth.profile) && <TournamentReset />}
     </>
   );
 }

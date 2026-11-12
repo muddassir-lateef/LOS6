@@ -10,6 +10,8 @@ import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
 import { SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { TV_PANEL_LABEL, TV_PANELS, useHubState } from "../lib/state";
+import { fit, TEXT, untilFrom } from "../lib/limits";
+import { TimingField } from "../components/TimingField";
 import { usePublishedTeams } from "../lib/publishedTeams";
 import { useSeries } from "../lib/series";
 import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from "../lib/obsHosts";
@@ -519,8 +521,8 @@ function OverlayControls({ hub }: { hub: Hub }) {
   const c = state.casters;
   const cd = state.countdown;
   const [lt, setLt] = useState({ title: l.title, subtitle: l.subtitle });
-  const [mins, setMins] = useState(10);
-  const ltTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const tm = state.timing;
+  const setTiming = (k: keyof typeof tm, v: number) => patch({ timing: { [k]: v } });
   const liveSeries = useSeries()?.find((x) => x.status === "live") ?? null;
   useEffect(() => setLt({ title: l.title, subtitle: l.subtitle }), [l.title, l.subtitle]);
 
@@ -594,18 +596,14 @@ function OverlayControls({ hub }: { hub: Hub }) {
           </div>
 
           <div className="ov-card">
-            <header><Type size={16} /> Lower third <Toggle on={l.visible} onClick={() => patch({ lowerThird: { visible: !l.visible } })} /></header>
-            <label className="field">Title<input className="input" value={lt.title} onChange={(e) => setLt({ ...lt, title: e.target.value })} /></label>
-            <label className="field">Subtitle<input className="input" value={lt.subtitle} onChange={(e) => setLt({ ...lt, subtitle: e.target.value })} /></label>
-            <p className="muted xs">Typing doesn’t change the stream until you press Show.</p>
+            <header><Type size={16} /> Lower third <Toggle on={l.visible && (!l.until || l.until > Date.now())} onClick={() => patch({ lowerThird: { visible: !l.visible, until: null } })} /></header>
+            <label className="field">Title<input className="input" maxLength={TEXT.lowerThirdTitle} value={lt.title} onChange={(e) => setLt({ ...lt, title: e.target.value })} /></label>
+            <label className="field">Subtitle<input className="input" maxLength={TEXT.lowerThirdSub} value={lt.subtitle} onChange={(e) => setLt({ ...lt, subtitle: e.target.value })} /></label>
+            <p className="muted xs">Typing doesn’t change the stream until you press Show. Up to {TEXT.lowerThirdTitle} and {TEXT.lowerThirdSub} characters, so it always fits.</p>
             <div className="row">
-              <button className="btn btn-sm btn-primary" onClick={() => { clearTimeout(ltTimer.current); patch({ lowerThird: { ...lt, visible: true } }); }}>Show</button>
-              <button className="btn btn-sm" onClick={() => {
-                clearTimeout(ltTimer.current);
-                patch({ lowerThird: { ...lt, visible: true } });
-                ltTimer.current = setTimeout(() => patch({ lowerThird: { visible: false } }), 8000);
-              }}><Timer size={14} /> Show 8 s</button>
-              <button className="btn btn-sm btn-ghost" onClick={() => { clearTimeout(ltTimer.current); patch({ lowerThird: { visible: false } }); }}>Hide</button>
+              <TimingField k="lowerThirdSecs" value={tm.lowerThirdSecs} onCommit={(v) => setTiming("lowerThirdSecs", v)} compact />
+              <button className="btn btn-sm btn-primary" onClick={() => patch({ lowerThird: { title: fit(lt.title, TEXT.lowerThirdTitle), subtitle: fit(lt.subtitle, TEXT.lowerThirdSub), visible: true, until: untilFrom(tm.lowerThirdSecs) } })}><Timer size={14} /> Show</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => patch({ lowerThird: { visible: false, until: null } })}>Hide</button>
             </div>
           </div>
 
@@ -630,8 +628,8 @@ function OverlayControls({ hub }: { hub: Hub }) {
             <Field label="Headline (Starting Soon)" value={cd.title} onCommit={(v) => patch({ countdown: { title: v } })} />
             <Field label="Subtitle (Starting Soon & BRB)" value={cd.subtitle} onCommit={(v) => patch({ countdown: { subtitle: v } })} />
             <div className="ov-row">
-              <label className="field" style={{ width: 84 }}>Minutes<input className="input" type="number" min={1} value={mins} onChange={(e) => setMins(Number(e.target.value))} /></label>
-              <button className="btn btn-primary" onClick={() => patch({ countdown: { endsAt: Date.now() + Math.max(1, mins || 1) * 60000 } })}>Start</button>
+              <TimingField k="countdownMins" label="Minutes" value={tm.countdownMins} onCommit={(v) => setTiming("countdownMins", v)} compact />
+              <button className="btn btn-primary" onClick={() => patch({ countdown: { endsAt: Date.now() + tm.countdownMins * 60000 } })}>Start</button>
               <button className="btn" onClick={() => cd.endsAt && patch({ countdown: { endsAt: cd.endsAt + 60000 } })}>+1 min</button>
               <button className="btn btn-ghost" onClick={() => patch({ countdown: { endsAt: null } })}>Clear</button>
             </div>
@@ -639,7 +637,8 @@ function OverlayControls({ hub }: { hub: Hub }) {
 
           <div className="ov-card">
             <header><Tv size={16} /> Venue TV</header>
-            <Field label="Announcement (scrolls along the bottom of the TVs)" value={state.tv.message} onCommit={(v) => patch({ tv: { message: v } })} />
+            <Field label={`Announcement (scrolls along the bottom of the TVs, up to ${TEXT.tvMessage} characters)`} value={state.tv.message} onCommit={(v) => patch({ tv: { message: fit(v, TEXT.tvMessage) } })} />
+            <TimingField k="tvRotateSecs" value={tm.tvRotateSecs} onCommit={(v) => setTiming("tvRotateSecs", v)} compact />
             <div className="row">
               <button className="btn btn-sm btn-ghost" disabled={!state.tv.message} onClick={() => patch({ tv: { message: "" } })}>Clear announcement</button>
               <span className="spacer" />

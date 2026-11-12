@@ -110,9 +110,17 @@ export function ScoreboardOverlay() {
 export function LowerThirdOverlay() {
   const { state } = useHubState();
   const l = state.lowerThird;
+  // "hides after N s": checked here, so it goes on time even if nobody has the dashboard open
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!l.visible || !l.until) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [l.visible, l.until]);
+  const on = l.visible && (!l.until || now < l.until);
   return (
     <Stage>
-      <div className={`ov-lt ${l.visible ? "in" : "out"}`}>
+      <div className={`ov-lt ${on ? "in" : "out"}`}>
         <img className="ov-lt-crest" src="/brand/logo-icon-192.webp" alt="" />
         <div className="ov-lt-body">
           <div className="ov-lt-title">{l.title}</div>

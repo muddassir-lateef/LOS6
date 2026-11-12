@@ -6,9 +6,11 @@ import { BarChart3, Check, Crown, ExternalLink, Lock, Play, Plus, Radio, Swords,
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/auth";
 import { coinFmt, oddsFor, oddsLabel, pot } from "../lib/coins";
+import { fit, TEXT, untilFrom } from "../lib/limits";
+import { TimingField } from "../components/TimingField";
 import { draftId } from "../lib/draft";
 import {
-  pollTotal, putOnScoreboard, sideTeam, STAGE_LABEL, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
+  mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, STAGE_LABEL, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
 } from "../lib/series";
 import type { useHubState } from "../lib/state";
 
@@ -198,19 +200,26 @@ function PollsCard({ hub }: { hub: Hub }) {
   const sb = hub.state.scoreboard;
   const onAir = hub.state.show.poll;
   const noTeams = sb.teamA === "Team A" && sb.teamB === "Team B";
+  const tm = hub.state.timing;
+  const until = hub.state.show.pollUntil;
+  // tick for the countdowns (voting windows, time left on stream)
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const showPoll = (id: string | null) => hub.patch({ show: { poll: id, pollUntil: id ? untilFrom(tm.pollSecs) : null } });
   const [q, setQ] = useState("");
   const [opts, setOpts] = useState(["", ""]);
   const [kind, setKind] = useState<Poll["kind"]>("predict");
   const [err, setErr] = useState<string | null>(null);
 
   const create = async (question: string, options: string[], k: Poll["kind"]) => {
-    const clean = options.map((o) => o.trim()).filter(Boolean);
+    const clean = options.map((o) => fit(o, TEXT.pollOption)).filter(Boolean).slice(0, TEXT.pollOptions);
     if (!question.trim() || clean.length < 2) return setErr("A question and at least two options.");
-    const { data, error } = await supabase.from("polls").insert({ question: question.trim(), options: clean, kind: k }).select("id").single();
+    const closes_at = tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null;
+    const { data, error } = await supabase.from("polls").insert({ question: fit(question, TEXT.pollQuestion), options: clean, kind: k, closes_at }).select("id").single();
     if (error) return setErr(error.message);
     setErr(null);
     setQ(""); setOpts(["", ""]);
-    hub.patch({ show: { poll: data.id } });
+    showPoll(data.id);
   };
   const set = async (p: Poll, patch: Partial<Poll>) => {
     const { error } = await supabase.from("polls").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", p.id);
@@ -218,7 +227,7 @@ function PollsCard({ hub }: { hub: Hub }) {
   };
   const remove = async (p: Poll) => {
     if (!confirm(`Delete the poll “${p.question}” and its votes?`)) return;
-    if (onAir === p.id) hub.patch({ show: { poll: null } });
+    if (onAir === p.id) showPoll(null);
     const { error } = await supabase.from("polls").delete().eq("id", p.id);
     if (error) setErr(error.message);
   };
@@ -238,12 +247,16 @@ function PollsCard({ hub }: { hub: Hub }) {
           <button aria-pressed={kind === "predict"} onClick={() => setKind("predict")}>Prediction</button>
           <button aria-pressed={kind === "poll"} onClick={() => setKind("poll")}>Poll</button>
         </div>
-        <input className="input" placeholder="Question" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" placeholder="Question" maxLength={TEXT.pollQuestion} value={q} onChange={(e) => setQ(e.target.value)} />
         {opts.map((o, i) => (
-          <input key={i} className="input" placeholder={`Option ${i + 1}`} value={o} onChange={(e) => setOpts(opts.map((x, j) => (j === i ? e.target.value : x)))} />
+          <input key={i} className="input" placeholder={`Option ${i + 1}`} maxLength={TEXT.pollOption} value={o} onChange={(e) => setOpts(opts.map((x, j) => (j === i ? e.target.value : x)))} />
         ))}
+        <div className="row bcx-timing">
+          <TimingField k="pollSecs" value={tm.pollSecs} onCommit={(v) => hub.patch({ timing: { pollSecs: v } })} compact />
+          <TimingField k="voteSecs" value={tm.voteSecs} onCommit={(v) => hub.patch({ timing: { voteSecs: v } })} compact />
+        </div>
         <div className="row">
-          {opts.length < 6 && <button className="btn btn-sm btn-ghost" onClick={() => setOpts([...opts, ""])}><Plus size={14} /> Option</button>}
+          {opts.length < TEXT.pollOptions && <button className="btn btn-sm btn-ghost" onClick={() => setOpts([...opts, ""])}><Plus size={14} /> Option</button>}
           <span className="spacer" />
           <button className="btn btn-sm btn-primary" onClick={() => create(q, opts, kind)}>Open & show on stream</button>
         </div>
@@ -253,6 +266,9 @@ function PollsCard({ hub }: { hub: Hub }) {
         {(polls ?? []).slice(0, 8).map((p) => {
           const total = pollTotal(p);
           const predict = p.kind === "predict";
+          const open = pollOpen(p, now);
+          const left = pollLeft(p, now);
+          const air = onAir === p.id && (!until || now < until);
           const coins = predict ? pot(p) : null;
           const settle = (i: number) => {
             if (p.answer === i) return set(p, { answer: null });
@@ -260,11 +276,11 @@ function PollsCard({ hub }: { hub: Hub }) {
             set(p, { answer: i, status: "closed" });
           };
           return (
-            <div key={p.id} className={`bcx-poll${onAir === p.id ? " is-air" : ""}`}>
+            <div key={p.id} className={`bcx-poll${air ? " is-air" : ""}`}>
               <div className="bcx-poll-head">
                 <span className="pill">{predict ? "Prediction" : "Poll"}</span>
                 <b>{p.question}</b>
-                <span className="muted xs">{total} vote{total === 1 ? "" : "s"}{coins ? ` · ${coinFmt(coins.total)} coins in the pot` : ""} · {p.answer !== null ? "settled" : p.status}</span>
+                <span className="muted xs">{total} vote{total === 1 ? "" : "s"}{coins ? ` · ${coinFmt(coins.total)} coins in the pot` : ""} · {p.answer !== null ? "settled" : open ? (left !== null ? `open, closes in ${mmss(left)}` : "open") : "locked"}{air && until ? ` · on stream ${mmss(Math.max(0, Math.ceil((until - now) / 1000)))} more` : ""}</span>
               </div>
               <div className="bcx-poll-opts">
                 {p.options.map((o, i) => (
@@ -275,12 +291,12 @@ function PollsCard({ hub }: { hub: Hub }) {
                 ))}
               </div>
               <div className="row">
-                <button className={`btn btn-sm ${onAir === p.id ? "btn-on" : ""}`} onClick={() => hub.patch({ show: { poll: onAir === p.id ? null : p.id } })}>
-                  {onAir === p.id ? "On stream · hide" : "Show on stream"}
+                <button className={`btn btn-sm ${air ? "btn-on" : ""}`} onClick={() => showPoll(air ? null : p.id)}>
+                  {air ? "On stream · hide" : "Show on stream"}
                 </button>
-                {p.status === "open"
+                {open
                   ? <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "locked" })}><Lock size={14} /> Lock votes</button>
-                  : <button className="btn btn-sm btn-ghost" onClick={() => (p.answer === null || confirm("Reopen it? The payouts are taken back until you pick the answer again.")) && set(p, { status: "open", answer: null })}><Unlock size={14} /> Reopen</button>}
+                  : <button className="btn btn-sm btn-ghost" onClick={() => (p.answer === null || confirm("Reopen it? The payouts are taken back until you pick the answer again.")) && set(p, { status: "open", answer: null, closes_at: tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null })}><Unlock size={14} /> Reopen</button>}
                 <span className="spacer" />
                 <button className="btn btn-icon btn-sm btn-ghost" aria-label="Delete poll" onClick={() => remove(p)}><Trash2 size={14} /></button>
               </div>

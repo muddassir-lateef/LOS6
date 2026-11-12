@@ -14,7 +14,7 @@ import { coinFmt, MIN_ODDS, MIN_STAKE, oddsFor, oddsLabel, START_COINS, useLeade
 import { dayShort, defaultHours } from "../lib/event";
 import type { Registration } from "../lib/registration";
 import { useHubState, type Scoreboard } from "../lib/state";
-import { lahoreTime, pollTotal, sideTeam, useMyVotes, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series } from "../lib/series";
+import { lahoreTime, mmss, pollLeft, pollOpen, pollTotal, sideTeam, useMyVotes, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series } from "../lib/series";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
 import { AskShaheen } from "../components/AskShaheen";
@@ -164,8 +164,8 @@ type MyVotes = ReturnType<typeof useMyVotes>;
 type Coins = { wallet: Wallet | null; refresh: () => void };
 
 function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes; coins: Coins }) {
-  const openPredict = predicts.filter((p) => p.status === "open").slice(0, 1);
-  const openPoll = polls.filter((p) => p.status === "open").slice(0, 1);
+  const openPredict = predicts.filter((p) => pollOpen(p)).slice(0, 1);
+  const openPoll = polls.filter((p) => pollOpen(p)).slice(0, 1);
   return (
     <>
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens VI</p>
@@ -246,6 +246,14 @@ const STAKES = [50, 100, 250, 500];
 function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coins }) {
   const [err, setErr] = useState<string | null>(null);
   const [want, setWant] = useState<Record<string, number>>({});
+  // tick while any poll has a voting window, so the countdown and the lock happen on time
+  const [now, setNow] = useState(Date.now());
+  const timed = polls.some((p) => p.status === "open" && p.closes_at);
+  useEffect(() => {
+    if (!timed) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [timed]);
   const bal = coins.wallet?.coins ?? START_COINS;
   const place = (p: Poll, choice: number, stake: number) =>
     my.vote(p.id, choice, stake).then(() => { setErr(null); coins.refresh(); }, (e) => setErr(e.message));
@@ -255,9 +263,10 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
         const mine = my.votes[p.id];
         const myStake = my.stakes[p.id] ?? 0;
         const total = pollTotal(p);
-        const reveal = mine !== undefined || p.status !== "open";
+        const open = pollOpen(p, now);
+        const left = pollLeft(p, now);
+        const reveal = mine !== undefined || !open;
         const predict = p.kind === "predict";
-        const open = p.status === "open";
         // what you can put on this one: your free coins plus what's already on it
         const room = bal + (mine !== undefined ? myStake : 0);
         const stake = Math.min(want[p.id] ?? (mine !== undefined ? myStake : Math.min(100, room)), room);
@@ -270,7 +279,7 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
         return (
           <div key={p.id} className={`card sp-poll is-${p.status}`}>
             <div className="sp-poll-top">
-              <span className={`pill ${open ? "pill-live" : ""}`}>{open ? "Open" : p.status === "locked" ? "Locked" : "Result"}</span>
+              <span className={`pill ${open ? "pill-live" : ""}`}>{open ? (left !== null ? `Open · ${mmss(left)}` : "Open") : p.answer !== null ? "Result" : "Locked"}</span>
               <span className="muted xs">
                 {predict && <><img className="sp-coin-xs" src="/brand/coin-96.webp" alt="" width={14} height={14} /> {coinFmt(Object.values(p.pots ?? {}).reduce((a, b) => a + b, 0))} in the pot · </>}
                 {total} vote{total === 1 ? "" : "s"}
@@ -305,7 +314,7 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
             {mine !== undefined && open && (
               <span className="muted xs">{predict ? `${coinFmt(myStake)} coins on “${p.options[mine]}”. ` : `+${VOTE_REWARD} coins for voting. `}You can change it until it locks.</span>
             )}
-            {mine !== undefined && p.status === "locked" && predict && <span className="muted xs">{coinFmt(myStake)} coins riding on “{p.options[mine]}”. Good luck!</span>}
+            {mine !== undefined && !open && p.answer === null && predict && <span className="muted xs">{coinFmt(myStake)} coins riding on “{p.options[mine]}”. Good luck!</span>}
             {p.answer !== null && mine !== undefined && (
               <span className={`xs ${right ? "sp-poll-right" : "muted"}`}>
                 {right ? (predict ? `You called it! +${coinFmt(payout)} coins` : "You called it!") : predict ? `Not this time. ${coinFmt(myStake)} coins gone.` : "Not this time."}

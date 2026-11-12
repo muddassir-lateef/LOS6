@@ -12,20 +12,23 @@ import type { HubConfig } from "./cameras";
 import type { PublishedTeam } from "./publishedTeams";
 import { putOnScoreboard, updateSeries, type Poll, type Series } from "./series";
 import { TV_PANELS, type HubState } from "./state";
+import { clampTiming, describeTiming, fit, rangeText, TEXT, TIMING, untilFrom, type TimingKey } from "./limits";
 import { SCENE_PREFIX, type Obs } from "./obs";
 import { audioPlan } from "./sceneProfiles";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
 export type Risk = "safe" | "sensitive";
-export type ActionParam = { name: string; type: "string" | "number" | "boolean"; description: string; optional?: boolean; enum?: string[] };
+/** min/max: the allowed range (lib/limits.ts); values outside it are pulled back in. */
+export type ActionParam = { name: string; type: "string" | "number" | "boolean"; description: string; optional?: boolean; enum?: string[]; min?: number; max?: number };
 export type BroadcastAction = {
   id: string;
   label: string;
   description: string;
   risk: Risk;
   params?: ActionParam[];
-  run: (args?: Record<string, unknown>) => Promise<void>;
+  /** Resolves with a short note on what happened (for Copilot), or nothing. */
+  run: (args?: Record<string, unknown>) => Promise<void | string>;
 };
 
 /** The highlights hook's surface the actions need (pages/Highlights.tsx). */
@@ -72,16 +75,17 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
     {
       id: "replay.instant", label: "Instant replay", risk: "safe",
       description: "Clip the last N seconds, play it on the Replay scene, then cut back.",
-      params: [{ name: "seconds", type: "number", description: "Clip length, 5 to 60", optional: true }],
+      params: [{ name: "seconds", type: "number", description: "Clip length", optional: true, min: TIMING.replaySecs.min, max: TIMING.replaySecs.max }],
       run: async (a) => {
         const back = sceneLabel(obs.info.program);
         await applySceneAudio(obs, config, "Replay", "before");
-        await replay.instant(a?.seconds as number | undefined);
+        await replay.instant(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds));
         if (back) await applySceneAudio(obs, config, back);
       },
     },
     { id: "replay.clip", label: "Save a clip", risk: "safe", description: "Save the last N seconds to the highlights list without playing it.",
-      params: [{ name: "seconds", type: "number", description: "Clip length", optional: true }], run: async (a) => { await replay.clip(a?.seconds as number | undefined); } },
+      params: [{ name: "seconds", type: "number", description: "Clip length", optional: true, min: TIMING.replaySecs.min, max: TIMING.replaySecs.max }],
+      run: async (a) => { await replay.clip(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds)); } },
     { id: "replay.reel", label: "Play the highlight reel", risk: "safe", description: "Play every starred clip back to back, then cut back.", run: () => replay.playStarred() },
     { id: "replay.stop", label: "Stop the replay", risk: "safe", description: "Stop a playing replay and cut back.", run: async () => replay.stop() },
     {
@@ -90,17 +94,23 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
       run: async (a) => hub.patch({ scoreboard: { scoreA: num(a?.a, 0), scoreB: num(a?.b, 0) } }),
     },
     {
-      id: "lowerthird.show", label: "Show a lower third", risk: "safe", description: "Show a title strip at the bottom; hides itself after N seconds if given.",
-      params: [{ name: "title", type: "string", description: "Main line" }, { name: "subtitle", type: "string", description: "Second line", optional: true }, { name: "seconds", type: "number", description: "Auto-hide after", optional: true }],
+      id: "lowerthird.show", label: "Show a lower third", risk: "safe",
+      description: `Show a title strip at the bottom. It hides itself after the crew's lower-third time unless seconds is given (0 = until hidden). Title up to ${TEXT.lowerThirdTitle} characters, subtitle up to ${TEXT.lowerThirdSub}.`,
+      params: [
+        { name: "title", type: "string", description: "Main line" }, { name: "subtitle", type: "string", description: "Second line", optional: true },
+        { name: "seconds", type: "number", description: "Hide after (0 = until hidden)", optional: true, min: 0, max: TIMING.lowerThirdSecs.max },
+      ],
       run: async (a) => {
-        hub.patch({ lowerThird: { title: String(a?.title ?? ""), subtitle: String(a?.subtitle ?? ""), visible: true } });
-        const s = num(a?.seconds, 0);
-        if (s > 0) setTimeout(() => hub.patch({ lowerThird: { visible: false } }), s * 1000);
+        const secs = clampTiming("lowerThirdSecs", a?.seconds ?? hub.state.timing.lowerThirdSecs);
+        const title = fit(a?.title, TEXT.lowerThirdTitle), subtitle = fit(a?.subtitle, TEXT.lowerThirdSub);
+        hub.patch({ lowerThird: { title, subtitle, visible: true, until: untilFrom(secs) } });
+        return `Lower third "${title}" on screen, ${secs ? `hides after ${secs} s` : "until hidden"}.${String(a?.title ?? "").length > TEXT.lowerThirdTitle ? " (Title was shortened to fit.)" : ""}`;
       },
     },
-    { id: "lowerthird.hide", label: "Hide the lower third", risk: "safe", description: "Hide the lower third.", run: async () => hub.patch({ lowerThird: { visible: false } }) },
+    { id: "lowerthird.hide", label: "Hide the lower third", risk: "safe", description: "Hide the lower third.", run: async () => hub.patch({ lowerThird: { visible: false, until: null } }) },
     { id: "countdown.start", label: "Start a countdown", risk: "safe", description: "Countdown on Starting Soon, BRB and Break.",
-      params: [{ name: "minutes", type: "number", description: "Minutes" }], run: async (a) => hub.patch({ countdown: { endsAt: Date.now() + num(a?.minutes, 5) * 60000 } }) },
+      params: [{ name: "minutes", type: "number", description: "Minutes", min: TIMING.countdownMins.min, max: TIMING.countdownMins.max }],
+      run: async (a) => { const m = clampTiming("countdownMins", num(a?.minutes, hub.state.timing.countdownMins)); hub.patch({ countdown: { endsAt: Date.now() + m * 60000 } }); return `Countdown running: ${m} min.`; } },
     { id: "draft.show", label: "Show a draft on stream", risk: "safe", description: "Point the Draft scene at a draft (link or code from /draft).",
       params: [{ name: "draft", type: "string", description: "Draft link or code" }], run: async (a) => hub.patch({ draft: { id: String(a?.draft ?? "").trim() } }) },
     { id: "audio.mute", label: "Mute or unmute an input", risk: "safe", description: "Mute or unmute one OBS audio input.",
@@ -142,7 +152,11 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       id: "series.scoreboard", label: "Put a series on the scoreboard", risk: "safe",
       description: "Make a series the one on air: fills the scoreboard with its teams, colours and best-of. Any other live series goes back to upcoming with its score kept.",
       params: [{ name: "code", type: "string", description: "Series code, e.g. M3 or GF" }],
-      run: async (a) => putOnScoreboard(findSeries(a?.code), series, teams, hub.patch, sb),
+      run: async (a) => {
+        const s = findSeries(a?.code);
+        await putOnScoreboard(s, series, teams, hub.patch, sb);
+        return `${s.label} is now on air: the scoreboard shows its teams, Bo${s.best_of}, score ${s.score_a}-${s.score_b}.`;
+      },
     },
     {
       id: "series.finish", label: "Finish the series on air", risk: "sensitive",
@@ -151,6 +165,7 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const s = live();
         if (!s) throw new Error("No series is on air.");
         await updateSeries(s.id, { status: "done", score_a: sb.scoreA, score_b: sb.scoreB });
+        return `${s.label} finished ${sb.scoreA}-${sb.scoreB}. Standings updated.`;
       },
     },
     {
@@ -158,20 +173,28 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       description: "Create a poll (voters earn coins) or a prediction (voters stake coins) and put it on stream.",
       params: [
         { name: "kind", type: "string", description: "poll or predict", enum: ["poll", "predict"] },
-        { name: "question", type: "string", description: "The question" },
-        { name: "options", type: "string", description: "2 to 6 options separated by |, e.g. \"Team A | Team B\"" },
+        { name: "question", type: "string", description: `The question, up to ${TEXT.pollQuestion} characters` },
+        { name: "options", type: "string", description: `2 to ${TEXT.pollOptions} options separated by |, each up to ${TEXT.pollOption} characters, e.g. \"Team A | Team B\"` },
+        { name: "voteSeconds", type: "number", description: "Voting closes after this many seconds (0 = until locked). Default: the crew's setting.", optional: true, min: 0, max: TIMING.voteSecs.max },
+        { name: "showSeconds", type: "number", description: "Leaves the stream after this many seconds (0 = until hidden). Default: the crew's setting.", optional: true, min: 0, max: TIMING.pollSecs.max },
       ],
       run: async (a) => {
-        const options = String(a?.options ?? "").split("|").map((o) => o.trim()).filter(Boolean).slice(0, 6);
+        const options = String(a?.options ?? "").split("|").map((o) => fit(o, TEXT.pollOption)).filter(Boolean).slice(0, TEXT.pollOptions);
         if (options.length < 2) throw new Error("A poll needs at least two options.");
-        const { data, error } = await supabase.from("polls")
-          .insert({ question: String(a?.question ?? "").trim(), options, kind: a?.kind === "poll" ? "poll" : "predict" }).select("id").single();
+        const question = fit(a?.question, TEXT.pollQuestion);
+        const vote = clampTiming("voteSecs", a?.voteSeconds ?? hub.state.timing.voteSecs);
+        const show = clampTiming("pollSecs", a?.showSeconds ?? hub.state.timing.pollSecs);
+        const closes_at = vote > 0 ? new Date(Date.now() + vote * 1000).toISOString() : null;
+        const kind = a?.kind === "poll" ? "poll" : "predict";
+        const { data, error } = await supabase.from("polls").insert({ question, options, kind, closes_at }).select("id").single();
         if (error) throw new Error(error.message);
-        hub.patch({ show: { poll: data.id } });
+        hub.patch({ show: { poll: data.id, pollUntil: untilFrom(show) } });
+        return `Opened ${kind === "poll" ? "poll" : "prediction"} "${question}" (id ${data.id}) and put it on stream and the venue TVs (replacing any poll showing). Voting: ${describeTiming("voteSecs", vote)}. On stream: ${describeTiming("pollSecs", show)}.`;
       },
     },
     { id: "poll.lock", label: "Lock a poll", risk: "safe", description: "Stop voting (do it when the game starts).",
-      params: [{ name: "poll", type: "string", description: "Poll id from the context" }], run: async (a) => setPoll(findPoll(a?.poll), { status: "locked" }) },
+      params: [{ name: "poll", type: "string", description: "Poll id from the context" }],
+      run: async (a) => { const p = findPoll(a?.poll); await setPoll(p, { status: "locked" }); return `Locked "${p.question}". Votes are frozen; it stays on stream.`; } },
     {
       id: "poll.settle", label: "Pay out a prediction", risk: "sensitive",
       description: "Mark the right answer. Closes the poll and pays Indie Coins to the people who called it.",
@@ -181,17 +204,41 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const i = p.options.findIndex((o) => o.toLowerCase() === String(a?.answer ?? "").trim().toLowerCase());
         if (i < 0) throw new Error(`“${a?.answer}” isn’t one of: ${p.options.join(", ")}`);
         await setPoll(p, { answer: i, status: "closed" });
+        return `Settled "${p.question}": ${p.options[i]} was right. Coins paid out; the overlay shows the winners.`;
       },
     },
     { id: "poll.show", label: "Show a poll on stream", risk: "safe", description: "Put a poll in the corner of the stream and on the venue TVs.",
-      params: [{ name: "poll", type: "string", description: "Poll id" }], run: async (a) => hub.patch({ show: { poll: findPoll(a?.poll).id } }) },
-    { id: "poll.hide", label: "Hide the poll", risk: "safe", description: "Take the poll off the stream.", run: async () => hub.patch({ show: { poll: null } }) },
+      params: [{ name: "poll", type: "string", description: "Poll id" }, { name: "seconds", type: "number", description: "Leaves the stream after this many seconds (0 = until hidden). Default: the crew's setting.", optional: true, min: 0, max: TIMING.pollSecs.max }],
+      run: async (a) => {
+        const p = findPoll(a?.poll);
+        const show = clampTiming("pollSecs", a?.seconds ?? hub.state.timing.pollSecs);
+        hub.patch({ show: { poll: p.id, pollUntil: untilFrom(show) } });
+        return `"${p.question}" is on stream and the venue TVs: ${describeTiming("pollSecs", show)}.`;
+      } },
+    { id: "poll.hide", label: "Hide the poll", risk: "safe", description: "Take the poll off the stream.", run: async () => { hub.patch({ show: { poll: null, pollUntil: null } }); return "No poll on stream now."; } },
     { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, or the Indie Coin leaderboard (results screen).",
       params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins"] }],
       run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
+    {
+      id: "timing.set", label: "Change a timing", risk: "safe",
+      description: "Change one of the crew's timing settings. Values outside the allowed range are pulled back into it. Ranges: "
+        + (Object.keys(TIMING) as TimingKey[]).map((k) => `${k} (${TIMING[k].label}): ${rangeText(k)}`).join("; ") + ".",
+      params: [
+        { name: "setting", type: "string", description: "Which timing", enum: Object.keys(TIMING) },
+        { name: "value", type: "number", description: "New value in that setting's unit" },
+      ],
+      run: async (a) => {
+        const k = String(a?.setting) as TimingKey;
+        if (!(k in TIMING)) throw new Error(`Unknown timing “${a?.setting}”. One of: ${Object.keys(TIMING).join(", ")}`);
+        const v = clampTiming(k, a?.value);
+        hub.patch({ timing: { [k]: v } });
+        const asked = Number(a?.value);
+        return `${TIMING[k].label}: ${describeTiming(k, v)}.${asked !== v ? ` (Asked for ${a?.value}; the allowed range is ${rangeText(k)}.)` : ""}`;
+      },
+    },
     { id: "intro.replay", label: "Replay the versus intro", risk: "safe", description: "Play the Versus scene's team intro again.", run: async () => hub.patch({ show: { introKey: Date.now() } }) },
     { id: "tv.announce", label: "Announce on the venue TVs", risk: "safe", description: "Scroll a message along the bottom of every venue TV. Empty text clears it.",
-      params: [{ name: "message", type: "string", description: "Short message, e.g. \"Food is here!\"" }], run: async (a) => hub.patch({ tv: { message: String(a?.message ?? "").slice(0, 200) } }) },
+      params: [{ name: "message", type: "string", description: `Short message, up to ${TEXT.tvMessage} characters, e.g. \"Food is here!\"` }], run: async (a) => hub.patch({ tv: { message: fit(a?.message, TEXT.tvMessage) } }) },
     { id: "tv.pin", label: "Pin a venue TV panel", risk: "safe", description: "Hold one panel on every venue TV, or go back to rotating.",
       params: [{ name: "panel", type: "string", description: "Panel, or none to rotate", enum: [...TV_PANELS, "none"] }],
       run: async (a) => hub.patch({ tv: { pin: (TV_PANELS as readonly string[]).includes(String(a?.panel)) ? (a?.panel as HubState["tv"]["pin"]) : null } }) },

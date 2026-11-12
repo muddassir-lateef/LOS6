@@ -7,7 +7,7 @@ import QRCode from "qrcode";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { draftId, useAoeDraft, type DraftEntry, type LiveDraft } from "../../lib/draft";
 import {
-  currentSeries, headToHead, lahoreTime, nextSeries, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries,
+  currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries,
   useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow,
 } from "../../lib/series";
 import type { PublishedTeam } from "../../lib/publishedTeams";
@@ -627,7 +627,7 @@ function Towers({ rows, teams }: { rows: StandingRow[]; teams: PublishedTeam[] }
 
 const DEMO_POLL: Poll = {
   id: "demo", kind: "predict", question: "Who wins this game?", options: ["Team A", "Team B"], status: "open", answer: null,
-  counts: { 0: 31, 1: 19 }, pots: { 0: 4200, 1: 2650 }, created_at: "",
+  counts: { 0: 31, 1: 19 }, pots: { 0: 4200, 1: 2650 }, created_at: "", closes_at: null,
 };
 const DEMO_BOARD: LeaderRow[] = ["Shaheen", "Saladin", "Tamerlane", "Bayinnaung", "Joan", "Babur", "Akbar", "Ranjit"].map((name, i) => (
   { rank: i + 1, name, avatar_url: null, coins: 3400 - i * 290, right_calls: 6 - (i % 4), is_me: false }));
@@ -638,7 +638,12 @@ export function PollOverlay() {
   const polls = usePolls() ?? [];
   // ?demo=1 shows a made-up poll, to check the look in a normal browser
   const demo = new URLSearchParams(location.search).has("demo");
-  const p = demo ? DEMO_POLL : polls.find((x) => x.id === state.show.poll);
+  const now = useNow(1000);
+  // the crew's "on stream for N s": it leaves by itself (pollUntil), whoever has the dashboard open
+  const shown = demo || !state.show.pollUntil || now < state.show.pollUntil;
+  const p = demo ? DEMO_POLL : shown ? polls.find((x) => x.id === state.show.poll) : undefined;
+  const open = !!p && pollOpen(p, now);
+  const left = p ? pollLeft(p, now) : null;
   const [qr, setQr] = useState<string | null>(null);
   const url = `${location.origin}/spectator#${p?.kind === "predict" ? "predict" : "polls"}`;
   useEffect(() => {
@@ -654,7 +659,7 @@ export function PollOverlay() {
       <AnimatePresence>
         {p && (
           <motion.div key={p.id} className={`bc-poll${settled ? " is-settled" : ""}`} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 80 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
-            <div className="bc-poll-kind">{predict ? "Prediction" : "Poll"} · {p.status === "open" ? (predict ? "Stake your coins" : "Vote now") : p.status === "locked" ? "Locked in" : "Result"}</div>
+            <div className="bc-poll-kind">{predict ? "Prediction" : "Poll"} · {settled ? "Result" : open ? (predict ? "Stake your coins" : "Vote now") : "Locked in"}{open && left !== null && <span className="bc-poll-left mono"> · closes in {mmss(left * 1000)}</span>}</div>
             <div className="bc-poll-q">{p.question}</div>
             {p.options.map((o, i) => {
               const n = p.counts?.[i] ?? 0;
@@ -687,8 +692,8 @@ export function PollOverlay() {
               </div>
             )}
             <div className="bc-poll-foot">
-              {p.status === "open" && qr && <img src={qr} alt="" />}
-              <span>{total} vote{total === 1 ? "" : "s"}{p.status === "open" ? <><br />Scan or open <b>{location.host}/spectator</b></> : null}</span>
+              {open && qr && <img src={qr} alt="" />}
+              <span>{total} vote{total === 1 ? "" : "s"}{open ? <><br />Scan or open <b>{location.host}/spectator</b></> : null}</span>
             </div>
           </motion.div>
         )}

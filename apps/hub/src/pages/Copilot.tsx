@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChatText } from "../components/ChatText";
 import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assistant";
 import { adminActions } from "../lib/adminActions";
+import { automationActions, describe, type AutomationEngine } from "../lib/automations";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { pot } from "../lib/coins";
@@ -29,6 +30,7 @@ const ADMIN_SUGGESTIONS = [
   "What's left on the checklist?",
 ];
 const SUGGESTIONS = [
+  "When a game is won, show the winner's lower third for 8 seconds",
   "Put the next match on the scoreboard",
   "Open a who-wins prediction for this game",
   "Instant replay the last 20 seconds",
@@ -41,7 +43,7 @@ const SUGGESTIONS = [
  * food & stay, users…) and can add or edit records, each only after an Allow click.
  * Crew get the broadcast part only. Neither can delete anything.
  */
-export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId }: { obs: Obs; hub: Hub; config: HubConfig; hl: ReplayControls; open: boolean; onClose: () => void; admin: boolean; meId: string | null }) {
+export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto }: { obs: Obs; hub: Hub; config: HubConfig; hl: ReplayControls; open: boolean; onClose: () => void; admin: boolean; meId: string | null; auto: AutomationEngine }) {
   const mode = admin ? "admin" : "crew";
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
@@ -59,8 +61,9 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId }: { 
   const actions = useMemo(() => [
     ...(connected ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
+    ...automationActions(auto),
     ...(admin ? adminActions({ id: meId }) : []),
-  ], [connected, obs, hub, config, hl, series, teams, polls, admin, meId]);
+  ], [connected, obs, hub, config, hl, series, teams, polls, admin, meId, auto]);
   const live = useRef({ actions, context: () => ({}) as unknown });
   live.current.actions = actions;
   live.current.context = () => {
@@ -84,6 +87,10 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId }: { 
       lowerThird: s.lowerThird.visible ? s.lowerThird.title : "hidden",
       standingsView: s.show.standingsView, venueTv: s.tv, draftOnStream: s.draft.id || null,
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
+      automations: (auto.rows ?? []).map((a) => ({
+        name: a.name, id: a.id, on: a.enabled, does: describe(a, auto.catalog), status: a.run_status,
+        lastRun: a.last_run_at ? new Date(a.last_run_at).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" }) : null,
+      })),
       timings: Object.fromEntries((Object.keys(TIMING) as TimingKey[]).map((k) => [k, `${describeTiming(k, s.timing[k])} (allowed ${rangeText(k)})`])),
     };
   };
@@ -185,6 +192,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId }: { 
             <ul className="cop-legend">
               <li><Check size={14} /> Routine things (scenes, replays, scores, polls) happen straight away.</li>
               <li><ShieldQuestion size={14} /> Going live, paying out predictions or finishing a series ask you first.</li>
+              <li><ShieldQuestion size={14} /> It can set up automations (“when a game is won, show the winner’s lower third”). Creating or changing one asks you first; “stop all automations” never does.</li>
               {admin ? <>
                 <li><ShieldQuestion size={14} /> It can look up sign-ups, teams, the schedule, the fund, food &amp; stay, users and the checklist. Any edit or add (schedule, checklist, fund, meals, nicknames, roles, team lock) asks you first and shows the exact change.</li>
                 <li><Lock size={14} /> It can’t delete anything or make anyone an admin.</li>
@@ -219,8 +227,11 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId }: { 
           <div className="cop-ask" role="alertdialog" aria-label={`Allow ${asking.step.label}?`}>
             <div className="row"><span className="cop-ask-tag">Needs your OK</span><span className="mono xs muted">{asking.step.action} · sensitive</span></div>
             <b>{asking.step.label}?</b>
-            <span className="small">{live.current.actions.find((a) => a.id === asking.step.action)?.description}</span>
-            {Object.keys(asking.step.args).length > 0 && (
+            {(() => {
+              const a = live.current.actions.find((x) => x.id === asking.step.action);
+              return a?.preview ? <p className="small cop-ask-preview">{a.preview(asking.step.args)}</p> : <span className="small">{a?.description}</span>;
+            })()}
+            {!live.current.actions.find((x) => x.id === asking.step.action)?.preview && Object.keys(asking.step.args).length > 0 && (
               <dl className="cop-ask-args">
                 {Object.entries(asking.step.args).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{typeof v === "string" ? v : JSON.stringify(v)}</dd></div>)}
               </dl>

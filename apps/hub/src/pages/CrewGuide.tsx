@@ -113,6 +113,8 @@ export function CrewGuide() {
           <dd>The series on air, the versus intro, the draft, the standings screen, the champions reveal, and <b>Polls &amp; predictions</b>.</dd>
           <dt>Copilot</dt>
           <dd>The <b>Copilot</b> button in the top bar opens an assistant on the right, on any tab. Type what you want in plain words (“put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “tell the TVs food is here”). It presses the same buttons you would: routine things happen straight away; going live, paying out a prediction or finishing a series ask you to <b>Allow</b> or <b>Deny</b> first. It can’t delete anything. Check what it did in the list it shows.</dd>
+          <dt>Automations</dt>
+          <dd>At the bottom of the Live tab: “when this happens → do these steps”, e.g. <i>when a game is won → winner’s lower third → instant replay</i>, or <i>when we cut to Break → 10-minute countdown</i>. Add a ready-made one from the list (they start <b>off</b>: press <b>Test</b> to see it run, then switch it <b>On</b>), or ask Copilot to make one. They run while a dashboard is open and fire once however many are open. Whatever’s running shows in a strip under the top bar with <b>Cancel</b>; <b>Stop all automations</b> switches everything off at once (or tell Copilot “stop all automations”). If a step needs an OK (paying out a prediction, going live), a card pops up on the dashboard running it; no answer in 2 minutes and that step is skipped.</dd>
           <dt>Mixer</dt>
           <dd>Volume and mute for every audio input, if a mic needs a quick fix.</dd>
         </dl>

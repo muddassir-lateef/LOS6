@@ -27,6 +27,8 @@ export type BroadcastAction = {
   description: string;
   risk: Risk;
   params?: ActionParam[];
+  /** Plain-words version of the arguments for the Allow card (instead of listing them raw). */
+  preview?: (args: Record<string, unknown>) => string;
   /** Resolves with a short note on what happened (for Copilot), or nothing. */
   run: (args?: Record<string, unknown>) => Promise<void | string>;
 };
@@ -236,6 +238,8 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         return `${TIMING[k].label}: ${describeTiming(k, v)}.${asked !== v ? ` (Asked for ${a?.value}; the allowed range is ${rangeText(k)}.)` : ""}`;
       },
     },
+    { id: "champion.reveal", label: "Play the champions reveal", risk: "safe", description: "Play the trophy reveal on the Champions scene for the Grand Final winner. Cut to the Champions scene to show it.",
+      run: async () => { hub.patch({ show: { champion: null, trophyKey: Date.now() } }); return "Champions reveal playing on the Champions scene (Grand Final winner)."; } },
     { id: "intro.replay", label: "Replay the versus intro", risk: "safe", description: "Play the Versus scene's team intro again.", run: async () => hub.patch({ show: { introKey: Date.now() } }) },
     { id: "tv.announce", label: "Announce on the venue TVs", risk: "safe", description: "Scroll a message along the bottom of every venue TV. Empty text clears it.",
       params: [{ name: "message", type: "string", description: `Short message, up to ${TEXT.tvMessage} characters, e.g. \"Food is here!\"` }], run: async (a) => hub.patch({ tv: { message: fit(a?.message, TEXT.tvMessage) } }) },

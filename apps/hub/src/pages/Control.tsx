@@ -32,6 +32,8 @@ import { BroadcastControls } from "./BroadcastControls";
 import { SceneDeck } from "./SceneDeck";
 import { Copilot } from "./Copilot";
 import { CrewGuide } from "./CrewGuide";
+import { AutomationsPanel, AutomationStrip } from "../components/Automations";
+import { useAutomationEngine, type AutomationEngine } from "../lib/automations";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
@@ -80,6 +82,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   // Replays live here (not in the Live tab) so Copilot can use them from any tab.
   const hl = useHighlights(obs, hub, auth);
   const [copilot, setCopilot] = useState(() => { try { return localStorage.getItem("los6.copilot") === "1"; } catch { return false; } });
+  // Automations run from here (every tab), so they keep going whatever tab is open.
+  const auto = useAutomationEngine({ obs, hub, config, hl, mode: admin ? "admin" : "crew", enabled: hub.canEdit });
   const toggleCopilot = (v: boolean) => { setCopilot(v); try { localStorage.setItem("los6.copilot", v ? "1" : "0"); } catch {} };
 
   // Auto-connect: to the remote OBS PC used last time, otherwise the saved direct settings.
@@ -120,6 +124,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
 
       <div className="dash-main">
         <TopBar obs={obs} hub={hub} title={nav.find((n) => n.id === tab)!.label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)} />
+        <AutomationStrip engine={auto} />
         <div className="dash-content">
           {reg === null && (
             <div className="card dash-signup">
@@ -133,7 +138,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           )}
           <TabPanel id={tab} className="dash-tab stagger">
             {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
+            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} auto={auto} />}
             {tab === "crew" && <CrewGuide />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
@@ -148,7 +153,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           </TabPanel>
         </div>
       </div>
-      <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} />
+      <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} auto={auto} />
     </div>
   );
 }
@@ -305,7 +310,7 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
 
 const sceneLabel = (s: string | null) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
 
-function Live({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights> }) {
+function Live({ obs, hub, config, setConfig, hl, auto }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights>; auto: AutomationEngine }) {
   const { info } = obs;
   const call = obs.obs.call.bind(obs.obs);
 
@@ -340,6 +345,7 @@ function Live({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: Hub; config:
       {on && hasLos6 && <Cameras obs={obs} config={config} />}
       <OverlayControls hub={hub} />
       <BroadcastControls hub={hub} />
+      <AutomationsPanel engine={auto} />
       {on && <Mixer obs={obs} />}
     </div>
   );

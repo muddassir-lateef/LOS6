@@ -33,6 +33,12 @@ export type HubConfig = {
   /** Where OBS / TVs load overlays from. Must be reachable from the OBS machine. */
   overlayBase: string;
   obs: { host: string; port: number; password: string; remote?: string };
+  /** Which OBS audio input plays which part (caster mics, game sound, music). See lib/sceneProfiles.ts. */
+  audioRoles?: Record<string, "casters" | "game" | "music" | "none">;
+  /** Per-scene audio, overriding the defaults: scene label → role → live or muted. */
+  sceneAudio?: Record<string, Partial<Record<"casters" | "game" | "music", boolean>>>;
+  /** Switching a scene also sets the mics (default on). */
+  autoAudio?: boolean;
 };
 
 const KEY = "los6.config";

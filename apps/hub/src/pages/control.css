@@ -358,20 +358,15 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .obs-pair summary, .obs-direct summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 4px 0; }
 .obs-pair[open], .obs-direct[open] { display: flex; flex-direction: column; gap: 10px; }
 
-/* event fund: ledger / cost sharing */
+/* summary tiles + view switch (food & stay) */
 .fund-switch { align-self: flex-start; }
-.cs-budget td { vertical-align: middle; }
-.cs-budget tfoot td { border-top: 2px solid var(--line-strong); padding-top: 10px; }
 .cs-summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
-.cs-outside { gap: 10px; }
 @media (max-width: 1100px) { .cs-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cs-sum { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
 .cs-sum-l { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .cs-sum-v { font-size: 22px; font-weight: 600; color: var(--text); }
 .cs-sum.is-warn .cs-sum-v { color: var(--warn); }
 .cs-sum.is-ok .cs-sum-v { color: var(--ok); }
-.cs-people .num { text-align: right; white-space: nowrap; }
-.cs-extra { color: var(--ok); font-weight: 600; }
 
 /* guide: tabs + tick boxes ("- [ ] item") */
 .guide-tabs { align-self: flex-start; flex-wrap: wrap; }
@@ -381,7 +376,6 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .md-tick-box { flex: none; margin-top: 2px; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--on-accent); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .md-tick.is-on .md-tick-box { background: var(--ok); border-color: var(--ok); }
 .md-tick.is-on > span { color: var(--muted); text-decoration: line-through; }
-.cs-pledged { color: var(--warn); }
 .ov-card-art { width: 22px; height: auto; }
 /* single on-air monitor (no studio mode) */
 .monitors-single { display: flex; flex-direction: column; gap: 12px; }
@@ -560,3 +554,33 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .ch-tool-f { width: 150px; font-size: 12px; }
 .dn-stream { cursor: pointer; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: transparent; color: var(--accent-text); }
 .dn-stream.is-off { color: var(--muted); border-color: var(--line); text-decoration: line-through; }
+
+/* Teams: official lock banner */
+.tb-locked-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r); background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); }
+.tb-locked-note span { flex: 1; color: var(--text); font-size: 14px; }
+[inert] { opacity: .6; }
+
+/* Live → scene deck (SceneDeck.tsx): grouped scenes with their mics, instant replay on top */
+.deck-replay { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+.deck-replay-l { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; margin-right: 4px; }
+.deck-replay-btn { min-width: 92px; }
+.deck-group { display: flex; flex-direction: column; gap: 8px; }
+.deck-group-head { display: flex; align-items: baseline; gap: 10px; }
+.deck-group-head b { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-text); }
+.deck-scene { position: relative; display: flex; }
+.deck-scene .scene { flex: 1; min-height: 96px; }
+.deck-edit { position: absolute; top: 6px; right: 34px; opacity: .55; }
+.deck-scene:hover .deck-edit, .deck-edit[aria-pressed="true"] { opacity: 1; }
+.deck-audio { display: inline-flex; gap: 4px; }
+.deck-audio > span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; }
+.deck-audio .on { color: var(--ok); background: var(--ok-soft); }
+.deck-audio .off { color: var(--muted); background: var(--surface-3); opacity: .7; }
+.deck-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-radius: var(--r); border: 1px dashed var(--line-strong); }
+.deck-roles summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.deck-roles[open] { display: flex; flex-direction: column; gap: 8px; }
+.deck-roles-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.deck-role { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--surface-2); }
+.deck-role > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.deck-role .select { width: auto; }
+.deck-roles-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.deck-role .select { width: 150px; flex: none; min-height: 34px; padding-block: 4px; font-size: 13px; }

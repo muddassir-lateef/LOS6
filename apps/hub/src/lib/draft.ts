@@ -3,11 +3,11 @@
 
 import { useEffect, useState } from "react";
 
-/** "https://aoe2cm.net/draft/rePSr", ".../spectate/rePSr" or "rePSr" → "rePSr". */
+/** "https://aoe2cm.net/draft/rePSr", ".../spectate/rePSr", our "/draft?d=_rePSr" or a bare id → the id. */
 export function draftId(input: string) {
   const s = input.trim();
-  const m = /aoe2cm\.net\/(?:draft|spectate)\/([A-Za-z0-9]+)/.exec(s);
-  return m ? m[1] : /^[A-Za-z0-9]{3,12}$/.test(s) ? s : "";
+  const m = /aoe2cm\.net\/(?:draft|spectate)\/([\w-]+)/.exec(s) ?? /\/draft\?(?:.*&)?d=([\w-]+)/.exec(s);
+  return m ? m[1] : /^[\w-]{3,12}$/.test(s) ? s : "";
 }
 
 export type DraftAction = "pick" | "ban" | "snipe" | "steal" | "other";

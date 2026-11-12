@@ -1,6 +1,7 @@
 import { UtensilsCrossed } from "lucide-react";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
+import { draftId, useAoeDraft } from "../lib/draft";
 import { useEffect, useState } from "react";
 import { InfoView } from "./InfoPages";
 import { FoodGuide, NextMealCard } from "./FoodGuide";
@@ -156,7 +157,14 @@ function HomeTab({ name, hub, go, me, predicts, polls, my }: { name: string; hub
     <>
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens 6</p>
       <MatchHero s={hub.state.scoreboard} connected={hub.connected} />
+      <LiveDraftCard id={draftId(hub.state.draft.id)} />
       <NextMealCard onOpen={() => go("food")} />
+      <nav className="sp-quick" aria-label="Event pages">
+        <a className="card sp-info-link" href="/public#matches"><CalendarDays size={18} /><span><b>Schedule & results</b><span className="muted small">Every match and the table</span></span></a>
+        <a className="card sp-info-link" href="/public#prizes"><Gift size={18} /><span><b>Prizes</b><span className="muted small">The gear up for grabs</span></span></a>
+        <a className="card sp-info-link" href="/public#maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus eight to draft</span></span></a>
+        <a className="card sp-info-link" href="/LOS6-Handbook.pdf" download><Download size={18} /><span><b>Handbook (PDF)</b><span className="muted small">Everything in one file</span></span></a>
+      </nav>
       <TeamsSection me={me} />
       <button className="card sp-info-link" onClick={() => go("info")}>
         <BookOpen size={18} />
@@ -196,6 +204,22 @@ function HomeTab({ name, hub, go, me, predicts, polls, my }: { name: string; hub
         <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out.</p>
       </section>
     </>
+  );
+}
+
+/** While a captains' draft is on stream: who's drafting and a link to watch it live. */
+function LiveDraftCard({ id }: { id: string }) {
+  const { draft } = useAoeDraft(id);
+  if (!id || !draft) return null;
+  return (
+    <a className="card sp-info-link sp-draft-live" href={`/draft?d=${id}`}>
+      <ListChecks size={18} />
+      <span>
+        <b>{draft.done ? "Draft result" : "Draft live now"}: {draft.host} vs {draft.guest}</b>
+        <span className="muted small">{draft.isMaps ? "Map draft" : "Civ draft"} · {draft.done ? "see the picks" : "watch every ban and pick"}</span>
+      </span>
+      <span aria-hidden="true">›</span>
+    </a>
   );
 }
 

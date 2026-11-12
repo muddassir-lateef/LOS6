@@ -148,20 +148,20 @@ function DraftCard({ hub }: { hub: Hub }) {
   const id = draftId(v);
   return (
     <div className="ov-card">
-      <header><BarChart3 size={16} /> Civ draft</header>
-      <label className="field">aoe2cm.net draft link
-        <input className="input" value={v} placeholder="https://aoe2cm.net/draft/…" onChange={(e) => setV(e.target.value)}
+      <header><BarChart3 size={16} /> Map & civ draft <a className="btn btn-sm btn-ghost" style={{ marginLeft: "auto" }} href="/draft" target="_blank" rel="noreferrer"><ExternalLink size={14} /> Start a draft</a></header>
+      <label className="field">Draft link (from /draft, or any aoe2cm.net draft)
+        <input className="input" value={v} placeholder="https://los-6.vercel.app/draft?d=…" onChange={(e) => setV(e.target.value)}
           onBlur={() => v !== d.id && hub.patch({ draft: { id: v.trim() } })} onKeyDown={(e) => e.key === "Enter" && hub.patch({ draft: { id: v.trim() } })} />
       </label>
-      {v && !id && <p className="error-text xs">That doesn’t look like an aoe2cm.net draft link.</p>}
+      {v && !id && <p className="error-text xs">That doesn’t look like a draft link.</p>}
       <div className="row">
         <div className="seg" role="group" aria-label="Draft host">
           <button aria-pressed={d.hostIsA} onClick={() => hub.patch({ draft: { hostIsA: true } })}>Host = Team A</button>
           <button aria-pressed={!d.hostIsA} onClick={() => hub.patch({ draft: { hostIsA: false } })}>Host = Team B</button>
         </div>
-        {id && <a className="btn btn-sm btn-ghost" href={`https://aoe2cm.net/spectate/${id}`} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Spectate</a>}
+        {id && <a className="btn btn-sm btn-ghost" href={`/draft?d=${id}`} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Spectate</a>}
       </div>
-      <p className="muted xs">Paste the link once the captains open the draft; the Draft scene fills in live.</p>
+      <p className="muted xs">Starting or resetting a set's draft at /draft puts it here by itself, and the Draft scene fills in live. Paste a link only to show a different draft.</p>
     </div>
   );
 }

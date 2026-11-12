@@ -20,3 +20,17 @@ export function usePublishedTeams() {
   }, []);
   return teams;
 }
+
+// ---- Team lock (admin actions; the database enforces it, see migration 0028) ----
+// Agent-ready: named actions. Locking is safe; unlocking is sensitive (confirm first).
+
+/** Locks the published teams as official: no edits, republishing or unpublishing until unlocked. */
+export async function lockTeams(by: string | null) {
+  const { error } = await supabase.from("published_teams").update({ locked_at: new Date().toISOString(), locked_by: by }).eq("id", 1);
+  if (error) throw new Error(error.message);
+}
+/** Unlocks the teams so admins can change and republish them. Sensitive. */
+export async function unlockTeams() {
+  const { error } = await supabase.from("published_teams").update({ locked_at: null, locked_by: null }).eq("id", 1);
+  if (error) throw new Error(error.message);
+}

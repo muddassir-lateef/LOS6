@@ -4,7 +4,6 @@ import { supabase, type Auth } from "../lib/auth";
 import { CountUp } from "../components/Motion";
 import { displayName } from "../lib/auth";
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
-import { CostSharing } from "./CostSharing";
 
 type Donation = {
   id: string;
@@ -71,14 +70,12 @@ export function Donations({ auth }: { auth: Auth }) {
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<"all" | Status>("all");
   const fx = useRates();
-  const [view, setView] = useState<"ledger" | "sharing">(() => (sessionStorage.getItem("los6.fundView") === "sharing" ? "sharing" : "ledger"));
   const [people, setPeople] = useState<RegistrationRow[]>([]);
   useEffect(() => { loadAllRegistrations().then(setPeople).catch(() => {}); }, []);
   const nameOf = (id?: string | null) => {
     const r = id ? people.find((p) => p.user_id === id) : undefined;
     return r?.profile ? displayName(r.profile as any) : null;
   };
-  const pickView = (v: "ledger" | "sharing") => { setView(v); try { sessionStorage.setItem("los6.fundView", v); } catch {} };
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("donations").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false });
@@ -177,24 +174,8 @@ export function Donations({ auth }: { auth: Auth }) {
     else load();
   };
 
-  const viewSwitch = (
-    <div className="seg fund-switch" role="tablist" aria-label="Event fund view">
-      <button role="tab" aria-pressed={view === "ledger"} onClick={() => pickView("ledger")}>Ledger</button>
-      <button role="tab" aria-pressed={view === "sharing"} onClick={() => pickView("sharing")}>Cost sharing</button>
-    </div>
-  );
-  if (view === "sharing") {
-    return (
-      <>
-        {viewSwitch}
-        <CostSharing auth={auth} donations={rows} inPkr={inPkr} />
-      </>
-    );
-  }
-
   return (
     <>
-      {viewSwitch}
       <section className="card">
         <div className="card-head">
           <h2 className="card-title"><HandCoins size={16} /> Event fund</h2>

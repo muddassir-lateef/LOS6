@@ -1,0 +1,68 @@
+// The LOS6 Captains Mode presets, in aoe2cm.net's own preset format. Self-contained
+// (no imports) so a one-off Node script can save them to aoe2cm.net as well.
+//
+// Map draft (once per Bo3): Arabia is the admin map (game 1) and isn't drafted.
+//   The other eight: A bans, B bans, B picks, A picks (snake). Three maps in total.
+// Civ draft (once per set): two bans each, then three picks each,
+//   all in a snake: bans A B B A, picks A B B A A B. Bans and picks are global, so a
+//   civ banned or taken by one team is gone for both: no mirror civs.
+// Team A is aoe2cm's "host", team B its "guest". aoe2cm gives each turn 30 seconds,
+// then picks at random.
+
+export type CmKind = "maps" | "civs";
+
+/** Saved on aoe2cm.net (POST /api/preset/new), so the drafts are grouped under them there. */
+export const PRESET_IDS: Record<CmKind, string> = { maps: "SPxZO", civs: "PSqdq" };
+
+/** The admin map: always game 1, never drafted. */
+export const ADMIN_MAP = "Arabia";
+export const DRAFT_MAPS = ["Hideout", "Arena", "Black Forest", "Chaos Pit", "African Clearing", "Land Nomad", "Lombardia", "Front Line"];
+
+/** Every civ aoe2cm counts as current (its "all active civs" set), alphabetical. */
+export const CIVS = [
+  "Armenians", "Aztecs", "Bengalis", "Berbers", "Bohemians", "Britons", "Bulgarians", "Burgundians", "Burmese", "Byzantines",
+  "Celts", "Chinese", "Cumans", "Dravidians", "Ethiopians", "Franks", "Georgians", "Goths", "Gurjaras", "Hindustanis",
+  "Huns", "Incas", "Italians", "Japanese", "Jurchens", "Khitans", "Khmer", "Koreans", "Lithuanians", "Magyars",
+  "Malay", "Malians", "Mapuche", "Mayans", "Mongols", "Muisca", "Persians", "Poles", "Portuguese", "Romans",
+  "Saracens", "Shu", "Sicilians", "Slavs", "Spanish", "Tatars", "Teutons", "Tupi", "Turks", "Vietnamese",
+  "Vikings", "Wei", "Wu",
+];
+/** aoe2cm's code for "all active civs"; it always decodes to the current list. */
+const ALL_ACTIVE_CIVS = "e3e3fffffffefff";
+
+/** aoe2cm's id for a map option ("Black Forest" → "black-forest"); civs use their name. */
+export const mapId = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "-");
+/** Self-hosted copies of aoe2cm's civ art (public/brand/civs): emblem and unique-unit portrait. */
+export const civEmblem = (civ: string) => `/brand/civs/${civ.toLowerCase()}-emblem.webp`;
+export const civPortrait = (civ: string) => `/brand/civs/${civ.toLowerCase()}.webp`;
+
+type Side = "HOST" | "GUEST";
+const turn = (player: Side, action: "BAN" | "PICK", n: number) => ({
+  id: `los6-${n}`, player, executingPlayer: player, action, exclusivity: "GLOBAL",
+  hidden: false, parallel: false, categories: ["default"], poolId: "default",
+});
+const snake = (first: Side, n: number) => Array.from({ length: n }, (_, i): Side => ((Math.floor((i + 1) / 2) % 2 === 0) === (first === "HOST") ? "HOST" : "GUEST"));
+const mapOption = (name: string) => {
+  const u = `/images/maps/${mapId(name)}.png`; // aoe2cm's own map art, so its site shows them too
+  return { id: mapId(name), name, imageUrls: { unit: u, emblem: u, animated_left: u, animated_right: u }, i18nPrefix: "", category: "default" };
+};
+
+export function cmPreset(kind: CmKind) {
+  const id = PRESET_IDS[kind] || undefined;
+  if (kind === "maps") {
+    return {
+      name: "LOS6 · Map draft (Bo3, Arabia admin)", presetId: id,
+      pools: [{ id: "default", name: "Default", draftOptions: DRAFT_MAPS.map(mapOption) }],
+      turns: [turn("HOST", "BAN", 1), turn("GUEST", "BAN", 2), turn("GUEST", "PICK", 3), turn("HOST", "PICK", 4)],
+      categoryLimits: { pick: {}, ban: {} },
+    };
+  }
+  const bans = snake("HOST", 4).map((p, i) => turn(p, "BAN", i + 1));
+  const picks = snake("HOST", 6).map((p, i) => turn(p, "PICK", i + 5));
+  return {
+    name: "LOS6 · Civ draft (3v3)", presetId: id,
+    pools: [{ id: "default", name: "Default", encodedCivilisations: ALL_ACTIVE_CIVS }],
+    turns: [...bans, ...picks],
+    categoryLimits: { pick: {}, ban: {} },
+  };
+}

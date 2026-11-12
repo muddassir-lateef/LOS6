@@ -79,13 +79,14 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
   const [lastLen, setLastLen] = useState(() => {
     try { return Number(localStorage.getItem("los6.clipLen")) || DEFAULT_CLIP; } catch { return DEFAULT_CLIP; }
   });
-  const clip = useCallback(async (seconds?: number) => {
+  /** Saves the last N seconds as a highlight; returns it (null if it couldn't). */
+  const clip = useCallback(async (seconds?: number): Promise<Highlight | null> => {
     const secs = seconds ?? lastLen;
     if (seconds) { setLastLen(seconds); try { localStorage.setItem("los6.clipLen", String(seconds)); } catch {} }
-    if (busy) return;
+    if (busy) return null;
     if (obs.info.replayBuffer !== true) {
       setError("The Replay Buffer isn’t running, so there’s nothing to clip yet.");
-      return;
+      return null;
     }
     setBusy(true);
     setError(null);
@@ -109,8 +110,10 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
       const { data, error } = await supabase.from("highlights").insert(row).select().single();
       if (error) throw new Error(error.message);
       setItems((l) => [data as Highlight, ...l]);
+      return data as Highlight;
     } catch (e: any) {
       setError(`Couldn’t save the clip: ${e?.message ?? e}`);
+      return null;
     } finally {
       setBusy(false);
     }
@@ -182,8 +185,14 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
   };
 
   const stop = () => stopRef.current?.();
+  /** Instant replay: clip the last N seconds and put it straight on air, then cut back. */
+  const instant = async (seconds?: number) => {
+    const h = await clip(seconds);
+    if (h) await playList([{ ...h, label: h.label || "Instant replay" }]);
+  };
+  const playStarred = () => playList(items.filter((h) => h.starred).sort((a, b) => a.created_at.localeCompare(b.created_at)));
 
-  return { items, busy, error, playing, clip, lastLen, update, remove, playList, stop, reload: load };
+  return { items, busy, error, playing, clip, instant, playStarred, lastLen, update, remove, playList, stop, reload: load };
 }
 
 type HL = ReturnType<typeof useHighlights>;

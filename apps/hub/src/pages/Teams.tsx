@@ -8,6 +8,7 @@ import { GripVertical, Lock, LockOpen, Plus, Save, Send, Trash2, Users, Wand2, X
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "./Portal";
 import { displayName, supabase, type Auth } from "../lib/auth";
+import { lockTeams, unlockTeams } from "../lib/publishedTeams";
 import { TeamCrest } from "../lib/teamLogos";
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 import {
@@ -23,7 +24,7 @@ export function Teams({ auth }: { auth: Auth }) {
   const [regs, setRegs] = useState<RegistrationRow[]>([]);
   const [rows, setRows] = useState<Record<string, TierRow>>({});
   const [drafts, setDrafts] = useState<SavedDraft[]>([]);
-  const [published, setPublished] = useState<{ published_at: string | null } | null>(null);
+  const [published, setPublished] = useState<{ published_at: string | null; locked_at: string | null } | null>(null);
   const [draft, setDraftState] = useState<Draft>(() => {
     try { const s = localStorage.getItem(LOCAL); if (s) { const d = JSON.parse(s); return { ...emptyDraft(), ...d, settings: normSettings(d.settings) }; } } catch {}
     return emptyDraft();
@@ -46,7 +47,7 @@ export function Teams({ auth }: { auth: Auth }) {
         loadAllRegistrations(),
         supabase.from("player_ratings").select("user_id, tier, tier_order"),
         supabase.from("team_drafts").select("*").order("updated_at", { ascending: false }),
-        supabase.from("published_teams").select("published_at").eq("id", 1).maybeSingle(),
+        supabase.from("published_teams").select("published_at, locked_at").eq("id", 1).maybeSingle(),
       ]);
       if (rt.error) throw new Error(rt.error.message);
       setRegs(rs.filter((r) => r.attend_as === "player"));
@@ -173,6 +174,17 @@ export function Teams({ auth }: { auth: Auth }) {
     setMsg("Teams cleared.");
   };
 
+  // ---- official lock: shared by all admins, enforced in the database ----
+  const locked = !!published?.locked_at;
+  const lock = async () => {
+    if (!confirm("Lock the teams as official?\n\nNobody (admins included) can change, republish or unpublish them until someone presses Unlock.")) return;
+    try { await lockTeams(auth.profile?.id ?? null); setMsg("Teams locked. They're official now."); load(); } catch (e: any) { setError(e.message); }
+  };
+  const unlock = async () => {
+    if (!confirm("Unlock the official teams?\n\nOnly do this to correct a mistake. Players keep seeing the published teams until you publish again.")) return;
+    try { await unlockTeams(); setMsg("Teams unlocked. Lock them again once you're done."); load(); } catch (e: any) { setError(e.message); }
+  };
+
   // ---- drag and drop: the same player chip can be dropped on a tier or a team ----
   const dragged = (e: React.DragEvent) => e.dataTransfer.getData("text/plain") || drag;
   const dropOnTier = (tier: Tier | null, before?: string) => (e: React.DragEvent) => {
@@ -217,11 +229,20 @@ export function Teams({ auth }: { auth: Auth }) {
         <div className="card-head">
           <h2 className="card-title"><Users size={16} /> Team builder</h2>
           <span className="spacer" />
+          {locked && <span className="pill pill-ok"><Lock size={12} /> Locked · official</span>}
           {published?.published_at
             ? <span className="pill pill-ok">Published {new Date(published.published_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
             : <span className="pill">Not published</span>}
         </div>
         <div className="card-body stack">
+          {locked && (
+            <div className="tb-locked-note" role="status">
+              <Lock size={16} />
+              <span><b>The teams are locked.</b> They're the official teams, so nothing here can be changed. Unlock only to fix a mistake, then lock again.</span>
+              <button className="btn btn-sm" onClick={unlock} aria-label="Unlock the official teams"><LockOpen size={14} /> Unlock</button>
+            </div>
+          )}
+          <div className="stack" inert={locked}>
           <p className="muted small">1 · Drag every player into a tier (S, A, B, C) and put each tier in order, best on the left. 2 · Press Auto-balance or drag players into the teams; pin the ones you want to keep and balance again. Tiers are shared with the other admins; teams are your working copy until you save or publish.</p>
           <div className="tb-settings">
             <label className="field">Teams<input className="input" type="number" min={2} max={8} value={draft.settings.teamCount} onChange={(e) => setSettings({ teamCount: Math.max(2, Math.min(8, Number(e.target.value) || 2)) })} /></label>
@@ -260,6 +281,16 @@ export function Teams({ auth }: { auth: Auth }) {
             {published?.published_at && <button className="btn btn-ghost" onClick={unpublish}>Unpublish</button>}
             <button className="btn btn-primary" onClick={publish}><Send size={15} /> Publish</button>
           </div>
+          </div>
+          {!locked && (
+            <div className="row">
+              <span className="spacer" />
+              <button className="btn" onClick={lock} disabled={!published?.published_at} aria-label="Lock the teams as official"
+                title={published?.published_at ? "Make the published teams official: no changes until unlocked" : "Publish the teams first"}>
+                <Lock size={15} /> Lock teams
+              </button>
+            </div>
+          )}
           {drafts.length > 0 && (
             <div className="row tb-drafts">
               <span className="muted xs">Drafts:</span>
@@ -275,6 +306,7 @@ export function Teams({ auth }: { auth: Auth }) {
         </div>
       </section>
 
+      <div className="stack" inert={locked}>
       <section className="card">
         <div className="card-head">
           <h2 className="card-title">Tiers</h2>
@@ -369,6 +401,7 @@ export function Teams({ auth }: { auth: Auth }) {
             )))}
           </ul>
         </section>
+      </div>
       </div>
     </>
   );

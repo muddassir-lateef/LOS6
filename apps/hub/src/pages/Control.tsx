@@ -1,8 +1,5 @@
 import {
-  ArrowLeftRight, Camera, Circle, ClipboardList, Film, HandCoins, IdCard, Headphones, Headset, Clapperboard, Coffee, Columns2, Eye, Flag, Gamepad2, Hourglass, LayoutGrid, Mic,
-  Minus, Monitor, Moon, PictureInPicture2, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon,
-  BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Video, Volume2, VolumeX, Wrench,
-  Swords, ListOrdered, Trophy, Wand2,
+  ArrowLeftRight, Camera, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Minus, Monitor, Moon, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -11,7 +8,7 @@ import type { Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
-import { COMMS_SCENES, SCENE_ORDER, SLOT_USAGE, syncCameraSources } from "../lib/setup";
+import { SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { useHubState } from "../lib/state";
 import { usePublishedTeams } from "../lib/publishedTeams";
 import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from "../lib/obsHosts";
@@ -29,6 +26,7 @@ import { FoodStay } from "./FoodStay";
 import { Venue } from "./Venue";
 import { Users } from "./Users";
 import { BroadcastControls } from "./BroadcastControls";
+import { SceneDeck } from "./SceneDeck";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
@@ -121,7 +119,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           )}
           <TabPanel id={tab} className="dash-tab stagger">
             {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-            {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} auth={auth} />}
+            {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
             {tab === "teams" && <Teams auth={auth} />}
@@ -284,28 +282,9 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
   );
 }
 
-const SCENE_ICON: Record<string, typeof Radio> = {
-  "Starting Soon": Hourglass,
-  Casters: Mic,
-  "Casters + Teams": UsersIcon,
-  Game: Gamepad2,
-  "Game + PiP": PictureInPicture2,
-  "Team A": Headphones,
-  "Team B": Headphones,
-  "Room Cam": Video,
-  "Both Teams": Columns2,
-  Replay: Film,
-  BRB: Coffee,
-  Ending: Flag,
-  Versus: Swords,
-  Draft: ListChecks,
-  Break: Timer,
-  Standings: ListOrdered,
-  Champions: Trophy,
-};
 const sceneLabel = (s: string | null) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
 
-function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfig; auth: Auth }) {
+function Live({ obs, hub, config, setConfig, auth }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; auth: Auth }) {
   const { info } = obs;
   const call = obs.obs.call.bind(obs.obs);
   const hl = useHighlights(obs, hub, auth);
@@ -321,86 +300,19 @@ function Live({ obs, hub, config, auth }: { obs: Obs; hub: Hub; config: HubConfi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info.replayBuffer]);
 
-  // LOS6 scenes first, then anything else the user has in OBS.
-  const rank = (s: string) => {
-    const i = SCENE_ORDER.indexOf(sceneLabel(s));
-    return i === -1 ? SCENE_ORDER.length : i;
-  };
-  const scenes = [
-    ...info.scenes.filter((s) => s.startsWith(SCENE_PREFIX)).sort((a, b) => rank(a) - rank(b)),
-    ...info.scenes.filter((s) => !s.startsWith(SCENE_PREFIX)),
-  ];
-
   // One screen: scene buttons cut straight to air with the selected transition.
   // The hub doesn't use OBS studio mode; switch it off if someone turned it on in OBS.
   useEffect(() => {
     if (info.studioMode) call("SetStudioModeEnabled", { studioModeEnabled: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info.studioMode]);
-  const pick = (scene: string) => call("SetCurrentProgramScene", { sceneName: scene });
-
-  const transition = async (name?: string) => {
-    if (name) await call("SetCurrentSceneTransition", { transitionName: name });
-  };
-
-  // Keyboard: 1-9 put a scene on air, H = clip.
-  const latest = useRef({ scenes, pick, transition, clip: hl.clip });
-  latest.current = { scenes, pick, transition, clip: hl.clip };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select")) return;
-      if (e.key === "h" || e.key === "H") {
-        latest.current.clip();
-      } else if (/^[1-9]$/.test(e.key)) {
-        const s = latest.current.scenes[Number(e.key) - 1];
-        if (s) latest.current.pick(s);
-      }
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, []);
 
   const hasLos6 = info.slots.length > 0;
 
   return (
     <div className="live-grid">
       <Monitors obs={obs} config={config} />
-
-      <section className="card live-scenes">
-        <div className="card-head">
-          <h2 className="card-title"><Clapperboard size={16} /> Scenes</h2>
-          <span className="spacer" />
-          <span className="muted xs kbd-help">
-            <span className="kbd">1</span>–<span className="kbd">9</span> go live · <span className="kbd">H</span> clip
-          </span>
-        </div>
-        <div className="card-body">
-          {!hasLos6 && (
-            <p className="muted small" style={{ marginBottom: 12 }}>
-              No LOS6 scenes in OBS yet. Open <b>Setup</b> and click <b>Build LOS6 scenes in OBS</b>.
-            </p>
-          )}
-          <div className="scenes">
-            {scenes.map((s, i) => {
-              const isProg = s === info.program;
-              const Icon = SCENE_ICON[sceneLabel(s)] ?? LayoutGrid;
-              return (
-                <button key={s} className={`scene ${isProg ? "is-program" : ""}`} onClick={() => pick(s)}>
-                  <span className="scene-top">
-                    <Icon size={18} />
-                    {i < 9 && <span className="kbd">{i + 1}</span>}
-                  </span>
-                  <span className="scene-name">{sceneLabel(s)}</span>
-                  {COMMS_SCENES[sceneLabel(s)] && <span className="scene-comms"><Headset size={12} /> Comms</span>}
-                  <span className="scene-state">{isProg ? "On air" : " "}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
+      <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />
       <HighlightsPanel obs={obs} hl={hl} hub={hub} />
       {hasLos6 && <Cameras obs={obs} config={config} />}
       <OverlayControls hub={hub} />

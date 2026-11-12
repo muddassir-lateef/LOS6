@@ -138,7 +138,8 @@ export function Teams({ auth }: { auth: Auth }) {
   };
   const removeDraft = async (d: SavedDraft) => {
     if (!confirm(`Delete draft “${d.name}”?`)) return;
-    await supabase.from("team_drafts").delete().eq("id", d.id);
+    const { error } = await supabase.from("team_drafts").delete().eq("id", d.id);
+    if (error) return setError(error.message);
     if (current === d.id) setCurrent(null);
     load();
   };
@@ -162,7 +163,8 @@ export function Teams({ auth }: { auth: Auth }) {
   };
   const unpublish = async () => {
     if (!confirm("Hide the published teams from players?")) return;
-    await supabase.from("published_teams").update({ data: null, published_at: null }).eq("id", 1);
+    const { error } = await supabase.from("published_teams").update({ data: null, published_at: null }).eq("id", 1);
+    if (error) return setError(error.message);
     load();
   };
   /** Everyone back on the bench. Only the working copy changes: published teams stay until you publish again. */
@@ -177,7 +179,7 @@ export function Teams({ auth }: { auth: Auth }) {
   // ---- official lock: shared by all admins, enforced in the database ----
   const locked = !!published?.locked_at;
   const lock = async () => {
-    if (!confirm("Lock the teams as official?\n\nNobody (admins included) can change, republish or unpublish them until someone presses Unlock.")) return;
+    if (!confirm("Lock the teams as official?\n\nNobody (admins and crew included) can change, republish or unpublish them until someone presses Unlock.")) return;
     try { await lockTeams(auth.profile?.id ?? null); setMsg("Teams locked. They're official now."); load(); } catch (e: any) { setError(e.message); }
   };
   const unlock = async () => {
@@ -243,7 +245,7 @@ export function Teams({ auth }: { auth: Auth }) {
             </div>
           )}
           <div className="stack" inert={locked}>
-          <p className="muted small">1 · Drag every player into a tier (S, A, B, C) and put each tier in order, best on the left. 2 · Press Auto-balance or drag players into the teams; pin the ones you want to keep and balance again. Tiers are shared with the other admins; teams are your working copy until you save or publish.</p>
+          <p className="muted small">1 · Drag every player into a tier (S, A, B, C) and put each tier in order, best on the left. 2 · Press Auto-balance or drag players into the teams; pin the ones you want to keep and balance again. Tiers are shared with everyone on the dashboard; teams are your working copy until you save or publish.</p>
           <div className="tb-settings">
             <label className="field">Teams<input className="input" type="number" min={2} max={8} value={draft.settings.teamCount} onChange={(e) => setSettings({ teamCount: Math.max(2, Math.min(8, Number(e.target.value) || 2)) })} /></label>
             <label className="field">Players per team<input className="input" type="number" min={1} max={8} value={draft.settings.teamSize} onChange={(e) => setSettings({ teamSize: Math.max(1, Math.min(8, Number(e.target.value) || 3)) })} /></label>

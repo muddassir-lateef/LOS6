@@ -14,6 +14,7 @@ import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
 import { findMap, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../../lib/maps";
 import { useHubState } from "../../lib/state";
+import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollWinners, type LeaderRow } from "../../lib/coins";
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, Stage } from "./Overlays";
 import "./broadcast.css";
@@ -484,7 +485,8 @@ export function StandingsOverlay() {
   const teams = useTeamsOrPlaceholders();
   const series = useSeries() ?? [];
   const q = new URLSearchParams(location.search).get("view");
-  const view = (q === "table" || q === "bracket" || q === "towers" ? q : null) ?? state.show.standingsView;
+  const view = (q === "table" || q === "bracket" || q === "towers" || q === "coins" ? q : null) ?? state.show.standingsView;
+  const demo = new URLSearchParams(location.search).has("demo");
   const rows = standings(series, teams.length);
   const group = series.filter((s) => s.stage === "group");
   const played = group.filter((s) => s.status === "done").length;
@@ -494,8 +496,8 @@ export function StandingsOverlay() {
       <div className="bc-st">
         <div className="bc-scrim" />
         <header className="bc-st-head">
-          <Kicker>{view === "bracket" ? "Playoffs" : `Group stage · ${played} of ${group.length} played`}</Kicker>
-          <h1 className="bc-st-title">{view === "bracket" ? "Road to the final" : "Standings"}</h1>
+          <Kicker>{view === "bracket" ? "Race to the Grand Final" : view === "coins" ? "Predictions & polls" : `Group stage · ${played} of ${group.length} played`}</Kicker>
+          <h1 className="bc-st-title">{view === "bracket" ? "Road to the final" : view === "coins" ? "Indie Coin leaderboard" : "Standings"}</h1>
         </header>
         <Torch n={2} flip style={{ left: 300, top: 34, height: 200 }} />
         <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
@@ -504,6 +506,7 @@ export function StandingsOverlay() {
             {view === "table" && <StandingsTable rows={rows} teams={teams} series={series} />}
             {view === "bracket" && <Bracket series={series} teams={teams} rows={rows} />}
             {view === "towers" && <Towers rows={rows} teams={teams} />}
+            {view === "coins" && <CoinBoard demo={demo} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -624,8 +627,10 @@ function Towers({ rows, teams }: { rows: StandingRow[]; teams: PublishedTeam[] }
 
 const DEMO_POLL: Poll = {
   id: "demo", kind: "predict", question: "Who wins this game?", options: ["Team A", "Team B"], status: "open", answer: null,
-  counts: { 0: 31, 1: 19 }, created_at: "",
+  counts: { 0: 31, 1: 19 }, pots: { 0: 4200, 1: 2650 }, created_at: "",
 };
+const DEMO_BOARD: LeaderRow[] = ["Shaheen", "Saladin", "Tamerlane", "Bayinnaung", "Joan", "Babur", "Akbar", "Ranjit"].map((name, i) => (
+  { rank: i + 1, name, avatar_url: null, coins: 3400 - i * 290, right_calls: 6 - (i % 4), is_me: false }));
 
 /** Corner card with live vote bars, shown while the hub has a poll on stream. */
 export function PollOverlay() {
@@ -640,12 +645,16 @@ export function PollOverlay() {
     QRCode.toDataURL(url, { margin: 1, width: 220, color: { dark: "#1a110b", light: "#f8f3e9" } }).then(setQr).catch(() => setQr(null));
   }, [url]);
   const total = p ? pollTotal(p) : 0;
+  const predict = p?.kind === "predict";
+  const coins = p && predict ? pot(p) : null;
+  const winners = usePollWinners(demo ? null : p);
+  const settled = !!p && p.answer !== null;
   return (
     <Stage>
       <AnimatePresence>
         {p && (
-          <motion.div key={p.id} className="bc-poll" initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 80 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
-            <div className="bc-poll-kind">{p.kind === "predict" ? "Prediction" : "Poll"} · {p.status === "open" ? "Vote now" : p.status === "locked" ? "Votes locked" : "Result"}</div>
+          <motion.div key={p.id} className={`bc-poll${settled ? " is-settled" : ""}`} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 80 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
+            <div className="bc-poll-kind">{predict ? "Prediction" : "Poll"} · {p.status === "open" ? (predict ? "Stake your coins" : "Vote now") : p.status === "locked" ? "Locked in" : "Result"}</div>
             <div className="bc-poll-q">{p.question}</div>
             {p.options.map((o, i) => {
               const n = p.counts?.[i] ?? 0;
@@ -654,10 +663,29 @@ export function PollOverlay() {
                 <div key={i} className={`bc-poll-opt${p.answer === i ? " is-answer" : p.answer !== null ? " is-dim" : ""}`}>
                   <motion.span className="bc-poll-fill" animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 80, damping: 18 }} />
                   <span className="bc-poll-o">{o}</span>
+                  {predict && !settled && <span className="bc-poll-odds mono">{oddsLabel(oddsFor(p, i))}</span>}
                   <span className="bc-poll-pct mono">{pct}%</span>
                 </div>
               );
             })}
+            {coins && (
+              <div className="bc-poll-pot">
+                <img src="/brand/coin-96.webp" alt="" />
+                <span><b className="mono">{coinFmt(coins.total)}</b> Indie Coins in the pot</span>
+              </div>
+            )}
+            {settled && predict && (
+              <div className="bc-poll-winners">
+                <div className="bc-poll-kind">{winners.length ? "Biggest winners" : "Nobody called it"}</div>
+                {winners.slice(0, 3).map((w, i) => (
+                  <motion.div key={w.name + i} className="bc-poll-win" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.12 }}>
+                    <Avatar url={w.avatar_url} name={w.name} size={34} />
+                    <span className="bc-poll-o">{w.name}</span>
+                    <b className="mono">+{coinFmt(w.payout)}</b>
+                  </motion.div>
+                ))}
+              </div>
+            )}
             <div className="bc-poll-foot">
               {p.status === "open" && qr && <img src={qr} alt="" />}
               <span>{total} vote{total === 1 ? "" : "s"}{p.status === "open" ? <><br />Scan or open <b>{location.host}/spectator</b></> : null}</span>
@@ -666,6 +694,50 @@ export function PollOverlay() {
         )}
       </AnimatePresence>
     </Stage>
+  );
+}
+
+// ---------------------------------------------------------------- Indie Coin leaderboard (results screen)
+
+/** Top Indie Coin holders and the last settled prediction. A view of the Standings scene. */
+function CoinBoard({ demo }: { demo?: boolean }) {
+  const live = useLeaderboard(8);
+  const polls = usePolls() ?? [];
+  const rows = demo ? DEMO_BOARD : live ?? [];
+  const last = demo ? null : lastSettled(polls);
+  const winners = usePollWinners(last, 3);
+  if (!rows.length) return (
+    <div className="bc-panel bc-coins bc-coins-empty">
+      <img src="/brand/coin-96.webp" alt="" />
+      <b>The race hasn’t started</b>
+      <span>Vote and predict at <span className="gold-text">{location.host}/spectator</span> to get on the board</span>
+    </div>
+  );
+  return (
+    <div className="bc-coins-wrap">
+      <div className="bc-panel bc-coins">
+        {rows.map((r, i) => (
+          <motion.div key={r.name + i} className={`bc-coin-row${r.rank <= 3 ? ` m${r.rank}` : ""}`} initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.07 }}>
+            <span className="bc-pos">{r.rank}</span>
+            <Avatar url={r.avatar_url} name={r.name} size={52} />
+            <span className="bc-coin-name">{r.name}</span>
+            <span className="bc-coin-calls">{r.right_calls ? `${r.right_calls} right call${r.right_calls === 1 ? "" : "s"}` : ""}</span>
+            <span className="bc-coin-n mono"><img src="/brand/coin-96.webp" alt="" />{coinFmt(r.coins)}</span>
+          </motion.div>
+        ))}
+      </div>
+      {last && (
+        <motion.div className="bc-panel bc-coins-last" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }}>
+          <div className="bc-poll-kind">Last prediction</div>
+          <div className="bc-coins-q">{last.question}</div>
+          <div className="bc-coins-a">✓ {last.options[last.answer!]}</div>
+          <div className="bc-coins-pot mono">{coinFmt(pot(last).total)} coins in the pot</div>
+          {winners.map((w, i) => (
+            <div key={w.name + i} className="bc-poll-win"><Avatar url={w.avatar_url} name={w.name} size={34} /><span className="bc-poll-o">{w.name}</span><b className="mono">+{coinFmt(w.payout)}</b></div>
+          ))}
+        </motion.div>
+      )}
+    </div>
   );
 }
 

@@ -35,7 +35,7 @@ const lateKey = (t: string) => ((h) => (h < 6 ? h + 24 : h))(Number(t.slice(0, 2
 const dayLong = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 const dayShort = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short" });
 const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "");
-/** "Lahore Samurais" -> "Lahore", for tight spots. */
+/** "Lahore Samurai" -> "Lahore", for tight spots. */
 const city = (name: string) => name.split(" ")[0];
 
 function useQr(url: string) {

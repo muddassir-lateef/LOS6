@@ -54,8 +54,10 @@ const STAY_DATES = (() => {
   return out;
 })();
 
-export function Register({ auth, existing, onSave, onCancel, editingFor }: {
+export function Register({ auth, existing, onSave, onCancel, editingFor, canPledge = true }: {
   auth: Auth;
+  /** false: hide the pledge section (crew editing someone else's sign-up). */
+  canPledge?: boolean;
   existing: Registration | null;
   onSave: (d: Draft, nickname?: string | null) => Promise<unknown>;
   onCancel?: () => void;
@@ -161,7 +163,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
             <div className="reg-admin">
               <div className="reg-who">
                 <Avatar url={editingFor.avatar_url} name={name} size={36} />
-                <span>Editing as admin · <span className="muted">@{editingFor.username} on Discord{editingFor.display_name ? ` (${editingFor.display_name})` : ""}</span></span>
+                <span>Editing someone else’s sign-up · <span className="muted">@{editingFor.username} on Discord{editingFor.display_name ? ` (${editingFor.display_name})` : ""}</span></span>
               </div>
               <label className="field">Nickname
                 <span className="reg-help">Shown instead of their Discord name across the hub. Leave empty to use the Discord name.</span>
@@ -179,7 +181,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
         {/* 1. role */}
         <Section n={1} icon={UserRound} glyph="profile" title="I’m coming as">
           <div className="reg-choice" role="radiogroup" aria-label="Coming as">
-            <Choice on={d.attend_as === "player"} onClick={() => chooseRole("player")} icon={Swords} art="/brand/unit-knight.webp" title="Player" sub="Competing in a 4v4 team" />
+            <Choice on={d.attend_as === "player"} onClick={() => chooseRole("player")} icon={Swords} art="/brand/unit-knight.webp" title="Player" sub="Competing in a 3v3 team" />
             <Choice on={d.attend_as === "spectator"} onClick={() => chooseRole("spectator")} icon={Users} art="/brand/unit-king.webp" title="Spectator" sub="Watching, cheering, predicting" />
           </div>
           <Reveal show={d.attend_as === "player"}>
@@ -361,8 +363,8 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
           </label>
         </Section>
 
-        {/* 6. pledge */}
-        <Section n={6} icon={HandCoins} glyph="prize-pool" title="Support LOS6 (optional)">
+        {/* 6. pledge (not for the crew: it feeds the Event fund) */}
+        {canPledge && <Section n={6} icon={HandCoins} glyph="prize-pool" title="Support LOS6 (optional)">
           <p className="reg-help reg-note"><Info size={14} /> Completely optional. There’s no prize pool: everything collected goes into running the event, like booking the gaming zone, seat charges and equipment. If costs aren’t fully covered closer to the event, we may ask attendees to chip in a fair share, and we’ll be transparent about the numbers. Often others cover it, so don’t let this stop you signing up.</p>
           <Toggle on={pledging} onChange={(v) => { setPledging(v); if (v && !d.pledge_currency) set({ pledge_currency: "PKR" }); }} label="I’d like to pledge towards the event" />
           <Reveal show={pledging}>
@@ -385,7 +387,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor }: {
               <p className="muted small">This is a promise, not a payment. No payment now; we’ll contact you about how to send it.</p>
             </div>
           </Reveal>
-        </Section>
+        </Section>}
 
         <div className="reg-submit">
           {tried && problems.length > 0 && (

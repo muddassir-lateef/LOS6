@@ -1,16 +1,17 @@
 import {
-  ArrowLeftRight, Camera, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Minus, Monitor, Moon, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, Camera, HardHat, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Minus, Monitor, Moon, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
-import type { Auth } from "../lib/auth";
+import { isFullAdmin, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
 import { SLOT_USAGE, syncCameraSources } from "../lib/setup";
-import { useHubState } from "../lib/state";
+import { TV_PANEL_LABEL, TV_PANELS, useHubState } from "../lib/state";
 import { usePublishedTeams } from "../lib/publishedTeams";
+import { useSeries } from "../lib/series";
 import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from "../lib/obsHosts";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
@@ -27,25 +28,28 @@ import { Venue } from "./Venue";
 import { Users } from "./Users";
 import { BroadcastControls } from "./BroadcastControls";
 import { SceneDeck } from "./SceneDeck";
+import { CrewGuide } from "./CrewGuide";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "crew" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
 
-const NAV: { id: Tab; label: string; icon: typeof Radio }[] = [
+// adminOnly: hidden from the broadcast crew (and the database refuses them too).
+const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true }[] = [
   { id: "live", label: "Live", icon: Radio },
+  { id: "crew", label: "Crew guide", icon: HardHat },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
   { id: "teams", label: "Teams", icon: Flag },
   { id: "schedule", label: "Schedule", icon: Hourglass },
-  { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed },
+  { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed, adminOnly: true },
   { id: "venue", label: "Venue plan", icon: MapIcon },
-  { id: "donations", label: "Event fund", icon: HandCoins },
+  { id: "donations", label: "Event fund", icon: HandCoins, adminOnly: true },
   { id: "checklist", label: "Checklist", icon: ListChecks },
   { id: "info", label: "Rules & info", icon: BookOpen },
-  { id: "users", label: "Users", icon: UsersIcon },
+  { id: "users", label: "Users", icon: UsersIcon, adminOnly: true },
 ];
 
 export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Registration | null | undefined; onEditRegistration: () => void }) {
@@ -62,7 +66,9 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obs.status, camKey]);
   // Tab lives in the URL hash so a reload keeps your place.
-  const [tab, setTabState] = useState<Tab>(() => (NAV.find((n) => "#" + n.id === location.hash)?.id ?? "live"));
+  const admin = isFullAdmin(auth.profile);
+  const nav = NAV.filter((n) => admin || !n.adminOnly);
+  const [tab, setTabState] = useState<Tab>(() => (nav.find((n) => "#" + n.id === location.hash)?.id ?? "live"));
   const setTab = (t: Tab) => {
     history.replaceState(null, "", t === "live" ? location.pathname : "#" + t);
     setTabState(t);
@@ -84,7 +90,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           <Wordmark size={20} sub />
         </div>
         <nav className="dash-nav" aria-label="Dashboard">
-          {NAV.map(({ id, label, icon: Icon }) => (
+          {!admin && <span className="pill pill-ok dash-crew-pill">Broadcast crew</span>}
+          {nav.map(({ id, label, icon: Icon }) => (
             <button key={id} className="dash-nav-item" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
               {tab === id && <motion.span layoutId="dash-nav-pill" className="dash-nav-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
               <Icon size={18} /> <span>{label}</span>
@@ -105,7 +112,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       </aside>
 
       <div className="dash-main">
-        <TopBar obs={obs} hub={hub} title={NAV.find((n) => n.id === tab)!.label} />
+        <TopBar obs={obs} hub={hub} title={nav.find((n) => n.id === tab)!.label} />
         <div className="dash-content">
           {reg === null && (
             <div className="card dash-signup">
@@ -119,7 +126,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           )}
           <TabPanel id={tab} className="dash-tab stagger">
             {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-            {tab === "live" && obs.status === "connected" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} auth={auth} />}
+            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} auth={auth} />}
+            {tab === "crew" && <CrewGuide />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
             {tab === "teams" && <Teams auth={auth} />}
@@ -157,13 +165,14 @@ function ThemeSwitch({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: Them
 function TopBar({ obs, hub, title }: { obs: Obs; hub: Hub; title: string }) {
   const { info, status } = obs;
   const call = obs.obs.call.bind(obs.obs);
+  const [err, setErr] = useState<string | null>(null);
   const toggleStream = async () => {
-    if (info.streaming && !confirm("End the stream?")) return;
-    await call(info.streaming ? "StopStream" : "StartStream");
+    if (!confirm(info.streaming ? "End the stream? Viewers will be cut off." : "Go live? Viewers will see the scene that’s on air now.")) return;
+    await call(info.streaming ? "StopStream" : "StartStream").then(() => setErr(null), (e) => setErr(`OBS couldn’t ${info.streaming ? "end" : "start"} the stream: ${e.message}`));
   };
   const toggleRecord = async () => {
     if (info.recording && !confirm("Stop recording?")) return;
-    await call(info.recording ? "StopRecord" : "StartRecord");
+    await call(info.recording ? "StopRecord" : "StartRecord").then(() => setErr(null), (e) => setErr(`OBS couldn’t ${info.recording ? "stop" : "start"} recording: ${e.message}`));
   };
   const obsPill = status === "connected" ? "pill-ok" : status === "connecting" ? "pill-warn" : "pill-live";
   const hubPill = !hub.connected ? "pill-live" : hub.canEdit ? "pill-ok" : "pill-warn";
@@ -190,6 +199,7 @@ function TopBar({ obs, hub, title }: { obs: Obs; hub: Hub; title: string }) {
           </button>
         </div>
       )}
+      {err && <p className="error-text small dash-top-err" role="alert">{err} <button className="btn btn-ghost btn-sm" onClick={() => setErr(null)}>OK</button></p>}
     </header>
   );
 }
@@ -252,7 +262,7 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
             <ol className="small stinger-steps">
               <li>On the streaming PC, download <a href="/downloads/LOS6-Connector.cmd" download>LOS6-Connector.cmd</a> and double-click it. (Windows may warn about an unknown file: <b>More info → Run anyway</b>.)</li>
               <li>It sets up OBS, opens a secure tunnel and shows a 6-digit code.</li>
-              <li>Enter the code here. Any admin can then connect to that PC from anywhere, as long as the connector window stays open.</li>
+              <li>Enter the code here. Any admin or crew member can then connect to that PC from anywhere, as long as the connector window stays open.</li>
             </ol>
             <form className="row" onSubmit={pair}>
               <input className="input mono" style={{ width: 140 }} inputMode="numeric" placeholder="123 456" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Pairing code" />
@@ -308,16 +318,19 @@ function Live({ obs, hub, config, setConfig, auth }: { obs: Obs; hub: Hub; confi
   }, [info.studioMode]);
 
   const hasLos6 = info.slots.length > 0;
+  // Without OBS (e.g. running scores and polls from a phone) the overlay and show
+  // controls still work; the scene, replay, camera and audio panels need OBS.
+  const on = obs.status === "connected";
 
   return (
     <div className="live-grid">
-      <Monitors obs={obs} config={config} />
-      <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />
-      <HighlightsPanel obs={obs} hl={hl} hub={hub} />
-      {hasLos6 && <Cameras obs={obs} config={config} />}
+      {on && <Monitors obs={obs} config={config} />}
+      {on && <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
+      {on && <HighlightsPanel obs={obs} hl={hl} hub={hub} />}
+      {on && hasLos6 && <Cameras obs={obs} config={config} />}
       <OverlayControls hub={hub} />
       <BroadcastControls hub={hub} />
-      <Mixer obs={obs} />
+      {on && <Mixer obs={obs} />}
     </div>
   );
 }
@@ -499,6 +512,8 @@ function OverlayControls({ hub }: { hub: Hub }) {
   const cd = state.countdown;
   const [lt, setLt] = useState({ title: l.title, subtitle: l.subtitle });
   const [mins, setMins] = useState(10);
+  const ltTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const liveSeries = useSeries()?.find((x) => x.status === "live") ?? null;
   useEffect(() => setLt({ title: l.title, subtitle: l.subtitle }), [l.title, l.subtitle]);
 
   const bump = (side: "A" | "B", d: number) => {
@@ -519,7 +534,7 @@ function OverlayControls({ hub }: { hub: Hub }) {
       <div className="card-body stack">
         {hub.connected && !hub.canEdit && !hub.checking && (
           <p className="error-text small" role="alert">
-            The overlay server didn’t accept your admin session, so changes here won’t reach the stream. Try signing out and back in.
+            The overlay server didn’t accept your sign-in, so changes here won’t reach the stream. Try signing out and back in.
           </p>
         )}
         <div className="ov-grid">
@@ -562,10 +577,11 @@ function OverlayControls({ hub }: { hub: Hub }) {
               </label>
             </div>
             <div className="row">
-              <button className="btn btn-sm" onClick={() => patch({ scoreboard: { teamA: s.teamB, teamB: s.teamA, scoreA: s.scoreB, scoreB: s.scoreA, colorA: s.colorB, colorB: s.colorA } })}>
+              <button className="btn btn-sm" disabled={!!liveSeries} title={liveSeries ? `Off while ${liveSeries.label} is on air: the score is that series’ result` : "Swap the two teams’ sides"}
+                onClick={() => patch({ scoreboard: { teamA: s.teamB, teamB: s.teamA, scoreA: s.scoreB, scoreB: s.scoreA, colorA: s.colorB, colorB: s.colorA } })}>
                 <ArrowLeftRight size={14} /> Swap sides
               </button>
-              <button className="btn btn-sm btn-ghost" onClick={() => patch({ scoreboard: { scoreA: 0, scoreB: 0 } })}><RotateCcw size={14} /> Reset score</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => confirm(liveSeries ? `Reset the score to 0–0? This also resets ${liveSeries.label}.` : "Reset the score to 0–0?") && patch({ scoreboard: { scoreA: 0, scoreB: 0 } })}><RotateCcw size={14} /> Reset score</button>
             </div>
           </div>
 
@@ -575,12 +591,13 @@ function OverlayControls({ hub }: { hub: Hub }) {
             <label className="field">Subtitle<input className="input" value={lt.subtitle} onChange={(e) => setLt({ ...lt, subtitle: e.target.value })} /></label>
             <p className="muted xs">Typing doesn’t change the stream until you press Show.</p>
             <div className="row">
-              <button className="btn btn-sm btn-primary" onClick={() => patch({ lowerThird: { ...lt, visible: true } })}>Show</button>
+              <button className="btn btn-sm btn-primary" onClick={() => { clearTimeout(ltTimer.current); patch({ lowerThird: { ...lt, visible: true } }); }}>Show</button>
               <button className="btn btn-sm" onClick={() => {
+                clearTimeout(ltTimer.current);
                 patch({ lowerThird: { ...lt, visible: true } });
-                setTimeout(() => patch({ lowerThird: { visible: false } }), 8000);
+                ltTimer.current = setTimeout(() => patch({ lowerThird: { visible: false } }), 8000);
               }}><Timer size={14} /> Show 8 s</button>
-              <button className="btn btn-sm btn-ghost" onClick={() => patch({ lowerThird: { visible: false } })}>Hide</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => { clearTimeout(ltTimer.current); patch({ lowerThird: { visible: false } }); }}>Hide</button>
             </div>
           </div>
 
@@ -606,7 +623,7 @@ function OverlayControls({ hub }: { hub: Hub }) {
             <Field label="Subtitle (Starting Soon & BRB)" value={cd.subtitle} onCommit={(v) => patch({ countdown: { subtitle: v } })} />
             <div className="ov-row">
               <label className="field" style={{ width: 84 }}>Minutes<input className="input" type="number" min={1} value={mins} onChange={(e) => setMins(Number(e.target.value))} /></label>
-              <button className="btn btn-primary" onClick={() => patch({ countdown: { endsAt: Date.now() + mins * 60000 } })}>Start</button>
+              <button className="btn btn-primary" onClick={() => patch({ countdown: { endsAt: Date.now() + Math.max(1, mins || 1) * 60000 } })}>Start</button>
               <button className="btn" onClick={() => cd.endsAt && patch({ countdown: { endsAt: cd.endsAt + 60000 } })}>+1 min</button>
               <button className="btn btn-ghost" onClick={() => patch({ countdown: { endsAt: null } })}>Clear</button>
             </div>
@@ -621,7 +638,20 @@ function OverlayControls({ hub }: { hub: Hub }) {
               <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(location.origin + "/tv")}>Copy TV link</button>
               <a className="btn btn-sm btn-ghost" href="/tv" target="_blank" rel="noreferrer">Open</a>
             </div>
-            <p className="muted xs">Open the link full screen on each venue TV. It rotates the live score, a QR code to join, the schedule and the countdown.</p>
+            <div className="tv-ctl" role="group" aria-label="TV panels">
+              {TV_PANELS.map((p) => {
+                const on = !state.tv.off.includes(p);
+                const pinned = state.tv.pin === p;
+                return (
+                  <div key={p} className={`tv-ctl-row${pinned ? " is-pinned" : ""}`}>
+                    <label className="row"><input type="checkbox" checked={on} onChange={() => patch({ tv: { off: on ? [...state.tv.off, p] : state.tv.off.filter((x) => x !== p), pin: on && pinned ? null : state.tv.pin } })} /> {TV_PANEL_LABEL[p]}</label>
+                    <button className={`btn btn-sm ${pinned ? "btn-on" : "btn-ghost"}`} disabled={!on} onClick={() => patch({ tv: { pin: pinned ? null : p } })}
+                      title={pinned ? "Go back to rotating" : "Hold this panel on every TV"}>{pinned ? "Pinned · unpin" : "Pin"}</button>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="muted xs">Open the link full screen on each venue TV (F11). It rotates the ticked panels and skips any with nothing to show (no poll on stream, no meal soon…). <b>Pin</b> holds one panel on every TV, e.g. the score during the Grand Final.</p>
           </div>
         </div>
       </div>

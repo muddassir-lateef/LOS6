@@ -613,7 +613,7 @@ function Summary({ layout, onReset, svgRef }: { layout: Layout; onReset: () => v
           <span className="spacer" />
           <button className="btn btn-ghost btn-sm" onClick={onReset} title="Start again from the hand sketch">Reset to sketch</button>
         </div>
-        <p className="muted xs">Click anything to edit it. Drag the background to move around, scroll to zoom. Changes save automatically and every admin sees the same plan.</p>
+        <p className="muted xs">Click anything to edit it. Drag the background to move around, scroll to zoom. Changes save automatically and everyone on the dashboard sees the same plan.</p>
       </div>
     </>
   );

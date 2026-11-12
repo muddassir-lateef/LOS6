@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { displayName, supabase, type Auth, type Profile, type Role } from "../lib/auth";
 import { Avatar } from "./Portal";
 
+const ROLE_NAME: Record<Role, string> = { spectator: "Spectator", crew: "Broadcast crew", admin: "Admin" };
+
 /** Everyone who has signed in, with their role. Admins can promote/demote others (RLS enforces the same). */
 export function Users({ auth }: { auth: Auth }) {
   const [rows, setRows] = useState<Profile[]>([]);
@@ -19,7 +21,8 @@ export function Users({ auth }: { auth: Auth }) {
   }, [load]);
 
   const setRole = async (p: Profile, role: Role) => {
-    if (role === "admin" && !confirm(`Make ${displayName(p)} an admin? They'll get the full broadcast dashboard.`)) return;
+    if (role === p.role) return;
+    if (role === "admin" && !confirm(`Make ${displayName(p)} an admin? They'll get the full dashboard: teams, sign-ups, the event fund and users.`)) return;
     const { error } = await supabase.from("profiles").update({ role }).eq("id", p.id);
     if (error) setError(error.message);
     else load();
@@ -28,14 +31,16 @@ export function Users({ auth }: { auth: Auth }) {
   const q = filter.trim().toLowerCase();
   const shown = rows.filter((r) => !q || [r.username, r.display_name, r.discord_id].some((v) => v?.toLowerCase().includes(q)));
   const admins = rows.filter((r) => r.role === "admin").length;
+  const crew = rows.filter((r) => r.role === "crew").length;
 
   return (
     <section className="card">
       <div className="card-head">
         <h2 className="card-title"><UsersIcon size={16} /> Users</h2>
-        <span className="muted xs">{rows.length} signed in · {admins} admin{admins === 1 ? "" : "s"}</span>
+        <span className="muted xs">{rows.length} signed in · {crew} crew · {admins} admin{admins === 1 ? "" : "s"}</span>
       </div>
       <div className="card-body stack">
+        <p className="muted small"><b>Broadcast crew</b> get everything admins have except this Users page, the Event fund (and prizes) and Food &amp; stay. Ask them to sign in with Discord once, then pick their role here.</p>
         <div className="row">
           <label className="users-search">
             <Search size={15} aria-hidden="true" />
@@ -58,14 +63,14 @@ export function Users({ auth }: { auth: Auth }) {
                   <td><b>{displayName(p)}</b>{me && <span className="muted"> (you)</span>}</td>
                   <td className="muted">@{p.username ?? "?"}</td>
                   <td className="muted small">{p.last_sign_in_at ? new Date(p.last_sign_in_at).toLocaleString() : "—"}</td>
-                  <td><span className={`pill ${p.role === "admin" ? "pill-accent" : ""}`}>{p.role}</span></td>
+                  <td><span className={`pill ${p.role === "admin" ? "pill-accent" : p.role === "crew" ? "pill-ok" : ""}`}>{ROLE_NAME[p.role]}</span></td>
                   <td style={{ textAlign: "right" }}>
                     {me ? (
                       <span className="muted small">can’t change your own role</span>
-                    ) : p.role === "admin" ? (
-                      <button className="btn btn-sm" onClick={() => setRole(p, "spectator")}>Make spectator</button>
                     ) : (
-                      <button className="btn btn-sm btn-primary" onClick={() => setRole(p, "admin")}>Make admin</button>
+                      <select className="select users-role" value={p.role} aria-label={`Role of ${displayName(p)}`} onChange={(e) => setRole(p, e.target.value as Role)}>
+                        {(Object.keys(ROLE_NAME) as Role[]).map((r) => <option key={r} value={r}>{ROLE_NAME[r]}</option>)}
+                      </select>
                     )}
                   </td>
                 </tr>

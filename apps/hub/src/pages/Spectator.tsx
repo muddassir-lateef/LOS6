@@ -9,7 +9,8 @@ import { usePublishedTeams } from "../lib/publishedTeams";
 import { TeamCrest } from "../lib/teamLogos";
 import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
-import { displayName, type Auth } from "../lib/auth";
+import { displayName, isStaff, type Auth } from "../lib/auth";
+import { coinFmt, MIN_ODDS, MIN_STAKE, oddsFor, oddsLabel, START_COINS, useLeaderboard, useWallet, VOTE_REWARD, type Wallet } from "../lib/coins";
 import { dayShort, defaultHours } from "../lib/event";
 import type { Registration } from "../lib/registration";
 import { useHubState, type Scoreboard } from "../lib/state";
@@ -53,6 +54,8 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
   const name = displayName(auth.profile);
   const polls = usePolls() ?? [];
   const my = useMyVotes(auth.profile?.id);
+  const { wallet, refresh } = useWallet(auth.profile?.id);
+  const coins = { wallet, refresh };
   const predicts = polls.filter((p) => p.kind === "predict");
   const plainPolls = polls.filter((p) => p.kind === "poll");
 
@@ -61,6 +64,12 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
       <header className="sp-bar">
         <Wordmark size={20} sub />
         <span className="spacer" />
+        {wallet && (
+          <button className="sp-wallet" onClick={() => go("ranks")} aria-label={`${coinFmt(wallet.coins)} Indie Coins. See the leaderboard`}>
+            <img src="/brand/coin-96.webp" alt="" width={22} height={22} />
+            <b className="mono">{coinFmt(wallet.coins)}</b>
+          </button>
+        )}
         <button className="sp-avatar-btn" onClick={() => go("me")} aria-label="Your profile">
           <Avatar url={auth.profile?.avatar_url} name={name} size={34} />
         </button>
@@ -68,22 +77,23 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
 
       <main className="sp-main">
         <TabPanel id={tab} className="stagger">
-        {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} predicts={predicts} polls={plainPolls} my={my} />}
+        {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} predicts={predicts} polls={plainPolls} my={my} coins={coins} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
             <img className="sp-coin-hero" src="/brand/coin-96.webp" alt="" width={84} height={84} aria-hidden="true" />
-            {predicts.length ? <PollList polls={predicts} my={my} /> : (
+            {wallet && <WalletCard wallet={wallet} onRanks={() => go("ranks")} />}
+            {predicts.length ? <PollList polls={predicts} my={my} coins={coins} /> : (
               <Empty icon={Coins} title="No predictions open">
-                Before each game the casters open predictions: who wins, first to Castle Age, game length. Stake Indie Coins and win more if you’re right.
+                Before each game the casters open predictions: who wins, game length and more. Stake Indie Coins and win more if you’re right.
               </Empty>
             )}
           </Page>
         )}
         {tab === "polls" && (
           <Page title="Polls" icon={Vote}>
-            {plainPolls.length ? <PollList polls={plainPolls} my={my} /> : (
+            {plainPolls.length ? <PollList polls={plainPolls} my={my} coins={coins} /> : (
               <Empty icon={Vote} title="No polls right now">
-                MVP votes, map picks and fun questions pop up here during the show. Every vote earns you Indie Coins.
+                MVP votes, map picks and fun questions pop up here during the show. Every vote earns you {VOTE_REWARD} Indie Coins.
               </Empty>
             )}
           </Page>
@@ -95,9 +105,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
               <img src="/brand/medal-gold.webp" alt="" width={92} height={92} />
               <img src="/brand/medal-bronze.webp" alt="" width={72} height={72} />
             </div>
-            <Empty icon={Trophy} title="The race hasn’t started">
-              The richest Indie Coin holders show up here, and on the big screen at the venue.
-            </Empty>
+            <Ranks wallet={wallet} onPredict={() => go("predict")} />
           </Page>
         )}
         {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} go={go} />}
@@ -150,7 +158,9 @@ function TeamsSection({ me }: { me?: string }) {
 
 type MyVotes = ReturnType<typeof useMyVotes>;
 
-function HomeTab({ name, hub, go, me, predicts, polls, my }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes }) {
+type Coins = { wallet: Wallet | null; refresh: () => void };
+
+function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes; coins: Coins }) {
   const openPredict = predicts.filter((p) => p.status === "open").slice(0, 1);
   const openPoll = polls.filter((p) => p.status === "open").slice(0, 1);
   return (
@@ -174,7 +184,7 @@ function HomeTab({ name, hub, go, me, predicts, polls, my }: { name: string; hub
 
       <section className="sp-section">
         <SectionHead icon={Coins} title="Predictions" onMore={() => go("predict")} />
-        {openPredict.length ? <PollList polls={openPredict} my={my} /> : (
+        {openPredict.length ? <PollList polls={openPredict} my={my} coins={coins} /> : (
           <div className="card">
             <Empty icon={Swords} title="Waiting for the next game" compact>
               Predictions open right before each game starts.
@@ -185,7 +195,7 @@ function HomeTab({ name, hub, go, me, predicts, polls, my }: { name: string; hub
 
       <section className="sp-section">
         <SectionHead icon={Vote} title="Polls" onMore={() => go("polls")} />
-        {openPoll.length ? <PollList polls={openPoll} my={my} /> : (
+        {openPoll.length ? <PollList polls={openPoll} my={my} coins={coins} /> : (
           <div className="card">
             <Empty icon={Vote} title="No polls right now" compact>
               You’ll get a heads-up on stream when one opens.
@@ -197,9 +207,9 @@ function HomeTab({ name, hub, go, me, predicts, polls, my }: { name: string; hub
       <section className="sp-section">
         <SectionHead icon={Coins} title="How Indie Coin works" img="/brand/coin-96.webp" />
         <ol className="card sp-steps">
-          <li><span>1</span><div><b>Get coins</b><p>Everyone starts with a stack. Voting in polls earns more.</p></div></li>
-          <li><span>2</span><div><b>Predict</b><p>Stake coins on game outcomes before they lock.</p></div></li>
-          <li><span>3</span><div><b>Climb</b><p>Top holders get shouted out on stream and crowned at the end.</p></div></li>
+          <li><span>1</span><div><b>Get coins</b><p>Everyone starts with {coinFmt(START_COINS)}. Every poll you vote in adds {VOTE_REWARD}.</p></div></li>
+          <li><span>2</span><div><b>Predict</b><p>Stake at least {MIN_STAKE} on a prediction before it locks. Right callers split the whole pot by stake, and always get at least {MIN_ODDS}× back.</p></div></li>
+          <li><span>3</span><div><b>Climb</b><p>The leaderboard is on stream and on the venue TVs. Top holders get crowned at the end.</p></div></li>
         </ol>
         <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out.</p>
       </section>
@@ -223,42 +233,129 @@ function LiveDraftCard({ id }: { id: string }) {
   );
 }
 
-/** Vote while a poll is open; see the split once you've voted or it locks. */
-function PollList({ polls, my }: { polls: Poll[]; my: MyVotes }) {
+const STAKES = [50, 100, 250, 500];
+
+/**
+ * Vote while a poll is open; see the split once you've voted or it locks.
+ * Predictions take an Indie Coin stake: pick an amount, then tap your call.
+ * Tapping another amount after voting changes the stake (until it locks).
+ */
+function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coins }) {
   const [err, setErr] = useState<string | null>(null);
+  const [want, setWant] = useState<Record<string, number>>({});
+  const bal = coins.wallet?.coins ?? START_COINS;
+  const place = (p: Poll, choice: number, stake: number) =>
+    my.vote(p.id, choice, stake).then(() => { setErr(null); coins.refresh(); }, (e) => setErr(e.message));
   return (
     <div className="sp-polls">
       {polls.map((p) => {
         const mine = my.votes[p.id];
+        const myStake = my.stakes[p.id] ?? 0;
         const total = pollTotal(p);
         const reveal = mine !== undefined || p.status !== "open";
+        const predict = p.kind === "predict";
+        const open = p.status === "open";
+        // what you can put on this one: your free coins plus what's already on it
+        const room = bal + (mine !== undefined ? myStake : 0);
+        const stake = Math.min(want[p.id] ?? (mine !== undefined ? myStake : Math.min(100, room)), room);
+        const pick = (n: number) => {
+          setWant((w) => ({ ...w, [p.id]: n }));
+          if (mine !== undefined) place(p, mine, n);
+        };
+        const right = p.answer !== null && mine === p.answer;
+        const payout = right && predict ? Math.round(myStake * (oddsFor(p, p.answer!) ?? MIN_ODDS)) : 0;
         return (
           <div key={p.id} className={`card sp-poll is-${p.status}`}>
             <div className="sp-poll-top">
-              <span className={`pill ${p.status === "open" ? "pill-live" : ""}`}>{p.status === "open" ? "Open" : p.status === "locked" ? "Locked" : "Result"}</span>
-              <span className="muted xs">{total} vote{total === 1 ? "" : "s"}</span>
+              <span className={`pill ${open ? "pill-live" : ""}`}>{open ? "Open" : p.status === "locked" ? "Locked" : "Result"}</span>
+              <span className="muted xs">
+                {predict && <><img className="sp-coin-xs" src="/brand/coin-96.webp" alt="" width={14} height={14} /> {coinFmt(Object.values(p.pots ?? {}).reduce((a, b) => a + b, 0))} in the pot · </>}
+                {total} vote{total === 1 ? "" : "s"}
+              </span>
             </div>
             <b className="sp-poll-q">{p.question}</b>
+            {predict && open && (
+              <div className="sp-stake" role="group" aria-label="Your stake">
+                <span className="muted xs">{mine === undefined ? "Stake" : "Your stake"}</span>
+                {STAKES.filter((n) => n <= room).map((n) => (
+                  <button key={n} className="chip" aria-pressed={stake === n} onClick={() => pick(n)}>{n}</button>
+                ))}
+                {room >= MIN_STAKE && <button className="chip" aria-pressed={stake === room} onClick={() => pick(room)}>All in ({coinFmt(room)})</button>}
+                {room < MIN_STAKE && <span className="muted xs">You need at least {MIN_STAKE} coins.</span>}
+              </div>
+            )}
             <div className="sp-poll-opts">
               {p.options.map((o, i) => {
                 const pct = total ? Math.round(((p.counts?.[i] ?? 0) / total) * 100) : 0;
+                const odds = predict ? oddsFor(p, i, mine === i ? 0 : stake) : null;
                 return (
-                  <button key={i} className={`sp-poll-opt${mine === i ? " is-mine" : ""}${p.answer === i ? " is-answer" : ""}`} disabled={p.status !== "open"}
-                    aria-pressed={mine === i} onClick={() => my.vote(p.id, i).then(() => setErr(null), (e) => setErr(e.message))}>
+                  <button key={i} className={`sp-poll-opt${mine === i ? " is-mine" : ""}${p.answer === i ? " is-answer" : ""}`} disabled={!open || (predict && stake < MIN_STAKE)}
+                    aria-pressed={mine === i} onClick={() => place(p, i, predict ? stake : 0)}>
                     {reveal && <span className="sp-poll-fill" style={{ width: `${pct}%` }} />}
                     <span className="sp-poll-o">{o}{p.answer === i ? " ✓" : ""}</span>
+                    {predict && open && <span className="sp-odds mono" title="What each coin pays if this is right, as things stand">pays {oddsLabel(odds)}</span>}
                     {reveal && <span className="mono">{pct}%</span>}
                   </button>
                 );
               })}
             </div>
-            {mine !== undefined && p.status === "open" && <span className="muted xs">You can change your vote until it locks.</span>}
-            {p.answer !== null && mine !== undefined && <span className={`xs ${mine === p.answer ? "sp-poll-right" : "muted"}`}>{mine === p.answer ? "You called it!" : "Not this time."}</span>}
+            {mine !== undefined && open && (
+              <span className="muted xs">{predict ? `${coinFmt(myStake)} coins on “${p.options[mine]}”. ` : `+${VOTE_REWARD} coins for voting. `}You can change it until it locks.</span>
+            )}
+            {mine !== undefined && p.status === "locked" && predict && <span className="muted xs">{coinFmt(myStake)} coins riding on “{p.options[mine]}”. Good luck!</span>}
+            {p.answer !== null && mine !== undefined && (
+              <span className={`xs ${right ? "sp-poll-right" : "muted"}`}>
+                {right ? (predict ? `You called it! +${coinFmt(payout)} coins` : "You called it!") : predict ? `Not this time. ${coinFmt(myStake)} coins gone.` : "Not this time."}
+              </span>
+            )}
           </div>
         );
       })}
       {err && <p className="error-text small" role="alert">{err}</p>}
     </div>
+  );
+}
+
+function WalletCard({ wallet, onRanks }: { wallet: Wallet; onRanks?: () => void }) {
+  return (
+    <div className="card sp-walletcard">
+      <img src="/brand/coin-96.webp" alt="" width={48} height={48} />
+      <div>
+        <b className="mono">{coinFmt(wallet.coins)}</b> <span className="muted small">Indie Coins</span>
+        <div className="muted xs">
+          {wallet.staked > 0 && <>{coinFmt(wallet.staked)} riding on open predictions · </>}
+          {wallet.rank ? <>#{wallet.rank} of {wallet.players}</> : "Vote or predict to get on the board"}
+        </div>
+      </div>
+      {onRanks && <button className="btn btn-sm btn-ghost" onClick={onRanks}>Leaderboard</button>}
+    </div>
+  );
+}
+
+function Ranks({ wallet, onPredict }: { wallet: Wallet | null; onPredict: () => void }) {
+  const rows = useLeaderboard(50);
+  return (
+    <>
+      {wallet && <WalletCard wallet={wallet} />}
+      {rows && rows.length ? (
+        <ol className="card sp-board">
+          {rows.map((r, i) => (
+            <li key={i} className={r.is_me ? "is-me" : ""}>
+              <span className={`sp-board-rank${r.rank <= 3 ? ` m${r.rank}` : ""}`}>{r.rank}</span>
+              <Avatar url={r.avatar_url} name={r.name} size={30} />
+              <span className="sp-board-name">{r.name}{r.is_me && <span className="muted"> (you)</span>}</span>
+              {r.right_calls > 0 && <span className="muted xs">{r.right_calls} right</span>}
+              <b className="mono">{coinFmt(r.coins)}</b>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <Empty icon={Trophy} title="The race hasn’t started">
+          The richest Indie Coin holders show up here, on stream and on the big screen at the venue.
+          <br /><button className="btn btn-sm btn-primary" style={{ marginTop: 10 }} onClick={onPredict}>Make a prediction</button>
+        </Empty>
+      )}
+    </>
   );
 }
 
@@ -320,7 +417,7 @@ function MeTab({ auth, theme, setTheme, reg, onEdit, go }: { auth: Auth; theme: 
           <b>{name}</b>
           <span className="muted small">@{auth.profile?.username}</span>
           <span className={`pill ${auth.profile?.role === "admin" ? "pill-accent" : ""}`} style={{ alignSelf: "flex-start", marginTop: 6 }}>
-            {auth.profile?.role === "admin" ? "Admin" : reg?.attend_as === "player" ? "Player" : "Spectator"}
+            {auth.profile?.role === "admin" ? "Admin" : auth.profile?.role === "crew" ? "Broadcast crew" : reg?.attend_as === "player" ? "Player" : "Spectator"}
           </span>
         </div>
       </div>
@@ -343,7 +440,7 @@ function MeTab({ auth, theme, setTheme, reg, onEdit, go }: { auth: Auth; theme: 
           <span className="row"><BookOpen size={18} /> Rules & event info</span>
           <span aria-hidden="true">›</span>
         </button>
-        {auth.profile?.role === "admin" && (
+        {isStaff(auth.profile) && (
           <a className="sp-list-row sp-link" href="/">
             <span className="row"><LayoutDashboard size={18} /> Broadcast dashboard</span>
             <span aria-hidden="true">›</span>

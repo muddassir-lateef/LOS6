@@ -18,7 +18,7 @@ export type Settings = {
   gaps: { S: number; A: number; B: number }; // value from the tier below up to this one (S over A, A over B, B over C)
   spreads: Record<Tier, number>; // per tier: value gap between its best and worst player (0 = order inside doesn't matter)
 };
-export const DEFAULT_SETTINGS: Settings = { teamCount: 5, teamSize: 3, gaps: { S: 10, A: 10, B: 10 }, spreads: { S: 8, A: 8, B: 8, C: 8 } };
+export const DEFAULT_SETTINGS: Settings = { teamCount: 6, teamSize: 3, gaps: { S: 10, A: 10, B: 10 }, spreads: { S: 8, A: 8, B: 8, C: 8 } };
 
 /** Settings from a saved draft or the browser, filled in with defaults (older drafts had one rankWeight for every tier). */
 export function normSettings(raw: any): Settings {

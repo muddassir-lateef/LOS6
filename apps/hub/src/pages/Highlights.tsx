@@ -269,7 +269,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
                     {[h.seconds && `${h.seconds}s`, h.match_label, h.game_number && `Game ${h.game_number}`, h.scene, h.stream_timecode && `stream ${h.stream_timecode}`].filter(Boolean).join(" · ")}
                   </span>
                 </div>
-                <button className="btn btn-sm" disabled={!!hl.playing} onClick={() => hl.playList([h])} aria-label="Play on stream"><Play size={14} /> Play</button>
+                <button className="btn btn-sm" disabled={!!hl.playing} onClick={() => hl.playList([h])} aria-label="Play on stream"><Play size={14} /> Play on air</button>
                 <button className={`btn btn-icon btn-sm ${h.starred ? "hl-star-on" : "btn-ghost"}`} aria-pressed={h.starred} aria-label={h.starred ? "Unstar" : "Star for the reel"}
                   onClick={() => hl.update(h.id, { starred: !h.starred })}>
                   <Star size={16} fill={h.starred ? "currentColor" : "none"} />

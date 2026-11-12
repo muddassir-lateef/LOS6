@@ -49,8 +49,8 @@ export async function updateSeries(id: string, patch: Partial<Series>) {
 
 const FALLBACK_COLORS = ["#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#f97316", "#14b8a6"];
 
-/** Published teams, or Team A–E placeholders until teams are published. */
-export function useTeamsOrPlaceholders(count = 5): PublishedTeam[] {
+/** Published teams, or Team A–F placeholders until teams are published. */
+export function useTeamsOrPlaceholders(count = 6): PublishedTeam[] {
   const teams = usePublishedTeams();
   if (teams?.length) return teams;
   return Array.from({ length: count }, (_, i) => ({ name: `Team ${String.fromCharCode(65 + i)}`, color: FALLBACK_COLORS[i], players: [] }));
@@ -151,6 +151,8 @@ export type Poll = {
   status: "draft" | "open" | "locked" | "closed";
   answer: number | null;
   counts: Record<string, number>;
+  /** Indie Coins staked per option (predictions). */
+  pots: Record<string, number>;
   created_at: string;
 };
 
@@ -174,23 +176,28 @@ export function usePolls() {
 
 export const pollTotal = (p: Poll) => Object.values(p.counts ?? {}).reduce((a, b) => a + b, 0);
 
-/** The viewer's own votes, by poll id. */
+/** The viewer's own votes (and Indie Coin stakes on predictions), by poll id. */
 export function useMyVotes(userId: string | undefined) {
   const [votes, setVotes] = useState<Record<string, number>>({});
+  const [stakes, setStakes] = useState<Record<string, number>>({});
   const load = () => {
     if (!userId) return;
-    supabase.from("poll_votes").select("poll_id, choice").eq("user_id", userId).then(({ data }) => {
-      if (data) setVotes(Object.fromEntries(data.map((v) => [v.poll_id, v.choice])));
+    supabase.from("poll_votes").select("poll_id, choice, stake").eq("user_id", userId).then(({ data }) => {
+      if (!data) return;
+      setVotes(Object.fromEntries(data.map((v) => [v.poll_id, v.choice])));
+      setStakes(Object.fromEntries(data.map((v) => [v.poll_id, v.stake])));
     });
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [userId]);
-  const vote = async (pollId: string, choice: number) => {
+  /** stake: Indie Coins on a prediction (ignored for plain polls). The database checks the balance. */
+  const vote = async (pollId: string, choice: number, stake = 0) => {
     setVotes((v) => ({ ...v, [pollId]: choice }));
-    const { error } = await supabase.from("poll_votes").upsert({ poll_id: pollId, user_id: userId, choice });
+    setStakes((v) => ({ ...v, [pollId]: stake }));
+    const { error } = await supabase.from("poll_votes").upsert({ poll_id: pollId, user_id: userId, choice, stake });
     if (error) { load(); throw new Error(error.message); }
   };
-  return { votes, vote };
+  return { votes, stakes, vote };
 }
 
 // ---------- donors ----------

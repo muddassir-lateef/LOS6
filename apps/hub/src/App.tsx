@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MotionRoot } from "./components/Motion";
 import { PaperBackdrop } from "./components/Paper";
-import { MISSING_CONFIG, useAuth } from "./lib/auth";
+import { isStaff, MISSING_CONFIG, useAuth } from "./lib/auth";
 import { useMyRegistration } from "./lib/registration";
 import { Control } from "./pages/Control";
 import { ConfigError, Loading, Login, NoAccess } from "./pages/Portal";
@@ -9,7 +9,7 @@ import { Register } from "./pages/Register";
 import { Spectator } from "./pages/Spectator";
 
 /**
- * Signed out → login. Admin → broadcast dashboard.
+ * Signed out → login. Admin → broadcast dashboard. Crew → the same dashboard minus users, event fund and food & stay.
  * Everyone else → sign-up form the first time, then the spectator app.
  */
 export function App() {
@@ -32,7 +32,8 @@ function AppInner() {
   if (!auth.profile) return <NoAccess auth={auth} />;
 
   const wantsSpectator = location.pathname.startsWith("/spectator");
-  const isAdmin = auth.profile.role === "admin";
+  // Crew are treated like admins here: straight to the dashboard, sign-up optional.
+  const isAdmin = isStaff(auth.profile);
   if (isAdmin && !wantsSpectator && !editing) return <Control auth={auth} reg={my.reg} onEditRegistration={() => setEditing(true)} />;
 
   if (my.reg === undefined) return <Loading />;

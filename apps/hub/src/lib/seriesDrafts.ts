@@ -49,14 +49,14 @@ export function useDraftRecord(draftId: string) {
 export const officialDraft = (rows: SeriesDraft[] | null, seriesId: string, kind: CmKind) =>
   rows?.find((r) => r.series_id === seriesId && r.kind === kind && !r.practice && !r.voided_at) ?? null;
 
-type Start = { seriesId: string; code: string; kind: CmKind; host: string; guest: string; practice: boolean; by: string | null };
+type Start = { seriesId: string; code: string; kind: CmKind; bestOf: number; host: string; guest: string; practice: boolean; by: string | null };
 
 const title = (s: Start) =>
   `LOS6 ${s.code} · ${s.kind === "maps" ? "Map draft" : "Civ draft"}${s.practice ? " (practice)" : ""} · ${s.host} vs ${s.guest}`;
 
 /** Starts a draft on aoe2cm and records it. Admins only (enforced by the database). Safe. */
 export async function startSeriesDraft(s: Start): Promise<SeriesDraft> {
-  const draftId = await createDraft(s.kind, s.host, s.guest, title(s));
+  const draftId = await createDraft(s.kind, s.host, s.guest, title(s), s.bestOf);
   const { data, error } = await supabase.from("series_drafts").insert({
     series_id: s.seriesId, kind: s.kind, game: 0, draft_id: draftId,
     host: s.host, guest: s.guest, practice: s.practice, created_by: s.by,
@@ -67,7 +67,7 @@ export async function startSeriesDraft(s: Start): Promise<SeriesDraft> {
 
 /** Voids the official draft and starts a fresh one in its place. Sensitive: confirm first. */
 export async function redraft(old: SeriesDraft, s: Omit<Start, "practice">): Promise<SeriesDraft> {
-  const draftId = await createDraft(s.kind, s.host, s.guest, title({ ...s, practice: false }));
+  const draftId = await createDraft(s.kind, s.host, s.guest, title({ ...s, practice: false }), s.bestOf);
   const voided = await supabase.from("series_drafts").update({ voided_at: new Date().toISOString(), replaced_by: draftId }).eq("id", old.id);
   if (voided.error) throw new Error(voided.error.message);
   const { data, error } = await supabase.from("series_drafts").insert({

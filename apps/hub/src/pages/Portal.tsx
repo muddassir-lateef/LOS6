@@ -61,7 +61,7 @@ export function Login({ auth }: { auth: Auth }) {
         <h1 className="sr-only">League of Shaheens VI</h1>
         <p className="login-tag">17–20 December 2026 · Lahore</p>
         <span className="ornament" />
-        <p className="login-place">Lahore · Age of Empires Pakistan · 4v4 LAN</p>
+        <p className="login-place">Lahore · Age of Empires Pakistan · 3v3 LAN</p>
         <ul className="login-perks">
           <li>Follow every match live</li>
           <li>Bet Indie Coins on the games</li>

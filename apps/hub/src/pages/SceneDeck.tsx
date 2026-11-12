@@ -27,7 +27,8 @@ const ROLE_ICON: Record<AudioRole, [typeof Mic, typeof Mic]> = { casters: [Mic, 
 const REPLAY_LENGTHS = [10, 20, 30];
 const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|ffmpeg_source|vlc_source)/;
 
-export function SceneDeck({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: HL }) {
+/** canSetUp: may change which mics each scene uses and what each audio input is (admins). The crew just uses the deck. */
+export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: HL; canSetUp?: boolean }) {
   const { info } = obs;
   const [editing, setEditing] = useState<string | null>(null);
   const [rolesOpen, setRolesOpen] = useState(false);
@@ -79,7 +80,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: 
         <span className="muted xs kbd-help"><span className="kbd">1</span>–<span className="kbd">9</span> scene · <span className="kbd">R</span> replay · <span className="kbd">H</span> clip</span>
       </div>
       <div className="card-body stack">
-        {!info.slots.length && <p className="muted small">No LOS6 scenes in OBS yet. Open <b>Setup</b> and click <b>Build LOS6 scenes in OBS</b>.</p>}
+        {!info.slots.length && <p className="muted small">No LOS6 scenes in OBS yet. <>Open <b>Setup</b> and click <b>Build LOS6 scenes in OBS</b>.</></p>}
 
         <div className="deck-replay" role="group" aria-label="Instant replay">
           <span className="deck-replay-l"><Zap size={16} /> Instant replay</span>
@@ -120,7 +121,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: 
                       )}
                       <span className="scene-state">{isProg ? "On air" : " "}</span>
                     </button>
-                    {ours && (
+                    {ours && canSetUp && (
                       <button className="btn btn-ghost btn-icon btn-sm deck-edit" aria-pressed={editing === label} onClick={() => setEditing(editing === label ? null : label)}
                         aria-label={`Audio for ${label}`} title={`Which mics are live on ${label}`}><Settings2 size={14} /></button>
                     )}
@@ -128,7 +129,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: 
                 );
               })}
             </div>
-            {editing && g.scenes.includes(editing) && (
+            {canSetUp && editing && g.scenes.includes(editing) && (
               <div className="deck-editor" role="group" aria-label={`Audio for ${editing}`}>
                 <b>{editing}:</b>
                 {ROLES.map((r) => {
@@ -145,7 +146,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: 
           </div>
         ))}
 
-        <details className="deck-roles" open={rolesOpen} onToggle={(e) => setRolesOpen((e.target as HTMLDetailsElement).open)}>
+        {canSetUp && <details className="deck-roles" open={rolesOpen} onToggle={(e) => setRolesOpen((e.target as HTMLDetailsElement).open)}>
           <summary>Audio sources: which is which</summary>
           <p className="muted xs">Tell the hub what each OBS audio input is, once. Scenes then switch them by role. Team comms are part of the Team A/B scenes.</p>
           <div className="deck-roles-list">
@@ -161,7 +162,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: 
               </label>
             ))}
           </div>
-        </details>
+        </details>}
         {err && <p className="error-text small" role="alert">{err}</p>}
       </div>
     </section>

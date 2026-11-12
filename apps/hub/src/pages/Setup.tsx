@@ -44,7 +44,9 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
   };
 
   const build = async (opts: { skipConfirm?: boolean; useSaved?: boolean } = {}) => {
-    if (hasBuild && !opts.skipConfirm && !confirm("Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect.")) return;
+    if (hasBuild && !opts.skipConfirm && !confirm(obs.info.streaming
+      ? "You are LIVE. Rebuilding blanks the cameras and overlays on stream for a few seconds. Rebuild anyway?"
+      : "Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect.")) return;
     if (badBase) { setLog([`✖ The overlay address “${config.overlayBase}” isn’t a full web address. Use e.g. http://localhost:5173 or https://los-6.vercel.app`]); return; }
     setBusy(true);
     setLog([]);
@@ -131,7 +133,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                     </td>
                     <td><input className="input mono" value={c.streamId} aria-label="Stream id" onChange={(e) => setCam(i, { streamId: e.target.value.replace(/[^\w-]/g, "") })} /></td>
                     <td>
-                      <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${c.name}`} onClick={() => setConfig({ ...config, cameras: config.cameras.filter((_, j) => j !== i) })}>
+                      <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${c.name}`} onClick={() => confirm(`Remove ${c.name}? It disappears for everyone on the dashboard.`) && setConfig({ ...config, cameras: config.cameras.filter((_, j) => j !== i) })}>
                         <X size={16} />
                       </button>
                     </td>
@@ -145,7 +147,13 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             <button className="btn btn-ghost" onClick={loadKit}><PackageOpen size={15} /> Load LOS6 camera kit</button>
             <label className="field" style={{ minWidth: 260, flex: 1, maxWidth: 380 }}>
               VDO.Ninja password
-              <input className="input mono" value={config.vdoPassword} onChange={(e) => setConfig({ ...config, vdoPassword: e.target.value.trim() })} placeholder="Keeps your cameras private" />
+              <input key={config.vdoPassword} className="input mono" defaultValue={config.vdoPassword} placeholder="Keeps your cameras private"
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v === config.vdoPassword) return;
+                  if (confirm("Change the camera password? Every camera drops off until its link is opened again.")) setConfig({ ...config, vdoPassword: v });
+                  else e.target.value = config.vdoPassword;
+                }} />
               <span className="muted xs">Unique to this hub, so your cameras never mix with anyone else’s. The camera links below include it; if you change it, re-open them on the cameras.</span>
             </label>
           </div>
@@ -179,7 +187,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                           {config.cameras.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
                       ) : (
-                        <input className="input mono" aria-label={`Team ${cm.team} comms stream id`} value={cm.streamId} onChange={(e) => setComms(cm.team, { streamId: e.target.value.replace(/[^w-]/g, "") })} />
+                        <input className="input mono" aria-label={`Team ${cm.team} comms stream id`} value={cm.streamId} onChange={(e) => setComms(cm.team, { streamId: e.target.value.replace(/[^\w-]/g, "") })} />
                       )}
                     </td>
                   </tr>
@@ -204,7 +212,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             </p>
           )}
           <p className="muted small">
-            Creates 6 camera slots and 11 scenes. <b>Team A</b> and <b>Team B</b> are the normal game cast with only that team’s comms audio on. The <b>Game</b> slot gets a <b>window capture</b> that picks the <b>CaptureAge</b> window automatically if it’s open (falls back to the AoE2 window; otherwise choose it in OBS).
+            Creates 6 camera slots and 18 scenes. <b>Team A</b> and <b>Team B</b> are the normal game cast with only that team’s comms audio on. The <b>Game</b> slot gets a <b>window capture</b> that picks the <b>CaptureAge</b> window automatically if it’s open (falls back to the AoE2 window; otherwise choose it in OBS).
             Only things named <b>LOS6…</b> are touched, and your own sources inside a slot are kept.
           </p>
           <div className="row">
@@ -397,7 +405,7 @@ function MonitorSetup({ obs, config, setConfig }: { obs: Obs; config: HubConfig;
         <ol className="muted small steps">
           <li>Start OBS’s Virtual Camera (it carries Program).</li>
           <li>On the <b>OBS PC</b>, open the link below in Chrome or Edge and leave that tab running (minimised is fine).</li>
-          <li>Turn on <b>Use live monitor</b>. The Program monitor switches to live video; Preview stays on fast screenshots.</li>
+          <li>Turn on <b>Use live monitor</b>. The On air monitor on the Live tab switches to live video.</li>
         </ol>
         <div className="row">
           <button className="btn" disabled={!connected || vcam === true} onClick={() => obs.obs.call("StartVirtualCam")}>

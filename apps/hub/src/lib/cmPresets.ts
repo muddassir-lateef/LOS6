@@ -1,8 +1,9 @@
 // The LOS6 Captains Mode presets, in aoe2cm.net's own preset format. Self-contained
 // (no imports) so a one-off Node script can save them to aoe2cm.net as well.
 //
-// Map draft (once per Bo3): Arabia is the admin map (game 1) and isn't drafted.
-//   The other eight: A bans, B bans, B picks, A picks (snake). Three maps in total.
+// Map draft (once per set): Arabia is the admin map (game 1) and isn't drafted.
+//   Bo3: A bans, B bans, B picks, A picks (snake). Three maps in total.
+//   Bo5 (Grand Final): A bans, B bans, B picks, A picks, A picks, B picks. Five maps.
 // Civ draft (once per set): two bans each, then three picks each,
 //   all in a snake: bans A B B A, picks A B B A A B. Bans and picks are global, so a
 //   civ banned or taken by one team is gone for both: no mirror civs.
@@ -13,6 +14,9 @@ export type CmKind = "maps" | "civs";
 
 /** Saved on aoe2cm.net (POST /api/preset/new), so the drafts are grouped under them there. */
 export const PRESET_IDS: Record<CmKind, string> = { maps: "SPxZO", civs: "PSqdq" };
+/** The Bo5 (Grand Final) map draft. */
+export const MAPS_BO5_PRESET_ID = "qeRwT";
+export const presetId = (kind: CmKind, bestOf = 3) => (kind === "maps" && bestOf >= 5 ? MAPS_BO5_PRESET_ID : PRESET_IDS[kind]);
 
 /** The admin map: always game 1, never drafted. */
 export const ADMIN_MAP = "Arabia";
@@ -47,13 +51,17 @@ const mapOption = (name: string) => {
   return { id: mapId(name), name, imageUrls: { unit: u, emblem: u, animated_left: u, animated_right: u }, i18nPrefix: "", category: "default" };
 };
 
-export function cmPreset(kind: CmKind) {
-  const id = PRESET_IDS[kind] || undefined;
+export function cmPreset(kind: CmKind, bestOf = 3) {
+  const id = presetId(kind, bestOf) || undefined;
   if (kind === "maps") {
+    const bo5 = bestOf >= 5;
     return {
-      name: "LOS6 · Map draft (Bo3, Arabia admin)", presetId: id,
+      name: `LOS6 · Map draft (Bo${bo5 ? 5 : 3}, Arabia admin)`, presetId: id,
       pools: [{ id: "default", name: "Default", draftOptions: DRAFT_MAPS.map(mapOption) }],
-      turns: [turn("HOST", "BAN", 1), turn("GUEST", "BAN", 2), turn("GUEST", "PICK", 3), turn("HOST", "PICK", 4)],
+      turns: [
+        turn("HOST", "BAN", 1), turn("GUEST", "BAN", 2), turn("GUEST", "PICK", 3), turn("HOST", "PICK", 4),
+        ...(bo5 ? [turn("HOST", "PICK", 5), turn("GUEST", "PICK", 6)] : []),
+      ],
       categoryLimits: { pick: {}, ban: {} },
     };
   }

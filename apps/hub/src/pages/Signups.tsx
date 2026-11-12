@@ -1,6 +1,6 @@
 import { BedDouble, CalendarDays, Car, Download, Mic, Pencil, RefreshCw, Search, Swords, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { displayName, type Auth } from "../lib/auth";
+import { displayName, isFullAdmin, type Auth } from "../lib/auth";
 import { dayLong, dayShort, defaultHours, EVENT, minutesOfDay } from "../lib/event";
 import { adminSaveRegistration, loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 const Register = lazy(() => import("./Register").then((m) => ({ default: m.Register })));
@@ -25,6 +25,8 @@ export function Signups({ auth }: { auth: Auth }) {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<RegistrationRow | null>(null);
+  // Beds/stays are Food & stay, pledges are the Event fund: admins only, not the crew.
+  const full = isFullAdmin(auth.profile);
 
   const load = useCallback(() => {
     loadAllRegistrations().then(setRows).catch((e) => setError(e.message));
@@ -60,7 +62,7 @@ export function Signups({ auth }: { auth: Auth }) {
           <h2 className="card-title"><Users size={16} /> Sign-ups</h2>
           <span className="spacer" />
           <button className="btn btn-sm" onClick={load}><RefreshCw size={14} /> Refresh</button>
-          <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCsv(rows)}><Download size={14} /> Export CSV</button>
+          <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCsv(rows, full)}><Download size={14} /> Export CSV</button>
         </div>
         <div className="card-body">
           {error && <p className="error-text small" role="alert">{error}</p>}
@@ -71,7 +73,7 @@ export function Signups({ auth }: { auth: Auth }) {
             <Stat icon={Mic} n={casters.length} label="can cast" sub={casters.length ? `~${casters.reduce((a, r) => a + (r.cast_sets ?? 0), 0)} sets/day total` : undefined} />
             <Stat icon={Car} n={transport.length} label="need a ride" />
             <Stat icon={Car} n={seatsOffered} label="seats offered" sub={drivers.length ? `by ${drivers.length} driver${drivers.length === 1 ? "" : "s"}` : undefined} />
-            <Stat icon={BedDouble} n={stay.length} label="need a bed" />
+            {full && <Stat icon={BedDouble} n={stay.length} label="need a bed" />}
           </div>
         </div>
       </section>
@@ -79,7 +81,7 @@ export function Signups({ auth }: { auth: Auth }) {
       <Attendance rows={rows} />
 
       <div className="su-two">
-        <section className="card">
+        {full && <section className="card">
           <div className="card-head"><h2 className="card-title"><BedDouble size={16} /> Beds per night</h2></div>
           <div className="card-body">
             <table className="tbl">
@@ -94,6 +96,7 @@ export function Signups({ auth }: { auth: Auth }) {
               </tbody>
             </table>
           </div>
+        </section>}
 
       <section className="card">
         <div className="card-head">
@@ -168,8 +171,6 @@ export function Signups({ auth }: { auth: Auth }) {
           )}
         </div>
       </section>
-        </section>
-
       </div>
 
       <section className="card">
@@ -185,7 +186,7 @@ export function Signups({ auth }: { auth: Auth }) {
           <div className="tbl-wrap">
             <table className="tbl su-table">
               <thead>
-                <tr><th></th><th>Name</th><th>As</th><th>Days</th><th>Cast</th><th>Transport</th><th>Stay</th><th>WhatsApp</th><th>Notes</th><th></th></tr>
+                <tr><th></th><th>Name</th><th>As</th><th>Days</th><th>Cast</th><th>Transport</th>{full && <th>Stay</th>}<th>WhatsApp</th><th>Notes</th><th></th></tr>
               </thead>
               <tbody>
                 {filtered.map((r) => (
@@ -201,9 +202,9 @@ export function Signups({ auth }: { auth: Auth }) {
                     <td className="small">{r.days.map((d) => dayShort(d.date).split(" ")[0] + " " + d.date.slice(8)).join(", ")}</td>
                     <td className="small">{r.can_cast ? `${r.cast_sets === 4 ? "4+" : r.cast_sets}/day` : "—"}</td>
                     <td className="small">{r.needs_transport ? `needs: ${r.coming_from ?? "yes"}` : r.offers_transport ? `offers ${r.offer_seats} seat${r.offer_seats === 1 ? "" : "s"}` : "—"}</td>
-                    <td className="small">{r.needs_accommodation && r.stay_from ? `${dayShort(r.stay_from)} → ${dayShort(r.stay_to!)}` : "—"}</td>
+                    {full && <td className="small">{r.needs_accommodation && r.stay_from ? `${dayShort(r.stay_from)} → ${dayShort(r.stay_to!)}` : "—"}</td>}
                     <td className="mono small">{r.phone ?? "—"}</td>
-                    <td className="muted small su-notes">{[r.notes, r.accommodation_notes].filter(Boolean).join(" · ")}</td>
+                    <td className="muted small su-notes">{[r.notes, full && r.accommodation_notes].filter(Boolean).join(" · ")}</td>
                     <td><button className="btn btn-ghost btn-sm" onClick={() => setEditing(r)} aria-label={`Edit ${who(r)}’s sign-up`} title="Edit"><Pencil size={14} /></button></td>
                   </tr>
                 ))}
@@ -220,10 +221,11 @@ export function Signups({ auth }: { auth: Auth }) {
             <Register
               auth={auth}
               existing={editing}
+              canPledge={full}
               editingFor={editing.profile ?? { username: null, display_name: null, nickname: null, avatar_url: null }}
               onCancel={() => setEditing(null)}
               onSave={async (d, nickname) => {
-                await adminSaveRegistration(editing.user_id, d, nickname);
+                await adminSaveRegistration(editing.user_id, d, nickname, full);
                 setEditing(null);
                 load();
               }}
@@ -246,8 +248,8 @@ function Stat({ icon: Icon, n, label, sub }: { icon: typeof Users; n: number; la
   );
 }
 
-function downloadCsv(rows: RegistrationRow[]) {
-  const cols: [string, (r: RegistrationRow) => unknown][] = [
+function downloadCsv(rows: RegistrationRow[], full: boolean) {
+  const all: [string, (r: RegistrationRow) => unknown][] = [
     ["Name", who], ["Discord", (r) => r.profile?.username], ["As", (r) => r.attend_as],
     ["In-game name", (r) => r.aoe_name], ["AoE2 profile ID", (r) => r.aoe_profile_id],
     ["Main TG rating", (r) => r.aoe_accounts?.[0]?.teamRating], ["Second account", (r) => r.aoe_accounts?.[1] ? `${r.aoe_accounts[1].name} (${r.aoe_accounts[1].profileId})` : ""], ["Second TG rating", (r) => r.aoe_accounts?.[1]?.teamRating],
@@ -264,6 +266,9 @@ function downloadCsv(rows: RegistrationRow[]) {
     ["Pledge", (r) => (r.pledge_amount ? `${r.pledge_amount} ${r.pledge_currency ?? ""}`.trim() : "")], ["Pledge private", (r) => (r.pledge_anonymous ? "yes" : "")],
     ["WhatsApp", (r) => r.phone], ["Notes", (r) => r.notes], ["Signed up", (r) => r.created_at],
   ];
+  // crew exports leave out beds/stays (Food & stay) and pledges (Event fund)
+  const ADMIN_ONLY = ["Needs bed", "Check-in", "Check-out", "Stay notes", "Pledge", "Pledge private"];
+  const cols = full ? all : all.filter(([h]) => !ADMIN_ONLY.includes(h));
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

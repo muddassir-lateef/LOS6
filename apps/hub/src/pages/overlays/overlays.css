@@ -281,3 +281,68 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 @keyframes tv-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .tv-score { position: relative; isolation: isolate; }
 .tv-swords { position: absolute; left: 50%; top: 50%; width: 340px; height: auto; transform: translate(-50%, -50%); opacity: .12; z-index: -1; pointer-events: none; }
+
+/* ---------- venue TV: live data panels ---------- */
+.tv-team-crest { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)); }
+.tv-upnext { display: flex; align-items: center; justify-content: center; gap: 26px; margin: 0 auto; padding: 16px 34px; font-size: 32px; background: rgba(26, 17, 11, .78); box-shadow: var(--trim); }
+.tv-upnext-tag { padding: 4px 16px; background: var(--gold); color: #1a110b; font-weight: 800; font-size: 20px; letter-spacing: .18em; text-transform: uppercase; }
+.tv-upnext b { font-family: var(--display); color: var(--gold-hi); }
+.tv-upnext i { font-style: normal; color: var(--gold); padding: 0 6px; }
+
+.tv-today { width: 100%; display: flex; flex-direction: column; }
+.tv-today-list { margin-top: 36px; display: grid; gap: 14px; }
+.tv-today-row { display: grid; grid-template-columns: 170px 150px 1fr 170px 1fr 150px; align-items: center; gap: 20px; height: 92px; padding: 0 30px; font-size: 38px; background: rgba(26, 17, 11, .78); box-shadow: var(--trim); }
+.tv-today-row.is-live { background: linear-gradient(90deg, #5e0f12, #8e1b1b 50%, #5e0f12); box-shadow: inset 0 0 0 2px var(--gold); }
+.tv-today-row.is-done { opacity: .7; }
+.tv-today-time { color: var(--gold-hi); font-size: 34px; }
+.tv-today-code { font-family: var(--display); font-weight: 800; color: var(--gold); display: flex; flex-direction: column; line-height: 1; }
+.tv-today-code small { font-family: var(--body, inherit); font-size: 18px; font-weight: 600; color: #d9c9ad; margin-top: 4px; }
+.tv-today-team { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; font-weight: 700; border-right: 8px solid var(--c); padding-right: 18px; }
+.tv-today-team.b { text-align: left; border-right: 0; border-left: 8px solid var(--c); padding: 0 0 0 18px; }
+.tv-today-team.is-win { color: var(--gold-hi); }
+.tv-today-score { text-align: center; font-size: 44px; }
+.tv-today-state { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 24px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+
+.tv-standings { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.tv-st { width: 1300px; margin-top: 30px; padding: 16px 40px; background: rgba(26, 17, 11, .78); box-shadow: var(--trim); }
+.tv-st-row { display: grid; grid-template-columns: 80px 1fr 150px 150px 130px; align-items: center; height: 88px; font-size: 40px; font-weight: 600; }
+.tv-st-row + .tv-st-row { border-top: 1px solid rgba(212, 172, 90, .16); }
+.tv-st-row > span:not(.tv-st-name) { text-align: center; }
+.tv-st-head { height: 56px; font-size: 22px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.tv-st-row.is-through .tv-st-pos { color: var(--gold-hi); }
+.tv-st-row.is-through + .tv-st-row:not(.is-through) { border-top: 2px dashed rgba(212, 172, 90, .55); }
+.tv-st-name { display: flex; align-items: center; gap: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 8px solid var(--c); padding-left: 18px; }
+.tv-st-crest { width: 60px; height: 60px; object-fit: contain; flex: none; }
+.tv-st-pts { color: var(--gold-hi); font-weight: 800; }
+.tv-standings .tv-note { margin-top: 20px; }
+
+.tv-coins, .tv-poll { width: 100%; display: flex; align-items: center; gap: 70px; }
+.tv-coins-main, .tv-poll-main { flex: 1; min-width: 0; }
+.tv-coin-ic { width: 44px; height: 44px; }
+.tv-coins-list { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
+.tv-coin-row { display: grid; grid-template-columns: 60px 64px 1fr auto; align-items: center; gap: 16px; height: 92px; padding: 0 26px; font-size: 36px; font-weight: 600; background: rgba(26, 17, 11, .78); box-shadow: var(--trim); }
+.tv-coin-row.m1 { box-shadow: inset 0 0 0 2px var(--gold); }
+.tv-coin-rank { font-family: var(--display); font-weight: 800; color: var(--gold); text-align: center; }
+.tv-coin-av { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: #3a281a; color: var(--gold-hi); font-weight: 800; }
+.tv-coin-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tv-coin-row b { color: var(--gold-hi); }
+.tv-coins-side, .tv-poll-side { width: 360px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; font-size: 28px; color: #e9dcc4; }
+.tv-coins-side p, .tv-poll-side p { margin: 0; }
+.tv-coins-qr { width: 320px; height: 320px; padding: 14px; background: #f8f3e9; box-shadow: 0 0 0 2px var(--gold), 0 0 0 10px rgba(26, 17, 11, .8); image-rendering: pixelated; }
+
+.tv-poll-main .tv-kicker { justify-content: flex-start; }
+.tv-poll-main .tv-kicker-rule:first-child { display: none; }
+.tv-poll-q { margin-top: 10px; }
+.tv-poll-opts { margin-top: 30px; display: grid; gap: 16px; }
+.tv-poll-opt { position: relative; display: flex; align-items: center; gap: 24px; height: 96px; padding: 0 30px; overflow: hidden; font-size: 40px; font-weight: 700; background: rgba(0, 0, 0, .4); box-shadow: inset 0 0 0 1px rgba(212, 172, 90, .35); }
+.tv-poll-opt > * { position: relative; }
+.tv-poll-fill { position: absolute !important; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #8e1b1b, #b8892e); opacity: .8; }
+.tv-poll-o { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-poll-odds { font-size: 28px; color: var(--gold-hi); }
+.tv-poll-opt.is-answer { box-shadow: inset 0 0 0 4px var(--gold-hi); }
+.tv-poll-opt.is-dim { opacity: .5; }
+.tv-poll-foot { margin: 22px 0 0; font-size: 28px; color: #d9c9ad; }
+
+.tv-food { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.tv-food-time { margin-top: 26px; font-size: 120px; line-height: 1; padding: 10px 50px 20px; background: rgba(26, 17, 11, .75); box-shadow: var(--trim); }
+.tv-food-where { margin: 30px 0 0; font-size: 44px; font-weight: 700; color: var(--gold-hi); }

@@ -1,64 +1,147 @@
-// Venue TV mode (/tv): a hands-off screen for the TVs at the venue. Rotates
-// through what's playing now, a QR code to join the hub, the schedule and the
-// next-match countdown, with the stinger playing between panels. Announcements
-// typed in the dashboard (Live → Venue TV) scroll along the bottom.
+// Venue TV mode (/tv): a hands-off screen for the TVs at the venue. Rotates through
+// what's on now and what's next, with the stinger playing between panels:
+//
+//   live       the score on air, and the match after it
+//   today      today's matches with times and results
+//   standings  the group table (top 2 to the Grand Final)
+//   coins      the Indie Coin leaderboard
+//   poll       the poll or prediction on stream, with a QR code to vote
+//   food       the next meal (or the one being served)
+//   next       the countdown, while one is running
+//   join       a big QR code to the hub
+//
+// Panels with nothing to show are skipped. The crew steers it from the dashboard
+// (Live → Venue TV): announcements in the ticker, panels on/off, and "pin" to hold
+// one panel (e.g. the score during the Grand Final).
 //
 // Options (query string): ?rotate=15 seconds per panel · ?stinger=0 plain
-// crossfade · ?panels=live,join,schedule,next · ?join=<url for the QR code>
+// crossfade · ?panels=live,join,... only these · ?join=<url for the QR code>
+// · ?at=2026-12-17T15:00 pretend it's that time (to preview a match day)
 
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "../../lib/auth";
+import { coinFmt, oddsFor, oddsLabel, pot, useLeaderboard } from "../../lib/coins";
 import { dayLong, EVENT } from "../../lib/event";
-import { useHubState, type HubState } from "../../lib/state";
+import {
+  FINALISTS, pollTotal, sideTeam, standings, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
+} from "../../lib/series";
+import { TV_PANELS, useHubState, type HubState, type TvPanel } from "../../lib/state";
+import { TeamCrest } from "../../lib/teamLogos";
 import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
 
-type Panel = "live" | "join" | "schedule" | "next";
-const ALL: Panel[] = ["live", "join", "schedule", "next"];
-
-/** The event day a moment belongs to (play runs past midnight, so before 6 am counts as the day before). */
-function eventDay(now: Date) {
-  const d = new Date(now.getTime() - 6 * 3600_000);
-  return d.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+/** The event day a moment belongs to, in Lahore (play runs past midnight, so before 6 am counts as the day before). */
+function eventDay(t: Date | string) {
+  const d = new Date(new Date(t).getTime() - 6 * 3600_000);
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" }); // YYYY-MM-DD
 }
-
+const clock = (t: string | Date) =>
+  new Date(t).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "").replace(" ", " ");
 const hourLabel = (t: string) => {
   const h = Number(t.split(":")[0]);
   return `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
 };
+const inWords = (ms: number) => {
+  const m = Math.round(ms / 60000);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ""}`.trim();
+};
 
+// ?at=… shifts the clock (Lahore time) to preview a match day before the event.
+const AT = new URLSearchParams(location.search).get("at");
+const SHIFT = AT && !Number.isNaN(Date.parse(AT + "+05:00")) ? Date.parse(AT + "+05:00") - Date.now() : 0;
 function useNow(ms = 1000) {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date(Date.now() + SHIFT));
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), ms);
+    const t = setInterval(() => setNow(new Date(Date.now() + SHIFT)), ms);
     return () => clearInterval(t);
   }, [ms]);
   return now;
+}
+
+type Meal = { id: string; day: string | null; at: string | null; ends: string | null; title: string; place: string | null; vendor: string | null; menu: string | null };
+/** Meals from the public view (no costs or contacts), refreshed every 5 minutes. */
+function useMeals() {
+  const [meals, setMeals] = useState<Meal[]>([]);
+  useEffect(() => {
+    const load = () => supabase.from("meals_public").select("id,day,at,ends,title,place,vendor,menu").then(({ data }) => data && setMeals(data as Meal[]));
+    load();
+    const t = setInterval(load, 300_000);
+    return () => clearInterval(t);
+  }, []);
+  return meals;
+}
+const mealAt = (m: Meal, t: string) => new Date(`${m.day}T${t.slice(0, 5)}:00+05:00`);
+/** The meal being served, or the next one within 3 hours. */
+function nextMeal(meals: Meal[], now: Date) {
+  const dated = meals.filter((m) => m.day && m.at).map((m) => {
+    const start = mealAt(m, m.at!);
+    const end = m.ends ? mealAt(m, m.ends) : new Date(start.getTime() + 90 * 60000);
+    return { m, start, end: end < start ? new Date(end.getTime() + 86400_000) : end };
+  }).sort((a, b) => +a.start - +b.start);
+  const hit = dated.find((x) => x.end > now && +x.start - +now < 3 * 3600_000);
+  if (!hit) return null;
+  return { ...hit, options: dated.filter((x) => +x.start === +hit.start).map((x) => x.m) };
 }
 
 export function TvScreen() {
   const q = new URLSearchParams(location.search);
   const rotateMs = Math.max(5, Number(q.get("rotate") ?? 15)) * 1000;
   const useStinger = q.get("stinger") !== "0";
-  const wanted = (q.get("panels")?.split(",").filter((p): p is Panel => (ALL as string[]).includes(p)) ?? ALL);
+  const only = q.get("panels")?.split(",").filter((p): p is TvPanel => (TV_PANELS as readonly string[]).includes(p));
   const joinUrl = q.get("join") ?? location.origin;
 
   const { state, connected } = useHubState();
   const now = useNow(1000);
+  const series = useSeries() ?? [];
+  const teams = useTeamsOrPlaceholders();
+  const polls = usePolls() ?? [];
+  const board = useLeaderboard(8);
+  const meals = useMeals();
+
+  const today = eventDay(now);
+  const todays = series.filter((s) => s.starts_at && eventDay(s.starts_at) === today);
+  const onAirPoll = polls.find((p) => p.id === state.show.poll) ?? null;
+  const meal = nextMeal(meals, now);
   const countdownLive = !!state.countdown.endsAt && state.countdown.endsAt > now.getTime();
-  const panels = wanted.filter((p) => p !== "next" || countdownLive);
+  const has: Record<TvPanel, boolean> = {
+    live: true,
+    today: true, // falls back to the four days when there are no matches today
+    standings: series.some((s) => s.stage === "group" && s.status !== "upcoming"),
+    coins: !!board?.length,
+    poll: !!onAirPoll,
+    food: !!meal,
+    next: countdownLive,
+    join: true,
+  };
+  const off = new Set(state.tv.off ?? []);
+  const panels = (only ?? [...TV_PANELS]).filter((p) => has[p] && !off.has(p));
+  const pinned = state.tv.pin && has[state.tv.pin] ? state.tv.pin : null;
 
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const advance = () => setIdx((i) => i + 1);
   const t = useStingerClock({ playing, onCut: advance, onDone: () => setPlaying(false) });
   useEffect(() => {
-    if (panels.length < 2) return;
+    if (pinned || panels.length < 2) return;
     const timer = setInterval(() => (useStinger ? setPlaying(true) : advance()), rotateMs);
     return () => clearInterval(timer);
-  }, [panels.length, rotateMs, useStinger]);
-  const panel = panels.length ? panels[idx % panels.length] : "join";
+  }, [panels.length, rotateMs, useStinger, pinned]);
+  const panel: TvPanel = pinned ?? (panels.length ? panels[idx % panels.length] : "join");
+
+  // A new poll going on stream jumps the queue once, so the room sees it straight away.
+  const lastPoll = useRef(state.show.poll);
+  useEffect(() => {
+    if (state.show.poll && state.show.poll !== lastPoll.current && panels.includes("poll")) setIdx(panels.indexOf("poll"));
+    lastPoll.current = state.show.poll;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.show.poll, panels.includes("poll")]);
+
+  const nameOf = (s: Series, side: "a" | "b") => {
+    const i = sideTeam(s, side, series, teams.length);
+    return i !== null ? teams[i] : { name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a45", players: [] };
+  };
 
   return (
     <Stage solid>
@@ -75,10 +158,14 @@ export function TvScreen() {
             exit={{ opacity: 0, transition: { duration: useStinger ? 0 : 0.35 } }}
             transition={{ duration: useStinger ? 0.01 : 0.5 }}
           >
-            {panel === "live" && <LivePanel state={state} connected={connected} />}
-            {panel === "join" && <JoinPanel url={joinUrl} />}
-            {panel === "schedule" && <SchedulePanel now={now} />}
+            {panel === "live" && <LivePanel state={state} connected={connected} series={series} nameOf={nameOf} />}
+            {panel === "today" && (todays.length ? <TodayPanel rows={todays} nameOf={nameOf} now={now} /> : <DaysPanel now={now} />)}
+            {panel === "standings" && <StandingsPanel series={series} teams={teams} />}
+            {panel === "coins" && <CoinsPanel rows={board ?? []} url={joinUrl} />}
+            {panel === "poll" && onAirPoll && <PollPanel p={onAirPoll} url={joinUrl} />}
+            {panel === "food" && meal && <FoodPanel meal={meal} now={now} />}
             {panel === "next" && <NextPanel state={state} now={now} />}
+            {panel === "join" && <JoinPanel url={joinUrl} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -120,9 +207,21 @@ function Kicker({ children }: { children: React.ReactNode }) {
   );
 }
 
-function LivePanel({ state, connected }: { state: HubState; connected: boolean }) {
+function useQr(url: string, width: number) {
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    QRCode.toDataURL(url, { margin: 1, width, color: { dark: "#1a110b", light: "#f8f3e9" } }).then(setQr).catch(() => setQr(null));
+  }, [url, width]);
+  return qr;
+}
+
+type NameOf = (s: Series, side: "a" | "b") => { name: string; color: string };
+
+function LivePanel({ state, connected, series, nameOf }: { state: HubState; connected: boolean; series: Series[]; nameOf: NameOf }) {
   const s = state.scoreboard;
   const wins = Math.ceil(s.bestOf / 2);
+  const live = series.find((x) => x.status === "live");
+  const up = series.find((x) => x.status === "upcoming" && x.id !== live?.id);
   const pips = (score: number, color: string) => (
     <div className="tv-pips">
       {Array.from({ length: wins }, (_, i) => <i key={i} style={i < score ? { background: color, borderColor: "#f0d48f" } : undefined} />)}
@@ -134,7 +233,7 @@ function LivePanel({ state, connected }: { state: HubState; connected: boolean }
       <Kicker>{connected ? <><span className="tv-dot" /> Now playing</> : "Now playing"} · {s.title} · Best of {s.bestOf}</Kicker>
       <div className="tv-match">
         <div className="tv-team" style={{ ["--c" as any]: s.colorA }}>
-          <span className="tv-team-bar" />
+          <TeamCrest name={s.teamA} className="tv-team-crest" />
           <span className="tv-team-name" style={fit(s.teamA)}>{s.teamA}</span>
           {pips(s.scoreA, s.colorA)}
         </div>
@@ -145,38 +244,49 @@ function LivePanel({ state, connected }: { state: HubState; connected: boolean }
           <motion.span key={"b" + s.scoreB} initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{s.scoreB}</motion.span>
         </div>
         <div className="tv-team b" style={{ ["--c" as any]: s.colorB }}>
-          <span className="tv-team-bar" />
+          <TeamCrest name={s.teamB} className="tv-team-crest" />
           <span className="tv-team-name" style={fit(s.teamB)}>{s.teamB}</span>
           {pips(s.scoreB, s.colorB)}
         </div>
       </div>
+      {up && (
+        <div className="tv-upnext">
+          <span className="tv-upnext-tag">Up next</span>
+          <b>{up.label}</b>
+          <span>{nameOf(up, "a").name} <i>vs</i> {nameOf(up, "b").name}</span>
+          {up.starts_at && <span className="mono">{clock(up.starts_at)}</span>}
+        </div>
+      )}
     </div>
   );
 }
 
-function JoinPanel({ url }: { url: string }) {
-  const [qr, setQr] = useState<string | null>(null);
-  useEffect(() => {
-    QRCode.toDataURL(url, { margin: 1, width: 560, color: { dark: "#1a110b", light: "#f8f3e9" } }).then(setQr).catch(() => setQr(null));
-  }, [url]);
+function TodayPanel({ rows, nameOf, now }: { rows: Series[]; nameOf: NameOf; now: Date }) {
   return (
-    <div className="tv-join">
-      <div className="tv-qr">{qr && <img src={qr} alt={`QR code for ${url}`} />}</div>
-      <div className="tv-join-text">
-        <Kicker>On your phone</Kicker>
-        <h2 className="tv-h2">Follow LOS6 live</h2>
-        <ul className="tv-join-list">
-          <li>Live scores for every match</li>
-          <li>Predict games with Indie Coins</li>
-          <li>Vote in polls and climb the ranks</li>
-        </ul>
-        <div className="tv-url mono">{url.replace(/^https?:\/\//, "")}</div>
+    <div className="tv-today">
+      <Kicker>Today’s matches</Kicker>
+      <div className="tv-today-list">
+        {rows.map((s) => {
+          const a = nameOf(s, "a"), b = nameOf(s, "b");
+          const w = winnerOf(s);
+          const due = s.status === "upcoming" && s.starts_at ? +new Date(s.starts_at) - +now : null;
+          return (
+            <div key={s.id} className={`tv-today-row is-${s.status}`}>
+              <span className="tv-today-time mono">{s.starts_at ? clock(s.starts_at) : ""}</span>
+              <span className="tv-today-code">{s.code}<small>Bo{s.best_of}</small></span>
+              <span className={`tv-today-team${s.status === "done" && w !== null && w === s.team_a ? " is-win" : ""}`} style={{ ["--c" as any]: a.color }}>{a.name}</span>
+              <span className="tv-today-score mono">{s.status === "upcoming" ? "vs" : `${s.score_a} – ${s.score_b}`}</span>
+              <span className={`tv-today-team b${s.status === "done" && w !== null && w === s.team_b ? " is-win" : ""}`} style={{ ["--c" as any]: b.color }}>{b.name}</span>
+              <span className="tv-today-state">{s.status === "live" ? <><span className="tv-dot" /> Live</> : s.status === "done" ? "Result" : due !== null && due <= 0 ? "Starting" : due !== null && due < 45 * 60000 ? "Soon" : ""}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function SchedulePanel({ now }: { now: Date }) {
+function DaysPanel({ now }: { now: Date }) {
   const today = eventDay(now);
   return (
     <div className="tv-schedule">
@@ -197,7 +307,106 @@ function SchedulePanel({ now }: { now: Date }) {
           );
         })}
       </div>
-      <p className="tv-note">4v4 Age of Empires II · {EVENT.venue.name}, {EVENT.city}</p>
+      <p className="tv-note">3v3 Age of Empires II · Round robin, then a Best of 5 Grand Final · {EVENT.venue.name}, {EVENT.city}</p>
+    </div>
+  );
+}
+
+function StandingsPanel({ series, teams }: { series: Series[]; teams: { name: string; color: string }[] }) {
+  const rows = standings(series, teams.length);
+  const group = series.filter((s) => s.stage === "group");
+  const played = group.filter((s) => s.status === "done").length;
+  return (
+    <div className="tv-standings">
+      <Kicker>Standings · {played} of {group.length} played</Kicker>
+      <div className="tv-st">
+        <div className="tv-st-row tv-st-head"><span>#</span><span>Team</span><span>W–L</span><span>Maps</span><span>Pts</span></div>
+        {rows.map((r, i) => (
+          <div key={r.team} className={`tv-st-row${i < FINALISTS ? " is-through" : ""}`} style={{ ["--c" as any]: teams[r.team]?.color }}>
+            <span className="tv-st-pos">{i + 1}</span>
+            <span className="tv-st-name"><TeamCrest name={teams[r.team]?.name} className="tv-st-crest" />{teams[r.team]?.name}</span>
+            <span className="mono">{r.wins}–{r.losses}</span>
+            <span className="mono">{r.gw}–{r.gl}</span>
+            <span className="mono tv-st-pts">{r.points}</span>
+          </div>
+        ))}
+      </div>
+      <p className="tv-note">Top {FINALISTS} play the Grand Final (Best of 5)</p>
+    </div>
+  );
+}
+
+function CoinsPanel({ rows, url }: { rows: { rank: number; name: string; avatar_url: string | null; coins: number }[]; url: string }) {
+  const qr = useQr(url + "/spectator#ranks", 300);
+  return (
+    <div className="tv-coins">
+      <div className="tv-coins-main">
+        <Kicker><img className="tv-coin-ic" src="/brand/coin-96.webp" alt="" /> Indie Coin leaderboard</Kicker>
+        <div className="tv-coins-list">
+          {rows.map((r, i) => (
+            <div key={r.name + i} className={`tv-coin-row${r.rank <= 3 ? ` m${r.rank}` : ""}`}>
+              <span className="tv-coin-rank">{r.rank}</span>
+              {r.avatar_url ? <img className="tv-coin-av" src={r.avatar_url} alt="" /> : <span className="tv-coin-av">{r.name.slice(0, 1)}</span>}
+              <span className="tv-coin-name">{r.name}</span>
+              <b className="mono">{coinFmt(r.coins)}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="tv-coins-side">
+        {qr && <img className="tv-coins-qr" src={qr} alt="" />}
+        <p>Predict the games on your phone. Everyone starts with 1,000 coins.</p>
+      </div>
+    </div>
+  );
+}
+
+function PollPanel({ p, url }: { p: Poll; url: string }) {
+  const qr = useQr(url + "/spectator#" + (p.kind === "predict" ? "predict" : "polls"), 320);
+  const total = pollTotal(p);
+  const coins = p.kind === "predict" ? pot(p) : null;
+  const open = p.status === "open";
+  return (
+    <div className="tv-poll">
+      <div className="tv-poll-main">
+        <Kicker>{p.kind === "predict" ? "Prediction" : "Poll"} · {open ? "Vote now" : p.answer !== null ? "Result" : "Votes locked"}</Kicker>
+        <h2 className="tv-h2 tv-poll-q">{p.question}</h2>
+        <div className="tv-poll-opts">
+          {p.options.map((o, i) => {
+            const pct = total ? Math.round(((p.counts?.[i] ?? 0) / total) * 100) : 0;
+            return (
+              <div key={i} className={`tv-poll-opt${p.answer === i ? " is-answer" : p.answer !== null ? " is-dim" : ""}`}>
+                <motion.span className="tv-poll-fill" animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 80, damping: 18 }} />
+                <span className="tv-poll-o">{o}{p.answer === i ? " ✓" : ""}</span>
+                {coins && p.answer === null && <span className="tv-poll-odds mono">pays {oddsLabel(oddsFor(p, i))}</span>}
+                <span className="mono">{pct}%</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="tv-poll-foot">{total} vote{total === 1 ? "" : "s"}{coins ? ` · ${coinFmt(coins.total)} Indie Coins in the pot` : ""}</p>
+      </div>
+      {open && qr && (
+        <div className="tv-poll-side">
+          <img className="tv-coins-qr" src={qr} alt="" />
+          <p>Scan to vote</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FoodPanel({ meal, now }: { meal: NonNullable<ReturnType<typeof nextMeal>>; now: Date }) {
+  const serving = meal.start <= now;
+  const where = meal.options.map((m) => m.vendor ?? m.place).filter(Boolean).join(" or ");
+  const menu = meal.options.map((m) => m.menu).filter(Boolean).join(" · ");
+  return (
+    <div className="tv-food">
+      <Kicker>{serving ? "Serving now" : `Next meal · in ${inWords(+meal.start - +now)}`}</Kicker>
+      <h2 className="tv-h2">{meal.m.title}</h2>
+      <div className="tv-food-time mono">{clock(meal.start)}{meal.m.ends ? ` – ${clock(meal.end)}` : ""}</div>
+      {where && <p className="tv-food-where">{where}</p>}
+      {menu && <p className="tv-note">{menu}</p>}
     </div>
   );
 }
@@ -216,9 +425,28 @@ function NextPanel({ state, now }: { state: HubState; now: Date }) {
   );
 }
 
+function JoinPanel({ url }: { url: string }) {
+  const qr = useQr(url, 560);
+  return (
+    <div className="tv-join">
+      <div className="tv-qr">{qr && <img src={qr} alt={`QR code for ${url}`} />}</div>
+      <div className="tv-join-text">
+        <Kicker>On your phone</Kicker>
+        <h2 className="tv-h2">Follow LOS6 live</h2>
+        <ul className="tv-join-list">
+          <li>Live scores for every match</li>
+          <li>Predict games with Indie Coins</li>
+          <li>Vote in polls and climb the ranks</li>
+        </ul>
+        <div className="tv-url mono">{url.replace(/^https?:\/\//, "")}</div>
+      </div>
+    </div>
+  );
+}
+
 function Ticker({ message }: { message: string }) {
   const items = useMemo(
-    () => (message.trim() ? [message.trim()] : ["Scan the QR code to follow every match live", `${EVENT.venue.name} · ${EVENT.city}`, "Age of Empires Pakistan · 4v4 LAN", "Predict the games with Indie Coins"]),
+    () => (message.trim() ? [message.trim()] : ["Scan the QR code to follow every match live", `${EVENT.venue.name} · ${EVENT.city}`, "Age of Empires II · 3v3 LAN", "Predict the games with Indie Coins"]),
     [message],
   );
   const line = [...items, ...items].join("   ◆   ");

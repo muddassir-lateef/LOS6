@@ -186,3 +186,24 @@
 @media (max-width: 420px) { .sp-quick { grid-template-columns: 1fr; } }
 .sp-draft-live { text-decoration: none; border-color: var(--live); }
 .sp-draft-live > svg { color: var(--live); }
+
+/* ---------- Indie Coin ---------- */
+.sp-wallet { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px 0 6px; margin-right: 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; font-size: 15px; }
+.sp-wallet img { width: 22px; height: 22px; }
+.sp-coin-xs { width: 14px; height: 14px; vertical-align: -2px; }
+.sp-stake { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sp-stake .chip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.sp-stake .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.sp-odds { position: relative; font-size: 12px; color: var(--muted); margin-right: 8px; }
+.sp-walletcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.sp-walletcard > div { flex: 1; min-width: 0; }
+.sp-walletcard b.mono { font-size: 24px; }
+.sp-board { list-style: none; margin: 0; padding: 4px 0; }
+.sp-board li { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.sp-board li:first-child { border-top: 0; }
+.sp-board li.is-me { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.sp-board-rank { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 800; font-size: 13px; color: var(--muted); }
+.sp-board-rank.m1 { background: #d9b04f; color: #2b1d12; }
+.sp-board-rank.m2 { background: #c3c7cc; color: #22262b; }
+.sp-board-rank.m3 { background: #c4834e; color: #2b1d12; }
+.sp-board-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

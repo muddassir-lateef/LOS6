@@ -5,6 +5,7 @@
 import { BarChart3, Check, Crown, ExternalLink, Lock, Play, Plus, Radio, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/auth";
+import { coinFmt, oddsFor, oddsLabel, pot } from "../lib/coins";
 import { draftId } from "../lib/draft";
 import {
   pollTotal, sideTeam, STAGE_LABEL, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
@@ -62,7 +63,10 @@ function SeriesCard({ hub }: { hub: Hub }) {
 
   const goLive = async (s: Series) => {
     const ta = sideTeam(s, "a", all, teams.length), tb = sideTeam(s, "b", all, teams.length);
-    if (live && live.id !== s.id) await updateSeries(live.id, { status: live.score_a || live.score_b ? "done" : "upcoming" });
+    if (live && live.id !== s.id) {
+      if (!confirm(`${live.label} is on the scoreboard (${live.score_a}–${live.score_b}). Take it off and put ${s.label} on instead? ${live.label} keeps its score and stays unfinished.`)) return;
+      await updateSeries(live.id, { status: "upcoming" });
+    }
     // lock in the teams a seed resolved to, so later results can't move them
     await updateSeries(s.id, { status: "live", team_a: ta, team_b: tb });
     const A = ta !== null ? teams[ta] : null, B = tb !== null ? teams[tb] : null;
@@ -86,7 +90,8 @@ function SeriesCard({ hub }: { hub: Hub }) {
         <div className="row">
           <span className="small">{nameOf(live, "a")} <b className="mono">{sb.scoreA} – {sb.scoreB}</b> {nameOf(live, "b")}</span>
           <span className="spacer" />
-          <button className={`btn btn-sm ${decided ? "btn-primary" : ""}`} onClick={() => run(finish(live))}><Check size={14} /> Finish series</button>
+          <button className={`btn btn-sm ${decided ? "btn-primary" : ""}`}
+            onClick={() => (decided || confirm(`The score is ${sb.scoreA}–${sb.scoreB} and nobody has won yet. Finish ${live.label} anyway?`)) && run(finish(live))}><Check size={14} /> Finish series</button>
         </div>
       )}
       <div className="bcx-series">
@@ -103,13 +108,13 @@ function SeriesCard({ hub }: { hub: Hub }) {
               <span className="mono small">{s.status === "upcoming" ? `Bo${s.best_of}` : `${s.score_a}–${s.score_b}`}</span>
               {s.status === "live"
                 ? <span className="pill pill-accent">Live</span>
-                : <button className="btn btn-sm btn-ghost" onClick={() => run(goLive(s))} title="Put this series on the scoreboard">{s.status === "done" ? "Replay" : "Go live"}</button>}
-              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Undo the result" onClick={() => run(updateSeries(s.id, { status: "upcoming", score_a: 0, score_b: 0 }))}>Reset</button>}
+                : <button className="btn btn-sm btn-ghost" onClick={() => run(goLive(s))} title="Put this series on the scoreboard (doesn’t start the stream)">{s.status === "done" ? "Show again" : "Put on scoreboard"}</button>}
+              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Undo the result" onClick={() => confirm(`Undo the result of ${s.label} (${s.score_a}–${s.score_b})? The standings change straight away.`) && run(updateSeries(s.id, { status: "upcoming", score_a: 0, score_b: 0 }))}>Reset</button>}
             </div>
           );
         })}
       </div>
-      <p className="muted xs">Go live fills the scoreboard. While a series is on air, its score follows the scoreboard; standings, the bracket and the break screen update by themselves. The Grand Final fills with the top 2 from the standings once the group stage is done.</p>
+      <p className="muted xs"><b>Put on scoreboard</b> fills in the teams, colours and best-of. While a series is on air, its score follows the scoreboard; standings, the race to the final and the break screen update by themselves. The Grand Final fills with the top 2 from the standings once the group stage is done.</p>
       {err && <p className="error-text small" role="alert">{err}</p>}
     </div>
   );
@@ -168,14 +173,14 @@ function DraftCard({ hub }: { hub: Hub }) {
 
 function StandingsCard({ hub }: { hub: Hub }) {
   const v = hub.state.show.standingsView;
-  const opts = [["table", "Table"], ["bracket", "Bracket"], ["towers", "3D towers"]] as const;
+  const opts = [["table", "Table"], ["bracket", "Final race"], ["towers", "3D towers"], ["coins", "Indie Coins"]] as const;
   return (
     <div className="ov-card">
       <header><BarChart3 size={16} /> Standings scene</header>
       <div className="seg" role="group" aria-label="Standings view">
         {opts.map(([k, label]) => <button key={k} aria-pressed={v === k} onClick={() => hub.patch({ show: { standingsView: k } })}>{label}</button>)}
       </div>
-      <p className="muted xs">What the Standings scene shows. Switching animates on stream.</p>
+      <p className="muted xs">What the Standings scene shows. Switching animates on stream. <b>Indie Coins</b> is the results screen: the coin leaderboard and the last prediction’s winners.</p>
     </div>
   );
 }
@@ -206,6 +211,7 @@ function PollsCard({ hub }: { hub: Hub }) {
   const polls = usePolls();
   const sb = hub.state.scoreboard;
   const onAir = hub.state.show.poll;
+  const noTeams = sb.teamA === "Team A" && sb.teamB === "Team B";
   const [q, setQ] = useState("");
   const [opts, setOpts] = useState(["", ""]);
   const [kind, setKind] = useState<Poll["kind"]>("predict");
@@ -236,8 +242,9 @@ function PollsCard({ hub }: { hub: Hub }) {
       <header><Vote size={16} /> Polls & predictions</header>
       <div className="row bcx-quick">
         <span className="muted xs">Quick:</span>
-        <button className="btn btn-sm" onClick={() => create("Who wins this game?", [sb.teamA, sb.teamB], "predict")}>Who wins this game?</button>
-        <button className="btn btn-sm" onClick={() => create("Who wins the series?", [sb.teamA, sb.teamB], "predict")}>Who wins the series?</button>
+        {noTeams && <span className="muted xs">put a series on the scoreboard first</span>}
+        <button className="btn btn-sm" disabled={noTeams} onClick={() => create("Who wins this game?", [sb.teamA, sb.teamB], "predict")}>Who wins this game?</button>
+        <button className="btn btn-sm" disabled={noTeams} onClick={() => create("Who wins the series?", [sb.teamA, sb.teamB], "predict")}>Who wins the series?</button>
         <button className="btn btn-sm" onClick={() => create("How long does this game last?", ["Under 30 min", "30–45 min", "Over 45 min"], "predict")}>Game length</button>
       </div>
       <div className="bcx-new">
@@ -259,18 +266,25 @@ function PollsCard({ hub }: { hub: Hub }) {
       <div className="bcx-polls">
         {(polls ?? []).slice(0, 8).map((p) => {
           const total = pollTotal(p);
+          const predict = p.kind === "predict";
+          const coins = predict ? pot(p) : null;
+          const settle = (i: number) => {
+            if (p.answer === i) return set(p, { answer: null });
+            if (predict && !confirm(`Pay out: “${p.options[i]}” was right?\n\n${coinFmt(coins!.total)} Indie Coins go to the people who called it. You can change it later and the payouts are redone.`)) return;
+            set(p, { answer: i, status: "closed" });
+          };
           return (
             <div key={p.id} className={`bcx-poll${onAir === p.id ? " is-air" : ""}`}>
               <div className="bcx-poll-head">
-                <span className="pill">{p.kind === "predict" ? "Prediction" : "Poll"}</span>
+                <span className="pill">{predict ? "Prediction" : "Poll"}</span>
                 <b>{p.question}</b>
-                <span className="muted xs">{total} vote{total === 1 ? "" : "s"} · {p.status}</span>
+                <span className="muted xs">{total} vote{total === 1 ? "" : "s"}{coins ? ` · ${coinFmt(coins.total)} coins in the pot` : ""} · {p.answer !== null ? "settled" : p.status}</span>
               </div>
               <div className="bcx-poll-opts">
                 {p.options.map((o, i) => (
-                  <button key={i} className={`chip${p.answer === i ? " is-on" : ""}`} title="Mark as the right answer"
-                    onClick={() => set(p, { answer: p.answer === i ? null : i, status: p.answer === i ? p.status : "closed" })}>
-                    {o} · {total ? Math.round(((p.counts?.[i] ?? 0) / total) * 100) : 0}%
+                  <button key={i} className={`chip${p.answer === i ? " is-on" : ""}`} title={p.answer === i ? "Undo: clear the answer" : predict ? "This was right: pay out" : "Mark as the answer"}
+                    onClick={() => settle(i)}>
+                    {p.answer === i && <Check size={12} />} {o} · {total ? Math.round(((p.counts?.[i] ?? 0) / total) * 100) : 0}%{predict && p.answer === null ? ` · ${oddsLabel(oddsFor(p, i))}` : ""}
                   </button>
                 ))}
               </div>
@@ -280,7 +294,7 @@ function PollsCard({ hub }: { hub: Hub }) {
                 </button>
                 {p.status === "open"
                   ? <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "locked" })}><Lock size={14} /> Lock votes</button>
-                  : <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "open", answer: null })}><Unlock size={14} /> Reopen</button>}
+                  : <button className="btn btn-sm btn-ghost" onClick={() => (p.answer === null || confirm("Reopen it? The payouts are taken back until you pick the answer again.")) && set(p, { status: "open", answer: null })}><Unlock size={14} /> Reopen</button>}
                 <span className="spacer" />
                 <button className="btn btn-icon btn-sm btn-ghost" aria-label="Delete poll" onClick={() => remove(p)}><Trash2 size={14} /></button>
               </div>
@@ -288,7 +302,7 @@ function PollsCard({ hub }: { hub: Hub }) {
           );
         })}
       </div>
-      <p className="muted xs">Viewers vote in the hub (Spectator → Predict / Polls). Lock votes when the game starts; click the right option to reveal the result.</p>
+      <p className="muted xs">Viewers vote in the hub (Spectator → Predict / Polls). Polls earn voters 10 coins; predictions take a stake. <b>Lock votes</b> when the game starts, then click the option that was right to pay out (the overlay shows the winners). Clicking it again undoes it.</p>
     </div>
   );
 }

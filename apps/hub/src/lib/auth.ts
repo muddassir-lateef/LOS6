@@ -11,7 +11,17 @@ export const supabase = createClient(SUPABASE_URL || "https://missing-config.inv
   auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
-export type Role = "spectator" | "admin";
+/**
+ * spectator: everyone who signs in.
+ * crew: the broadcast crew. Everything admins have except users, the event fund (and prizes) and food & stay.
+ * admin: everything.
+ * The database agrees: is_admin() is true for crew too, is_full_admin() only for admins.
+ */
+export type Role = "spectator" | "crew" | "admin";
+/** Admin or crew: gets the dashboard. */
+export const isStaff = (p: { role: Role } | null | undefined) => p?.role === "crew" || p?.role === "admin";
+/** Admins only: users, event fund, food & stay. */
+export const isFullAdmin = (p: { role: Role } | null | undefined) => p?.role === "admin";
 
 export type Profile = {
   id: string;

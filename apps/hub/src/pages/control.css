@@ -584,3 +584,53 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .deck-role .select { width: auto; }
 .deck-roles-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
 .deck-role .select { width: 150px; flex: none; min-height: 34px; padding-block: 4px; font-size: 13px; }
+
+/* ---------- crew guide (CrewGuide.tsx) ---------- */
+.crew { display: flex; flex-direction: column; gap: 14px; max-width: 980px; }
+.crew-hero { display: flex; align-items: center; gap: 18px; padding: 18px 20px; }
+.crew-hero h2 { margin: 0 0 4px; font-size: 24px; }
+.crew-hero p { margin: 0; }
+.crew-hero > div { flex: 1; }
+.crew-toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.crew-toc a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 600; text-decoration: none; }
+.crew-toc a:hover { border-color: var(--accent); color: var(--text); }
+.crew-toc a span, .crew-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; }
+.crew-sec { scroll-margin-top: 80px; }
+.crew-body { font-size: 14.5px; line-height: 1.6; }
+.crew-body p { margin: 0 0 10px; }
+.crew-body ul, .crew-body ol { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 4px; }
+.crew-body h4 { margin: 14px 0 6px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.crew-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.crew-box { padding: 12px 14px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 13.5px; }
+.crew-box b { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.crew-box.ok b { color: var(--ok); }
+.crew-check { list-style: none; padding: 0 !important; }
+.crew-check label { display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px; border-radius: var(--r-sm); cursor: pointer; }
+.crew-check label:hover { background: var(--surface-2); }
+.crew-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.crew-check input:checked + span { color: var(--muted); text-decoration: line-through; }
+.crew-dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 16px; margin: 0 0 12px; }
+.crew-dl dt { font-weight: 700; }
+.crew-dl dd { margin: 0; }
+.crew-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border-radius: var(--r-sm); background: var(--surface-2); }
+.crew-keys b { display: inline-flex; align-items: center; gap: 6px; }
+.crew-table { width: 100%; border-collapse: collapse; }
+.crew-table th, .crew-table td { padding: 8px 10px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.crew-table th { width: 34%; font-weight: 700; }
+.crew-rules li::marker { color: var(--live); }
+@media (max-width: 640px) { .crew-dl { grid-template-columns: 1fr; } .crew-dl dd { margin-bottom: 8px; } }
+@media print {
+  .dash-side, .dash-top, .dash-signup, .crew-print, .crew-toc { display: none !important; }
+  .dash, .dash-main, .dash-content { display: block !important; padding: 0 !important; margin: 0 !important; }
+  .crew { max-width: none; }
+  .crew-sec, .crew-hero { break-inside: avoid; box-shadow: none !important; border: 1px solid #ccc !important; }
+}
+
+/* ---------- crew badge, venue TV panel controls ---------- */
+.dash-crew-pill { align-self: flex-start; margin: 0 0 6px 12px; }
+.tv-ctl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
+.tv-ctl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px; border-radius: var(--r-sm); font-size: 13px; }
+.tv-ctl-row.is-pinned { background: var(--accent-soft); }
+.tv-ctl-row input { accent-color: var(--accent); }
+.users-role { width: auto; min-height: 32px; padding-block: 4px; font-size: 13px; }
+.dash-top-err { flex-basis: 100%; margin: 4px 0 0; display: flex; align-items: center; gap: 8px; }

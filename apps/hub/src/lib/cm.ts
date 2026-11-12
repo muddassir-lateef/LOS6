@@ -22,8 +22,8 @@ export type CmState = {
 };
 
 /** Starts a draft on aoe2cm.net with fixed team names; returns its id. */
-export async function createDraft(kind: CmKind, host: string, guest: string, title?: string): Promise<string> {
-  const preset = { ...cmPreset(kind), ...(title ? { name: title } : {}) };
+export async function createDraft(kind: CmKind, host: string, guest: string, title?: string, bestOf = 3): Promise<string> {
+  const preset = { ...cmPreset(kind, bestOf), ...(title ? { name: title } : {}) };
   const r = await fetch("/cm-api/draft/new", {
     // No cookies: the rewrite would pass ours on to aoe2cm, whose server answers
     // 400 "Request Header Or Cookie Too Large" when a browser has many (e.g. localhost).

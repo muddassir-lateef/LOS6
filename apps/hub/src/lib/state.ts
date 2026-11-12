@@ -22,8 +22,18 @@ export type Countdown = { title: string; subtitle: string; endsAt: number | null
 /** Text on the REPLAY badge while a highlight plays. */
 export type Replay = { label: string; sub: string };
 
-/** Venue TV screens (/tv): an announcement shown in the ticker. */
-export type Tv = { message: string };
+/** The venue TV's panels, in rotation order (see pages/overlays/Tv.tsx). */
+export const TV_PANELS = ["live", "today", "standings", "coins", "poll", "food", "next", "join"] as const;
+export type TvPanel = (typeof TV_PANELS)[number];
+export const TV_PANEL_LABEL: Record<TvPanel, string> = {
+  live: "Score & up next", today: "Today’s matches", standings: "Standings", coins: "Indie Coin ranks",
+  poll: "Poll on stream", food: "Next meal", next: "Countdown", join: "Join QR code",
+};
+/**
+ * Venue TV screens (/tv): message scrolls in the ticker; pin holds one panel on
+ * screen instead of rotating; off takes panels out of the rotation.
+ */
+export type Tv = { message: string; pin: TvPanel | null; off: TvPanel[] };
 
 /** Live civ/map draft from aoe2cm.net. hostIsA: the draft's host is the scoreboard's Team A. */
 export type Draft = { id: string; hostIsA: boolean };
@@ -34,7 +44,8 @@ export type Draft = { id: string; hostIsA: boolean };
  */
 export type Show = {
   introKey: number;
-  standingsView: "table" | "bracket" | "towers";
+  /** coins: the Indie Coin leaderboard and the last prediction result. */
+  standingsView: "table" | "bracket" | "towers" | "coins";
   trophyKey: number;
   champion: number | null;
   poll: string | null;
@@ -63,11 +74,11 @@ export const DEFAULT_STATE: HubState = {
     colorB: "#ef4444",
     bestOf: 3,
   },
-  lowerThird: { visible: false, title: "Welcome to League of Shaheens 6", subtitle: "Lahore · Age of Empires Pakistan" },
+  lowerThird: { visible: false, title: "Welcome to League of Shaheens VI", subtitle: "Lahore · Age of Empires II · 3v3 LAN" },
   casters: { visible: true, names: ["Caster One", "Caster Two"] },
-  countdown: { title: "Age of Empires II · 4v4 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
+  countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
-  tv: { message: "" },
+  tv: { message: "", pin: null, off: [] },
   draft: { id: "", hostIsA: true },
   show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null },
 };

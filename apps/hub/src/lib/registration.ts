@@ -82,10 +82,13 @@ export async function loadAllRegistrations(): Promise<RegistrationRow[]> {
 }
 
 /** Admin: overwrite someone else's sign-up, and optionally their nickname. */
-export async function adminSaveRegistration(userId: string, r: Omit<Registration, "user_id" | "created_at" | "updated_at">, nickname?: string | null) {
+/** keepPledge: false for the crew, who don't touch pledges (the database refuses them too). */
+export async function adminSaveRegistration(userId: string, r: Omit<Registration, "user_id" | "created_at" | "updated_at">, nickname?: string | null, keepPledge = true) {
   // The form is opened with the admin list's row, which also carries the joined
   // `profile` and the row keys: send only real, editable columns.
-  const { profile: _p, user_id: _u, created_at: _c, updated_at: _up, ...fields } = r as Partial<RegistrationRow>;
+  const { profile: _p, user_id: _u, created_at: _c, updated_at: _up, ...all } = r as Partial<RegistrationRow>;
+  const fields: Record<string, unknown> = { ...all };
+  if (!keepPledge) for (const k of Object.keys(fields)) if (k.startsWith("pledge_")) delete fields[k];
   const { error } = await supabase.from("registrations").update({ ...fields, updated_at: new Date().toISOString() }).eq("user_id", userId);
   if (error) throw new Error(error.message);
   if (nickname !== undefined) {

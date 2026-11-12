@@ -364,3 +364,7 @@
 .dr-team.compact, .dr-team.compact.b { flex-direction: column; justify-content: center; }
 .dr-team.compact { align-items: flex-start; } .dr-team.compact.b { align-items: flex-end; }
 .dr-team.compact .dr-team-head { flex: none; max-width: 100%; }
+
+/* Bo5 final: Arabia plus four picks */
+.dr-maps.n5 { --md-size: clamp(90px, 10vw, 140px); grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 980px) { .dr-maps.n5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

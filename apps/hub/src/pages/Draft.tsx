@@ -10,10 +10,10 @@ import QRCode from "qrcode";
 import { Check, ChevronLeft, Copy, Crown, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
-import { ADMIN_MAP, CIVS, civEmblem, civPortrait, DRAFT_MAPS, mapId, PRESET_IDS, type CmKind } from "../lib/cmPresets";
+import { ADMIN_MAP, CIVS, civEmblem, civPortrait, DRAFT_MAPS, mapId, presetId, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
-import { useAuth } from "../lib/auth";
+import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSeriesDraft, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { useHubState } from "../lib/state";
 import { TeamCrest } from "../lib/teamLogos";
@@ -59,7 +59,7 @@ const draftLabel = (kind: CmKind) => (kind === "maps" ? "map draft" : "civ draft
 
 function Lobby() {
   const auth = useAuth();
-  const isAdmin = auth.profile?.role === "admin";
+  const isAdmin = isStaff(auth.profile);
   const hub = useHubState(auth.session?.access_token);
   const series = useSeries();
   const teams = useTeamsOrPlaceholders(6);
@@ -88,7 +88,7 @@ function Lobby() {
     if (!sel?.a || !sel.b) return;
     setBusy(true); setErr(null);
     try {
-      const row = await startSeriesDraft({ seriesId: sel.s.id, code: sel.s.code, kind, host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null });
+      const row = await startSeriesDraft({ seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null });
       onAir(row);
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
@@ -99,7 +99,7 @@ function Lobby() {
     if (!confirm(`Reset the ${sel.s.code} ${draftLabel(kind)}?\n\nThe current draft stops counting and a fresh one replaces it. Captains still on the old links are sent to the new one, and the stream switches to it.`)) return;
     setBusy(true); setErr(null);
     try {
-      const row = await redraft(official, { seriesId: sel.s.id, code: sel.s.code, kind, host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });
+      const row = await redraft(official, { seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });
       onAir(row);
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
@@ -113,10 +113,10 @@ function Lobby() {
       <main className="cm-lobby">
         <section className="cm-gate">
           <Lock size={22} />
-          <b>Only admins start drafts</b>
-          <p className="cm-muted center">Captains: open the link or scan the QR code an admin gives you. It drops you straight into your seat.</p>
-          {auth.session ? <p className="cm-muted center">You are signed in, but not as an admin.</p>
-            : <button className="cm-btn gold" onClick={auth.signIn}>Admin sign-in (Discord)</button>}
+          <b>Only admins and the broadcast crew start drafts</b>
+          <p className="cm-muted center">Captains: open the link or scan the QR code the crew gives you. It drops you straight into your seat.</p>
+          {auth.session ? <p className="cm-muted center">You are signed in, but not as an admin or crew member.</p>
+            : <button className="cm-btn gold" onClick={auth.signIn}>Crew sign-in (Discord)</button>}
         </section>
       </main>
     </>
@@ -128,7 +128,7 @@ function Lobby() {
 
   return (
     <>
-      <TopBar><a className="cm-chip" href={`https://aoe2cm.net/preset/${PRESET_IDS[kind]}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a></TopBar>
+      <TopBar><a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of)}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a></TopBar>
       <main className="cm-lobby">
         <section className="cm-hero">
           <p className="cm-kicker">Start a draft</p>
@@ -140,7 +140,7 @@ function Lobby() {
           <button role="radio" aria-checked={kind === "maps"} className="cm-kind orn" onClick={() => setKind("maps")}>
             <span className="cm-kind-art maps">{[ADMIN_MAP, ...DRAFT_MAPS.slice(0, 2)].map((m) => <img key={m} src={mapIcon(findMap(m)!.slug)} alt="" />)}</span>
             <b>Map draft</b>
-            <span>Once per set. Arabia is game 1, then each team bans one map and picks one.</span>
+            <span>Once per set. Arabia is game 1, then each team bans one map and picks one (two in the Bo5 Grand Final).</span>
             <em><Shield size={13} /> 1 ban · <Crown size={13} /> 1 pick each</em>
           </button>
           <button role="radio" aria-checked={kind === "civs"} className="cm-kind orn" onClick={() => setKind("civs")}>
@@ -189,7 +189,7 @@ function Lobby() {
                 <button className="cm-btn gold" onClick={() => setMade(official)}><Link2 size={16} /> Captain links</button>
                 <a className="cm-chip" href={`/draft?d=${official.draft_id}`}><Eye size={14} /> Watch</a>
                 <button className="cm-chip" onClick={() => onAir(official)} title="Point the broadcast's Draft scene at this draft"><Eye size={14} /> Put on stream</button>
-                <button className="cm-btn danger" disabled={busy} onClick={reset} aria-label="Void this draft and start it again (admins only)">
+                <button className="cm-btn danger" disabled={busy} onClick={reset} aria-label="Void this draft and start it again (admins and crew)">
                   {busy ? <Loader2 className="spin" size={16} /> : <RotateCcw size={16} />} Reset draft
                 </button>
               </div>
@@ -305,7 +305,7 @@ function Room({ id, want }: { id: string; want: Role }) {
   const room = useCmRoom(id, want);
   const { state, me, clock, conn } = room;
   const auth = useAuth();
-  const isAdmin = auth.profile?.role === "admin";
+  const isAdmin = isStaff(auth.profile);
   const teams = useTeamsOrPlaceholders(6);
   const [sending, setSending] = useState<string | null>(null); // option being locked in
   const [showPool, setShowPool] = useState(false);
@@ -351,7 +351,7 @@ function Room({ id, want }: { id: string; want: Role }) {
       {rec?.voided_at && (
         <div className="cm-reset" role="alert">
           <RotateCcw size={18} />
-          <span><b>An admin reset this draft.</b> It no longer counts.</span>
+          <span><b>The organisers reset this draft.</b> It no longer counts.</span>
           {rec.replaced_by && <a className="cm-btn gold" href={`/draft?d=${rec.replaced_by}${as}`}>Go to the new draft</a>}
         </div>
       )}
@@ -372,7 +372,7 @@ function Room({ id, want }: { id: string; want: Role }) {
       {room.error && <p className="cm-err center" onClick={room.clearError}>{room.error} <X size={14} /></p>}
       {!captain && !started && !done && isAdmin && missing.length > 0 && (
         <div className="dr-sitin">
-          <span>{state.events.length ? "The draft is paused because a captain left." : "Waiting for the captains."} An admin can sit in: the draft then runs on, and a turn nobody takes is picked at random after 30 seconds.</span>
+          <span>{state.events.length ? "The draft is paused because a captain left." : "Waiting for the captains."} You can sit in: the draft then runs on, and a turn nobody takes is picked at random after 30 seconds.</span>
           {missing.map((s) => <a key={s} className="cm-btn ghost" href={`/draft?d=${id}&as=${s}`}>Sit in for {names[s]}</a>)}
         </div>
       )}
@@ -468,15 +468,16 @@ function Stage({ state, isMaps, color, done, active }: { state: CmState; isMaps:
   if (isMaps) {
     const picks = evs.filter((e) => verb(e.actionType) === "pick");
     const bans = evs.filter((e) => verb(e.actionType) === "ban");
+    const slots = state.preset.turns.filter((t) => t.player !== "NONE" && verb(t.action) === "pick").length; // 2 in a Bo3, 4 in the Bo5 final
     return (
       <section className="dr-stage maps">
-        <div className="dr-maps">
+        <div className={`dr-maps n${slots + 1}`}>
           <div className="dr-mapcard admin orn"><em>Game 1</em><Medal o={{ id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia") }} isMaps label={false} /><b>{ADMIN_MAP}</b><span>Admin map</span></div>
-          {[0, 1].map((i) => {
+          {Array.from({ length: slots }, (_, i) => i).map((i) => {
             const e = picks[i];
             return (
               <div key={i} className={`dr-mapcard ${e ? sideOf(e.player) : "empty"}`}>
-                <em>{done ? "Games 2–3" : "Pick"}</em>
+                <em>{done ? `Games 2–${slots + 1}` : "Pick"}</em>
                 <Medal o={e ? optOf(true, e.chosenOptionId!) : null} isMaps kind="pick" label={false} />
                 <b>{e ? optOf(true, e.chosenOptionId!).name : " "}</b>
                 <span>{e ? `${poss(names[e.player])} pick` : "Still to pick"}</span>

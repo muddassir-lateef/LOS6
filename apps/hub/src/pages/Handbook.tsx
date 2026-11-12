@@ -19,6 +19,14 @@ import "../styles/theme.css";
 import "./handbook.css";
 
 const SITE = "https://los-6.vercel.app";
+const V = EVENT.venue;
+const VENUE_DIR = `https://www.google.com/maps/dir/?api=1&destination=${V.lat},${V.lng}`;
+/** Google Maps directions for a meal: from the venue to the pin, or the place's own Maps link. */
+const mealDir = (m: PublicMeal) =>
+  m.lat != null && m.lng != null ? `https://www.google.com/maps/dir/?api=1&origin=${V.lat},${V.lng}&destination=${m.lat},${m.lng}` : m.map_url;
+function DirBtn({ href, label = "Directions" }: { href: string; label?: string }) {
+  return <a className="hb-dir" href={href} target="_blank" rel="noreferrer"><img src="/brand/pin-venue.webp" alt="" />{label} <span>↗</span></a>;
+}
 type Item = { id: string; day: string; starts: string; ends: string | null; kind: string; title: string; place: string | null };
 type Teams = ReturnType<typeof useTeamsOrPlaceholders>;
 
@@ -170,7 +178,7 @@ function BackCover({ qr }: { qr: string }) {
         <img className="hb-back-icon" src="/brand/logo-icon-384.webp" alt="" />
         <h2>See you in Lahore</h2>
         <img className="hb-cover-orn" src="/brand/header-2.svg" alt="" />
-        <div className="hb-back-qr"><img src={qr} alt="" /></div>
+        <a className="hb-back-qr" href={`${SITE}/public`}><img src={qr} alt="" /></a>
         <p>Live scores, standings, the schedule and the food map:</p>
         <p className="hb-back-url">los-6.vercel.app/public</p>
         <p className="hb-back-small">This handbook was made from the event hub. If anything changes, the page above has the latest.</p>
@@ -214,12 +222,12 @@ function Welcome({ teams, qr }: { teams: Teams; qr: string }) {
           <h3>Inside</h3>
           <ol>{contents.map(([t, p]) => <li key={t}><span>{t}</span><i /><b>{p}</b></li>)}</ol>
         </div>
-        <div className="hb-qr-card">
+        <a className="hb-qr-card hb-qr-link" href={`${SITE}/public`}>
           <img src={qr} alt="" />
           <b>Follow it live</b>
           <span>Scores, standings and the schedule, updated as games finish</span>
           <span className="hb-url">los-6.vercel.app/public</span>
-        </div>
+        </a>
       </div>
     </>
   );
@@ -392,6 +400,7 @@ function FoodPage({ meals, qr }: { meals: PublicMeal[]; qr: string }) {
             <div className="hb-food-meals">
               {dated.filter((m) => m.day === d).map((m) => (
                 <div key={m.id} className="hb-meal">
+                  {mealDir(m) && <DirBtn href={mealDir(m)!} />}
                   <span className="hb-meal-time">{ampm(m.at!)}{m.ends ? `–${ampm(m.ends)}` : ""}</span>
                   <b>{m.title}{m.vendor ? <> · <span className="hb-meal-vendor">{m.vendor}</span></> : null}</b>
                   {(m.place || m.menu || m.public_note || m.sponsor) && (
@@ -413,10 +422,10 @@ function FoodPage({ meals, qr }: { meals: PublicMeal[]; qr: string }) {
             <div><b>All day, every day</b>{always.map((m) => <span key={m.id}>{m.title}</span>)}</div>
           </div>
         )}
-        <div className="hb-qr-card small">
+        <a className="hb-qr-card small hb-qr-link" href={`${SITE}/food`}>
           <img src={qr} alt="" />
           <div><b>Map and directions</b><span>Every spot on one map, with Google Maps links</span><span className="hb-url">los-6.vercel.app/food</span></div>
-        </div>
+        </a>
       </div>
     </>
   );
@@ -481,6 +490,7 @@ function BringPage({ players, info }: { players: string; info: string }) {
             <span className="hb-kicker">Thursday 17 December</span>
             <b>Check-in 11:30 am</b>
             <span>PC and account setup until 1:30 pm. Opening ceremony at 1:30, first match at 2 pm.</span>
+            <DirBtn href={VENUE_DIR} label={`Directions to ${V.name}`} />
           </div>
           <div className="hb-units">{["archer", "knight", "monk", "king"].map((u) => <img key={u} src={`/brand/unit-${u}.webp`} alt="" />)}</div>
         </div>
@@ -555,18 +565,11 @@ function PrizesPage2() {
     <>
       <Title kicker="Every prize, by value" title="The Showcase" />
       <div className="hb-prizes">{byValue.slice(4).map((p) => <PrizeCard key={p.slug} p={p} />)}</div>
-      <div className="hb-donors">
-        {t.donors.map((d) => (
-          <div key={d.name} className="hb-donor">
-            <span className="hb-kicker">Donated by</span>
-            <b>{d.name}</b>
-            <span>{d.count} prizes · {cad(d.value)}</span>
-          </div>
-        ))}
+      <div className="hb-donors one">
         <div className="hb-donor total">
           <span className="hb-kicker">In total</span>
           <b>{cad(t.value)}</b>
-          <span>{t.count} prizes · thank you both!</span>
+          <span>{t.count} prizes, donated by the community</span>
         </div>
       </div>
       <p className="hb-note center">Values are original retail prices in Canadian dollars (US prices converted).</p>

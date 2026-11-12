@@ -438,16 +438,8 @@ function PrizesTab() {
         <div><b>{t.count}</b><span>prizes</span></div>
         {t.kinds.map((k) => <div key={k.kind}><b>{k.count}</b><span>{KIND_NAME[k.kind][k.count === 1 ? 0 : 1]}</span></div>)}
       </div>
-      <div className="pub-donors">
-        {t.donors.map((d) => (
-          <div key={d.name} className="pub-donor">
-            <img src="/brand/seal-oxblood.webp" alt="" />
-            <div><span>Donated by</span><b>{d.name}</b><em>{d.count} prizes · {cad(d.value)}</em></div>
-          </div>
-        ))}
-      </div>
       <div className="pub-prizes">{list.map((p, i) => <PrizeCard key={p.slug} p={p} big={i < 4} />)}</div>
-      <p className="muted xs pub-prize-note">Values are original retail prices in Canadian dollars (US prices converted). Thank you, {t.donors.map((d) => d.name).join(" and ")}!</p>
+      <p className="muted xs pub-prize-note">Values are original retail prices in Canadian dollars (US prices converted).</p>
     </>
   );
 }

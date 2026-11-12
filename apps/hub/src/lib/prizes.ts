@@ -31,7 +31,7 @@ export const PRIZES: Prize[] = [
   { slug: "k552-kumara", name: "K552 Kumara", brand: "Redragon", kind: "keyboard", qty: 1, each: 63.54, usd: 44.99, donor: "Indy", url: "https://redragonshop.com/products/redragon-kumara-k552", tint: "#d6001c", facts: ["87-key tenkeyless", "Outemu mechanical switches", "Metal top plate"] },
   { slug: "gigantus-v2-3xl", name: "Gigantus V2 3XL", brand: "Razer", kind: "mousepad", qty: 1, each: 54.99, donor: "Faisal", url: "https://www.razer.com/gaming-mouse-mats/razer-gigantus-v2", tint: "#44d62c", facts: ["1200 × 550 mm", "4 mm thick foam", "Anti-slip rubber base"] },
   { slug: "k585-diti", name: "K585 DITI", brand: "Redragon", kind: "keypad", qty: 1, each: 52.24, usd: 36.99, donor: "Indy", url: "https://redragonshop.com/products/k585", tint: "#d6001c", facts: ["7 macro keys", "Magnetic wrist rest", "RGB, 16.8M colours"] },
-  { slug: "hxsj-s700", name: "HXSJ S700 Wired RGB", brand: "HXSJ", kind: "mouse", qty: 1, each: 19.76, usd: 13.99, donor: "Indy", url: "https://gamakay.com/es/products/hxsj-s700-10-keys-wired-rgb-gaming-mouse-macro-programming-ergonomic-mice-with-6-adjustable-1200-12800dpi-rgb-light-effect-wide-compatibility", tint: "#22d3ee", facts: ["Up to 12,800 DPI", "10 programmable buttons", "13 RGB modes"] },
+  { slug: "hxsj-s700", name: "S700 Wired RGB", brand: "HXSJ", kind: "mouse", qty: 1, each: 19.76, usd: 13.99, donor: "Indy", url: "https://gamakay.com/es/products/hxsj-s700-10-keys-wired-rgb-gaming-mouse-macro-programming-ergonomic-mice-with-6-adjustable-1200-12800dpi-rgb-light-effect-wide-compatibility", tint: "#22d3ee", facts: ["Up to 12,800 DPI", "10 programmable buttons", "13 RGB modes"] },
 ];
 
 export const prizeImage = (slug: string) => `/brand/prizes/${slug}.webp`;

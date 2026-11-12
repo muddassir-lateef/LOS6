@@ -34,6 +34,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/guide": lazy(() => import("./pages/InfoPages").then((m) => ({ default: m.GuidePage }))),
   "/public": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
   "/food": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
+  "/handbook": lazy(() => import("./pages/Handbook").then((m) => ({ default: m.HandbookPage }))),
 };
 
 const Page = PUBLIC[location.pathname.replace(/\/$/, "")] ?? App;

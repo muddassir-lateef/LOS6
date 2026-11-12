@@ -3,7 +3,7 @@
 // only public data: schedule_public, published_teams, series, meals_public,
 // site_pages. Always dark, with the Lahore scene from the broadcast up top.
 
-import { BookOpen, CalendarDays, ChevronRight, Clock, Flag, Map as MapIcon, Radio, Share2, Sparkles, Swords, Trophy, Tv, UtensilsCrossed } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, Clock, Flag, Gift, Map as MapIcon, Radio, Share2, Sparkles, Swords, Trophy, Tv, UtensilsCrossed } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Glyph, Wordmark } from "../components/Brand";
 import { PaperBackdrop } from "../components/Paper";
@@ -11,6 +11,7 @@ import { supabase } from "../lib/auth";
 import { EVENT } from "../lib/event";
 import { KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
 import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series } from "../lib/series";
+import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
 import { TeamCrest, teamLogo } from "../lib/teamLogos";
 import { FoodGuide } from "./FoodGuide";
 import { InfoView } from "./InfoPages";
@@ -21,11 +22,12 @@ import "./spectator.css";
 import "./food.css";
 import "./public.css";
 
-type Tab = "schedule" | "teams" | "matches" | "maps" | "food" | "info";
+type Tab = "schedule" | "teams" | "matches" | "prizes" | "maps" | "food" | "info";
 const TABS: { id: Tab; label: string; glyph?: string; icon: typeof Trophy }[] = [
   { id: "schedule", label: "Schedule", glyph: "schedule", icon: CalendarDays },
   { id: "teams", label: "Teams", glyph: "teams", icon: Flag },
   { id: "matches", label: "Matches", glyph: "leaderboard", icon: Trophy },
+  { id: "prizes", label: "Prizes", icon: Gift },
   { id: "maps", label: "Map pool", icon: MapIcon },
   { id: "food", label: "Food", glyph: "food", icon: UtensilsCrossed },
   { id: "info", label: "Info", icon: BookOpen },
@@ -152,6 +154,7 @@ export function PublicPage() {
         {tab === "schedule" && <ScheduleTab now={now} series={series} teams={teams} go={go} />}
         {tab === "teams" && <TeamsTab series={series} teams={teams} />}
         {tab === "matches" && <MatchesTab series={series} teams={teams} />}
+        {tab === "prizes" && <PrizesTab />}
         {tab === "maps" && <MapsTab />}
         {tab === "food" && <><Title kicker="Every meal, where and when" title="The Food Plan" /><FoodGuide /></>}
         {tab === "info" && <><Title kicker="Before you come" title="Guide & rules" /><InfoView /></>}
@@ -413,6 +416,57 @@ function MapCard({ m }: { m: PoolMap }) {
       <h3>{m.name}</h3>
       <p>{m.hook}</p>
       <ul>{m.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+    </article>
+  );
+}
+
+// ------------------------------------------------------------------ prizes
+
+function PrizesTab() {
+  const t = prizeTotals();
+  const list = [...PRIZES].sort((a, b) => prizeValue(b) - prizeValue(a));
+  return (
+    <>
+      <Title kicker="Donated by the community" title="The Prizes" />
+      <p className="pub-prize-lead">
+        {t.count} prizes worth <b>{cad(t.value)}</b> at their original prices. They are handed out across the whole tournament:
+        most go to the players, and some go to the spectators.
+      </p>
+      <div className="pub-prize-stats">
+        <div className="gold"><b>{cad(t.value)}</b><span>estimated value</span></div>
+        <div><b>{t.count}</b><span>prizes</span></div>
+        {t.kinds.map((k) => <div key={k.kind}><b>{k.count}</b><span>{KIND_NAME[k.kind][k.count === 1 ? 0 : 1]}</span></div>)}
+      </div>
+      <div className="pub-donors">
+        {t.donors.map((d) => (
+          <div key={d.name} className="pub-donor">
+            <img src="/brand/seal-oxblood.webp" alt="" />
+            <div><span>Donated by</span><b>{d.name}</b><em>{d.count} prizes · {cad(d.value)}</em></div>
+          </div>
+        ))}
+      </div>
+      <div className="pub-prizes">{list.map((p, i) => <PrizeCard key={p.slug} p={p} big={i < 4} />)}</div>
+      <p className="muted xs pub-prize-note">Values are original retail prices in Canadian dollars (US prices converted). Thank you, {t.donors.map((d) => d.name).join(" and ")}!</p>
+    </>
+  );
+}
+
+function PrizeCard({ p, big }: { p: Prize; big?: boolean }) {
+  return (
+    <article className={`pub-prize${big ? " big" : ""}`} style={{ ["--t" as any]: p.tint }}>
+      <div className="pub-prize-stage">
+        <img src={prizeImage(p.slug)} alt={p.name} loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+        {p.qty > 1 && <span className="pub-prize-qty">×{p.qty}</span>}
+      </div>
+      <div className="pub-prize-text">
+        <span className="pub-prize-brand">{p.brand} · {KIND_NAME[p.kind][0]}</span>
+        <h3>{p.name}</h3>
+        {p.facts.length > 0 && <ul>{p.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
+        <div className="pub-prize-foot">
+          <b>{cad(p.each)}{p.qty > 1 ? " each" : ""}</b>
+          <span>Donated by <i>{p.donor}</i></span>
+        </div>
+      </div>
     </article>
   );
 }

@@ -115,12 +115,20 @@ export type Booking = {
   title: string; who: string | null; category: string;
   agreed: number | null; paid: number; left: number | null; payments: number;
   status: string | null; notes: string | null;
-  /** agreed amount typed here (meals, deals); a stay's comes from nights × price in Food & stay */
+  /** agreed amount can be typed (a stay's total sets its nightly price: (total − fees) ÷ nights) */
   agreedEditable: boolean;
+  /** stays: nights and fees, to turn a typed total back into a nightly price */
+  nights?: number; fees?: number;
 };
 export const LINK_COL = { meal: "meal_id", stay: "stay_id", deal: "deal_id" } as const;
 export const TABLE = { meal: "meals", stay: "stays", deal: "deals" } as const;
 export const nightsBetween = (a: string | null, b: string | null) => (a && b ? Math.max(0, Math.round((+new Date(b) - +new Date(a)) / 864e5)) : 0);
+/** A stay's agreed total → its nightly price (paisa kept, so nights × price adds back to the total). */
+export const nightlyFor = (total: number, nights: number, fees: number) => {
+  if (!(nights > 0)) throw new Error("Set the check-in and check-out dates (Food & stay) first, so the total can be split per night.");
+  if (total < fees) throw new Error(`The total is less than the stay's fees (Rs ${fees.toLocaleString("en-PK")}).`);
+  return Math.round(((total - fees) / nights) * 100) / 100;
+};
 export const stayTotal = (s: { check_in: string | null; check_out: string | null; price_per_night: number | null; extra_cost: number }) =>
   s.price_per_night == null ? null : Math.round(nightsBetween(s.check_in, s.check_out) * Number(s.price_per_night) + Number(s.extra_cost ?? 0)); // whole rupees: 3 × 43,333.33 = 130,000
 const shortDay = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "no day");
@@ -159,7 +167,7 @@ function bookingsFrom(meals: any[], stays: any[], deals: any[], rows: Expense[],
   for (const s of stays) {
     if ((s.status === "shortlist" || s.status === "dropped" || s.paid_by !== "fund") && !p(s.id).payments) continue;
     const agreed = stayTotal(s);
-    out.push({ kind: "stay", id: s.id, label: `Stay · ${s.name}`, title: s.name, who: s.host_name, category: cat(/bed|stay|accom/i, "Beds"), agreed, ...p(s.id), left: agreed == null ? null : agreed - p(s.id).paid, status: s.status, notes: s.notes, agreedEditable: false });
+    out.push({ kind: "stay", id: s.id, label: /^stay\b/i.test(s.name) ? s.name : `Stay · ${s.name}`, title: s.name, who: s.host_name, category: cat(/bed|stay|accom/i, "Beds"), agreed, ...p(s.id), left: agreed == null ? null : agreed - p(s.id).paid, status: s.status, notes: s.notes, agreedEditable: nightsBetween(s.check_in, s.check_out) > 0, nights: nightsBetween(s.check_in, s.check_out), fees: Number(s.extra_cost ?? 0) });
   }
   for (const d of deals) {
     const agreed = Number(d.agreed);

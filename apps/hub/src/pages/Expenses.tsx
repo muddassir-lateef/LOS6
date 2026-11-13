@@ -13,7 +13,7 @@ import { AlertTriangle, ChevronRight, CircleCheck, Download, Plus, Receipt, Tras
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { displayName, supabase, type Auth } from "../lib/auth";
 import {
-  byCategory, cleanExpense, linkFields, linkOf, loadExpenses, parseAmount, parseDate, TABLE, today, typeOf,
+  byCategory, cleanExpense, linkFields, linkOf, loadExpenses, nightlyFor, parseAmount, parseDate, TABLE, today, typeOf,
   type Booking, type BudgetLine, type Expense,
 } from "../lib/expenses";
 
@@ -92,7 +92,7 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
       const n = v === "" ? null : parseAmount(v);
       if (n !== null && !(n >= 0)) throw new Error(`“${value}” isn't an amount.`);
       if (b.kind === "deal" && n === null) throw new Error("A deal needs an agreed amount (0 is fine).");
-      f = { [b.kind === "meal" ? "cost" : "agreed"]: n };
+      f = b.kind === "stay" ? { price_per_night: n === null ? null : nightlyFor(n, b.nights ?? 0, b.fees ?? 0) } : { [b.kind === "meal" ? "cost" : "agreed"]: n };
     } else if (field === "who") f = { [b.kind === "stay" ? "host_name" : "vendor"]: v || null };
     else if (field === "title") { if (!v) throw new Error("Give it a name."); f = { title: v }; }
     else if (field === "category") f = { category: v || "Other" };
@@ -256,8 +256,8 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
                         <td className="ex-c-type">{b.kind === "deal" ? <Cell value={b.category} list="ex-types" label={`Type: ${b.label}`} onSave={(v) => saveBooking(b, "category", v)} onKey={keys} /> : <span className="ex-static muted">{b.category}</span>}</td>
                         <td className="ex-c-amount">
                           {b.agreedEditable
-                            ? <Cell value={b.agreed == null ? "" : num(b.agreed)} placeholder="set" label={`Agreed: ${b.label}`} onSave={(v) => saveBooking(b, "agreed", v)} onKey={keys} />
-                            : <span className="ex-static mono" title="Nights × price per night + fees, from Food & stay">{b.agreed == null ? "no price" : pkr(b.agreed)}</span>}
+                            ? <Cell value={b.agreed == null ? "" : num(b.agreed)} placeholder="set" label={`Agreed: ${b.label}`} title={b.kind === "stay" ? `Total for ${b.nights} night${b.nights === 1 ? "" : "s"}${b.fees ? ` incl. Rs ${b.fees.toLocaleString("en-PK")} fees` : ""}; sets the price per night in Food & stay` : undefined} onSave={(v) => saveBooking(b, "agreed", v)} onKey={keys} />
+                            : <span className="ex-static mono" title="Set the check-in and check-out dates in Food & stay first">{b.agreed == null ? "no price" : pkr(b.agreed)}</span>}
                         </td>
                         <td className="ex-c-amount">
                           <button className="ex-static mono ex-paidbtn" onClick={() => toggle(b.id)} title={b.payments ? `${b.payments} payment${b.payments === 1 ? "" : "s"}: click to show` : "No payments yet"}>{b.paid ? pkr(b.paid) : "—"}</button>
@@ -326,9 +326,9 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
 }
 
 /** A spreadsheet cell: edit in place, saves on Enter / leaving it when the text changed. */
-function Cell({ value, label, list, placeholder, onSave, onKey }: { value: string; label: string; list?: string; placeholder?: string; onSave: (v: string) => void; onKey: (e: React.KeyboardEvent<HTMLInputElement>) => void }) {
+function Cell({ value, label, list, placeholder, title, onSave, onKey }: { value: string; label: string; list?: string; placeholder?: string; title?: string; onSave: (v: string) => void; onKey: (e: React.KeyboardEvent<HTMLInputElement>) => void }) {
   return (
-    <input key={value} className="ex-cell" defaultValue={value} aria-label={label} list={list} placeholder={placeholder}
+    <input key={value} className="ex-cell" defaultValue={value} aria-label={label} list={list} placeholder={placeholder} title={title}
       onKeyDown={(e) => onKey(e)} onBlur={(e) => { if (e.target.value.trim() !== value.trim()) onSave(e.target.value); }} />
   );
 }

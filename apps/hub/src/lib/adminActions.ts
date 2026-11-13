@@ -6,7 +6,7 @@
 
 import type { BroadcastAction } from "./actions";
 import { displayName, supabase } from "./auth";
-import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, parseAmount, typeOf, type Booking, type Expense } from "./expenses";
+import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, nightlyFor, nightsBetween, parseAmount, typeOf, type Booking, type Expense } from "./expenses";
 import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
 
@@ -302,18 +302,25 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
     },
     {
       id: "stay.update", label: "Edit a stay", risk: "sensitive",
-      description: "Change accommodation: status, host, price per night, fees or internal notes. Its agreed amount is nights × price + fees.",
+      description: "Change accommodation: status, host, price per night or the agreed total for the whole stay (sets the price per night), fees or internal notes. Its agreed amount is nights × price + fees.",
       params: [
         { name: "id", type: "string", description: "Stay id from food.read or expenses.read" },
         { name: "status", type: "string", description: "Status", optional: true, enum: ["shortlist", "booked", "paid", "dropped"] },
         { name: "host_name", type: "string", description: "Host", optional: true },
         { name: "price_per_night", type: "number", description: "Rupees per night", optional: true },
+        { name: "total", type: "number", description: "Agreed total for the whole stay in rupees (instead of a nightly price)", optional: true },
         { name: "extra_cost", type: "number", description: "Cleaning / service fees in rupees", optional: true },
         { name: "notes", type: "string", description: "Internal notes", optional: true },
       ],
       run: async (a) => {
-        const f = changed(given(a, ["status", "host_name", "price_per_night", "extra_cost", "notes"]));
-        for (const k of ["price_per_night", "extra_cost"]) if (f[k] !== undefined) { const n = parseAmount(f[k]); if (!(n >= 0)) throw new Error(`"${f[k]}" isn't an amount.`); f[k] = n; }
+        const f = changed(given(a, ["status", "host_name", "price_per_night", "extra_cost", "notes", "total"]));
+        for (const k of ["price_per_night", "extra_cost", "total"]) if (f[k] !== undefined) { const n = parseAmount(f[k]); if (!(n >= 0)) throw new Error(`"${f[k]}" isn't an amount.`); f[k] = n; }
+        if (f.total !== undefined) {
+          const s = must(await supabase.from("stays").select("check_in, check_out, extra_cost").eq("id", String(a?.id)).maybeSingle()) as { check_in: string | null; check_out: string | null; extra_cost: number } | null;
+          if (!s) throw new Error(`No stay with id ${a?.id}. Look it up with food.read.`);
+          f.price_per_night = nightlyFor(Number(f.total), nightsBetween(s.check_in, s.check_out), Number(f.extra_cost ?? s.extra_cost ?? 0));
+          delete f.total;
+        }
         const r = must(await supabase.from("stays").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("name").maybeSingle()) as { name: string } | null;
         if (!r) throw new Error(`No stay with id ${a?.id}. Look it up with food.read.`);
         return `${r.name} updated: ${Object.entries(f).map(([k, v]) => `${k} = ${v}`).join(", ")}.`;

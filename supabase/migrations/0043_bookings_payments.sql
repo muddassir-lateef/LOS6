@@ -52,7 +52,7 @@ begin
     update public.stays s set
         status = case when p.paid >= p.agreed then 'paid' else 'booked' end, updated_at = now()
     from (select x.id, coalesce(sum(e.amount), 0) paid, count(e.id) n,
-                 max(coalesce((st.check_out - st.check_in), 0) * coalesce(st.price_per_night, 0) + st.extra_cost) agreed
+                 max(round(coalesce((st.check_out - st.check_in), 0) * coalesce(st.price_per_night, 0) + st.extra_cost)) agreed
           from (select distinct id from unnest(ids_s) u(id)) x join public.stays st on st.id = x.id
           left join public.expenses e on e.stay_id = x.id group by x.id) p
     where s.id = p.id and p.n > 0 and p.agreed > 0 and s.status <> 'dropped'

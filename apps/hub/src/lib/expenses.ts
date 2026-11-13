@@ -122,7 +122,7 @@ export const LINK_COL = { meal: "meal_id", stay: "stay_id", deal: "deal_id" } as
 export const TABLE = { meal: "meals", stay: "stays", deal: "deals" } as const;
 export const nightsBetween = (a: string | null, b: string | null) => (a && b ? Math.max(0, Math.round((+new Date(b) - +new Date(a)) / 864e5)) : 0);
 export const stayTotal = (s: { check_in: string | null; check_out: string | null; price_per_night: number | null; extra_cost: number }) =>
-  s.price_per_night == null ? null : nightsBetween(s.check_in, s.check_out) * Number(s.price_per_night) + Number(s.extra_cost ?? 0);
+  s.price_per_night == null ? null : Math.round(nightsBetween(s.check_in, s.check_out) * Number(s.price_per_night) + Number(s.extra_cost ?? 0)); // whole rupees: 3 × 43,333.33 = 130,000
 const shortDay = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "no day");
 
 /** Which booking an expense pays for, if any. */

@@ -123,7 +123,7 @@ function usePaid() {
 /** "paid Rs X · Rs Y left" under an agreed amount; nothing when no payment is recorded against it. */
 function PaidLine({ agreed, p }: { agreed: number | null; p?: { paid: number; payments: number } }) {
   if (!p?.payments) return null;
-  const left = agreed == null ? null : agreed - p.paid;
+  const left = agreed == null ? null : Math.round(agreed - p.paid); // whole rupees (a nightly price can have paisa)
   return <span className={`xs mono ${left != null && left <= 0 ? "fs-paid-ok" : "muted"}`} title="From Event fund → Payments">paid {pkr(p.paid)}{left == null ? "" : left > 0 ? ` · ${pkr(left)} left` : left < 0 ? ` · overpaid ${pkr(-left)}` : " in full"}</span>;
 }
 

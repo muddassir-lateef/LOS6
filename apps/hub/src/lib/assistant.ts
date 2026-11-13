@@ -47,7 +47,11 @@ const schema = (params: ActionParam[] = []) => ({
 });
 
 /** The actions as model tools. Sensitive ones say so, so the model knows a person will be asked. */
+/** The server drops tools past this many (server/assistant.ts MAX_TOOLS), and the admin ones come last. */
+export const MAX_TOOLS = 100;
+
 export function toolDefs(actions: BroadcastAction[]) {
+  if (actions.length > MAX_TOOLS) console.error(`Copilot has ${actions.length} tools; only the first ${MAX_TOOLS} reach the model. Raise MAX_TOOLS in src/lib/assistant.ts and server/assistant.ts.`);
   return actions.map((a) => ({
     type: "function" as const,
     function: {

@@ -80,6 +80,9 @@ How to answer:
 - Stay on LOS6, Age of Empires and the event. Politely decline anything else.
 - You can't change anything in the app; point people to the right tab (Home, Predict, Polls, Ranks, Food, Me).`;
 
+/** Most tools one request may carry (admin Copilot sends ~60; the model API allows 128). Keep in step with MAX_TOOLS in src/lib/assistant.ts. */
+const MAX_TOOLS = 100;
+
 const CREW = `You are Copilot, the assistant in the LOS6 broadcast dashboard. You help the broadcast crew and admins run the live stream by calling tools.
 How to work:
 - When asked to do something, call the tools straight away; don't ask for confirmation yourself. Sensitive tools show the person an Allow/Deny prompt automatically.
@@ -95,10 +98,10 @@ How to work:
 - Questions about how the dashboard works: answer briefly from the facts below and the crew guide's logic (Live tab: Scenes, Instant replay, Highlights, Overlays, Show → Series / Polls & predictions / Standings, Venue TV).`;
 
 const ADMIN = `You are working with an ADMIN (Copilot · Admin). Besides the broadcast you can look up and change the rest of the event:
-- Read freely (these change nothing): signups.read, teams.read, schedule.read, fund.read, food.read, users.read, checklist.read, activity.read. Read before you edit, so you use real ids and current values.
-- Every edit or add (schedule, checklist, fund entries, meals, nicknames, roles, the team lock) shows the admin an Allow/Deny prompt with the exact change. Make each edit one clear tool call with only the fields that change.
+- Read freely (these change nothing): signups.read, teams.read, schedule.read, fund.read (money in), expenses.read (money out: payments, plus bookings = meals / stays / deals with agreed, paid and left), food.read, users.read, checklist.read, activity.read. Read before you edit, so you use real ids and current values.
+- Every edit or add (schedule, checklist, fund entries, payments, deals, meals, stays, nicknames, roles, the team lock) shows the admin an Allow/Deny prompt with the exact change. Make each edit one clear tool call with only the fields that change.
 - Deleting anything is not available to you at all, and neither is making someone an admin. If asked, say so and point to the tab where a person can do it (Schedule, Checklist, Event fund, Food & stay, Users, Teams).
-- Money: amounts are in the currency given; totals from fund.read are in PKR. The money is the "Event fund", never a prize pool.
+- Money: amounts are in the currency given; totals from fund.read are in PKR; expenses are always PKR ("4.5k" = 4500). When the admin says they paid for something, read expenses.read first: if it pays for a meal, stay or deal there, record it with expenses.add and that booking's id as for_id (so paid / left update); otherwise pick the type from the budget lines. A new agreement that isn't a meal or stay (venue, equipment hire, transport) is deal.add. Agreed amounts: meals via food.update cost, stays via stay.update price, deals via deal.update. Every booking and payment has optional notes. The money is the "Event fund", never a prize pool.
 - Personal details (WhatsApp numbers, pledges) are for organising: give them when the admin asks, don't volunteer them.`;
 
 // ---------------------------------------------------------------- Supabase (as the signed-in person)
@@ -136,7 +139,8 @@ export async function handleAssistant(req: Request, env: Env): Promise<Response>
       const calls = staff && Array.isArray(m.tool_calls) ? m.tool_calls.slice(0, 8) : undefined;
       return [{ role: "assistant", content: clip(m.content, 4000) || null, ...(calls?.length ? { tool_calls: calls } : {}) }];
     }
-    if (m?.role === "tool" && staff) return [{ role: "tool", content: clip(m.content, 2000), tool_call_id: clip(m.tool_call_id, 100) }];
+    if (m?.role === "tool" && staff) return [{ role: "tool", content: clip(m.content, 8000), // read tools return up to 7000 (lib/adminActions.ts)
+ tool_call_id: clip(m.tool_call_id, 100) }];
     return [];
   });
   // A history that starts with tool results (after clipping) would be rejected by the model.
@@ -155,7 +159,7 @@ export async function handleAssistant(req: Request, env: Env): Promise<Response>
   const usage = (await tick.json()) as { used: number; limit: number };
 
   const tools = staff && Array.isArray(body.tools)
-    ? body.tools.slice(0, 64).filter((t) => t?.type === "function" && /^[\w-]{1,64}$/.test(t.function?.name ?? ""))
+    ? body.tools.slice(0, MAX_TOOLS).filter((t) => t?.type === "function" && /^[\w-]{1,64}$/.test(t.function?.name ?? ""))
     : [];
   const context = JSON.stringify(body.context ?? {}).slice(0, 24_000);
 

@@ -6,6 +6,7 @@ import { BedDouble, ExternalLink, MessageCircle, Pencil, Phone, Plus, Trash2, Us
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { displayName, supabase } from "../lib/auth";
 import { EVENT } from "../lib/event";
+import { loadPaid } from "../lib/expenses";
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 import { ampm } from "./Schedule";
 
@@ -112,13 +113,29 @@ export function FoodStay() {
   );
 }
 
+/** Payments recorded in Event fund → Payments, per meal / stay id (the "For" column). */
+function usePaid() {
+  const [paid, setPaid] = useState<Map<string, { paid: number; payments: number }>>(new Map());
+  const reload = useCallback(() => { loadPaid().then(setPaid).catch(() => {}); }, []);
+  useEffect(() => { reload(); }, [reload]);
+  return { paid, reload };
+}
+/** "paid Rs X · Rs Y left" under an agreed amount; nothing when no payment is recorded against it. */
+function PaidLine({ agreed, p }: { agreed: number | null; p?: { paid: number; payments: number } }) {
+  if (!p?.payments) return null;
+  const left = agreed == null ? null : agreed - p.paid;
+  return <span className={`xs mono ${left != null && left <= 0 ? "fs-paid-ok" : "muted"}`} title="From Event fund → Payments">paid {pkr(p.paid)}{left == null ? "" : left > 0 ? ` · ${pkr(left)} left` : left < 0 ? ` · overpaid ${pkr(-left)}` : " in full"}</span>;
+}
+
 /* ------------------------------------------------------------------ food */
 
 function FoodView({ budget, onBudget }: { budget?: BudgetLine; onBudget: (n: number) => void }) {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Partial<Meal> | null>(null);
+  const pay = usePaid();
   const load = useCallback(async () => {
+    pay.reload();
     const { data, error } = await supabase.from("meals").select("*").order("day", { nullsFirst: false }).order("at");
     if (error) setError(error.message);
     else setMeals((data as Meal[]).map((m) => ({ ...m, cost: num(m.cost) })));
@@ -130,13 +147,14 @@ function FoodView({ budget, onBudget }: { budget?: BudgetLine; onBudget: (n: num
     for (const m of meals) {
       const c = m.cost ?? 0;
       t.agreed += c;
-      if (m.status === "paid") t.paid += c;
+      const p = pay.paid.get(m.id);
+      t.paid += p?.payments ? p.paid : m.status === "paid" ? c : 0;
       if (m.paid_by === "fund") t.fund += c;
       if (m.status !== "confirmed" && m.status !== "paid") t.open++;
       if (m.cost == null && m.paid_by !== "self") t.unpriced++;
     }
     return t;
-  }, [meals]);
+  }, [meals, pay.paid]);
 
   const save = async (d: Partial<Meal> & { pin?: string | null }) => {
     if (!d.title?.trim()) return setError("Give the meal a name.");
@@ -224,7 +242,7 @@ function FoodView({ budget, onBudget }: { budget?: BudgetLine; onBudget: (n: num
                     </div>
                     <div className="fs-cost">
                       <b className="mono">{m.cost != null ? pkr(m.cost) : m.paid_by === "self" ? "—" : "no price"}</b>
-                      <span className="muted xs">{m.paid_by === "self" ? "everyone pays own" : m.status === "paid" ? "paid" : m.cost != null ? "to pay" : ""}</span>
+                      {pay.paid.get(m.id)?.payments ? <PaidLine agreed={m.cost} p={pay.paid.get(m.id)} /> : <span className="muted xs">{m.paid_by === "self" ? "everyone pays own" : m.status === "paid" ? "paid" : m.cost != null ? "to pay" : ""}</span>}
                     </div>
                     <div className="sc-actions">
                       <button className="btn btn-ghost btn-icon btn-sm" onClick={() => edit(m)} title="Edit"><Pencil size={14} /></button>
@@ -272,7 +290,9 @@ function StayView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
   const [guests, setGuests] = useState<Guest[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Partial<Stay> | null>(null);
+  const pay = usePaid();
   const load = useCallback(async () => {
+    pay.reload();
     const [s, g] = await Promise.all([supabase.from("stays").select("*").order("created_at"), supabase.from("stay_guests").select("*")]);
     if (s.error || g.error) return setError((s.error ?? g.error)!.message);
     setStays((s.data as Stay[]).map((x) => ({ ...x, price_per_night: num(x.price_per_night), extra_cost: Number(x.extra_cost), deposit: Number(x.deposit) })));
@@ -374,6 +394,7 @@ function StayView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
                     <div className="card-body stack fs-stay-body">
                       <div className="fs-stay-cost"><b className="mono">{s.price_per_night != null ? pkr(total) : "no price"}</b>
                         <span className="muted xs">{nights(s)} night{nights(s) === 1 ? "" : "s"}{s.price_per_night != null ? ` × ${pkr(s.price_per_night)}` : ""}{s.extra_cost ? ` + ${pkr(s.extra_cost)} fees` : ""}{per ? ` · ≈ ${pkr(per)} per person per night when full` : ""}</span>
+                        <PaidLine agreed={s.price_per_night != null ? total : null} p={pay.paid.get(s.id)} />
                       </div>
                       <div className="sc-meta small">
                         <span>{s.check_in ? dayShort(s.check_in) : "?"} → {s.check_out ? dayShort(s.check_out) : "?"}</span>

@@ -6,6 +6,7 @@
 
 import type { BroadcastAction } from "./actions";
 import { displayName, supabase } from "./auth";
+import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, parseAmount, typeOf, type Booking, type Expense } from "./expenses";
 import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
 
@@ -26,6 +27,13 @@ const given = (a: Record<string, unknown> | undefined, keys: string[]) =>
 const changed = (fields: Record<string, unknown>) => {
   if (!Object.keys(fields).length) throw new Error("Nothing to change: give at least one field.");
   return fields;
+};
+
+const bookingFor = (e: Expense, bookings: Booking[]) => { const l = linkOf(e); return l ? bookings.find((b) => b.id === l.id) : undefined; };
+const bookingById = (id: string, bookings: Booking[]) => {
+  const b = bookings.find((x) => x.id === id.trim());
+  if (!b) throw new Error(`No meal, stay or deal with id ${id}. Look up the bookings with expenses.read (add a deal with deal.add first if it's something else).`);
+  return b;
 };
 
 export function adminActions(me: { id: string | null }): BroadcastAction[] {
@@ -71,10 +79,39 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "food.read", label: "Look up food & stay", risk: "safe", description: "Meals (times, vendor, status, headcount, cost) and stays (status, dates, beds, guests). Read-only.",
+      id: "expenses.read", label: "Look up expenses & bookings", risk: "safe",
+      description: "Money out (PKR): payments, and bookings = every meal / stay / deal we agreed to pay for, with agreed, paid and left. Also totals: spent, still owed, received, pledged, free, and per type vs budget. Optional filters. Read-only.",
+      params: [
+        { name: "category", type: "string", description: "Type, e.g. Food, Beds, Equipment", optional: true },
+        { name: "search", type: "string", description: "Part of the item / booking name, who, or notes", optional: true },
+        { name: "since", type: "string", description: "YYYY-MM-DD: only payments from this date on", optional: true },
+      ],
+      run: async (a) => {
+        const { rows, budget, bookings } = await loadExpenses();
+        const fund = must(await supabase.from("donations").select("amount, rate_to_pkr, status")) as { amount: number; rate_to_pkr: number | null; status: string }[];
+        const pkr = (s: string) => Math.round(fund.filter((d) => d.status === s).reduce((t, d) => t + Number(d.amount) * Number(d.rate_to_pkr ?? 1), 0));
+        const spent = Math.round(rows.reduce((t, e) => t + e.amount, 0));
+        const owed = Math.round(bookings.reduce((t, b) => t + Math.max(b.left ?? 0, 0), 0));
+        const cat = q(a?.category), text = q(a?.search);
+        const inCat = (c: string) => !cat || has([c, typeOf(c, budget)], cat);
+        const payments = rows
+          .filter((e) => inCat(e.category) && has([e.item, e.paid_by, e.notes, bookingFor(e, bookings)?.label], text) && (!a?.since || e.spent_on >= String(a.since)))
+          .map((e) => ({ id: e.id, spent_on: e.spent_on, item: e.item, amount: e.amount, type: e.category, for: bookingFor(e, bookings)?.label ?? null, paid_by: e.paid_by, notes: e.notes }));
+        const owedTo = bookings
+          .filter((b) => inCat(b.category) && has([b.label, b.who, b.notes], text))
+          .map((b) => ({ kind: b.kind, id: b.id, name: b.label, who: b.who, type: b.category, agreed: b.agreed, paid: Math.round(b.paid), left: b.left == null ? null : Math.round(b.left), status: b.status, notes: b.notes }));
+        return out("Expenses (PKR)", payments, {
+          spentPKR: spent, stillOwedPKR: owed, receivedPKR: pkr("received"), pledgedPKR: pkr("pledged"), freeAfterPayingEverythingPKR: pkr("received") - spent - owed,
+          byType: byCategory(rows, budget, bookings).map((c) => ({ type: c.category, paid: Math.round(c.spent), agreed: Math.round(c.agreed), budget: c.budget })),
+          bookings: owedTo,
+        });
+      },
+    },
+    {
+      id: "food.read", label: "Look up food & stay", risk: "safe", description: "Meals (times, vendor, status, headcount, agreed cost, notes) and stays (status, host, dates, beds, price, notes, guests). Paid / left per meal and stay is in expenses.read. Read-only.",
       run: async () => {
-        const meals = must(await supabase.from("meals").select("id, day, at, ends, title, place, vendor, status, headcount, cost, paid_by, public_note, hidden").order("day").order("at")) as unknown[];
-        const stays = must(await supabase.from("stays").select("id, name, status, check_in, check_out, beds, paid_by, stay_guests(count)")) as unknown[];
+        const meals = must(await supabase.from("meals").select("id, day, at, ends, title, place, vendor, status, headcount, cost, paid_by, public_note, notes, hidden").order("day").order("at")) as unknown[];
+        const stays = must(await supabase.from("stays").select("id, name, status, host_name, check_in, check_out, beds, price_per_night, extra_cost, paid_by, notes, stay_guests(count)")) as unknown[];
         return out("Food & stay", [], { meals, stays });
       },
     },
@@ -184,7 +221,106 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "food.update", label: "Edit a meal", risk: "sensitive", description: "Change a meal's time, place, vendor, status, headcount, the note players see, or hide it from the food guide.",
+      id: "expenses.add", label: "Record a payment", risk: "sensitive",
+      description: "Add a payment out of the event fund (PKR). If it pays for a meal, stay or deal, give its id as for_id (from expenses.read bookings) so paid / left update; the type then defaults to that booking's.",
+      params: [
+        { name: "item", type: "string", description: "What it was, e.g. HDMI cables, Venue advance" }, { name: "amount", type: "number", description: "Rupees, more than 0" },
+        { name: "for_id", type: "string", description: "Id of the meal / stay / deal it pays for (bookings in expenses.read)", optional: true },
+        { name: "category", type: "string", description: "Type: a budget line from expenses.read (Food, Beds, Gaming zone, Equipment…) or a short new one", optional: true },
+        { name: "spent_on", type: "string", description: "YYYY-MM-DD (default today)", optional: true },
+        { name: "paid_by", type: "string", description: "Who paid", optional: true }, { name: "notes", type: "string", description: "Notes", optional: true },
+      ],
+      preview: (a) => `Add payment: ${a.item} · Rs ${Number(parseAmount(a.amount)).toLocaleString("en-PK")}${a.for_id ? " · for a booking" : ""}${a.category ? ` · ${a.category}` : ""}${a.spent_on ? ` · ${a.spent_on}` : ""}${a.paid_by ? ` · paid by ${a.paid_by}` : ""}`,
+      run: async (a) => {
+        const { bookings } = await loadExpenses();
+        const b = a?.for_id ? bookingById(String(a.for_id), bookings) : null;
+        const row = cleanExpense({ ...a, category: a?.category || b?.category || "Other" });
+        const r = must(await supabase.from("expenses").insert({ ...row, ...linkFields(b), created_by: me.id }).select("id").single()) as { id: string };
+        const after = b ? (await loadExpenses()).bookings.find((x) => x.id === b.id) : null;
+        const rs = (n: number) => `Rs ${Math.round(n).toLocaleString("en-PK")}`;
+        return `Recorded ${rs(Number(row.amount))} for "${row.item}" (${row.category}), id ${r.id}.${after ? ` ${after.label}: paid ${rs(after.paid)}${after.left != null ? `, ${rs(after.left)} left` : ""}.` : ""}`;
+      },
+    },
+    {
+      id: "expenses.update", label: "Edit a payment", risk: "sensitive",
+      description: "Change a payment's item, amount, type, date, who paid, notes, or which meal / stay / deal it's for (for_id; \"none\" unlinks it).",
+      params: [
+        { name: "id", type: "string", description: "Payment id from expenses.read" },
+        { name: "item", type: "string", description: "Item", optional: true }, { name: "amount", type: "number", description: "Rupees", optional: true },
+        { name: "for_id", type: "string", description: "Booking id from expenses.read, or none", optional: true },
+        { name: "category", type: "string", description: "Type", optional: true }, { name: "spent_on", type: "string", description: "YYYY-MM-DD", optional: true },
+        { name: "paid_by", type: "string", description: "Who paid", optional: true }, { name: "notes", type: "string", description: "Notes", optional: true },
+      ],
+      run: async (a) => {
+        const f: Record<string, unknown> = cleanExpense(given(a, ["item", "amount", "category", "spent_on", "paid_by", "notes"]), true);
+        let forNote = "";
+        if (a?.for_id) {
+          const b = q(a.for_id) === "none" ? null : bookingById(String(a.for_id), (await loadExpenses()).bookings);
+          Object.assign(f, linkFields(b));
+          forNote = b ? `for = ${b.label}` : "no longer linked to a booking";
+        }
+        changed(f);
+        const r = must(await supabase.from("expenses").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("item").maybeSingle()) as { item: string } | null;
+        if (!r) throw new Error(`No payment with id ${a?.id}. Look it up with expenses.read.`);
+        const parts = Object.entries(f).filter(([k]) => !k.endsWith("_id")).map(([k, v]) => `${k} = ${v}`);
+        return `${r.item} updated: ${[...parts, forNote].filter(Boolean).join(", ")}.`;
+      },
+    },
+    {
+      id: "deal.add", label: "Add a deal", risk: "sensitive",
+      description: "Record something we agreed to pay for that isn't a meal or stay (venue booking, equipment hire, transport…), with the agreed amount in PKR. Payments then point at it with for_id.",
+      params: [
+        { name: "title", type: "string", description: "What, e.g. Venue booking" }, { name: "agreed", type: "number", description: "Agreed amount in rupees (0 if not settled yet)" },
+        { name: "vendor", type: "string", description: "Who it's with", optional: true },
+        { name: "category", type: "string", description: "Type: a budget line from expenses.read, or a short new one", optional: true },
+        { name: "notes", type: "string", description: "Notes", optional: true },
+      ],
+      run: async (a) => {
+        const agreed = parseAmount(a?.agreed);
+        if (!String(a?.title ?? "").trim()) throw new Error("Give the deal a name.");
+        if (!(agreed >= 0)) throw new Error("Give the agreed amount in rupees.");
+        const row = { title: String(a!.title).trim(), agreed, vendor: String(a?.vendor ?? "").trim() || null, category: String(a?.category ?? "").trim() || "Other", notes: String(a?.notes ?? "").trim() || null, created_by: me.id };
+        const r = must(await supabase.from("deals").insert(row).select("id").single()) as { id: string };
+        return `Added deal "${row.title}" (${row.category}): Rs ${agreed.toLocaleString("en-PK")} agreed${row.vendor ? ` with ${row.vendor}` : ""}, id ${r.id}.`;
+      },
+    },
+    {
+      id: "deal.update", label: "Edit a deal", risk: "sensitive", description: "Change a deal's name, who it's with, type, agreed amount or notes.",
+      params: [
+        { name: "id", type: "string", description: "Deal id (kind deal in expenses.read bookings)" },
+        { name: "title", type: "string", description: "Name", optional: true }, { name: "vendor", type: "string", description: "Who", optional: true },
+        { name: "category", type: "string", description: "Type", optional: true }, { name: "agreed", type: "number", description: "Agreed rupees", optional: true },
+        { name: "notes", type: "string", description: "Notes", optional: true },
+      ],
+      run: async (a) => {
+        const f = changed(given(a, ["title", "vendor", "category", "agreed", "notes"]));
+        if (f.agreed !== undefined) { const n = parseAmount(f.agreed); if (!(n >= 0)) throw new Error(`"${f.agreed}" isn't an amount.`); f.agreed = n; }
+        const r = must(await supabase.from("deals").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("title").maybeSingle()) as { title: string } | null;
+        if (!r) throw new Error(`No deal with id ${a?.id}. Look it up with expenses.read.`);
+        return `${r.title} updated: ${Object.entries(f).map(([k, v]) => `${k} = ${v}`).join(", ")}.`;
+      },
+    },
+    {
+      id: "stay.update", label: "Edit a stay", risk: "sensitive",
+      description: "Change accommodation: status, host, price per night, fees or internal notes. Its agreed amount is nights × price + fees.",
+      params: [
+        { name: "id", type: "string", description: "Stay id from food.read or expenses.read" },
+        { name: "status", type: "string", description: "Status", optional: true, enum: ["shortlist", "booked", "paid", "dropped"] },
+        { name: "host_name", type: "string", description: "Host", optional: true },
+        { name: "price_per_night", type: "number", description: "Rupees per night", optional: true },
+        { name: "extra_cost", type: "number", description: "Cleaning / service fees in rupees", optional: true },
+        { name: "notes", type: "string", description: "Internal notes", optional: true },
+      ],
+      run: async (a) => {
+        const f = changed(given(a, ["status", "host_name", "price_per_night", "extra_cost", "notes"]));
+        for (const k of ["price_per_night", "extra_cost"]) if (f[k] !== undefined) { const n = parseAmount(f[k]); if (!(n >= 0)) throw new Error(`"${f[k]}" isn't an amount.`); f[k] = n; }
+        const r = must(await supabase.from("stays").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("name").maybeSingle()) as { name: string } | null;
+        if (!r) throw new Error(`No stay with id ${a?.id}. Look it up with food.read.`);
+        return `${r.name} updated: ${Object.entries(f).map(([k, v]) => `${k} = ${v}`).join(", ")}.`;
+      },
+    },
+    {
+      id: "food.update", label: "Edit a meal", risk: "sensitive", description: "Change a meal's time, place, vendor, status, headcount, agreed cost (PKR), internal notes, the note players see, or hide it from the food guide.",
       params: [
         { name: "id", type: "string", description: "Meal id from food.read" },
         { name: "at", type: "string", description: "HH:MM", optional: true }, { name: "ends", type: "string", description: "HH:MM", optional: true },
@@ -192,9 +328,12 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
         { name: "status", type: "string", description: "Status", optional: true, enum: ["idea", "quoted", "confirmed", "paid"] },
         { name: "headcount", type: "number", description: "People", optional: true }, { name: "public_note", type: "string", description: "Note shown to players", optional: true },
         { name: "hidden", type: "boolean", description: "Hide from the players' food guide", optional: true },
+        { name: "cost", type: "number", description: "Agreed total with the restaurant, rupees", optional: true },
+        { name: "notes", type: "string", description: "Internal notes (players don't see these)", optional: true },
       ],
       run: async (a) => {
-        const f = changed(given(a, ["at", "ends", "place", "vendor", "status", "headcount", "public_note", "hidden"]));
+        const f = changed(given(a, ["at", "ends", "place", "vendor", "status", "headcount", "public_note", "hidden", "cost", "notes"]));
+        if (f.cost !== undefined) { const n = parseAmount(f.cost); if (!(n >= 0)) throw new Error(`"${f.cost}" isn't an amount.`); f.cost = n; }
         const r = must(await supabase.from("meals").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("title").maybeSingle()) as { title: string } | null;
         if (!r) throw new Error(`No meal with id ${a?.id}. Look it up with food.read.`);
         return `${r.title} updated: ${Object.entries(f).map(([k, v]) => `${k} = ${v}`).join(", ")}.`;

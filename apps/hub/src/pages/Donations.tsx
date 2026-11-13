@@ -4,6 +4,7 @@ import { supabase, type Auth } from "../lib/auth";
 import { CountUp } from "../components/Motion";
 import { displayName } from "../lib/auth";
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
+import { Expenses } from "./Expenses";
 
 type Donation = {
   id: string;
@@ -69,6 +70,9 @@ export function Donations({ auth }: { auth: Auth }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<"all" | Status>("all");
+  // Money in (donations) / Money out (Expenses.tsx); remembered per browser
+  const [view, setView] = useState<"in" | "out">(() => { try { return localStorage.getItem("los6.fundView") === "out" ? "out" : "in"; } catch { return "in"; } });
+  const pickView = (v: "in" | "out") => { setView(v); try { localStorage.setItem("los6.fundView", v); } catch { /* private mode */ } };
   const fx = useRates();
   const [people, setPeople] = useState<RegistrationRow[]>([]);
   useEffect(() => { loadAllRegistrations().then(setPeople).catch(() => {}); }, []);
@@ -176,6 +180,11 @@ export function Donations({ auth }: { auth: Auth }) {
 
   return (
     <>
+      <div className="seg dn-tabs" role="tablist" aria-label="Event fund">
+        <button role="tab" aria-selected={view === "in"} aria-pressed={view === "in"} onClick={() => pickView("in")}>Money in · donations</button>
+        <button role="tab" aria-selected={view === "out"} aria-pressed={view === "out"} onClick={() => pickView("out")}>Money out · spending</button>
+      </div>
+      {view === "out" ? <Expenses auth={auth} moneyIn={received.map((d) => ({ date: d.received_on, pkr: inPkr(d) }))} pledged={pledgedTotal} /> : (<>
       <section className="card">
         <div className="card-head">
           <h2 className="card-title"><HandCoins size={16} /> Event fund</h2>
@@ -332,6 +341,7 @@ export function Donations({ auth }: { auth: Auth }) {
           )}
         </div>
       </section>
+      </>)}
     </>
   );
 }

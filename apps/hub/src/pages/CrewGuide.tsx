@@ -3,10 +3,11 @@
 // read it too when training them. Printable (Print button → A4).
 // Keep it in step with the Live tab: labels here are the labels on screen.
 
-import { AlertTriangle, Camera, CheckCircle2, Clapperboard, Coins, HardHat, Keyboard, ListChecks, Printer, Radio, ShieldCheck, Tv, Wrench } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, Clapperboard, Coins, HardHat, Keyboard, ListChecks, Printer, Radio, ShieldCheck, Sparkles, Tv, Wrench } from "lucide-react";
 import { useState } from "react";
 import { MIN_ODDS, START_COINS, VOTE_REWARD } from "../lib/coins";
 import { EVENT } from "../lib/event";
+import { AUTO, TEMPLATES } from "../lib/automations";
 
 const SECTIONS = [
   { id: "job", label: "Your job" },
@@ -15,6 +16,7 @@ const SECTIONS = [
   { id: "live", label: "The Live tab" },
   { id: "match", label: "Running a match" },
   { id: "polls", label: "Polls & coins" },
+  { id: "copilot", label: "Copilot & automations" },
   { id: "media", label: "Photos & video" },
   { id: "tv", label: "Venue TVs" },
   { id: "trouble", label: "When it goes wrong" },
@@ -59,7 +61,7 @@ export function CrewGuide() {
         <p>Usually one of you sits at the streaming PC (observer + scenes) while the other runs this dashboard from a laptop and shoots photos between games.</p>
         <div className="crew-two">
           <div className="crew-box ok"><b><CheckCircle2 size={15} /> You can</b> run the whole broadcast: scenes, replays, overlays, scores, drafts, polls, the venue TVs, OBS setup, teams, schedule, sign-ups and the checklist.</div>
-          <div className="crew-box"><b><ShieldCheck size={15} /> Admins only</b> Users (who has which role), the Event fund and prizes, and Food &amp; stay. You won’t see those tabs.</div>
+          <div className="crew-box"><b><ShieldCheck size={15} /> Admins only</b> Users (who has which role), the Event fund and prizes, Food &amp; stay, and the demo-run reset in Setup (puts the whole tournament back to before Match 1). You won’t see those.</div>
         </div>
       </Section>
 
@@ -84,6 +86,7 @@ export function CrewGuide() {
             ["cams", "Cameras: every camera shows a picture. Phones on chargers, Wi-Fi on."],
             ["mics", "Mixer: talk into each caster mic and watch it move. Team comms on the Team A/B scenes."],
             ["score", "Show → the right series is Live, the scoreboard shows today’s first match, score 0 : 0."],
+            ["auto", "Live → Automations: only the ones you want today are On (the pill says how many). Press Test on any you haven’t seen run."],
             ["tv", "Each venue TV shows /tv full screen (F11), and the clock on it is right."],
             ["stinger", "Cut between two scenes once to check the transition plays."],
             ["kit", "Camera batteries charged, memory cards empty, yesterday’s files backed up."],
@@ -112,9 +115,9 @@ export function CrewGuide() {
           <dt>Show</dt>
           <dd>The series on air, the versus intro, the draft, the standings screen, the champions reveal, and <b>Polls &amp; predictions</b>.</dd>
           <dt>Copilot</dt>
-          <dd>The <b>Copilot</b> button in the top bar opens an assistant on the right, on any tab. Type what you want in plain words (“put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “tell the TVs food is here”). It presses the same buttons you would: routine things happen straight away; going live, paying out a prediction or finishing a series ask you to <b>Allow</b> or <b>Deny</b> first. It can’t delete anything. Check what it did in the list it shows.</dd>
+          <dd>The <b>Copilot</b> button in the top bar opens an assistant on the right, on any tab. Type what you want in plain words (“put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “tell the TVs food is here”). It presses the same buttons you would: routine things happen straight away; going live, paying out a prediction or finishing a series ask you to <b>Allow</b> or <b>Deny</b> first. It can’t delete anything. Check what it did in the list it shows. More in <Jump to="copilot">Copilot &amp; automations</Jump>.</dd>
           <dt>Automations</dt>
-          <dd>At the bottom of the Live tab: “when this happens → do these steps”, e.g. <i>when a game is won → winner’s lower third → instant replay</i>, or <i>when we cut to Break → 10-minute countdown</i>. Add a ready-made one from the list (they start <b>off</b>: press <b>Test</b> to see it run, then switch it <b>On</b>), or ask Copilot to make one. They run while a dashboard is open and fire once however many are open. Whatever’s running shows in a strip under the top bar with <b>Cancel</b>; <b>Stop all automations</b> switches everything off at once (or tell Copilot “stop all automations”). If a step needs an OK (paying out a prediction, going live), a card pops up on the dashboard running it; no answer in 2 minutes and that step is skipped.</dd>
+          <dd>At the bottom of the Live tab: “when this happens → do these steps”. While one runs, a strip under the top bar shows it on every tab, with <b>Cancel</b> and <b>Stop all automations</b>. See <Jump to="copilot">Copilot &amp; automations</Jump>.</dd>
           <dt>Mixer</dt>
           <dd>Volume and mute for every audio input, if a mic needs a quick fix.</dd>
         </dl>
@@ -155,6 +158,7 @@ export function CrewGuide() {
           <li><b>Standings</b> scene (Table), then switch the standings to <b>Indie Coins</b> for the coin leaderboard and the prediction winners.</li>
           <li><b>Break</b> or <b>BRB</b> until the next set. Set the countdown for it.</li>
         </ol>
+        <p className="muted small">With automations switched on, some of these steps happen by themselves (e.g. the winner’s lower third after you press +). Watch the strip under the top bar: it says what’s running, and <b>Cancel</b> stops it. Don’t do a step by hand that an automation is about to do.</p>
         <p className="muted small">Something wrong in a draft? Ask the organiser before you press <b>Reset draft</b>: it makes a new draft and the old links stop working.</p>
       </Section>
 
@@ -169,7 +173,59 @@ export function CrewGuide() {
         </ul>
       </Section>
 
-      <Section id="media" icon={Camera} n={7} title="Photos and video">
+      <Section id="copilot" icon={Sparkles} n={7} title="Copilot and automations">
+        <h4>Copilot: tell it what to do</h4>
+        <p>The <b>Copilot</b> button in the top bar opens it on the right, on any tab. Write in plain words, one request at a time. It uses the same buttons you do, and lists every step it took with a tick (done), a cross (failed or denied) or a shield (waiting for you).</p>
+        <ul>
+          <li><b>Happens straight away:</b> scenes, replays, the scoreboard, lower thirds, countdowns, opening and showing polls, the standings screen, the venue TVs, timings.</li>
+          <li><b>Asks you first (Allow / Deny):</b> going live, ending the stream, stopping the recording, paying out a prediction, finishing a series, creating, changing or switching on an automation. Read the card before you press Allow: it shows exactly what will happen.</li>
+          <li><b>Never:</b> deleting anything, or touching teams, users, the Event fund or food &amp; stay.</li>
+          <li>Good requests: “put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “keep polls on screen for 2 minutes”, “tell the TVs food is here”, “what’s on air?”.</li>
+          <li>It knows what’s on the dashboard right now, not what’s happening in the game. If it gets something wrong, tell it.</li>
+          <li>Scene, replay and stream requests only work while <b>OBS is connected</b> on your dashboard.</li>
+          <li>Each person gets 400 messages a day. The bin icon clears the conversation and starts fresh.</li>
+        </ul>
+        <div className="crew-two">
+          <div className="crew-box ok"><b><CheckCircle2 size={15} /> Crew</b> Copilot runs the broadcast.</div>
+          <div className="crew-box"><b><ShieldCheck size={15} /> Admins</b> <span>get <b>Copilot · Admin</b>: it can also look up sign-ups, the schedule, the fund, food &amp; stay, users and the checklist, and make edits there, each one only after Allow. It never deletes and can’t make anyone an admin.</span></div>
+        </div>
+        <p className="muted small">Spectators have their own helper, <b>Ask Shaheen</b> (the Ask button in the spectator app). It only answers questions about the event; it can’t change anything.</p>
+
+        <h4>Automations: “when this happens → do these steps”</h4>
+        <p>At the bottom of the <b>Live</b> tab. An automation waits for something to happen, then does its steps in order, with waits in between. Each card shows its <b>When…</b> line, its numbered steps, and when it last ran.</p>
+        <table className="crew-table">
+          <tbody>
+            <tr><th>What can start one</th><td>A game is won (the score goes up by one), a series goes on air or is finished, a draft is finished, the scene changes to a given scene, a poll opens, voting closes, a prediction is paid out, or every few minutes (optionally only while a given scene is on air). Any of these can be limited to one match, e.g. only the Grand Final.</td></tr>
+            <tr><th>What it can do</th><td>Anything Copilot can do on the broadcast, step by step. Text can fill in names as it runs: <code>{"{winner}"}</code>, <code>{"{loser}"}</code>, <code>{"{teamA}"}</code>, <code>{"{score}"}</code>, <code>{"{game}"}</code>, <code>{"{series}"}</code>. A step that needs something that isn’t there right now (e.g. pay out the poll when no poll is on stream) is skipped.</td></tr>
+            <tr><th>Steps that need an OK</th><td>Paying out, going live, finishing a series: the automation pauses and an <b>Automation needs your OK</b> card pops up under the top bar on the dashboard running it. Press <b>Allow</b> or <b>Skip this step</b>. No answer in {AUTO.askSecs / 60} minutes = skipped.</td></tr>
+          </tbody>
+        </table>
+        <h4>Ready-made ones</h4>
+        <p>Pick from <b>+ Add a ready-made one…</b>. They’re added switched <b>Off</b>.</p>
+        <ul>
+          {TEMPLATES.map((t) => <li key={t.key}><b>{t.name}</b>: {t.why}</li>)}
+        </ul>
+        <h4>Using them safely</h4>
+        <ol>
+          <li><b>Test</b> runs it once now, for real, with Team A as the “winner”. Do it before the doors open, with OBS connected, and watch Program.</li>
+          <li>Happy with it? Press <b>Off</b> to switch it <b>On</b>.</li>
+          <li>Want a different one? Ask Copilot: “when we cut to Break, start a 5 minute countdown and pin the standings on the TVs”. It shows the recipe in plain words before saving (Allow / Deny). To change one: “make the celebrate automation show the lower third for 12 seconds”.</li>
+          <li>Something going wrong? <b>Stop all automations</b> (under the top bar while one runs, or <b>Stop all</b> at the top of the Automations panel), or tell Copilot “stop all automations”. Everything switches off and anything running is cancelled, on every dashboard. Then switch back on only the ones you trust.</li>
+          <li><b>Delete</b> (the bin on a card) is for people only; Copilot can’t delete automations.</li>
+        </ol>
+        <h4>Good to know</h4>
+        <ul>
+          <li>They only run while a dashboard is open. Close every dashboard and nothing happens, and nothing piles up to fire later.</li>
+          <li>With several dashboards open, each automation still fires <b>once</b>. The dashboard connected to OBS gets it first, because scene and replay steps only work there. Keep that dashboard open all day.</li>
+          <li>Scene triggers (“when we cut to Break”) only notice cuts on the dashboard connected to OBS.</li>
+          <li>“A draft is finished” watches the draft set in <b>Show → Draft</b> (the one on the Draft scene).</li>
+          <li>What an automation changes never sets off another automation, so they can’t loop. After running, an automation waits a little (10 s unless set otherwise) before it can run again, so a quick − then + doesn’t fire it twice.</li>
+          <li>Limits: {AUTO.max} automations, {AUTO.maxSteps} steps each, {AUTO.maxTotalWait} s of waiting per run. Every step goes into the activity log with the automation’s name.</li>
+          <li>Pressed + on the wrong team and the celebration fired? <b>Cancel</b> it in the strip, fix the score with −, and hide the lower third. Lowering a score never fires anything.</li>
+        </ul>
+      </Section>
+
+      <Section id="media" icon={Camera} n={8} title="Photos and video">
         <p>Shoot between games and during breaks, never while you’re the only one at the stream.</p>
         <ul>
           <li><b>Every set:</b> both teams at their PCs, the handshake, the winning team’s reaction, the casters.</li>
@@ -181,7 +237,7 @@ export function CrewGuide() {
         </ul>
       </Section>
 
-      <Section id="tv" icon={Tv} n={8} title="Venue TVs">
+      <Section id="tv" icon={Tv} n={9} title="Venue TVs">
         <p>Each TV opens <b>{location.host}/tv</b> full screen (F11). It rotates by itself: the live score and what’s next, today’s matches, standings, the Indie Coin leaderboard, the poll on stream, the next meal, the countdown and a QR code to join.</p>
         <ul>
           <li><b>Live → Overlays → Venue TV:</b> type an <b>announcement</b> to scroll it along the bottom of every TV (“Food is here!”). Clear it after.</li>
@@ -189,7 +245,7 @@ export function CrewGuide() {
         </ul>
       </Section>
 
-      <Section id="trouble" icon={Wrench} n={9} title="When it goes wrong">
+      <Section id="trouble" icon={Wrench} n={10} title="When it goes wrong">
         <table className="crew-table">
           <tbody>
             <tr><th>OBS says disconnected</th><td>Check the LOS6 Connector window on the streaming PC is still open. Then Live → <b>Connect</b> next to the OBS PC.</td></tr>
@@ -200,6 +256,9 @@ export function CrewGuide() {
             <tr><th>Wrong score on screen</th><td>Fix it with − / + on the scoreboard. The series and standings follow. (<b>Swap sides</b> is off while a series is on air, so it can’t flip a result.)</td></tr>
             <tr><th>Finished a series by mistake</th><td>Show → Series → <b>Reset</b> on that row undoes the result (score back to 0–0). Then <b>Put on scoreboard</b> again and set the score with − / +.</td></tr>
             <tr><th>A captain isn’t drafting</th><td>Nothing to do: after 30 s the draft picks at random for them and keeps going.</td></tr>
+            <tr><th>An automation is doing something wrong</th><td><b>Stop all automations</b> (strip under the top bar, or tell Copilot). Fix what’s on screen by hand, and tell the organiser which one it was.</td></tr>
+            <tr><th>An automation didn’t fire</th><td>Is it <b>On</b>? Is a dashboard open, and for scene and replay steps, the one with OBS connected? Did it run seconds ago (it waits before running again)? The card’s “Last ran” line says what happened, including skipped steps.</td></tr>
+            <tr><th>Copilot says it can’t do something</th><td>Scene, replay and stream requests need OBS connected on <b>your</b> dashboard. Deleting, and teams, users, the fund and food, aren’t Copilot’s job: do it by hand or ask an admin. “Today’s limit” resets at midnight; use the buttons meanwhile.</td></tr>
             <tr><th>A venue TV froze</th><td>Press F5 on it.</td></tr>
             <tr><th>“You only have N coins” and similar</th><td>Normal: that’s a viewer’s problem, not yours.</td></tr>
             <tr><th>Anything else</th><td>Cut to <b>BRB</b>, breathe, call the organiser. A calm BRB beats a broken scene.</td></tr>
@@ -207,13 +266,15 @@ export function CrewGuide() {
         </table>
       </Section>
 
-      <Section id="rules" icon={AlertTriangle} n={10} title="Golden rules">
+      <Section id="rules" icon={AlertTriangle} n={11} title="Golden rules">
         <ul className="crew-rules">
           <li>Look at Program after every switch.</li>
           <li>Never press <b>End stream</b>, <b>Reset draft</b>, <b>Delete all LOS6 scenes</b> or <b>Build LOS6 scenes</b> during a show without the organiser’s OK.</li>
           <li>Don’t change things in <b>Setup</b> mid-show. Setup is for before the doors open.</li>
           <li>Spoilers: don’t show a team’s screen to the other team’s area, and keep team comms (Team A/B scenes) to short moments.</li>
-          <li>When unsure, <b>BRB</b> scene, then ask.</li>
+          <li>Test an automation before you switch it on, and never switch a new one on mid-match.</li>
+          <li>Read every <b>Allow</b> card before you press it.</li>
+          <li>When unsure, <b>BRB</b> scene, then ask. If automations might be the problem, <b>Stop all automations</b> first.</li>
         </ul>
       </Section>
     </div>
@@ -227,4 +288,9 @@ function Section({ id, icon: Icon, n, title, children }: { id: string; icon: typ
       <div className="card-body crew-body">{children}</div>
     </section>
   );
+}
+
+/** A link to another section of this guide (scrolls; the URL hash belongs to the dashboard's tabs). */
+function Jump({ to, children }: { to: string; children: React.ReactNode }) {
+  return <a href={`#crew-${to}`} onClick={(e) => { e.preventDefault(); document.getElementById(`crew-${to}`)?.scrollIntoView({ behavior: "smooth" }); }}>{children}</a>;
 }

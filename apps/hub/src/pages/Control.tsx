@@ -33,6 +33,8 @@ import { SceneDeck } from "./SceneDeck";
 import { Copilot } from "./Copilot";
 import { CrewGuide } from "./CrewGuide";
 import { AutomationsPanel, AutomationStrip } from "../components/Automations";
+import { GameLog } from "../components/GameLog";
+import { useKeepDraftResults } from "../lib/seriesGames";
 import { useAutomationEngine, type AutomationEngine } from "../lib/automations";
 import "../styles/theme.css";
 import "./portal.css";
@@ -83,6 +85,9 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   const hl = useHighlights(obs, hub, auth);
   const [copilot, setCopilot] = useState(() => { try { return localStorage.getItem("los6.copilot") === "1"; } catch { return false; } });
   // Automations run from here (every tab), so they keep going whatever tab is open.
+  // Finished drafts of the series on air are saved, so the Draft scene keeps them.
+  const onAirSeries = useSeries()?.find((s) => s.status === "live") ?? null;
+  useKeepDraftResults(onAirSeries?.id ?? null, hub.canEdit);
   const auto = useAutomationEngine({ obs, hub, config, hl, mode: admin ? "admin" : "crew", enabled: hub.canEdit });
   const toggleCopilot = (v: boolean) => { setCopilot(v); try { localStorage.setItem("los6.copilot", v ? "1" : "0"); } catch {} };
 
@@ -345,6 +350,7 @@ function Live({ obs, hub, config, setConfig, hl, auto }: { obs: Obs; hub: Hub; c
       {on && hasLos6 && <Cameras obs={obs} config={config} />}
       <OverlayControls hub={hub} />
       <BroadcastControls hub={hub} />
+      <GameLog hub={hub} />
       <AutomationsPanel engine={auto} />
       {on && <Mixer obs={obs} />}
     </div>

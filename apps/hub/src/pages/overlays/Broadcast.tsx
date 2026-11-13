@@ -5,7 +5,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { draftId, useAoeDraft, type DraftEntry, type LiveDraft } from "../../lib/draft";
+import { Crown } from "lucide-react";
+import { draftId, useAoeDraft, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
+import { played, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type PlayedCiv, type PlayedMap, type SeriesGame } from "../../lib/seriesGames";
+import { ADMIN_MAP, CIVS, civEmblem, civPortrait, cmPreset } from "../../lib/cmPresets";
 import {
   currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries,
   useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow,
@@ -212,105 +215,271 @@ const ordinal = (n: number) => {
   return `${n}${teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
 };
 
-// ---------------------------------------------------------------- civ draft
+// ---------------------------------------------------------------- draft (maps and civs)
 
+/**
+ * The Draft scene: the series' map draft and civ draft together, for both teams, around
+ * the casters' camera (x 700-1220, y 150-442). Open layout over the backdrop: no boxes.
+ * Maps and civs already used in a game (the crew's game log) are marked as played.
+ * The centre shows whose turn it is in the draft that's running, and the games so far.
+ * ?draft=<link or id> shows a draft set by hand; ?demo plays a made-up set
+ * (add &step=N, 0-16, to hold one moment).
+ */
 export function DraftOverlay() {
   const { state } = useHubState();
   const s = state.scoreboard;
-  // ?draft=<link or id> overrides the hub (to check a draft in a normal browser)
-  const id = draftId(new URLSearchParams(location.search).get("draft") ?? state.draft.id);
-  const { draft, error } = useAoeDraft(id);
+  const q = new URLSearchParams(location.search);
+  const demo = useDemoSet(q.has("demo"), q.get("step"));
   const series = useSeries() ?? [];
   const live = currentSeries(series);
-  // host/guest → the scoreboard's A (left) and B (right)
-  const left = state.draft.hostIsA ? "host" : "guest";
-  const sideName = (side: "host" | "guest") => (side === left ? s.teamA : s.teamB);
+  const pair = useSeriesDraftPair(demo ? null : live?.id ?? null, demo ? "" : draftId(q.get("draft") ?? state.draft.id));
+  const allGames = useSeriesGames();
+  const maps = demo ? demo.maps : pair.maps;
+  const civs = demo ? demo.civs : pair.civs;
+  const games = demo ? demo.games : (allGames ?? []).filter((g) => g.series_id === live?.id);
+  const bestOf = live?.best_of ?? 3;
+  const names = { a: demo ? "Falcons" : s.teamA, b: demo ? "Lions" : s.teamB };
+  const playedIn = played(games);
+  // the draft being played right now: maps first, then civs
+  const active = maps && !maps.done ? maps : civs && !civs.done ? civs : null;
+  const message = maps || civs ? undefined : pair.loading ? "Loading the draft…" : pair.error ?? "The draft starts soon";
 
   return (
     <Stage>
       <div className="bc-draft">
         <div className="bc-scrim" />
         <header className="bc-draft-head">
-          <Kicker>{draft?.isMaps ? "Map draft" : "Civ draft"}{live ? ` · ${live.label}` : ""}</Kicker>
+          <Kicker>Draft{live ? ` · ${live.label}` : ""} · Bo{bestOf}</Kicker>
+          <p className="bc-draft-sub">{ADMIN_MAP} is game 1 · civ bans and picks are global, no mirrors</p>
         </header>
-        {(["host", "guest"] as const).map((side) => (
-          <DraftColumn key={side} draft={draft ?? EMPTY_DRAFT} side={side} right={side !== left} name={sideName(side)} color={side === left ? s.colorA : s.colorB} />
+        <div className="bc-dcam" aria-hidden />
+        {(["a", "b"] as const).map((side) => (
+          <DraftSide key={side} side={side} name={names[side]} maps={maps} civs={civs} bestOf={bestOf} active={active}
+            playedIn={playedIn} winnerName={(w) => names[w]} />
         ))}
-        <DraftStatus draft={draft ?? EMPTY_DRAFT} nameOf={sideName}
-          message={draft ? undefined : id ? error ?? "Loading the draft…" : "Draft starts soon"} />
+        <DraftCentre active={active} maps={maps} civs={civs} games={games} bestOf={bestOf} names={names} message={message} />
       </div>
     </Stage>
   );
 }
 
-/** Shown before the link is in: both teams with empty pick slots, so the scene never looks bare. */
-const EMPTY_DRAFT: LiveDraft = {
-  title: "", host: "", guest: "", entries: [], next: 0, done: false, isMaps: false,
-  turns: Array.from({ length: 20 }, (_, i) => ({ side: i % 2 ? "guest" : "host", action: i < 8 ? "ban" : "pick", hidden: false })),
-};
+const sideOf = (side: "host" | "guest"): "a" | "b" => (side === "host" ? "a" : "b"); // the draft's host is Team A
 
-function DraftColumn({ draft, side, right, name, color }: { draft: LiveDraft; side: "host" | "guest"; right: boolean; name: string; color: string }) {
-  const mine = draft.entries.filter((e) => e.side === side);
-  // a snipe/steal by this side removes one of the other side's picks
-  const picks = mine.filter((e) => e.action === "pick" || e.action === "steal");
-  const bans = mine.filter((e) => e.action === "ban" || e.action === "snipe");
-  const turnsLeft = draft.turns.slice(draft.next).filter((t) => t.side === side && t.action === "pick").length;
-  const bansLeft = draft.turns.slice(draft.next).filter((t) => t.side === side && (t.action === "ban" || t.action === "snipe")).length;
-  const yourTurn = draft !== EMPTY_DRAFT && !draft.done && draft.turns[draft.next]?.side === side;
+/** Art for a drafted option: our own civ portraits and map icons, else aoe2cm's image. */
+function optionArt(name: string, image: string | null = null) {
+  const m = findMap(name);
+  if (m) return { src: mapIcon(m.slug), emblem: null as string | null };
+  const civ = CIVS.find((c) => c.toLowerCase() === name.toLowerCase());
+  if (civ) return { src: civPortrait(civ), emblem: civEmblem(civ) };
+  return { src: image, emblem: null as string | null };
+}
+
+const isPick = (a: DraftAction) => a === "pick" || a === "steal";
+const isBan = (a: DraftAction) => a === "ban" || a === "snipe";
+
+/** This side's slots in a draft: picks and bans (made ones, then empty), and which empty slot is up next. */
+function slots(d: LiveDraft | null, side: "a" | "b", fallback: { picks: number; bans: number }, active: LiveDraft | null) {
+  const mine = (d?.entries ?? []).filter((e) => sideOf(e.side) === side);
+  const turns = (d?.turns ?? []).filter((t) => t.side !== "none" && sideOf(t.side as "host" | "guest") === side);
+  const nPicks = d ? turns.filter((t) => isPick(t.action)).length : fallback.picks;
+  const nBans = d ? turns.filter((t) => isBan(t.action)).length : fallback.bans;
+  const now = d && d === active ? d.turns[d.next] : undefined;
+  const mineNow = !!now && now.side !== "none" && sideOf(now.side as "host" | "guest") === side;
+  return {
+    picks: mine.filter((e) => isPick(e.action)), bans: mine.filter((e) => isBan(e.action)), nPicks, nBans,
+    nextPick: mineNow && isPick(now!.action), nextBan: mineNow && isBan(now!.action),
+  };
+}
+
+function DraftSide({ side, name, maps, civs, bestOf, active, playedIn, winnerName }: {
+  side: "a" | "b"; name: string; maps: LiveDraft | null; civs: LiveDraft | null; bestOf: number; active: LiveDraft | null;
+  playedIn: ReturnType<typeof played>; winnerName: (s: "a" | "b") => string;
+}) {
+  const m = slots(maps, side, { picks: bestOf >= 5 ? 2 : 1, bans: 1 }, active);
+  const c = slots(civs, side, { picks: 3, bans: 2 }, active);
+  const now = active?.turns[active.next];
+  const myTurn = !!now && now.side !== "none" && sideOf(now.side as "host" | "guest") === side;
+  const crest = teamLogo(name);
   return (
-    <section className={`bc-dcol ${right ? "r" : "l"}${yourTurn ? " is-turn" : ""}`} style={{ ["--c" as any]: color }}>
-      <div className="bc-dcol-name"><span className="bc-dcol-bar" />{name}</div>
-      <div className="bc-dlabel">Picks</div>
-      <div className="bc-dpicks">
-        <AnimatePresence>
-          {picks.map((e, i) => <DraftCard key={i + (e.option ?? "")} e={e} />)}
+    <section className={`bc-ds ${side === "a" ? "l" : "r"}`}>
+      <header className="bc-ds-team">
+        {crest && <span className="bc-ds-crest"><TeamCrest name={name} /></span>}
+        <span className="bc-ds-name" style={{ fontSize: name.length > 17 ? 34 : name.length > 13 ? 40 : undefined }}>{name}</span>
+      </header>
+      <div className="bc-ds-turn" aria-live="polite">
+        <AnimatePresence mode="wait">
+          {myTurn && (
+            <motion.span key={`${active?.isMaps}-${active?.next}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <i className="bc-ds-dot" />{isPick(now!.action) ? "Picking" : "Banning"} a {active?.isMaps ? "map" : "civ"}
+            </motion.span>
+          )}
         </AnimatePresence>
-        {Array.from({ length: turnsLeft }, (_, i) => <div key={"e" + i} className="bc-dcard is-empty" />)}
       </div>
-      {bans.length + bansLeft > 0 && (
-        <>
-          <div className="bc-dlabel">Bans</div>
-          <div className="bc-dbans">
-            <AnimatePresence>
-              {bans.map((e, i) => <DraftCard key={i + (e.option ?? "")} e={e} small />)}
-            </AnimatePresence>
-            {Array.from({ length: bansLeft }, (_, i) => <div key={"b" + i} className="bc-dcard is-empty is-ban-slot" />)}
-          </div>
-        </>
+
+      <h3 className="bc-ds-h">Maps</h3>
+      <div className="bc-ds-maps">
+        {Array.from({ length: m.nPicks }, (_, i) => m.picks[i]
+          ? <MapTile key={`mp${i}${m.picks[i].name}`} e={m.picks[i]} games={playedIn.map(m.picks[i].name)} winnerName={winnerName} />
+          : <div key={`mp${i}`} className={`bc-mt is-empty${m.nextPick && i === m.picks.length ? " is-next" : ""}`}><div className="bc-mt-art" /></div>)}
+        {m.nBans > 0 && <span className="bc-ds-sep" />}
+        {Array.from({ length: m.nBans }, (_, i) => m.bans[i]
+          ? <MapTile key={`mb${i}${m.bans[i].name}`} e={m.bans[i]} ban />
+          : <div key={`mb${i}`} className={`bc-mt is-ban is-empty${m.nextBan && i === m.bans.length ? " is-next" : ""}`}><div className="bc-mt-art" /></div>)}
+      </div>
+
+      <h3 className="bc-ds-h">Civs</h3>
+      <div className="bc-ds-civs">
+        {Array.from({ length: c.nPicks }, (_, i) => c.picks[i]
+          ? <CivTile key={`cp${i}${c.picks[i].name}`} e={c.picks[i]} games={playedIn.civ(c.picks[i].name)} />
+          : <div key={`cp${i}`} className={`bc-ct is-empty${c.nextPick && i === c.picks.length ? " is-next" : ""}`}><div className="bc-ct-art" /></div>)}
+      </div>
+      {c.nBans > 0 && (
+        <div className="bc-ds-bans">
+          <span className="bc-ds-bans-l">Banned</span>
+          {Array.from({ length: c.nBans }, (_, i) => c.bans[i]
+            ? <CivBan key={`cb${i}${c.bans[i].name}`} e={c.bans[i]} />
+            : <span key={`cb${i}`} className={`bc-cb is-empty${c.nextBan && i === c.bans.length ? " is-next" : ""}`}><i /></span>)}
+        </div>
       )}
     </section>
   );
 }
 
-function DraftCard({ e, small }: { e: DraftEntry; small?: boolean }) {
+const reveal = { initial: { opacity: 0, scale: 1.15, filter: "brightness(2)" }, animate: { opacity: 1, scale: 1, filter: "brightness(1)" }, transition: { type: "spring" as const, stiffness: 200, damping: 20 } };
+
+function MapTile({ e, ban, games = [], winnerName }: { e: DraftEntry; ban?: boolean; games?: PlayedMap[]; winnerName?: (s: "a" | "b") => string }) {
+  const art = optionArt(e.name, e.image);
+  const g = games[games.length - 1];
   return (
-    <motion.div className={`bc-dcard${small ? " is-ban" : ""}`} layout
-      initial={{ opacity: 0, scale: 1.6, rotateY: 90 }} animate={{ opacity: 1, scale: 1, rotateY: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>
-      {findMap(e.name) ? <img src={mapIcon(findMap(e.name)!.slug)} alt="" /> : e.image ? <img src={e.image} alt="" /> : <span className="bc-dcard-q">?</span>}
-      <span className="bc-dcard-name">{e.name}</span>
-      {e.random && <span className="bc-dcard-tag">Random</span>}
-      {e.action === "snipe" && <span className="bc-dcard-tag">Sniped</span>}
+    <motion.div className={`bc-mt${ban ? " is-ban" : ""}${g ? " is-played" : ""}`} {...reveal}>
+      <div className="bc-mt-art">{art.src ? <img src={art.src} alt="" /> : <span>?</span>}</div>
+      <span className="bc-mt-name">{e.name}</span>
+      {g ? <span className={`bc-tag${g.winner ? " is-done" : ""}`}>Game {g.game}{g.winner && winnerName ? ` · ${winnerName(g.winner)}` : ""}</span>
+        : e.random ? <span className="bc-tag">Random</span> : null}
     </motion.div>
   );
 }
 
-function DraftStatus({ draft, nameOf, message }: { draft: LiveDraft; nameOf: (s: "host" | "guest") => string; message?: string }) {
-  const t = draft.turns[draft.next];
-  const verb = { pick: "picks", ban: "bans", snipe: "snipes", steal: "steals", other: "plays" } as const;
+function CivTile({ e, games }: { e: DraftEntry; games: PlayedCiv[] }) {
+  const art = optionArt(e.name, e.image);
+  const last = games[games.length - 1];
+  const who = [last?.player, last?.position && (last.position === "flank" ? "Flank" : "Pocket")].filter(Boolean).join(" · ");
   return (
-    <div className="bc-dstatus">
-      <div className="bc-dstatus-now">
-        {message ?? (draft.done ? "Draft complete" : t ? <><b>{nameOf(t.side as "host" | "guest")}</b> {verb[t.action]}{t.hidden ? " (hidden)" : ""}</> : "Starting…")}
-      </div>
-      {!message && (
-        <div className="bc-dsteps">
-          {draft.turns.map((x, i) => (
-            <i key={i} className={`${x.side} ${x.action}${i < draft.next ? " done" : i === draft.next && !draft.done ? " now" : ""}`} />
-          ))}
-        </div>
+    <motion.div className={`bc-ct${games.length ? " is-played" : ""}`} {...reveal}>
+      <div className="bc-ct-art">{art.src ? <img src={art.src} alt="" /> : <span>?</span>}</div>
+      {art.emblem && <img className="bc-ct-emblem" src={art.emblem} alt="" />}
+      {games.length > 0 && (
+        <span className="bc-ct-games">
+          {games.map((p) => <b key={p.game} className={p.won === null ? "" : p.won ? "won" : "lost"}>G{p.game}{p.won === null ? "" : p.won ? " W" : " L"}</b>)}
+        </span>
       )}
+      {e.random && !games.length && <span className="bc-tag bc-ct-rand">Random</span>}
+      <span className="bc-ct-name" style={{ fontSize: e.name.length > 11 ? 19 : e.name.length > 9 ? 22 : undefined }}>{e.name}</span>
+      <span className="bc-ct-who">{who || " "}</span>
+    </motion.div>
+  );
+}
+
+function CivBan({ e }: { e: DraftEntry }) {
+  const art = optionArt(e.name, e.image);
+  return (
+    <motion.span className="bc-cb" {...reveal} title={e.name}>
+      <i>{art.emblem || art.src ? <img src={(art.emblem ?? art.src)!} alt="" /> : "?"}</i>
+      <span>{e.name}</span>
+    </motion.span>
+  );
+}
+
+function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
+  active: LiveDraft | null; maps: LiveDraft | null; civs: LiveDraft | null; games: SeriesGame[]; bestOf: number;
+  names: { a: string; b: string }; message?: string;
+}) {
+  const now = active?.turns[active.next];
+  const doneBoth = !!maps?.done && !!civs?.done;
+  const nextGame = Math.min(bestOf, (games.filter((g) => g.winner).reduce((n, g) => Math.max(n, g.game), 0)) + 1);
+  const { a, b } = tally(games);
+  const decided = a > bestOf / 2 || b > bestOf / 2;
+  const stateKey = message ?? (active ? `${active.isMaps}-${active.next}` : doneBoth ? "done" : "wait");
+  return (
+    <div className="bc-dc">
+      <div className="bc-dc-now">
+        <AnimatePresence mode="wait">
+          <motion.div key={stateKey} className="bc-dc-now-in" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: .26 }}>
+            {message ? <b className="bc-dc-msg">{message}</b>
+              : active && now && now.side !== "none" ? <>
+                <small>{active.isMaps ? "Map draft" : "Civ draft"} · turn {active.next + 1} of {active.turns.length}</small>
+                <b className="bc-dc-who">{names[sideOf(now.side as "host" | "guest")]}</b>
+                <span className={`bc-dc-act ${isPick(now.action) ? "pick" : "ban"}`}>{isPick(now.action) ? "picks" : "bans"} a {active.isMaps ? "map" : "civ"}</span>
+              </>
+              : doneBoth ? <><small>Drafts complete</small><b className="bc-dc-msg">{decided ? `${a > b ? names.a : names.b} win the series` : `Game ${nextGame} up next`}</b></>
+              : <><small>Waiting for the {maps?.done ? "civ" : "map"} draft</small><b className="bc-dc-msg">Starting soon</b></>}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {active && (
+        <ol className="bc-dc-track" aria-label="Turn order">
+          {active.turns.map((t, i) => {
+            const e = active.entries[i];
+            const art = e ? optionArt(e.name, e.image) : null;
+            const img = art ? (active.isMaps ? art.src : art.emblem ?? art.src) : null;
+            return (
+              <li key={i} className={`${isPick(t.action) ? "pick" : "ban"}${i < active.next ? " done" : ""}${i === active.next ? " now" : ""}`}>
+                {img ? <img src={img} alt="" /> : <span>{isPick(t.action) ? "P" : "B"}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <div className="bc-dc-games">
+        <h3 className="bc-ds-h">Games <b className="mono">{a} – {b}</b></h3>
+        <ol>
+          {Array.from({ length: bestOf }, (_, i) => {
+            const n = i + 1;
+            const g = games.find((x) => x.game === n);
+            const map = g?.map ?? (n === 1 ? ADMIN_MAP : null);
+            const fm = map ? findMap(map) : undefined;
+            const isNext = !decided && n === nextGame && !g?.winner;
+            if (decided && !g) return null;
+            return (
+              <li key={n} className={g?.winner ? "is-done" : isNext ? "is-next" : ""}>
+                <span className="bc-dc-g">G{n}</span>
+                <span className="bc-dc-map">{fm ? <img src={mapIcon(fm.slug)} alt="" /> : <i />}{map ?? "—"}</span>
+                <span className="bc-dc-res">{g?.winner ? <><Crown size={18} /> {names[g.winner]}</> : isNext ? "Up next" : ""}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
+}
+
+/** A made-up set for previews: map draft, then civ draft, then two games logged. */
+function useDemoSet(on: boolean, step: string | null) {
+  const fixed = step === null ? null : Number(step);
+  const [n, setN] = useState(fixed ?? 0);
+  useEffect(() => {
+    if (!on || fixed !== null) return;
+    const t = setInterval(() => setN((x) => (x >= 20 ? 0 : x + 1)), 1600);
+    return () => clearInterval(t);
+  }, [on, fixed]);
+  if (!on) return null;
+  const k = fixed ?? n;
+  const make = (kind: "maps" | "civs", count: number, sample: string[]): LiveDraft => {
+    const turns: LiveDraft["turns"] = cmPreset(kind).turns.map((t) => ({ side: t.player === "HOST" ? "host" : "guest", action: t.action === "BAN" ? "ban" : "pick", hidden: false }));
+    const c = Math.max(0, Math.min(count, turns.length));
+    const entries: DraftEntry[] = turns.slice(0, c).map((t, i) => ({ side: t.side as "host" | "guest", action: t.action, option: sample[i], name: sample[i], image: null, random: kind === "civs" && i === 5 }));
+    return { title: "Demo", host: "Falcons", guest: "Lions", entries, turns, next: c, done: c >= turns.length, isMaps: kind === "maps" };
+  };
+  const maps = make("maps", k, ["Hideout", "Black Forest", "Lombardia", "Arena"]);
+  const civs = k >= 4 ? make("civs", k - 4, ["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines"]) : null;
+  const team = (side: "a" | "b", list: string[], players: string[]): GameCiv[] => list.map((civ, i) => ({ side, civ, player: players[i], position: i === 1 ? "pocket" : "flank" }));
+  const games: SeriesGame[] = [];
+  if (k >= 15) games.push({ series_id: "demo", game: 1, map: "Arabia", winner: "a", updated_at: "", civs: [...team("a", ["Lithuanians", "Persians", "Chinese"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Mayans", "Huns", "Byzantines"], ["Zain", "Omar", "Saad"])] });
+  if (k >= 16) games.push({ series_id: "demo", game: 2, map: "Lombardia", winner: "b", updated_at: "", civs: [...team("a", ["Chinese", "Lithuanians", "Persians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Huns", "Byzantines", "Mayans"], ["Zain", "Omar", "Saad"])] });
+  return { maps, civs, games };
 }
 
 // ---------------------------------------------------------------- break screen

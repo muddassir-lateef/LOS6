@@ -112,6 +112,8 @@ export function CrewGuide() {
           <dd>Live previews of each camera and which slot it feeds.</dd>
           <dt>Overlays</dt>
           <dd><b>Scoreboard</b> (teams, colours, score, best-of), <b>Lower third</b> (a name strip), <b>Casters</b> (names on the desk scene), <b>Countdown</b> (Starting Soon timer) and <b>Venue TV</b>. Things that come and go have a time box next to them: how long the lower third stays, how long a poll stays on stream, when prediction voting closes, how long each TV panel shows. Each box only accepts a safe range (it tells you which), and 0 means “until I hide it”. Copilot can change them too (“keep polls on screen for 2 minutes”).</dd>
+          <dt>Game log</dt>
+          <dd>Under Show: one row per game of the set. Record the map, the winner and the civs (optionally the player and flank/pocket) after each game. It sets the scoreboard, and the Draft scene shows those maps and civs as played. Pick another set from the list at the top to fix an older one.</dd>
           <dt>Show</dt>
           <dd>The series on air, the versus intro, the draft, the standings screen, the champions reveal, and <b>Polls &amp; predictions</b>.</dd>
           <dt>Copilot</dt>
@@ -136,7 +138,7 @@ export function CrewGuide() {
           <li><b>Show → Series:</b> click <b>Put on scoreboard</b> next to the set. The scoreboard fills in the teams, colours and best-of. (This doesn’t start the stream; <b>Go live</b> in the top bar does.)</li>
           <li><b>Starting Soon</b> scene + <b>Countdown</b> (e.g. 10 minutes).</li>
           <li><b>Versus</b> scene: the intro plays when you cut to it.</li>
-          <li>Open <b>/draft</b> (Show → Draft → Start a draft), pick the set and <b>Map draft</b>, and send each captain <b>their own</b> link or QR code. Then the <b>Civ draft</b> the same way. They go on stream by themselves; cut to the <b>Draft</b> scene.</li>
+          <li>Open <b>/draft</b> (Show → Draft → Start a draft), pick the set and <b>Map draft</b>, and send each captain <b>their own</b> link or QR code. Then the <b>Civ draft</b> the same way. They go on stream by themselves; cut to the <b>Draft</b> scene. It shows <b>both</b> drafts of the set side by side (maps and civs, both teams), whose turn it is, and the games so far.</li>
           <li><b>Polls &amp; predictions → Who wins the series?</b> opens a prediction and puts it on stream.</li>
           <li><b>Casters</b> scene for the build-up, then <b>Map Pool</b> if the casters want it.</li>
         </ol>
@@ -148,7 +150,8 @@ export function CrewGuide() {
         </ol>
         <h4>After each game</h4>
         <ol>
-          <li><b>Scoreboard:</b> + on the winner. The series and standings follow by themselves.</li>
+          <li><b>Game log</b> (Live tab, under Show): open the game, pick the <b>map</b>, who <b>won</b> and each team’s <b>three civs</b>. Who played each civ and whether they were <b>flank</b> or <b>pocket</b> is optional but makes the Draft scene richer. <b>Save game N</b> also sets the scoreboard score, so you don’t need + as well. The Draft scene then marks that map and those civs as played, with the game number and W/L.</li>
+          <li>Not using the game log for a game? Then <b>Scoreboard:</b> + on the winner. The series and standings follow by themselves.</li>
           <li><b>Polls:</b> click the option that was right to pay out the prediction.</li>
           <li><b>Replay</b> of the best moment, then <b>Casters</b> or <b>Break</b>.</li>
         </ol>
@@ -178,8 +181,9 @@ export function CrewGuide() {
         <p>The <b>Copilot</b> button in the top bar opens it on the right, on any tab. Write in plain words, one request at a time. It uses the same buttons you do, and lists every step it took with a tick (done), a cross (failed or denied) or a shield (waiting for you).</p>
         <ul>
           <li><b>Happens straight away:</b> scenes, replays, the scoreboard, lower thirds, countdowns, opening and showing polls, the standings screen, the venue TVs, timings.</li>
-          <li><b>Asks you first (Allow / Deny):</b> going live, ending the stream, stopping the recording, paying out a prediction, finishing a series, creating, changing or switching on an automation. Read the card before you press Allow: it shows exactly what will happen.</li>
+          <li><b>Asks you first (Allow / Deny):</b> going live, ending the stream, stopping the recording, paying out a prediction, finishing a series, recording a game in the game log, creating, changing or switching on an automation. Read the card before you press Allow: it shows exactly what will happen.</li>
           <li><b>Never:</b> deleting anything, or touching teams, users, the Event fund or food &amp; stay.</li>
+          <li><b>Game log:</b> “game 2 was Lombardia, Lions won with Huns, Mayans and Byzantines; Ali played Franks pocket”. Copilot shows the whole result and the new score on an <b>Allow</b> card and only saves when you press it. It can’t remove a game: use <b>Clear</b> in the Game log.</li>
           <li>Good requests: “put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “keep polls on screen for 2 minutes”, “tell the TVs food is here”, “what’s on air?”.</li>
           <li>It knows what’s on the dashboard right now, not what’s happening in the game. If it gets something wrong, tell it.</li>
           <li>Scene, replay and stream requests only work while <b>OBS is connected</b> on your dashboard.</li>
@@ -259,6 +263,8 @@ export function CrewGuide() {
             <tr><th>An automation is doing something wrong</th><td><b>Stop all automations</b> (strip under the top bar, or tell Copilot). Fix what’s on screen by hand, and tell the organiser which one it was.</td></tr>
             <tr><th>An automation didn’t fire</th><td>Is it <b>On</b>? Is a dashboard open, and for scene and replay steps, the one with OBS connected? Did it run seconds ago (it waits before running again)? The card’s “Last ran” line says what happened, including skipped steps.</td></tr>
             <tr><th>Copilot says it can’t do something</th><td>Scene, replay and stream requests need OBS connected on <b>your</b> dashboard. Deleting, and teams, users, the fund and food, aren’t Copilot’s job: do it by hand or ask an admin. “Today’s limit” resets at midnight; use the buttons meanwhile.</td></tr>
+            <tr><th>Draft scene empty or wrong</th><td>It shows the drafts of the series that’s on the scoreboard: check <b>Show → Series</b> has the right set on air. To see what the scene looks like without a real draft, open <code>/overlay/draft?demo</code> in a browser.</td></tr>
+            <tr><th>Wrong game in the game log</th><td>Open that game, fix it and save again (the scoreboard follows), or <b>Clear</b> it.</td></tr>
             <tr><th>A venue TV froze</th><td>Press F5 on it.</td></tr>
             <tr><th>“You only have N coins” and similar</th><td>Normal: that’s a viewer’s problem, not yours.</td></tr>
             <tr><th>Anything else</th><td>Cut to <b>BRB</b>, breathe, call the organiser. A calm BRB beats a broken scene.</td></tr>

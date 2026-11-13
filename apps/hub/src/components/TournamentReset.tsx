@@ -38,7 +38,7 @@ export function TournamentReset() {
             <ul className="small">
               <li>Every match (the 15 group matches, the show match and the Grand Final): upcoming, 0–0, the Grand Final back to “1st vs 2nd”</li>
               <li>Polls, predictions and votes; Indie Coins (everyone back to 1,000)</li>
-              <li>Map and civ drafts (the links stop working)</li>
+              <li>Map and civ drafts (the links stop working) and the game log (maps, civs and who played what)</li>
               <li>What’s on screen: scoreboard, lower third, poll, countdown, TV message and pin, champion</li>
             </ul>
           </div>

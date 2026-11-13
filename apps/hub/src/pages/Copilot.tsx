@@ -11,6 +11,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChatText } from "../components/ChatText";
 import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assistant";
 import { adminActions } from "../lib/adminActions";
+import { gameActions } from "../lib/gameActions";
+import { useSeriesGames } from "../lib/seriesGames";
 import { automationActions, describe, type AutomationEngine } from "../lib/automations";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
@@ -48,6 +50,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
   const polls = usePolls() ?? [];
+  const games = useSeriesGames() ?? [];
   const [entries, setEntries] = useState<Entry[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,9 +64,10 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const actions = useMemo(() => [
     ...(connected ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
+    ...gameActions({ hub, series, teams, games }),
     ...automationActions(auto),
     ...(admin ? adminActions({ id: meId }) : []),
-  ], [connected, obs, hub, config, hl, series, teams, polls, admin, meId, auto]);
+  ], [connected, obs, hub, config, hl, series, teams, polls, games, admin, meId, auto]);
   const live = useRef({ actions, context: () => ({}) as unknown });
   live.current.actions = actions;
   live.current.context = () => {
@@ -87,6 +91,13 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
       lowerThird: s.lowerThird.visible ? s.lowerThird.title : "hidden",
       standingsView: s.show.standingsView, venueTv: s.tv, draftOnStream: s.draft.id || null,
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
+      gameLog: (() => {
+        const on = series.find((x) => x.status === "live");
+        if (!on) return "No series on air.";
+        return { series: on.code, bestOf: on.best_of, teamA: sideName(on, "a", series, teams), teamB: sideName(on, "b", series, teams),
+          games: games.filter((g) => g.series_id === on.id).map((g) => ({ game: g.game, map: g.map, winner: g.winner ? sideName(on, g.winner, series, teams) : null,
+            civs: g.civs.map((c) => `${sideName(on, c.side, series, teams)}: ${c.civ}${c.player ? ` (${c.player}${c.position ? `, ${c.position}` : ""})` : c.position ? ` (${c.position})` : ""}`) })) };
+      })(),
       automations: (auto.rows ?? []).map((a) => ({
         name: a.name, id: a.id, on: a.enabled, does: describe(a, auto.catalog), status: a.run_status,
         lastRun: a.last_run_at ? new Date(a.last_run_at).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" }) : null,
@@ -192,6 +203,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
             <ul className="cop-legend">
               <li><Check size={14} /> Routine things (scenes, replays, scores, polls) happen straight away.</li>
               <li><ShieldQuestion size={14} /> Going live, paying out predictions or finishing a series ask you first.</li>
+              <li><ShieldQuestion size={14} /> It can fill in the game log (“game 2 on Lombardia, Lions won with Huns, Mayans, Byzantines”). It shows the whole result and the new score, and saves only when you press Allow.</li>
               <li><ShieldQuestion size={14} /> It can set up automations (“when a game is won, show the winner’s lower third”). Creating or changing one asks you first; “stop all automations” never does.</li>
               {admin ? <>
                 <li><ShieldQuestion size={14} /> It can look up sign-ups, teams, the schedule, the fund, food &amp; stay, users and the checklist. Any edit or add (schedule, checklist, fund, meals, nicknames, roles, team lock) asks you first and shows the exact change.</li>

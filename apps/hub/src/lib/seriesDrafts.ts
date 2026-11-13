@@ -10,6 +10,8 @@ import type { CmKind } from "./cmPresets";
 export type SeriesDraft = {
   id: string; series_id: string; kind: CmKind; game: number; draft_id: string; host: string; guest: string;
   practice: boolean; voided_at: string | null; replaced_by: string | null; created_at: string;
+  /** The finished draft's picks and bans (lib/draft.ts LiveDraft), saved by the dashboard. */
+  result?: unknown | null;
 };
 
 /** Live list of drafts, newest first. */

@@ -85,6 +85,7 @@ export function CrewGuide() {
             ["rb", "Highlights: the replay buffer says it’s on. If it’s off, click Start."],
             ["cams", "Cameras: every camera shows a picture. Phones on chargers, Wi-Fi on."],
             ["mics", "Mixer: talk into each caster mic and watch it move. Team comms on the Team A/B scenes."],
+            ["clock", "The small Pakistan-time clock shows in a corner of every scene and isn’t covering anything important (Graphics → Clock to move it or turn it off)."],
             ["score", "Live → Match: the right series is on air (Put on scoreboard), score 0 – 0, and the game log for it is empty."],
             ["auto", "Automations tab: only the ones you want today are On (the pill says how many). Press Test on any you haven’t seen run."],
             ["tv", "Each venue TV shows /tv full screen (F11), and the clock on it is right."],
@@ -105,7 +106,7 @@ export function CrewGuide() {
           <dt>Live → Match</dt>
           <dd>The result and everything around it. <b>Series</b>: put a set on the scoreboard, <b>Record game N</b>, <b>Finish series</b>. <b>Drafts</b>: where the set’s map and civ drafts stand, and a link to /draft. <b>Polls &amp; predictions</b>. The <b>Game log</b>: one row per game, the only place a score comes from. Works on a phone without OBS.</dd>
           <dt>Live → Graphics</dt>
-          <dd>What’s drawn on screen: <b>Scoreboard</b> look (names, colours, title; the score itself comes from the game log), <b>Lower third</b>, <b>Casters</b>, <b>Countdown</b>, <b>Venue TV</b>, plus the <b>Versus</b> intro, the <b>Standings</b> screen (table, race to the final, 3D towers, Indie Coins, <b>Civ &amp; map stats</b>) and the <b>Champions</b> reveal. Things that come and go have a time box with a safe range; 0 means “until I hide it”.</dd>
+          <dd>What’s drawn on screen: <b>Scoreboard</b> look (names, colours, title; the score itself comes from the game log), <b>Lower third</b>, <b>Casters</b>, <b>Countdown</b>, <b>Venue TV</b>, plus the <b>Versus</b> intro, the <b>Standings</b> screen (table, race to the final, 3D towers, Indie Coins, <b>Civ &amp; map stats</b>), the <b>Champions</b> reveal and the <b>Clock</b>. Things that come and go have a time box with a safe range; 0 means “until I hide it”.</dd>
           <dt>Automations</dt>
           <dd>Its own tab in the sidebar: “when this happens → do these steps”. While one runs, a strip under the top bar shows it on every tab, with <b>Cancel</b> and <b>Stop all automations</b>. See <Jump to="copilot">Copilot &amp; automations</Jump>.</dd>
           <dt>Copilot</dt>

@@ -30,7 +30,7 @@ const SLOTS: SlotDef[] = [
 ];
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
-  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "mappool" | "poll" | "champions";
+  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "mappool" | "poll" | "champions" | "clock";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -50,6 +50,7 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   mappool: "/overlay/mappool",
   poll: "/overlay/poll",
   champions: "/overlay/champions",
+  clock: "/overlay/clock",
 };
 const OVERLAY_NAME: Record<Overlay, string> = {
   backdrop: "LOS6 Overlay · Backdrop",
@@ -70,6 +71,7 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   mappool: "LOS6 Overlay · Map Pool",
   poll: "LOS6 Overlay · Poll",
   champions: "LOS6 Overlay · Champions",
+  clock: "LOS6 Overlay · Clock",
 };
 
 // comms: that team's voice feed. It only exists in the scenes that list it, so OBS
@@ -364,7 +366,8 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   for (const layout of [...LAYOUTS].reverse()) {
     const scene = SCENE_PREFIX + layout.name;
     await obs.call("CreateScene", { sceneName: scene });
-    for (const layer of layout.layers) {
+    // the Pakistan-time clock goes on top of every scene (one shared source; the crew picks its corner or turns it off)
+    for (const layer of [...layout.layers, { overlay: "clock" } as Layer]) {
       if ("slot" in layer) {
         const id = await addSource(scene, (layer.box ? FRAME_PREFIX : SLOT_PREFIX) + layer.slot, null);
         await place(scene, id, layer.box ?? FULL);

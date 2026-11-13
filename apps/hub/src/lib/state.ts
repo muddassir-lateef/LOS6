@@ -50,7 +50,14 @@ export type Show = {
   poll: string | null;
   /** When the poll leaves the stream by itself (ms timestamp; null = until hidden). */
   pollUntil: number | null;
+  /** The small Pakistan-time clock on every scene: which corner, or off. */
+  clock: ClockCorner;
 };
+
+export type ClockCorner = "off" | "tl" | "tr" | "bl" | "br";
+export const CLOCK_CORNERS: { id: ClockCorner; label: string }[] = [
+  { id: "off", label: "Off" }, { id: "tl", label: "Top left" }, { id: "tr", label: "Top right" }, { id: "bl", label: "Bottom left" }, { id: "br", label: "Bottom right" },
+];
 
 export type HubState = {
   scoreboard: Scoreboard;
@@ -81,7 +88,7 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [] },
-  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null },
+  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl" },
   timing: DEFAULT_TIMING,
 };
 

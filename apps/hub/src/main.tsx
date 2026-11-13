@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 // transparent for OBS and must never load into the dashboard. Overlays are
 // public (OBS browser sources can't log in); everything else needs Discord login.
 const App = lazy(() => import("./App").then((m) => ({ default: m.App })));
-const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "Placeholder") =>
+const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder") =>
   lazy(() => import("./pages/overlays/Overlays").then((m) => ({ default: m[name] })));
 const bc = (name: "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay") =>
   lazy(() => import("./pages/overlays/Broadcast").then((m) => ({ default: m[name] })));
@@ -21,6 +21,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/3d": lazy(() => import("./pages/overlays/three/Preview3D").then((m) => ({ default: m.Preview3D }))),
   "/overlay/replay": ov("ReplayOverlay"),
   "/overlay/stinger": ov("StingerOverlay"),
+  "/overlay/clock": ov("ClockOverlay"),
   "/overlay/versus": bc("VersusOverlay"),
   "/overlay/draft": bc("DraftOverlay"),
   "/overlay/break": bc("BreakOverlay"),

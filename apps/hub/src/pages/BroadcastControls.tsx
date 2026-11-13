@@ -3,7 +3,7 @@
 // overlays through hub_state, series and polls. The score comes only from the game
 // log (components/GameLog.tsx; the database recounts it, migration 0040).
 
-import { BarChart3, Check, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
+import { BarChart3, Check, Clock, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/auth";
 import { coinFmt, oddsFor, oddsLabel, pot } from "../lib/coins";
@@ -14,7 +14,7 @@ import { useSeriesDraftPair } from "../lib/seriesGames";
 import {
   mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
 } from "../lib/series";
-import type { useHubState } from "../lib/state";
+import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -44,6 +44,7 @@ export function ShowGraphics({ hub }: { hub: Hub }) {
           <IntroCard hub={hub} />
           <StandingsCard hub={hub} />
           <ChampionsCard hub={hub} />
+          <ClockCard hub={hub} />
         </div>
       </div>
     </section>
@@ -174,6 +175,20 @@ function StandingsCard({ hub }: { hub: Hub }) {
         {opts.map(([k, label]) => <button key={k} aria-pressed={v === k} onClick={() => hub.patch({ show: { standingsView: k } })}>{label}</button>)}
       </div>
       <p className="muted xs">What the Standings scene shows. Switching animates on stream. <b>Indie Coins</b> is the results screen: the coin leaderboard and the last prediction’s winners. <b>Civ &amp; map stats</b> comes from the game log.</p>
+    </div>
+  );
+}
+
+/** The small Pakistan-time clock on every scene. */
+function ClockCard({ hub }: { hub: Hub }) {
+  const c = hub.state.show.clock;
+  return (
+    <div className="ov-card">
+      <header><Clock size={16} /> Clock</header>
+      <div className="seg" role="group" aria-label="Clock corner">
+        {CLOCK_CORNERS.map((o) => <button key={o.id} aria-pressed={c === o.id} onClick={() => hub.patch({ show: { clock: o.id } })}>{o.label}</button>)}
+      </div>
+      <p className="muted xs">A small Pakistan-time clock in a corner of every scene. Pick the corner that covers nothing important, or turn it off. Rebuild the OBS scenes once (Setup) to add it.</p>
     </div>
   );
 }

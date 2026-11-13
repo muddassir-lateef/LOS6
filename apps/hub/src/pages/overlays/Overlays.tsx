@@ -309,3 +309,36 @@ export function StingerOverlay() {
   const at = fixed ?? t;
   return <Stage>{at >= 0 && <StingerFrame t={at} />}</Stage>;
 }
+
+/**
+ * A small Pakistan-time clock that sits on top of every scene (OBS setup adds it),
+ * so anything seen on the stream or in the recording can be matched to a real time.
+ * Deliberately quiet: no panel, small type, soft shadow.
+ * The crew picks the corner (or off) in Live → Graphics; ?corner=tl|tr|bl|br overrides it.
+ */
+export function ClockOverlay() {
+  const { state } = useHubState();
+  const corner = new URLSearchParams(location.search).get("corner") ?? state.show.clock;
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    // tick on the second boundary so it never looks a second late
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => { setNow(new Date()); t = setTimeout(tick, 1000 - (Date.now() % 1000) + 5); };
+    tick();
+    return () => clearTimeout(t);
+  }, []);
+  if (!["tl", "tr", "bl", "br"].includes(corner)) return <></>;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true })
+      .formatToParts(now).map((p) => [p.type, p.value]),
+  );
+  return (
+    <Stage>
+      <div className={`ov-clock is-${corner}`} aria-label="Pakistan time">
+        <span className="ov-clock-hm">{parts.hour}:{parts.minute}</span>
+        <span className="ov-clock-s">{parts.second}</span>
+        <span className="ov-clock-z">{(parts.dayPeriod ?? "").toUpperCase()} PKT</span>
+      </div>
+    </Stage>
+  );
+}

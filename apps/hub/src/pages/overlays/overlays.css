@@ -366,3 +366,14 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .tv-draft-now b { font-family: var(--display); color: var(--gold-hi); }
 .tv-stats { display: flex; flex-direction: column; align-items: center; gap: 30px; width: 100%; max-width: 1560px; }
 .tv-stats .bc-stats { width: 100%; }
+
+/* Pakistan-time clock: on every scene, quiet on purpose (no panel) */
+.ov-clock { position: absolute; display: flex; align-items: baseline; gap: 5px; font-family: "Inter Variable", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  color: rgba(246, 236, 216, .78); text-shadow: 0 1px 2px rgba(0, 0, 0, .75), 0 0 10px rgba(0, 0, 0, .45); pointer-events: none; }
+.ov-clock.is-tl { top: 18px; left: 22px; }
+.ov-clock.is-tr { top: 18px; right: 22px; }
+.ov-clock.is-bl { bottom: 16px; left: 22px; }
+.ov-clock.is-br { bottom: 16px; right: 22px; }
+.ov-clock-hm { font-size: 19px; font-weight: 600; letter-spacing: .02em; }
+.ov-clock-s { font-size: 13px; font-weight: 500; opacity: .6; margin-left: -2px; }
+.ov-clock-z { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; color: rgba(232, 196, 120, .7); }

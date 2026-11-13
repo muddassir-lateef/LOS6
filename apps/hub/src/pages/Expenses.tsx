@@ -24,14 +24,14 @@ const day = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-GB",
 const num = (n: number) => Number(n).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const KIND = { meal: "Meal", stay: "Stay", deal: "Deal" } as const;
 
-type NewRow = { what: string; who: string; type: string; agreed: string; paid: string; date: string; notes: string };
+type NewRow = { what: string; vendor: string; paidBy: string; type: string; agreed: string; paid: string; date: string; notes: string };
 type PayDraft = { bookingId: string; item: string; who: string; amount: string; date: string; notes: string };
 
 export type MoneyIn = { date: string; pkr: number };
 
 export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: MoneyIn[]; pledged: number }) {
   const me = displayName(auth.profile as any);
-  const noRow = (): NewRow => ({ what: "", who: "", type: "", agreed: "", paid: "", date: "", notes: "" });
+  const noRow = (): NewRow => ({ what: "", vendor: "", paidBy: "", type: "", agreed: "", paid: "", date: "", notes: "" });
   const [rows, setRows] = useState<Expense[]>([]);
   const [budget, setBudget] = useState<BudgetLine[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -65,6 +65,7 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
   const inType = (category: string) => !type || typeOf(category, budget) === type;
   const shownBookings = bookings.filter((b) => inType(b.category));
   const paymentsOf = (b: Booking) => rows.filter((e) => linkOf(e)?.id === b.id).sort((x, y) => x.spent_on.localeCompare(y.spent_on) || x.created_at.localeCompare(y.created_at));
+  const payers = (b: Booking) => [...new Set(paymentsOf(b).map((e) => e.paid_by).filter(Boolean))].join(", ");
   const oneOffs = rows.filter((e) => !linkOf(e) && inType(e.category));
 
   const run = async (f: () => Promise<unknown>) => {
@@ -127,12 +128,13 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
     if (draft.agreed.trim()) {
       const agreed = parseAmount(draft.agreed);
       if (!(agreed >= 0)) throw new Error(`“${draft.agreed}” isn't an amount.`);
-      const first = draft.paid.trim() ? cleanExpense({ item: "Advance", amount: draft.paid, spent_on: draft.date, paid_by: me, category }) : null; // check before saving anything
-      const r = await supabase.from("deals").insert({ title: what, vendor: draft.who.trim() || null, category, agreed, notes: draft.notes.trim() || null, created_by: auth.profile?.id ?? null }).select("id").single();
+      const first = draft.paid.trim() ? cleanExpense({ item: "Advance", amount: draft.paid, spent_on: draft.date, paid_by: draft.paidBy.trim() || me, category, notes: draft.notes }) : null; // check before saving anything
+      const r = await supabase.from("deals").insert({ title: what, vendor: draft.vendor.trim() || null, category, agreed, notes: draft.notes.trim() || null, created_by: auth.profile?.id ?? null }).select("id").single();
       must(r);
       if (first) must(await supabase.from("expenses").insert({ ...first, deal_id: r.data!.id, created_by: auth.profile?.id ?? null }));
     } else if (draft.paid.trim()) {
-      const row = cleanExpense({ item: what, amount: draft.paid, category, paid_by: draft.who || me, spent_on: draft.date, notes: draft.notes });
+      const notes = [draft.vendor.trim() && `from ${draft.vendor.trim()}`, draft.notes.trim()].filter(Boolean).join(" · "); // a one-off has no vendor field
+      const row = cleanExpense({ item: what, amount: draft.paid, category, paid_by: draft.paidBy.trim() || me, spent_on: draft.date, notes });
       must(await supabase.from("expenses").insert({ ...row, created_by: auth.profile?.id ?? null }));
     } else throw new Error("Fill in Agreed (a deal you'll pay over time) or Paid (something already bought), or both.");
     setDraft(noRow());
@@ -170,11 +172,12 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
   const paymentRow = (e: Expense, child: boolean) => (
     <tr key={e.id} className={child ? "ex-child" : ""}>
       <td className="ex-c-item"><div className="ex-what">{child && <span className="ex-indent" aria-hidden>↳</span>}<Cell value={e.item} label={`Item: ${e.item}`} onSave={(v) => savePayment(e, "item", v)} onKey={keys} /></div></td>
-      <td className="ex-c-who"><Cell value={e.paid_by ?? ""} placeholder="who paid" label={`Paid by: ${e.item}`} onSave={(v) => savePayment(e, "paid_by", v)} onKey={keys} /></td>
+      <td className="ex-c-who" />
       <td className="ex-c-type">{child ? null : <Cell value={e.category} list="ex-types" label={`Type: ${e.item}`} onSave={(v) => savePayment(e, "category", v)} onKey={keys} />}</td>
       <td className="ex-c-amount" />
       <td className="ex-c-amount"><Cell value={num(e.amount)} label={`Paid: ${e.item}`} onSave={(v) => savePayment(e, "amount", v)} onKey={keys} /></td>
       <td className="ex-c-amount" />
+      <td className="ex-c-who"><Cell value={e.paid_by ?? ""} placeholder="who paid" label={`Paid by: ${e.item}`} onSave={(v) => savePayment(e, "paid_by", v)} onKey={keys} /></td>
       <td className="ex-c-date"><Cell value={day(e.spent_on)} label={`Date: ${e.item}`} onSave={(v) => savePayment(e, "spent_on", v)} onKey={keys} /></td>
       <td className="ex-c-notes"><Cell value={e.notes ?? ""} placeholder="—" label={`Notes: ${e.item}`} onSave={(v) => savePayment(e, "notes", v)} onKey={keys} /></td>
       <td><button className="btn btn-ghost btn-icon btn-sm" onClick={() => removePayment(e)} aria-label={`Delete payment ${e.item}`}><Trash2 size={14} /></button></td>
@@ -232,7 +235,7 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
           <div className="tbl-wrap">
             <table className="tbl ex-grid">
               <thead>
-                <tr><th className="ex-c-item">What</th><th className="ex-c-who">Who</th><th className="ex-c-type">Type</th><th className="ex-c-amount">Agreed</th><th className="ex-c-amount">Paid</th><th className="ex-c-amount">Left</th><th className="ex-c-date">Date</th><th className="ex-c-notes">Notes</th><th /></tr>
+                <tr><th className="ex-c-item">What</th><th className="ex-c-who" title="Restaurant, host or company the meal / stay / deal is with">Vendor</th><th className="ex-c-type">Type</th><th className="ex-c-amount">Agreed</th><th className="ex-c-amount">Paid</th><th className="ex-c-amount">Left</th><th className="ex-c-who" title="Who on our side paid">Paid by</th><th className="ex-c-date">Date</th><th className="ex-c-notes">Notes</th><th /></tr>
               </thead>
               <tbody>
                 {shownBookings.map((b) => {
@@ -249,7 +252,7 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
                             {b.kind === "deal" ? <Cell value={b.title} label={`Deal: ${b.title}`} onSave={(v) => saveBooking(b, "title", v)} onKey={keys} /> : <span className="ex-static" title="Change it in Food & stay">{b.label}</span>}
                           </div>
                         </td>
-                        <td className="ex-c-who"><Cell value={b.who ?? ""} placeholder="—" label={`Who: ${b.label}`} onSave={(v) => saveBooking(b, "who", v)} onKey={keys} /></td>
+                        <td className="ex-c-who"><Cell value={b.who ?? ""} placeholder="—" label={`Vendor: ${b.label}`} onSave={(v) => saveBooking(b, "who", v)} onKey={keys} /></td>
                         <td className="ex-c-type">{b.kind === "deal" ? <Cell value={b.category} list="ex-types" label={`Type: ${b.label}`} onSave={(v) => saveBooking(b, "category", v)} onKey={keys} /> : <span className="ex-static muted">{b.category}</span>}</td>
                         <td className="ex-c-amount">
                           {b.agreedEditable
@@ -264,6 +267,7 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
                             {b.left == null ? "—" : b.left > 0 ? pkr(b.left) : b.left < 0 ? <span className="ex-over"><AlertTriangle size={12} /> overpaid {pkr(-b.left)}</span> : b.paid > 0 ? <span className="ex-paid"><CircleCheck size={13} /> paid</span> : pkr(0)}
                           </span>
                         </td>
+                        <td className="ex-c-who"><span className="ex-static muted small" title="Who has paid towards this">{payers(b)}</span></td>
                         <td className="ex-c-date"><span className="ex-static muted small">{last ? `last ${day(last)}` : ""}</span></td>
                         <td className="ex-c-notes"><Cell value={b.notes ?? ""} placeholder="Add a note" label={`Notes: ${b.label}`} onSave={(v) => saveBooking(b, "notes", v)} onKey={keys} /></td>
                         <td className="ex-actions">
@@ -273,15 +277,16 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
                       </tr>
                       {pays.map((e) => paymentRow(e, true))}
                       {isOpen && !pays.length && payDraft?.bookingId !== b.id && (
-                        <tr className="ex-child"><td colSpan={9} className="muted small ex-empty">No payments yet. <button className="btn btn-sm btn-ghost" onClick={() => startPay(b)}>+ Pay</button></td></tr>
+                        <tr className="ex-child"><td colSpan={10} className="muted small ex-empty">No payments yet. <button className="btn btn-sm btn-ghost" onClick={() => startPay(b)}>+ Pay</button></td></tr>
                       )}
                       {isOpen && payDraft?.bookingId === b.id && (
                         <tr className="ex-child ex-new">
                           <td className="ex-c-item"><div className="ex-what"><span className="ex-indent" aria-hidden>↳</span><input className="ex-cell" value={payDraft.item} placeholder="Advance, balance…" aria-label={`New payment for ${b.label}: what`} onChange={(e) => setPayDraft({ ...payDraft, item: e.target.value })} onKeyDown={(e) => keys(e, addPayment)} /></div></td>
-                          <td className="ex-c-who"><input className="ex-cell" value={payDraft.who} placeholder="Paid by" aria-label="Paid by" onChange={(e) => setPayDraft({ ...payDraft, who: e.target.value })} onKeyDown={(e) => keys(e, addPayment)} /></td>
+                          <td />
                           <td /><td />
                           <td className="ex-c-amount"><input ref={payAmount} className="ex-cell" value={payDraft.amount} placeholder="amount" aria-label="Amount paid" onChange={(e) => setPayDraft({ ...payDraft, amount: e.target.value })} onKeyDown={(e) => keys(e, addPayment)} /></td>
                           <td />
+                          <td className="ex-c-who"><input className="ex-cell" value={payDraft.who} placeholder="Paid by" aria-label="Paid by" onChange={(e) => setPayDraft({ ...payDraft, who: e.target.value })} onKeyDown={(e) => keys(e, addPayment)} /></td>
                           <td className="ex-c-date"><input className="ex-cell" value={payDraft.date} placeholder="today" aria-label="Date paid" onChange={(e) => setPayDraft({ ...payDraft, date: e.target.value })} onKeyDown={(e) => keys(e, addPayment)} /></td>
                           <td className="ex-c-notes"><input className="ex-cell" value={payDraft.notes} placeholder="Optional" aria-label="Payment notes" onChange={(e) => setPayDraft({ ...payDraft, notes: e.target.value })} onKeyDown={(e) => keys(e, addPayment)} /></td>
                           <td className="ex-actions"><button className="btn btn-sm btn-primary" onClick={addPayment} disabled={!payDraft.amount.trim()}>Save</button><button className="btn btn-ghost btn-icon btn-sm" onClick={() => setPayDraft(null)} aria-label="Cancel"><span aria-hidden>×</span></button></td>
@@ -290,15 +295,16 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
                     </Fragment>
                   );
                 })}
-                {oneOffs.length > 0 && <tr className="ex-sub"><td colSpan={9}>One-off purchases</td></tr>}
+                {oneOffs.length > 0 && <tr className="ex-sub"><td colSpan={10}>One-off purchases</td></tr>}
                 {oneOffs.map((e) => paymentRow(e, false))}
                 <tr className="ex-new">
                   <td className="ex-c-item"><input ref={firstNew} className="ex-cell" value={draft.what} placeholder="New: venue booking, HDMI cables…" aria-label="New: what" onChange={(e) => setDraft({ ...draft, what: e.target.value })} onKeyDown={(e) => keys(e, addNew)} onPaste={paste} /></td>
-                  <td className="ex-c-who"><input className="ex-cell" value={draft.who} placeholder={draft.agreed.trim() ? "With whom" : "Paid by"} aria-label="New: who" onChange={(e) => setDraft({ ...draft, who: e.target.value })} onKeyDown={(e) => keys(e, addNew)} onPaste={paste} /></td>
+                  <td className="ex-c-who"><input className="ex-cell" value={draft.vendor} placeholder="Shop / company" aria-label="New: vendor" onChange={(e) => setDraft({ ...draft, vendor: e.target.value })} onKeyDown={(e) => keys(e, addNew)} onPaste={paste} /></td>
                   <td className="ex-c-type"><input className="ex-cell" value={draft.type} list="ex-types" placeholder={type ?? "Type"} aria-label="New: type" onChange={(e) => setDraft({ ...draft, type: e.target.value })} onKeyDown={(e) => keys(e, addNew)} /></td>
                   <td className="ex-c-amount"><input className="ex-cell" value={draft.agreed} placeholder="if a deal" aria-label="New: agreed amount" onChange={(e) => setDraft({ ...draft, agreed: e.target.value })} onKeyDown={(e) => keys(e, addNew)} /></td>
                   <td className="ex-c-amount"><input className="ex-cell" value={draft.paid} placeholder="4.5k" aria-label="New: paid" onChange={(e) => setDraft({ ...draft, paid: e.target.value })} onKeyDown={(e) => keys(e, addNew)} /></td>
                   <td />
+                  <td className="ex-c-who"><input className="ex-cell" value={draft.paidBy} placeholder={me || "Paid by"} aria-label="New: paid by" onChange={(e) => setDraft({ ...draft, paidBy: e.target.value })} onKeyDown={(e) => keys(e, addNew)} /></td>
                   <td className="ex-c-date"><input className="ex-cell" value={draft.date} placeholder="today" aria-label="New: date" onChange={(e) => setDraft({ ...draft, date: e.target.value })} onKeyDown={(e) => keys(e, addNew)} /></td>
                   <td className="ex-c-notes"><input className="ex-cell" value={draft.notes} placeholder="Optional" aria-label="New: notes" onChange={(e) => setDraft({ ...draft, notes: e.target.value })} onKeyDown={(e) => keys(e, addNew)} /></td>
                   <td><button className="btn btn-sm btn-primary" onClick={addNew} disabled={!draft.what.trim() || (!draft.agreed.trim() && !draft.paid.trim())}>Add</button></td>

@@ -16,6 +16,10 @@ import {
   type GameCiv, type Position, type SeriesGame, type Side,
 } from "../lib/seriesGames";
 
+import { supabase } from "../lib/auth";
+import { restoreClock, type ClockRow } from "../lib/seriesClock";
+import { offerUndo } from "../lib/undo";
+
 const PER_TEAM = 3;
 
 /** The draft's picks for one side (host = Team A). */
@@ -23,6 +27,10 @@ const draftPicks = (d: LiveDraft | null, side: Side) =>
   (d?.entries ?? []).filter((e) => (e.side === "host" ? "a" : "b") === side && (e.action === "pick" || e.action === "steal")).map((e) => e.name);
 
 /** open: which game's form to open (set from the Series card's "Record game N"); key changes reopen it. */
+/** Puts game n back the way it was before a change (its old record, or none). */
+const putBack = (seriesId: string, n: number, was: SeriesGame | null | undefined) =>
+  was ? saveGame({ series_id: was.series_id, game: was.game, map: was.map, winner: was.winner, civs: was.civs }) : clearGame(seriesId, n);
+
 export function GameLog({ open: ask }: { open?: { series: string; game: number; key: number } | null }) {
   const series = useSeries();
   const teams = useTeamsOrPlaceholders();
@@ -121,8 +129,17 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone }: {
     if (problems.length) return;
     setBusy(true); setErr(null);
     try {
+      const was = g ? { ...g } : null;
+      // a winner ends the game's timer (database trigger): undo puts the timer back too
+      const clock = (await supabase.from("series_clock").select("*").eq("series_id", s.id)).data as ClockRow[] | null;
       await saveGame({ series_id: s.id, game: n, map: map || null, winner, civs: all });
-      if (payout && pay && payout.answer >= 0) await settlePoll(payout.poll.id, payout.answer);
+      const paid = payout && pay && payout.answer >= 0 ? { id: payout.poll.id, answer: payout.poll.answer, status: payout.poll.status } : null;
+      if (paid) await settlePoll(paid.id, payout!.answer);
+      offerUndo(`${s.code} game ${n} ${winner ? "result" : "setup"} saved${paid ? " (and paid out)" : ""}`, async () => {
+        if (paid) { const r = await supabase.from("polls").update({ answer: paid.answer, status: paid.status, updated_at: new Date().toISOString() }).eq("id", paid.id); if (r.error) throw new Error(r.error.message); }
+        await putBack(s.id, n, was);
+        if (clock) await restoreClock(s.id, clock);
+      });
       onDone();
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -130,13 +147,23 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone }: {
   const undoWinner = async () => {
     if (!g || !confirm(`Take back game ${n}’s result? The score drops by one; the map and civs stay.`)) return;
     setBusy(true);
-    try { await saveGame({ ...g, winner: null }); onDone(); } catch (e) { setErr((e as Error).message); }
+    try {
+      const was = { ...g };
+      await saveGame({ ...g, winner: null });
+      offerUndo(`${s.code} game ${n} result taken back`, () => putBack(s.id, n, was));
+      onDone();
+    } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
   const clear = async () => {
     if (!confirm(`Clear everything recorded for game ${n}?${g?.winner ? " The score drops by one." : ""}`)) return;
     setBusy(true);
-    try { await clearGame(s.id, n); onDone(); } catch (e) { setErr((e as Error).message); }
+    try {
+      const was = g ? { ...g } : null;
+      await clearGame(s.id, n);
+      offerUndo(`${s.code} game ${n} cleared`, () => putBack(s.id, n, was));
+      onDone();
+    } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
 

@@ -4,6 +4,7 @@
 import { Check, ChevronDown, ChevronRight, ListChecks, Plus, StickyNote, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
+import { offerUndo } from "../lib/undo";
 
 type Item = {
   id: string; category: string; title: string; owner: string | null; notes: string | null;
@@ -31,25 +32,64 @@ export function Checklist({ auth }: { auth: Auth }) {
     if (error) setError(error.message);
     else { setError(null); load(); }
   };
-  const update = (id: string, patch: Partial<Item>) => {
+  /** Changes a task; with `text`, offers an undo that puts the changed fields back. */
+  const update = (id: string, patch: Partial<Item>, text?: string) => {
+    const was = items.find((x) => x.id === id);
     setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x))); // optimistic
     run(supabase.from("checklist_items").update(patch).eq("id", id));
+    if (text && was) {
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (was as Record<string, unknown>)[k] ?? null])) as Partial<Item>;
+      offerUndo(text, () => update(id, before));
+    }
   };
-  const toggle = (it: Item) => update(it.id, { done: !it.done, done_at: !it.done ? new Date().toISOString() : null, ...( !it.done ? { done_by: auth.profile?.id ?? null } as any : { done_by: null }) });
+  const toggle = (it: Item) => update(it.id, { done: !it.done, done_at: !it.done ? new Date().toISOString() : null, ...( !it.done ? { done_by: auth.profile?.id ?? null } as any : { done_by: null }) },
+    `“${it.title}” ${it.done ? "marked not done" : "ticked off"}`);
   const add = (category: string, title: string) => {
     const pos = Math.max(0, ...items.filter((x) => x.category === category).map((x) => x.position)) + 1;
     run(supabase.from("checklist_items").insert({ category, title, position: pos, created_by: auth.profile?.id ?? null }));
   };
-  const remove = (it: Item) => {
-    if (!confirm(`Delete “${it.title}”?`)) return;
-    run(supabase.from("checklist_items").delete().eq("id", it.id));
+  /** Full rows of these tasks, so a delete can be put back exactly (done_by, created_by…). */
+  const fullRows = async (q: { id?: string; category?: string }) => {
+    let r = supabase.from("checklist_items").select("*");
+    r = q.id ? r.eq("id", q.id) : r.eq("category", q.category!);
+    const { data, error } = await r;
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  };
+  const putBack = (rows: unknown[]) => async () => {
+    const { error } = await supabase.from("checklist_items").insert(rows as object[]);
+    if (error) throw new Error(error.message);
+    load();
+  };
+  const remove = async (it: Item) => {
+    try {
+      const rows = await fullRows({ id: it.id });
+      const { error } = await supabase.from("checklist_items").delete().eq("id", it.id);
+      if (error) throw new Error(error.message);
+      setError(null); load();
+      offerUndo(`Task “${it.title}” deleted`, putBack(rows));
+    } catch (e) { setError((e as Error).message); }
   };
   const renameCategory = (from: string) => {
     const to = prompt("Rename category", from)?.trim();
-    if (to && to !== from) run(supabase.from("checklist_items").update({ category: to }).eq("category", from));
+    if (!to || to === from) return;
+    const ids = items.filter((x) => x.category === from).map((x) => x.id);
+    run(supabase.from("checklist_items").update({ category: to }).eq("category", from));
+    offerUndo(`Category “${from}” renamed to “${to}”`, async () => {
+      const { error } = await supabase.from("checklist_items").update({ category: from }).in("id", ids);
+      if (error) throw new Error(error.message);
+      load();
+    });
   };
-  const deleteCategory = (cat: string, n: number) => {
-    if (confirm(`Delete the “${cat}” category and its ${n} task${n === 1 ? "" : "s"}?`)) run(supabase.from("checklist_items").delete().eq("category", cat));
+  const deleteCategory = async (cat: string, n: number) => {
+    if (!confirm(`Delete the “${cat}” category and its ${n} task${n === 1 ? "" : "s"}? (You can undo it right after.)`)) return;
+    try {
+      const rows = await fullRows({ category: cat });
+      const { error } = await supabase.from("checklist_items").delete().eq("category", cat);
+      if (error) throw new Error(error.message);
+      setError(null); load();
+      offerUndo(`Category “${cat}” and its ${rows.length} task${rows.length === 1 ? "" : "s"} deleted`, putBack(rows));
+    } catch (e) { setError((e as Error).message); }
   };
 
   // categories in the order they first appear
@@ -97,7 +137,7 @@ export function Checklist({ auth }: { auth: Auth }) {
             <Category key={cat} name={cat} done={catDone} total={all.length}
               onRename={() => renameCategory(cat)} onDelete={() => deleteCategory(cat, all.length)} onAdd={(t) => add(cat, t)}>
               {list.length === 0 && <li className="muted xs cl-empty">{filter === "open" && all.length ? "All done here." : "Nothing to show."}</li>}
-              {list.map((it) => <Task key={it.id} it={it} onToggle={() => toggle(it)} onChange={(p) => update(it.id, p)} onDelete={() => remove(it)} />)}
+              {list.map((it) => <Task key={it.id} it={it} onToggle={() => toggle(it)} onChange={(p, text) => update(it.id, p, text)} onDelete={() => remove(it)} />)}
             </Category>
           );
         })}
@@ -129,7 +169,10 @@ function Category({ name, done, total, onRename, onDelete, onAdd, children }: {
   );
 }
 
-function Task({ it, onToggle, onChange, onDelete }: { it: Item; onToggle: () => void; onChange: (p: Partial<Item>) => void; onDelete: () => void }) {
+/** Sizes a one-row textarea to its text, so long tasks wrap and show in full. */
+const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } };
+
+function Task({ it, onToggle, onChange, onDelete }: { it: Item; onToggle: () => void; onChange: (p: Partial<Item>, text?: string) => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(it.title);
   useEffect(() => setTitle(it.title), [it.title]);
@@ -138,8 +181,10 @@ function Task({ it, onToggle, onChange, onDelete }: { it: Item; onToggle: () => 
     <li className={`cl-item${it.done ? " is-done" : ""}`}>
       <div className="cl-row">
         <button className={`cl-check${it.done ? " on" : ""}`} onClick={onToggle} aria-pressed={it.done} aria-label={it.done ? "Mark not done" : "Mark done"}>{it.done && <Check size={14} />}</button>
-        <input className="cl-title" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() && title !== it.title && onChange({ title: title.trim() })}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} aria-label="Task" />
+        {/* wraps onto more lines instead of cutting long tasks off; Enter still saves */}
+        <textarea className="cl-title" rows={1} value={title} ref={grow} onInput={(e) => grow(e.currentTarget)}
+          onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))} onBlur={() => title.trim() && title !== it.title && onChange({ title: title.trim() })}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} aria-label="Task" />
         {it.owner && <span className="pill cl-owner">{it.owner}</span>}
         {it.due && <span className={`pill${overdue ? " pill-live" : ""}`}>{new Date(it.due + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
         {it.notes && <StickyNote size={14} className="muted" />}
@@ -151,7 +196,7 @@ function Task({ it, onToggle, onChange, onDelete }: { it: Item; onToggle: () => 
           <label className="field">Due<input className="input" type="date" defaultValue={it.due ?? ""} onChange={(e) => onChange({ due: e.target.value || null })} /></label>
           <label className="field cl-notes">Notes<textarea className="input" rows={2} defaultValue={it.notes ?? ""} onBlur={(e) => e.target.value !== (it.notes ?? "") && onChange({ notes: e.target.value || null })} /></label>
           <div className="row">
-            {it.due && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ due: null })}><X size={14} /> Clear date</button>}
+            {it.due && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ due: null }, "Due date cleared")}><X size={14} /> Clear date</button>}
             <span className="spacer" />
             <button className="btn btn-ghost btn-sm sp-danger" onClick={onDelete}><Trash2 size={14} /> Delete task</button>
           </div>

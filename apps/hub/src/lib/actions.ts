@@ -38,7 +38,11 @@ export type ReplayControls = {
   clip: (seconds?: number) => Promise<unknown>;
   instant: (seconds?: number) => Promise<void>;
   playStarred: () => Promise<void>;
+  /** Loops a game's clips until stopped (game null = draft / between games, "all" = whole series). */
+  loop: (series?: string | null, game?: number | null | "all") => string;
   stop: () => void;
+  /** The saved clips (for Copilot's context: how many per game). */
+  items?: { series_id: string | null; game: number | null }[];
 };
 
 export const sceneName = (label: string) => (label.startsWith(SCENE_PREFIX) ? label : SCENE_PREFIX + label);
@@ -89,6 +93,19 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
       params: [{ name: "seconds", type: "number", description: "Clip length", optional: true, min: TIMING.replaySecs.min, max: TIMING.replaySecs.max }],
       run: async (a) => { await replay.clip(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds)); } },
     { id: "replay.reel", label: "Play the highlight reel", risk: "safe", description: "Play every starred clip back to back, then cut back.", run: () => replay.playStarred() },
+    { id: "replay.loop", label: "Loop a game's highlights", risk: "safe",
+      description: "Play the clips of one game over and over on the Replay scene until stopped (replay.stop) or someone cuts to another scene. Clips are tagged with the game that was running when they were saved.",
+      params: [
+        { name: "series", type: "string", description: "Series code, e.g. M3. Empty = the one on air", optional: true },
+        { name: "game", type: "string", description: "Game number, \"between\" for the draft and between games, or \"all\" for the whole series (default)", optional: true },
+      ],
+      run: async (a) => {
+        const g = String(a?.game ?? "all").trim().toLowerCase();
+        const game = g === "" || g === "all" ? "all" : /^(between|draft|none|0)$/.test(g) ? null : Number(g.replace(/\D/g, ""));
+        if (typeof game === "number" && !(game >= 1 && game <= 7)) throw new Error(`“${a?.game}” isn’t a game number.`);
+        await applySceneAudio(obs, config, "Replay", "before");
+        return replay.loop(a?.series ? String(a.series) : null, game);
+      } },
     { id: "replay.stop", label: "Stop the replay", risk: "safe", description: "Stop a playing replay and cut back.", run: async () => replay.stop() },
     {
       id: "lowerthird.show", label: "Show a lower third", risk: "safe",

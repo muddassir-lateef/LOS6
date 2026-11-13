@@ -91,7 +91,7 @@ export const VARS: Record<string, string> = {
 // What each action can cause, so an automation's own changes don't set off others.
 const CAUSES: Record<string, TriggerKind[]> = {
   "game.record": ["game.won", "poll.settled", "poll.closed"], "series.scoreboard": ["series.live"], "series.finish": ["series.done"],
-  "scene.go": ["scene.changed"], "replay.instant": ["scene.changed"], "replay.reel": ["scene.changed"], "replay.stop": ["scene.changed"],
+  "scene.go": ["scene.changed"], "replay.instant": ["scene.changed"], "replay.reel": ["scene.changed"], "replay.stop": ["scene.changed"], "replay.loop": ["scene.changed"],
   "poll.open": ["poll.opened"], "poll.lock": ["poll.closed"], "poll.settle": ["poll.settled", "poll.closed"],
 };
 

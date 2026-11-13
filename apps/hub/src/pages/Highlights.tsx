@@ -1,9 +1,13 @@
-import { Film, ListVideo, Play, Square, Star, Timer, Trash2, Zap } from "lucide-react";
+import { Film, ListVideo, Play, Repeat, Square, Star, Timer, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { REPLAY_PLAYER, REPLAY_SCENE } from "../lib/setup";
 import type { useHubState } from "../lib/state";
+import { useSeries, type Series } from "../lib/series";
+import { clipGame, useSeriesClock } from "../lib/seriesClock";
+import { offerUndo } from "../lib/undo";
+import { SeriesClock } from "../components/SeriesClock";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -19,6 +23,8 @@ export type Highlight = {
   record_timecode: string | null;
   starred: boolean;
   seconds: number | null;   // clip length asked for; playback starts that far before the end
+  series_id: string | null; // the series on air when it was clipped (older clips: only match_label)
+  game: number | null;      // the game running then (lib/seriesClock); null = draft / between games
 };
 
 /** Clip buttons ("last N seconds"). The buffer itself stays long; see BufferLength. */
@@ -27,6 +33,7 @@ const DEFAULT_CLIP = 20;
 
 const REPLAY = SCENE_PREFIX + REPLAY_SCENE;
 const tc = (s: string | null | undefined) => (s ? s.split(".")[0] : null);
+const tcOf = tc;
 
 /**
  * Clips come from OBS's Replay Buffer, so each one is exactly what was on
@@ -39,6 +46,10 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<Highlight | null>(null);
+  const [looping, setLooping] = useState<string | null>(null);
+  const series = useSeries();
+  const clock = useSeriesClock();
+  const live = series?.find((x) => x.status === "live") ?? null;
   const stopRef = useRef<(() => void) | null>(null);
 
   const load = useCallback(async () => {
@@ -97,11 +108,15 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
         obs.info.streaming ? obs.obs.call("GetStreamStatus").catch(() => null) : null,
         obs.info.recording ? obs.obs.call("GetRecordStatus").catch(() => null) : null,
       ]);
+      // the game that's running (or ended a moment ago: the last fight, the instant replay)
+      const game = clipGame(clock, live);
       const row = {
         created_by: auth.profile?.id ?? null,
         file_path: path,
         match_label: `${s.teamA} vs ${s.teamB}`,
-        game_number: s.scoreA + s.scoreB + 1,
+        series_id: live?.id ?? null,
+        game,
+        game_number: game,
         scene: obs.info.program?.replace(SCENE_PREFIX, "") ?? null,
         stream_timecode: tc(stream?.outputTimecode as string | undefined),
         record_timecode: tc(record?.outputTimecode as string | undefined),
@@ -118,36 +133,61 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
       setBusy(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, lastLen, obs.info.replayBuffer, obs.info.streaming, obs.info.recording, obs.info.program, hub.state.scoreboard, auth.profile?.id]);
+  }, [busy, lastLen, obs.info.replayBuffer, obs.info.streaming, obs.info.recording, obs.info.program, hub.state.scoreboard, auth.profile?.id, clock, live]);
 
-  const update = async (id: string, patch: Partial<Highlight>) => {
+  /** Changes a clip; with `text`, offers an undo that puts the changed fields back. */
+  const update = async (id: string, patch: Partial<Highlight>, text?: string) => {
+    const was = items.find((h) => h.id === id);
     setItems((l) => l.map((h) => (h.id === id ? { ...h, ...patch } : h)));
     const { error } = await supabase.from("highlights").update(patch).eq("id", id);
-    if (error) setError(error.message);
+    if (error) return setError(error.message);
+    if (text && was) {
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (was as Record<string, unknown>)[k] ?? null])) as Partial<Highlight>;
+      offerUndo(text, () => update(id, before));
+    }
   };
 
+  /** Takes a clip off the list (the file stays on the OBS PC); undo puts it back as it was. */
   const remove = async (h: Highlight) => {
-    if (!confirm("Remove this highlight from the list? (The video file stays on the OBS PC.)")) return;
     setItems((l) => l.filter((x) => x.id !== h.id));
     const { error } = await supabase.from("highlights").delete().eq("id", h.id);
-    if (error) setError(error.message);
+    if (error) { setError(error.message); return load(); }
+    offerUndo(`Clip “${h.label || "Highlight"}” removed`, async () => {
+      const { data, error } = await supabase.from("highlights").insert(h).select().single();
+      if (error) throw new Error(error.message);
+      setItems((l) => [data as Highlight, ...l].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    });
   };
 
-  /** Play clips back-to-back on the Replay scene, then return to where we were. */
-  const playList = async (list: Highlight[]) => {
+  /**
+   * Play clips back-to-back on the Replay scene, then return to where we were. With
+   * `loop`, it starts over after the last one until Stop, or until someone cuts to
+   * another scene (then it stays on their scene). One file plays at a time, so a long
+   * loop uses no more memory than a single clip.
+   */
+  const playList = async (list: Highlight[], opts: { loop?: string } = {}) => {
     if (!list.length) return;
     stopRef.current?.();
     const back = obs.info.program && obs.info.program !== REPLAY ? obs.info.program : SCENE_PREFIX + "Game";
-    let stopped = false;
+    let stopped = false, leftByHand = false, onReplay = false;
     let wake: () => void = () => {};
     const onEnded = (d: { inputName: string }) => d.inputName === REPLAY_PLAYER && wake();
+    const onScene = (d: { sceneName: string }) => {
+      if (d.sceneName === REPLAY) onReplay = true;
+      else if (onReplay) { leftByHand = true; stopped = true; wake(); }
+    };
     obs.obs.on("MediaInputPlaybackEnded" as any, onEnded as any);
+    obs.obs.on("CurrentProgramSceneChanged" as any, onScene as any);
     stopRef.current = () => {
       stopped = true;
       wake();
     };
+    setLooping(opts.loop ?? null);
     try {
-      for (const [i, h] of list.entries()) {
+      for (let pass = 0; !stopped; pass++) {
+        const t0 = Date.now();
+        for (const [j, h] of list.entries()) {
+        const i = pass * list.length + j;
         if (stopped) break;
         setPlaying(h);
         hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`].filter(Boolean).join(" · ") } });
@@ -173,14 +213,20 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
           wake = r;
           setTimeout(r, 5 * 60_000);
         });
+        }
+        if (!opts.loop) break;
+        // a whole pass in under 2 s means the files aren't playing (moved or deleted): don't spin
+        if (Date.now() - t0 < 2000) throw new Error("the clips ended straight away; are the files still on the OBS PC?");
       }
     } catch (e: any) {
       setError(`Playback failed: ${e?.message ?? e}. Was the Replay scene built? (Setup → Rebuild)`);
     } finally {
       obs.obs.off("MediaInputPlaybackEnded" as any, onEnded as any);
+      obs.obs.off("CurrentProgramSceneChanged" as any, onScene as any);
       stopRef.current = null;
       setPlaying(null);
-      obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
+      setLooping(null);
+      if (!leftByHand) obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
     }
   };
 
@@ -192,18 +238,59 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
   };
   const playStarred = () => playList(items.filter((h) => h.starred).sort((a, b) => a.created_at.localeCompare(b.created_at)));
 
-  return { items, busy, error, playing, clip, instant, playStarred, lastLen, update, remove, playList, stop, reload: load };
+  /**
+   * Loops one game's clips (null = the draft / between games; "all" = the whole series),
+   * oldest first. Series: a code like "M3", or the one on air. Returns how many clips.
+   */
+  const loop = (seriesRef?: string | null, game: number | null | "all" = "all") => {
+    const q = String(seriesRef ?? "").trim().toLowerCase();
+    const s = q ? series?.find((x) => x.code.toLowerCase() === q || x.id === seriesRef) : live;
+    if (!s) throw new Error(q ? `No series “${seriesRef}”. Use a code like M3.` : "No series is on air: say which one (e.g. M3).");
+    const list = clipsOf(items, s, game);
+    if (!list.length) throw new Error(`No clips for ${loopName(s, game)} yet.`);
+    playList(list, { loop: loopName(s, game) });
+    return `Looping ${list.length} clip${list.length === 1 ? "" : "s"} of ${loopName(s, game)} until stopped.`;
+  };
+
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, lastLen, update, remove, playList, stop, reload: load, series, clock, live };
 }
 
 type HL = ReturnType<typeof useHighlights>;
+
+/** A series' clips, oldest first: one game, the draft / between games (null), or all of them. */
+export const clipsOf = (items: Highlight[], s: Series, game: number | null | "all") =>
+  items.filter((h) => h.series_id === s.id && (game === "all" || h.game === game)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+const loopName = (s: Series, game: number | null | "all") => `${s.code} ${game === "all" ? "whole series" : game === null ? "draft & between games" : `game ${game}`}`;
 
 export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }) {
   const [filter, setFilter] = useState<"match" | "starred" | "all">("match");
   const rb = obs.info.replayBuffer;
   const s = hub.state.scoreboard;
   const current = `${s.teamA} vs ${s.teamB}`;
-  const shown = hl.items.filter((h) => (filter === "all" ? true : filter === "starred" ? h.starred : h.match_label === current));
+  const live = hl.live;
   const starred = hl.items.filter((h) => h.starred).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  // where we are in the stream right now, stored when a game starts (for VOD chapters)
+  const tc = async () => (obs.info.streaming ? tcOf((await obs.obs.call("GetStreamStatus")).outputTimecode as string) : null);
+
+  // The list: clips grouped by series, then by game (oldest game first, newest clip first).
+  const seriesOf = (id: string | null) => hl.series?.find((x) => x.id === id) ?? null;
+  type Group = { key: string; title: string; s: Series | null; game: number | null | "old"; clips: Highlight[] };
+  const groups: Group[] = [];
+  const shown = hl.items.filter((h) => (filter === "starred" ? h.starred : filter === "all" ? true : live ? h.series_id === live.id : h.match_label === current));
+  for (const h of shown) {
+    const sr = seriesOf(h.series_id);
+    const game = sr ? h.game : "old";
+    const key = sr ? `${sr.id}:${h.game ?? "between"}` : `old:${h.match_label ?? ""}`;
+    let g = groups.find((x) => x.key === key);
+    if (!g) {
+      const title = sr ? `${filter === "match" ? "" : `${sr.code} · `}${h.game ? `Game ${h.game}` : "Draft & between games"}` : `Earlier clips · ${h.match_label ?? "no match"}`;
+      groups.push((g = { key, title, s: sr, game, clips: [] }));
+    }
+    g.clips.push(h);
+  }
+  const order = (g: Group) => [g.s ? g.s.position : 1e6, g.game === "old" ? 99 : g.game === null ? 0 : g.game] as const;
+  groups.sort((a, b) => { const x = order(a), y = order(b); return x[0] - y[0] || x[1] - y[1]; });
+  const loop = (s: Series, game: number | null | "all") => { try { hl.loop(s.id, game); } catch (e) { alert((e as Error).message); } };
 
   return (
     <section className="card">
@@ -222,6 +309,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
           </p>
         )}
 
+        <SeriesClock live={live} tc={tc} compact />
         {rb !== null && <BufferLength obs={obs} />}
         <div className="hl-clips" role="group" aria-label="Clip the last N seconds">
           <span className="hl-length-label"><Zap size={15} /> Clip the last</span>
@@ -236,8 +324,8 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
         <div className="hl-actions">
           {hl.playing ? (
             <div className="hl-playing">
-              <span className="pill pill-live"><span className="dot dot-pulse" /> On air: {hl.playing.label || "Highlight"}</span>
-              <button className="btn btn-danger" onClick={hl.stop}><Square size={14} fill="currentColor" /> Stop replay</button>
+              <span className="pill pill-live"><span className="dot dot-pulse" /> {hl.looping ? <>Looping {hl.looping}: {hl.playing.label || "Highlight"}</> : <>On air: {hl.playing.label || "Highlight"}</>}</span>
+              <button className="btn btn-danger" onClick={hl.stop}><Square size={14} fill="currentColor" /> Stop {hl.looping ? "loop" : "replay"}</button>
             </div>
           ) : (
             <button className="btn" disabled={!starred.length} onClick={() => hl.playList(starred)}>
@@ -245,40 +333,64 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
             </button>
           )}
         </div>
-        <p className="muted xs">Saves exactly what was on stream. Click right after the moment; <span className="kbd">H</span> clips the length you used last.</p>
+        <p className="muted xs">Saves exactly what was on stream, tagged with the game that’s running. Click right after the moment; <span className="kbd">H</span> clips the length you used last. <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
         {hl.error && <p className="error-text small" role="alert">{hl.error}</p>}
 
         <div className="row">
           <div className="seg" role="group" aria-label="Show highlights">
-            <button aria-pressed={filter === "match"} onClick={() => setFilter("match")}>This match</button>
+            <button aria-pressed={filter === "match"} onClick={() => setFilter("match")}>{live ? live.code : "This match"}</button>
             <button aria-pressed={filter === "starred"} onClick={() => setFilter("starred")}>Starred</button>
             <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All ({hl.items.length})</button>
           </div>
+          <span className="spacer" />
+          {filter === "match" && live && <button className="btn btn-sm" disabled={!!hl.playing || !clipsOf(hl.items, live, "all").length} onClick={() => loop(live, "all")}><Repeat size={14} /> Loop whole series</button>}
         </div>
 
-        {shown.length === 0 ? (
-          <p className="muted small">{filter === "match" ? `No clips for ${current} yet.` : "Nothing here yet."}</p>
-        ) : (
-          <ul className="hl-list">
-            {shown.map((h) => (
-              <li key={h.id} className={`hl-row ${hl.playing?.id === h.id ? "is-playing" : ""}`}>
-                <span className="hl-time mono">{new Date(h.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-                <div className="hl-main">
-                  <LabelInput value={h.label ?? ""} onCommit={(v) => hl.update(h.id, { label: v || null })} />
-                  <span className="muted xs">
-                    {[h.seconds && `${h.seconds}s`, h.match_label, h.game_number && `Game ${h.game_number}`, h.scene, h.stream_timecode && `stream ${h.stream_timecode}`].filter(Boolean).join(" · ")}
-                  </span>
-                </div>
-                <button className="btn btn-sm" disabled={!!hl.playing} onClick={() => hl.playList([h])} aria-label="Play on stream"><Play size={14} /> Play on air</button>
-                <button className={`btn btn-icon btn-sm ${h.starred ? "hl-star-on" : "btn-ghost"}`} aria-pressed={h.starred} aria-label={h.starred ? "Unstar" : "Star for the reel"}
-                  onClick={() => hl.update(h.id, { starred: !h.starred })}>
-                  <Star size={16} fill={h.starred ? "currentColor" : "none"} />
+        {groups.length === 0 ? (
+          <p className="muted small">{filter === "match" ? `No clips for ${live?.code ?? current} yet.` : "Nothing here yet."}</p>
+        ) : groups.map((g) => (
+          <div key={g.key} className="hl-group">
+            <div className="hl-group-head">
+              <b>{g.title}</b>
+              <span className="muted xs">{g.clips.length} clip{g.clips.length === 1 ? "" : "s"}</span>
+              <span className="spacer" />
+              {g.s && g.game !== "old" && (
+                <button className="btn btn-sm" disabled={!!hl.playing} onClick={() => loop(g.s!, g.game as number | null)} title="Play these clips over and over until Stop">
+                  <Repeat size={14} /> Loop
                 </button>
-                <button className="btn btn-ghost btn-icon btn-sm" aria-label="Remove" onClick={() => hl.remove(h)}><Trash2 size={15} /></button>
-              </li>
-            ))}
-          </ul>
-        )}
+              )}
+            </div>
+            <ul className="hl-list">
+              {g.clips.map((h) => {
+                const sr = seriesOf(h.series_id);
+                return (
+                  <li key={h.id} className={`hl-row ${hl.playing?.id === h.id ? "is-playing" : ""}`}>
+                    <span className="hl-time mono">{new Date(h.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    <div className="hl-main">
+                      <LabelInput value={h.label ?? ""} onCommit={(v) => hl.update(h.id, { label: v || null })} />
+                      <span className="muted xs">
+                        {[h.seconds && `${h.seconds}s`, !sr && h.match_label, !sr && h.game_number && `Game ${h.game_number}`, h.scene, h.stream_timecode && `stream ${h.stream_timecode}`].filter(Boolean).join(" · ")}
+                      </span>
+                    </div>
+                    {sr && (
+                      <select className="select hl-game" value={h.game ?? 0} aria-label="Which game this clip is from" title="Tagged wrong? Move it to another game"
+                        onChange={(e) => { const n = Number(e.target.value) || null; hl.update(h.id, { game: n, game_number: n }, `Clip moved to ${sr.code} ${n ? `game ${n}` : "between games"}`); }}>
+                        <option value={0}>Between games</option>
+                        {Array.from({ length: sr.best_of }, (_, i) => <option key={i} value={i + 1}>Game {i + 1}</option>)}
+                      </select>
+                    )}
+                    <button className="btn btn-sm" disabled={!!hl.playing} onClick={() => hl.playList([h])} aria-label="Play on stream"><Play size={14} /> Play on air</button>
+                    <button className={`btn btn-icon btn-sm ${h.starred ? "hl-star-on" : "btn-ghost"}`} aria-pressed={h.starred} aria-label={h.starred ? "Unstar" : "Star for the reel"}
+                      onClick={() => hl.update(h.id, { starred: !h.starred })}>
+                      <Star size={16} fill={h.starred ? "currentColor" : "none"} />
+                    </button>
+                    <button className="btn btn-ghost btn-icon btn-sm" aria-label="Remove (can be undone)" title="Remove from the list (Undo brings it back; the file stays on the OBS PC)" onClick={() => hl.remove(h)}><Trash2 size={15} /></button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </div>
     </section>
   );

@@ -1,0 +1,129 @@
+// When each series and game actually ran (table series_clock, migration 0044), so clips
+// can be grouped by game and looped. Game 0 is the series itself (from the official draft
+// to Finish series); games 1..7 run from Start game to End game. Only times: the score
+// still comes from the game log alone.
+//
+// Every change here offers an undo (lib/undo.tsx): the series' clock rows are snapshotted
+// first and put back exactly as they were. Triggers in the database keep things in step
+// (a game starting starts the series, a recorded winner ends its game, finishing a series
+// ends its clock), and the snapshot covers those too.
+
+import { useEffect, useState } from "react";
+import { supabase } from "./auth";
+import type { Series } from "./series";
+import { offerUndo } from "./undo";
+
+export type ClockRow = { series_id: string; game: number; started_at: string; ended_at: string | null; stream_tc: string | null; updated_at: string };
+
+/** Live clock rows, for one series (or every series when no id is given). */
+export function useSeriesClock(seriesId?: string | null) {
+  const [rows, setRows] = useState<ClockRow[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      let q = supabase.from("series_clock").select("*").order("game");
+      if (seriesId) q = q.eq("series_id", seriesId);
+      q.then(({ data }) => { if (alive && data) setRows(data as ClockRow[]); });
+    };
+    load();
+    const ch = supabase.channel("series_clock-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "series_clock" }, load)
+      .subscribe((s) => s === "SUBSCRIBED" && load());
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, [seriesId]);
+  return rows;
+}
+
+/** How long after a game ends a clip still counts as that game (the last moment, the instant replay). */
+export const AFTER_GAME_MS = 90_000;
+
+/** Where a series is: its own clock, the game running, the last one ended, and what to start next. */
+export function clockState(rows: ClockRow[] | null | undefined, s: Series | null) {
+  const mine = s ? (rows ?? []).filter((r) => r.series_id === s.id) : [];
+  const series = mine.find((r) => r.game === 0) ?? null;
+  const games = mine.filter((r) => r.game > 0).sort((a, b) => a.game - b.game);
+  const running = games.find((g) => !g.ended_at) ?? null;
+  const ended = games.filter((g) => g.ended_at);
+  const last = ended.sort((a, b) => b.ended_at!.localeCompare(a.ended_at!))[0] ?? null;
+  const top = games.reduce((n, g) => Math.max(n, g.game), 0);
+  const next = s ? Math.min(s.best_of, top + 1) : 1;
+  const canStart = !!s && !running && top < s.best_of && !decided(s);
+  return { series, games, running, last, next, canStart };
+}
+
+const decided = (s: Series) => { const w = Math.ceil(s.best_of / 2); return s.score_a >= w || s.score_b >= w; };
+
+/** Which game a clip saved right now belongs to: the running game, or one that ended a moment ago. */
+export function clipGame(rows: ClockRow[] | null | undefined, s: Series | null, now = Date.now()): number | null {
+  const st = clockState(rows, s);
+  if (st.running) return st.running.game;
+  if (st.last && now - Date.parse(st.last.ended_at!) < AFTER_GAME_MS) return st.last.game;
+  return null;
+}
+
+// ------------------------------------------------------------------ changes (each undoable)
+
+async function snapshot(seriesId: string) {
+  const { data, error } = await supabase.from("series_clock").select("*").eq("series_id", seriesId);
+  if (error) throw new Error(error.message);
+  return data as ClockRow[];
+}
+
+/** Puts a series' clock rows back exactly as they were in `snap`. */
+export async function restoreClock(seriesId: string, snap: ClockRow[]) {
+  const now = await snapshot(seriesId);
+  const gone = now.filter((r) => !snap.some((x) => x.game === r.game)).map((r) => r.game);
+  if (gone.length) {
+    const { error } = await supabase.from("series_clock").delete().eq("series_id", seriesId).in("game", gone);
+    if (error) throw new Error(error.message);
+  }
+  if (snap.length) {
+    const { error } = await supabase.from("series_clock").upsert(snap.map(({ series_id, game, started_at, ended_at, stream_tc }) => ({ series_id, game, started_at, ended_at, stream_tc, updated_at: new Date().toISOString() })));
+    if (error) throw new Error(error.message);
+  }
+}
+
+/** Runs a clock change and offers to undo it. */
+async function change(s: Series, text: string, fn: () => PromiseLike<{ error: { message: string } | null }>) {
+  const snap = await snapshot(s.id);
+  const { error } = await fn();
+  if (error) throw new Error(error.message);
+  offerUndo(`${s.code}: ${text}`, () => restoreClock(s.id, snap));
+  return text;
+}
+
+const stamp = () => new Date().toISOString();
+
+/** Starts (or restarts) the series' own clock: from now. */
+export const startSeriesClock = (s: Series, tc?: string | null) =>
+  change(s, "series started", () => supabase.from("series_clock").upsert({ series_id: s.id, game: 0, started_at: stamp(), ended_at: null, stream_tc: tc ?? null, updated_at: stamp() }));
+
+/** Starts game n (and the series, if it hadn't). Restarting a game re-stamps its start. */
+export async function startGame(s: Series, n: number, tc?: string | null) {
+  if (!Number.isInteger(n) || n < 1 || n > s.best_of) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
+  return change(s, `game ${n} started`, async () => {
+    // another game still running ends now: only one game runs at a time
+    const r = await supabase.from("series_clock").update({ ended_at: stamp(), updated_at: stamp() }).eq("series_id", s.id).gt("game", 0).neq("game", n).is("ended_at", null);
+    if (r.error) return r;
+    return supabase.from("series_clock").upsert({ series_id: s.id, game: n, started_at: stamp(), ended_at: null, stream_tc: tc ?? null, updated_at: stamp() });
+  });
+}
+
+/** Ends game n now. */
+export const endGame = (s: Series, n: number) =>
+  change(s, `game ${n} ended`, () => supabase.from("series_clock").update({ ended_at: stamp(), updated_at: stamp() }).eq("series_id", s.id).eq("game", n));
+
+/** Ended by mistake: game n carries on (its end is cleared). */
+export const resumeGame = (s: Series, n: number) =>
+  change(s, `game ${n} resumed`, () => supabase.from("series_clock").update({ ended_at: null, updated_at: stamp() }).eq("series_id", s.id).eq("game", n));
+
+/** Started by mistake: game n's times are removed (its clips stay, tagged with it). */
+export const cancelGame = (s: Series, n: number) =>
+  change(s, `game ${n} start cancelled`, () => supabase.from("series_clock").delete().eq("series_id", s.id).eq("game", n));
+
+/** m:ss or h:mm:ss since `from` (to `to`, or now). */
+export function elapsed(from: string, to?: string | null, now = Date.now()) {
+  const secs = Math.max(0, Math.floor(((to ? Date.parse(to) : now) - Date.parse(from)) / 1000));
+  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), x = secs % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+}

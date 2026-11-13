@@ -13,6 +13,7 @@ import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assista
 import { adminActions } from "../lib/adminActions";
 import { gameActions } from "../lib/gameActions";
 import { useOnAirDrafts, useSeriesGames } from "../lib/seriesGames";
+import { clockState, elapsed, useSeriesClock } from "../lib/seriesClock";
 import { automationActions, describe, type AutomationEngine } from "../lib/automations";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
@@ -51,6 +52,8 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const teams = useTeamsOrPlaceholders();
   const polls = usePolls() ?? [];
   const games = useSeriesGames() ?? [];
+  const clock = useSeriesClock() ?? [];
+  const hlItems = hl.items ?? [];
   const onAirDrafts = useOnAirDrafts(series.find((x) => x.status === "live")?.id ?? null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [text, setText] = useState("");
@@ -65,10 +68,10 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const actions = useMemo(() => [
     ...(connected ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
-    ...gameActions({ hub, series, teams, games, polls }),
+    ...gameActions({ hub, series, teams, games, polls, clock }),
     ...automationActions(auto),
     ...(admin ? adminActions({ id: meId }) : []),
-  ], [connected, obs, hub, config, hl, series, teams, polls, games, admin, meId, auto]);
+  ], [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto]);
   const live = useRef({ actions, context: () => ({}) as unknown });
   live.current.actions = actions;
   live.current.context = () => {
@@ -96,7 +99,11 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
       gameLog: (() => {
         const on = series.find((x) => x.status === "live");
         if (!on) return "No series on air.";
+        const t = clockState(clock, on);
         return { series: on.code, bestOf: on.best_of, teamA: sideName(on, "a", series, teams), teamB: sideName(on, "b", series, teams),
+          timer: { series: t.series ? (t.series.ended_at ? "finished" : `running ${elapsed(t.series.started_at)}`) : "not started",
+            gameRunning: t.running ? { game: t.running.game, for: elapsed(t.running.started_at) } : null, lastEnded: t.last?.game ?? null, nextToStart: t.canStart ? t.next : null },
+          clips: hlItems.filter((h) => h.series_id === on.id).reduce<Record<string, number>>((m, h) => { const k = h.game ? `game ${h.game}` : "between games"; m[k] = (m[k] ?? 0) + 1; return m; }, {}),
           games: games.filter((g) => g.series_id === on.id).map((g) => ({ game: g.game, map: g.map, winner: g.winner ? sideName(on, g.winner, series, teams) : null,
             civs: g.civs.map((c) => `${sideName(on, c.side, series, teams)}: ${c.civ}${c.player ? ` (${c.player}${c.position ? `, ${c.position}` : ""})` : c.position ? ` (${c.position})` : ""}`) })) };
       })(),

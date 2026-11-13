@@ -15,6 +15,9 @@ import {
   mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
 } from "../lib/series";
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
+import { offerUndo } from "../lib/undo";
+import { SeriesClock } from "../components/SeriesClock";
+import { restoreClock } from "../lib/seriesClock";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -71,9 +74,27 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
 
   const goLive = async (s: Series) => {
     if (live && live.id !== s.id && !confirm(`${live.label} is on the scoreboard (${live.score_a}–${live.score_b}). Take it off and put ${s.label} on instead? ${live.label} keeps its score and stays unfinished.`)) return;
+    const before = { status: s.status, team_a: s.team_a, team_b: s.team_b }, prevLive = live && live.id !== s.id ? live : null, prevSb = { ...sb };
     await putOnScoreboard(s, all, teams, patch, sb);
+    offerUndo(`${s.label} put on the scoreboard`, async () => {
+      await updateSeries(s.id, before);
+      if (prevLive) await updateSeries(prevLive.id, { status: "live" });
+      patch({ scoreboard: prevSb });
+    });
   };
-  const finish = (s: Series) => updateSeries(s.id, { status: "done" });
+  // finishing also ends the series' timer (and a running game); undo puts both back
+  const finish = async (s: Series) => {
+    const { data: clock } = await supabase.from("series_clock").select("*").eq("series_id", s.id);
+    await updateSeries(s.id, { status: "done" });
+    offerUndo(`${s.label} finished`, async () => {
+      await updateSeries(s.id, { status: "live" });
+      await restoreClock(s.id, clock ?? []);
+    });
+  };
+  const reopen = async (s: Series) => {
+    await updateSeries(s.id, { status: "upcoming" });
+    offerUndo(`${s.label} reopened`, () => updateSeries(s.id, { status: "done" }));
+  };
   const wins = live ? Math.ceil(live.best_of / 2) : 0;
   const decided = !!live && (live.score_a >= wins || live.score_b >= wins);
   const nextGame = live ? Math.min(live.best_of, live.score_a + live.score_b + 1) : 1;
@@ -89,6 +110,7 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
             <button className={`btn btn-sm ${decided ? "btn-primary" : ""}`}
               onClick={() => (decided || confirm(`The score is ${live.score_a}–${live.score_b} and nobody has won yet. Finish ${live.label} anyway?`)) && run(finish(live))}><Check size={14} /> Finish series</button>
           </div>
+          <SeriesClock live={live} onEnded={onRecord} />
         </div>
       )}
       <div className="bcx-series">
@@ -106,7 +128,7 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
               {s.status === "live"
                 ? <span className="pill pill-accent">Live</span>
                 : <button className="btn btn-sm btn-ghost" onClick={() => run(goLive(s))} title="Put this series on the scoreboard (doesn’t start the stream)">{s.status === "done" ? "Show again" : "Put on scoreboard"}</button>}
-              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Mark it unfinished again (its games stay; fix them in the game log)" onClick={() => confirm(`Reopen ${s.label}? It goes back to unfinished; its ${s.score_a}–${s.score_b} from the game log stays until you change the games.`) && run(updateSeries(s.id, { status: "upcoming" }))}><RotateCcw size={13} /> Reopen</button>}
+              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Mark it unfinished again (its games stay; fix them in the game log)" onClick={() => confirm(`Reopen ${s.label}? It goes back to unfinished; its ${s.score_a}–${s.score_b} from the game log stays until you change the games.`) && run(reopen(s))}><RotateCcw size={13} /> Reopen</button>}
             </div>
           );
         })}
@@ -122,7 +144,12 @@ function TeamPick({ s, side, teams, name, win, onErr }: { s: Series; side: "a" |
   const seed = side === "a" ? s.seed_a : s.seed_b;
   return (
     <select className={`bcx-team${win ? " is-win" : ""}`} value={set ?? -1} aria-label={`${s.label} side ${side.toUpperCase()}`}
-      onChange={(e) => updateSeries(s.id, { [side === "a" ? "team_a" : "team_b"]: Number(e.target.value) < 0 ? null : Number(e.target.value) }).catch((x) => onErr(x.message))}>
+      onChange={(e) => {
+        const col = side === "a" ? "team_a" : "team_b", v = Number(e.target.value) < 0 ? null : Number(e.target.value);
+        updateSeries(s.id, { [col]: v })
+          .then(() => offerUndo(`${s.label}: ${e.target.selectedOptions[0]?.text ?? "team"} set`, () => updateSeries(s.id, { [col]: set })))
+          .catch((x) => onErr(x.message));
+      }}>
       <option value={-1}>{seed ? `${seed}${set === null && name !== seed ? ` → ${name}` : ""}` : "TBD"}</option>
       {teams.map((t, i) => <option key={i} value={i}>{t.name}</option>)}
     </select>
@@ -239,14 +266,26 @@ function PollsCard({ hub }: { hub: Hub }) {
     if (error) return setErr(error.message);
     setErr(null);
     setQ(""); setOpts(["", ""]);
+    const wasOnAir = onAir;
     showPoll(data.id);
+    offerUndo(`Poll “${fit(question, TEXT.pollQuestion)}” opened`, async () => {
+      showPoll(wasOnAir);
+      const r = await supabase.from("polls").delete().eq("id", data.id);
+      if (r.error) throw new Error(r.error.message);
+    });
   };
-  const set = async (p: Poll, patch: Partial<Poll>) => {
+  /** Changes a poll; undo puts back the fields it changed (payouts follow the answer, so they're redone). */
+  const set = async (p: Poll, patch: Partial<Poll>, text?: string) => {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (p as Record<string, unknown>)[k] ?? null]));
     const { error } = await supabase.from("polls").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", p.id);
-    if (error) setErr(error.message);
+    if (error) return setErr(error.message);
+    offerUndo(text ?? `Poll “${p.question}” changed`, async () => {
+      const r = await supabase.from("polls").update({ ...before, updated_at: new Date().toISOString() }).eq("id", p.id);
+      if (r.error) throw new Error(r.error.message);
+    });
   };
   const remove = async (p: Poll) => {
-    if (!confirm(`Delete the poll “${p.question}” and its votes?`)) return;
+    if (!confirm(`Delete the poll “${p.question}” and its votes?\n\nThis one can’t be undone: the votes go with it. To just take it off stream, use Hide or Lock votes.`)) return;
     if (onAir === p.id) showPoll(null);
     const { error } = await supabase.from("polls").delete().eq("id", p.id);
     if (error) setErr(error.message);
@@ -291,9 +330,9 @@ function PollsCard({ hub }: { hub: Hub }) {
           const air = onAir === p.id && (!until || now < until);
           const coins = predict ? pot(p) : null;
           const settle = (i: number) => {
-            if (p.answer === i) return set(p, { answer: null });
+            if (p.answer === i) return set(p, { answer: null }, `Answer cleared on “${p.question}”`);
             if (predict && !confirm(`Pay out: “${p.options[i]}” was right?\n\n${coinFmt(coins!.total)} Indie Coins go to the people who called it. You can change it later and the payouts are redone.`)) return;
-            set(p, { answer: i, status: "closed" });
+            set(p, { answer: i, status: "closed" }, `“${p.options[i]}” marked right on “${p.question}”${predict ? " (paid out)" : ""}`);
           };
           return (
             <div key={p.id} className={`bcx-poll${air ? " is-air" : ""}`}>
@@ -315,8 +354,8 @@ function PollsCard({ hub }: { hub: Hub }) {
                   {air ? "On stream · hide" : "Show on stream"}
                 </button>
                 {open
-                  ? <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "locked" })}><Lock size={14} /> Lock votes</button>
-                  : <button className="btn btn-sm btn-ghost" onClick={() => (p.answer === null || confirm("Reopen it? The payouts are taken back until you pick the answer again.")) && set(p, { status: "open", answer: null, closes_at: tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null })}><Unlock size={14} /> Reopen</button>}
+                  ? <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "locked" }, `Votes locked on “${p.question}”`)}><Lock size={14} /> Lock votes</button>
+                  : <button className="btn btn-sm btn-ghost" onClick={() => (p.answer === null || confirm("Reopen it? The payouts are taken back until you pick the answer again.")) && set(p, { status: "open", answer: null, closes_at: tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null }, `“${p.question}” reopened`)}><Unlock size={14} /> Reopen</button>}
                 <span className="spacer" />
                 <button className="btn btn-icon btn-sm btn-ghost" aria-label="Delete poll" onClick={() => remove(p)}><Trash2 size={14} /></button>
               </div>

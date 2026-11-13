@@ -16,7 +16,7 @@ import { guessRole, ROLE_LABEL, roleOf, ROLES, SCENE_GROUPS, sceneAudio, type Au
 import type { useHubState } from "../lib/state";
 
 type Hub = ReturnType<typeof useHubState>;
-type HL = ReplayControls & { busy: boolean; lastLen: number; playing: unknown; items: { starred: boolean }[] };
+type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: { starred: boolean; series_id: string | null; game: number | null }[] };
 
 const SCENE_ICON: Record<string, typeof Radio> = {
   "Starting Soon": Hourglass, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2,

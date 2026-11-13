@@ -11,6 +11,7 @@ import type { PublishedTeam } from "./publishedTeams";
 import { sideName, sideTeam, type Series } from "./series";
 import { gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
 import type { Poll } from "./series";
+import { cancelGame, clockState, elapsed, endGame, resumeGame, startGame, startSeriesClock, type ClockRow } from "./seriesClock";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -47,8 +48,9 @@ function parseCivs(raw: unknown, side: Side, roster: string[]): GameCiv[] {
 
 const civText = (c: GameCiv) => c.civ + (c.player || c.position ? ` (${[c.player, c.position].filter(Boolean).join(", ")})` : "");
 
-export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedTeam[]; games: SeriesGame[]; polls: Poll[] }): BroadcastAction[] {
+export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedTeam[]; games: SeriesGame[]; polls: Poll[]; clock?: ClockRow[] }): BroadcastAction[] {
   const { series, teams, games, polls } = ctx;
+  const clock = ctx.clock ?? [];
   const findSeries = (code: unknown) => {
     const c = String(code ?? "").trim().toLowerCase();
     const s = c ? series.find((x) => x.code.toLowerCase() === c || x.label.toLowerCase() === c || x.label.toLowerCase() === `match ${c.replace(/^m/, "")}`)
@@ -91,6 +93,42 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     return { s, n, names, row, prev, t, civsA, civsB, pay: pay && pay.answer >= 0 ? pay : null };
   };
 
+  /** What a game.timer call would do, without doing it. */
+  const timerPlan = (a: Record<string, unknown>) => {
+    const s = findSeries(a.series);
+    const st = clockState(clock, s);
+    const what = String(a.do ?? "").trim().toLowerCase();
+    const given = a.game === undefined || a.game === "" || a.game === null ? null : Number(a.game);
+    if (given !== null && (!Number.isInteger(given) || given < 1 || given > s.best_of)) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
+    switch (what) {
+      case "series":
+        if (st.series && !st.series.ended_at) throw new Error(`${s.code} is already running (${elapsed(st.series.started_at)}).`);
+        return { s, text: "start the series timer now", run: () => startSeriesClock(s) };
+      case "start": {
+        const n = given ?? st.next;
+        if (!given && !st.canStart) throw new Error(st.running ? `Game ${st.running.game} is still running: end it first.` : `${s.code} has no game left to start.`);
+        return { s, text: `start game ${n} now${st.running && st.running.game !== n ? ` (game ${st.running.game} ends)` : ""}${st.games.some((g) => g.game === n) ? " (re-times it from now)" : ""}`, run: () => startGame(s, n) };
+      }
+      case "end": {
+        const n = given ?? st.running?.game;
+        if (!n || !st.games.some((g) => g.game === n && !g.ended_at)) throw new Error(n ? `Game ${n} isn’t running.` : "No game is running.");
+        return { s, text: `end game ${n} now`, run: () => endGame(s, n) };
+      }
+      case "resume": {
+        const n = given ?? st.last?.game;
+        if (!n || !st.games.some((g) => g.game === n && g.ended_at)) throw new Error(n ? `Game ${n} hasn’t ended.` : "No game has ended yet.");
+        return { s, text: `resume game ${n} (clear its end)`, run: () => resumeGame(s, n) };
+      }
+      case "cancel": {
+        const n = given ?? st.running?.game;
+        if (!n || !st.games.some((g) => g.game === n)) throw new Error(n ? `Game ${n} was never started.` : "No game is running.");
+        return { s, text: `cancel game ${n}'s start (its times are removed; clips stay)`, run: () => cancelGame(s, n) };
+      }
+      default:
+        throw new Error("do must be start, end, resume, cancel or series.");
+    }
+  };
+
   return [
     {
       id: "game.record", label: "Record a game in the game log", risk: "sensitive",
@@ -127,6 +165,25 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       },
     },
     {
+      id: "game.timer", label: "Start or end a game (timer)", risk: "sensitive",
+      description: "The series timer, which tags clips with their game: start (a game), end (a game), resume (a game ended by mistake), cancel (a game started by mistake), "
+        + "or series (start the series' own timer; it also starts by itself with the official draft). Only times: the score still comes only from game.record. "
+        + "Recording a winner ends that game by itself. Every change can be undone from the dashboard's undo bar. Current state: LIVE CONTEXT gameLog.timer.",
+      params: [
+        { name: "do", type: "string", description: "start | end | resume | cancel | series" },
+        { name: "series", type: "string", description: "Series code, e.g. M3. Empty = the one on air", optional: true },
+        { name: "game", type: "number", description: "Game number. Empty = the next one to start, or the one running", optional: true, min: 1, max: 7 },
+      ],
+      preview: (a) => {
+        try { const t = timerPlan(a); return `${t.s.label}: ${t.text}.`; } catch (e) { return `This can’t be done: ${(e as Error).message}`; }
+      },
+      run: async (a) => {
+        const t = timerPlan(a ?? {});
+        await t.run();
+        return `${t.s.code}: ${t.text}. (It can be undone from the dashboard.)`;
+      },
+    },
+    {
       id: "games.read", label: "Look up results", risk: "safe",
       description: "Every recorded game, series by series: map, winner, civs with players and positions. Read-only. Use it for recaps (e.g. today's results for WhatsApp) and stats questions.",
       params: [{ name: "series", type: "string", description: "Only this series code (e.g. M3); empty = all", optional: true }],
@@ -141,7 +198,9 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
           out.push(`${s.code} ${s.label} (${s.status}${s.starts_at ? `, ${new Date(s.starts_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short" })}` : ""}): ${names.a} ${s.score_a}-${s.score_b} ${names.b}`);
           for (const g of mine) {
             const team = (side: Side) => `${names[side]}: ${g.civs.filter((c) => c.side === side).map(civText).join(", ") || "civs not set"}`;
-            out.push(`  G${g.game} ${g.map ?? "?"}, ${g.winner ? `${names[g.winner]} won` : "not played yet"}. ${team("a")}; ${team("b")}`);
+            const t = clock.find((r) => r.series_id === s.id && r.game === g.game);
+            const took = t ? (t.ended_at ? `, took ${elapsed(t.started_at, t.ended_at)}` : ", running") + (t.stream_tc ? `, starts at ${t.stream_tc} in the stream` : "") : "";
+            out.push(`  G${g.game} ${g.map ?? "?"}, ${g.winner ? `${names[g.winner]} won` : "not played yet"}${took}. ${team("a")}; ${team("b")}`);
           }
         }
         return (out.join("\n") || "No games recorded yet.").slice(0, 7000);

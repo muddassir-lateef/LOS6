@@ -36,6 +36,7 @@ import { AutomationsPanel, AutomationStrip } from "../components/Automations";
 import { GameLog } from "../components/GameLog";
 import { useKeepDraftResults } from "../lib/seriesGames";
 import { useAutomationEngine } from "../lib/automations";
+import { UndoBar } from "../lib/undo";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
@@ -167,6 +168,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           </TabPanel>
         </div>
       </div>
+      <UndoBar />
       <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} auto={auto} />
     </div>
   );

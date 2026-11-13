@@ -2,6 +2,8 @@
 // bar that shows what's running on any dashboard, with Cancel and Stop all.
 // The engine and the rules live in lib/automations.ts.
 
+import { offerUndo } from "../lib/undo";
+import { supabase } from "../lib/auth";
 import { CircleAlert, Hand, Loader2, OctagonX, Play, ShieldQuestion, Trash2, Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -27,7 +29,8 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
     setPick("");
     tryIt((async () => {
       const r = normalize({ trigger: t.trigger, steps: t.steps, cooldown: t.cooldown }, catalog);
-      await saveAutomation({ name: t.name, enabled: false, ...r });
+      const id = await saveAutomation({ name: t.name, enabled: false, ...r });
+      offerUndo(`Automation “${t.name}” added`, () => deleteAutomation(id));
     })());
   };
 
@@ -71,7 +74,7 @@ function AutomationRow({ a, engine, onError }: { a: Automation; engine: Automati
   return (
     <li className={`auto-item${a.enabled ? " is-on" : ""}${running ? " is-running" : ""}`}>
       <div className="auto-item-head">
-        <button className={`btn btn-sm auto-switch ${a.enabled ? "btn-on" : ""}`} aria-pressed={a.enabled} onClick={() => tryIt(switchAutomation(a.id, !a.enabled))}
+        <button className={`btn btn-sm auto-switch ${a.enabled ? "btn-on" : ""}`} aria-pressed={a.enabled} onClick={() => tryIt(switchAutomation(a.id, !a.enabled).then(() => offerUndo(`“${a.name}” switched ${a.enabled ? "off" : "on"}`, () => switchAutomation(a.id, a.enabled))))}
           title={a.enabled ? "Switch off" : "Switch on"}>{a.enabled ? "On" : "Off"}</button>
         <b className="auto-name">{a.name}</b>
         <span className="auto-actions">
@@ -79,7 +82,7 @@ function AutomationRow({ a, engine, onError }: { a: Automation; engine: Automati
             ? <button className="btn btn-sm btn-danger" onClick={() => tryIt(engine.cancel(a.id))}><Hand size={13} /> Cancel</button>
             : <button className="btn btn-sm" onClick={() => tryIt(engine.test(a.id))} title="Run it once now (its steps really happen)"><Play size={13} /> Test</button>}
           <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Delete ${a.name}`} title="Delete"
-            onClick={() => confirm(`Delete “${a.name}”?`) && tryIt(deleteAutomation(a.id))}><Trash2 size={14} /></button>
+            onClick={() => tryIt(deleteAutomationUndoable(a))}><Trash2 size={14} /></button>
         </span>
       </div>
       <b className="auto-when">{describeTrigger(a.trigger)}</b>
@@ -143,3 +146,12 @@ export function AutomationStrip({ engine }: { engine: AutomationEngine }) {
   );
 }
 
+/** Deletes an automation; undo puts the same row back (its id, steps and switch). */
+async function deleteAutomationUndoable(a: Automation) {
+  const { data } = await supabase.from("automations").select("*").eq("id", a.id);
+  await deleteAutomation(a.id);
+  offerUndo(`Automation “${a.name}” deleted`, async () => {
+    const { error } = await supabase.from("automations").insert(data ?? []);
+    if (error) throw new Error(error.message);
+  });
+}

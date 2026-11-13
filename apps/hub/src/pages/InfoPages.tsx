@@ -7,6 +7,7 @@ import { Backpack, BookOpen, Check, Eye, Info, Pencil, Save, ScrollText } from "
 import { Fragment, useEffect, useState } from "react";
 import { Glyph, Wordmark } from "../components/Brand";
 import { PaperBackdrop } from "../components/Paper";
+import { offerUndo } from "../lib/undo";
 import { supabase, type Auth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import "../styles/theme.css";
@@ -169,7 +170,16 @@ function PageEditor({ page, auth, onSaved }: { page: SitePage; auth: Auth; onSav
       .eq("slug", page.slug).select("slug, title, body, updated_at").single();
     setSaving(false);
     if (error) setMsg(error.message);
-    else { onSaved(data as SitePage); setMsg("Saved."); }
+    else {
+      onSaved(data as SitePage); setMsg("Saved.");
+      const old = page.body;
+      offerUndo(`“${page.title}” saved`, async () => {
+        const r = await supabase.from("site_pages").update({ body: old, updated_at: new Date().toISOString(), updated_by: auth.profile?.id ?? null })
+          .eq("slug", page.slug).select("slug, title, body, updated_at").single();
+        if (r.error) throw new Error(r.error.message);
+        onSaved(r.data as SitePage); setBody(old);
+      });
+    }
   };
   return (
     <section className="card">

@@ -9,9 +9,11 @@ import { ADMIN_MAP, CIVS } from "./cmPresets";
 import { MAP_POOL } from "./maps";
 import type { PublishedTeam } from "./publishedTeams";
 import { sideName, sideTeam, type Series } from "./series";
-import { gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
+import { clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
 import type { Poll } from "./series";
-import { cancelGame, clockState, elapsed, endGame, resumeGame, startGame, startSeriesClock, type ClockRow } from "./seriesClock";
+import { cancelGame, clockState, elapsed, endGame, restoreClock, resumeGame, startGame, startSeriesClock, type ClockRow } from "./seriesClock";
+import { offerUndo } from "./undo";
+import { supabase } from "./auth";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -158,8 +160,15 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       },
       run: async (a) => {
         const p = plan(a ?? {});
+        const clock0 = (await supabase.from("series_clock").select("*").eq("series_id", p.s.id)).data as ClockRow[] | null;
         await saveGame(p.row);
         if (p.pay) await settlePoll(p.pay.poll.id, p.pay.answer);
+        const was = p.prev, paid = p.pay ? { id: p.pay.poll.id, answer: p.pay.poll.answer, status: p.pay.poll.status } : null;
+        offerUndo(`${p.s.code} game ${p.n} ${p.row.winner ? "result" : "setup"} saved (Copilot)`, async () => {
+          if (paid) { const r = await supabase.from("polls").update({ answer: paid.answer, status: paid.status, updated_at: new Date().toISOString() }).eq("id", paid.id); if (r.error) throw new Error(r.error.message); }
+          if (was) await saveGame({ series_id: was.series_id, game: was.game, map: was.map, winner: was.winner, civs: was.civs }); else await clearGame(p.s.id, p.n);
+          if (clock0) await restoreClock(p.s.id, clock0);
+        });
         return `Saved ${p.s.label} game ${p.n}: ${p.row.map ?? "no map"}, ${p.row.winner ? `${p.names[p.row.winner]} won` : "setup only"}, ${p.row.civs.length} civs.`
           + ` Score ${p.t.a}-${p.t.b} (the scoreboard and standings follow).` + (p.pay ? ` Paid out "${p.pay.poll.question}".` : "");
       },

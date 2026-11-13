@@ -8,6 +8,7 @@
 
 import { RotateCcw, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { BroadcastAction } from "./actions";
 
 type Entry = { id: number; text: string; at: number; undo: () => unknown };
 
@@ -45,6 +46,34 @@ async function runUndo(id: number) {
 /** For tests and Copilot: the actions that can still be undone, newest first. */
 export const undoable = () => entries.map(({ id, text, at }) => ({ id, text, at }));
 export const undoLatest = () => (entries[0] ? runUndo(entries[0].id) : Promise.resolve());
+
+/**
+ * Copilot's undo: undo.list (safe) shows what can still be taken back; undo.run (sensitive,
+ * Allow first) undoes one by its number, or the latest. Same list as the bar.
+ */
+export function undoActions(): BroadcastAction[] {
+  const pick = (a?: Record<string, unknown>) => {
+    const n = a?.id === undefined || a?.id === "" ? entries[0]?.id : Number(a.id);
+    const e = entries.find((x) => x.id === n);
+    if (!e) throw new Error(entries.length ? `Nothing with number ${a?.id}. Can be undone: ${entries.map((x) => `#${x.id} ${x.text}`).join("; ")}` : "There's nothing to undo.");
+    return e;
+  };
+  return [
+    { id: "undo.list", label: "List what can be undone", risk: "safe",
+      description: "The last few changes made from this dashboard (buttons and your own actions) that can still be undone, newest first, with their numbers.",
+      run: async () => entries.length ? entries.map((e) => `#${e.id} ${e.text} (${Math.round((Date.now() - e.at) / 1000)}s ago)`).join("\n") : "Nothing to undo." },
+    { id: "undo.run", label: "Undo a change", risk: "sensitive",
+      description: "Take back one change from undo.list: puts things back exactly as they were before it. Empty id = the latest change.",
+      params: [{ name: "id", type: "number", description: "Its number from undo.list; empty = the latest", optional: true }],
+      preview: (a) => { try { return `Undo: ${pick(a).text}.`; } catch (e) { return (e as Error).message; } },
+      run: async (a) => {
+        const e = pick(a);
+        await runUndo(e.id);
+        if (undoError) throw new Error(undoError);
+        return `Undone: ${e.text}.`;
+      } },
+  ];
+}
 
 const typing = (el: Element | null) => !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el as HTMLElement).isContentEditable);
 

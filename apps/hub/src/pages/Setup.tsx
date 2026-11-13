@@ -15,6 +15,7 @@ const EXTRA_URLS = [
   { name: "Stinger preview", path: "/overlay/stinger" },
 ];
 import { ConnectPanel } from "./Control";
+import { offerUndo } from "../lib/undo";
 
 export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void; auth: Auth }) {
   const [log, setLog] = useState<string[]>([]);
@@ -32,13 +33,19 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
   const lanHint = /^(localhost|127\.)/.test(overlayHost);
   const badBase = !overlayHost;
 
+  /** A settings change with an undo back to how they were. */
+  const change = (text: string, next: HubConfig) => {
+    const prev = config;
+    setConfig(next);
+    offerUndo(text, () => setConfig(prev));
+  };
   const setCam = (i: number, p: Partial<Camera>) =>
     setConfig({ ...config, cameras: config.cameras.map((c, j) => (j === i ? { ...c, ...p } : c)) });
 
   const addCam = () => {
     const n = config.cameras.length + 1;
     const colors = ["#0891b2", "#be185d", "#4d7c0f", "#9333ea", "#c2410c"];
-    setConfig({
+    change("Camera added", {
       ...config,
       cameras: [...config.cameras, { id: `cam${Date.now()}`, name: `Camera ${n}`, kind: "test", streamId: `los6_cam${n}`, color: colors[n % colors.length] }],
     });
@@ -72,6 +79,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
       await removeLos6(obs.obs, (s) => setLog((l) => [...l, s]));
       setLog((l) => [...l, "Done. OBS has no LOS6 scenes now. Click Build to create them fresh."]);
       await obs.refreshAll();
+      offerUndo("LOS6 scenes removed from OBS", () => build({ skipConfirm: true }));
     } catch (e: any) {
       setLog((l) => [...l, `✖ ${e?.message ?? e}`]);
     } finally {
@@ -102,7 +110,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
 
   const loadKit = () => {
     if (!confirm("Replace the camera list with the LOS6 kit (main + side camera per team, Casters 4K, Crowd GoPro) as VDO.Ninja feeds?")) return;
-    setConfig({ ...config, cameras: LOS6_CAMERAS, comms: DEFAULT_COMMS });
+    change("Camera list replaced with the LOS6 kit", { ...config, cameras: LOS6_CAMERAS, comms: DEFAULT_COMMS });
   };
 
   return (
@@ -134,7 +142,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                     </td>
                     <td><input className="input mono" value={c.streamId} aria-label="Stream id" onChange={(e) => setCam(i, { streamId: e.target.value.replace(/[^\w-]/g, "") })} /></td>
                     <td>
-                      <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${c.name}`} onClick={() => confirm(`Remove ${c.name}? It disappears for everyone on the dashboard.`) && setConfig({ ...config, cameras: config.cameras.filter((_, j) => j !== i) })}>
+                      <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${c.name}`} onClick={() => change(`Camera “${c.name}” removed`, { ...config, cameras: config.cameras.filter((_, j) => j !== i) })}>
                         <X size={16} />
                       </button>
                     </td>
@@ -152,7 +160,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                 onBlur={(e) => {
                   const v = e.target.value.trim();
                   if (v === config.vdoPassword) return;
-                  if (confirm("Change the camera password? Every camera drops off until its link is opened again.")) setConfig({ ...config, vdoPassword: v });
+                  if (confirm("Change the camera password? Every camera drops off until its link is opened again.")) change("Camera password changed", { ...config, vdoPassword: v });
                   else e.target.value = config.vdoPassword;
                 }} />
               <span className="muted xs">Unique to this hub, so your cameras never mix with anyone else’s. The camera links below include it; if you change it, re-open them on the cameras.</span>
@@ -244,7 +252,9 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
               setBusy(true); setLog([]);
               try {
                 const layout = await captureLayout(obs.obs);
+                const prev = saved;
                 await saveLayout(layout, auth.profile?.id);
+                offerUndo("Layout saved", async () => { if (prev) await saveLayout(prev.data, auth.profile?.id); else await clearLayout(); await reloadSaved(); });
                 const n = Object.values(layout.scenes).reduce((a, s) => a + s.items.length, 0);
                 say(`✔ Saved layout: ${Object.keys(layout.scenes).length} scenes, ${n} items`);
                 await reloadSaved();
@@ -257,8 +267,10 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             <button className="btn btn-danger" disabled={busy || !saved} onClick={async () => {
               if (!confirm(connected ? "Forget the saved layout and rebuild all LOS6 scenes with the default positions?" : "Forget the saved layout? (Connect to OBS and rebuild to apply the defaults.)")) return;
               try {
+                const prev = saved!;
                 await clearLayout();
                 await reloadSaved();
+                offerUndo("Saved layout forgotten", async () => { await saveLayout(prev.data, auth.profile?.id); await reloadSaved(); if (obs.status === "connected") await applyLayout(obs.obs, prev.data, say); });
                 if (connected) await build({ skipConfirm: true, useSaved: false });
                 else setLog(["Saved layout forgotten."]);
               } catch (e: any) { say(`✖ ${e?.message ?? e}`); }

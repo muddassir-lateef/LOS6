@@ -14,6 +14,7 @@ import { adminActions } from "../lib/adminActions";
 import { gameActions } from "../lib/gameActions";
 import { useOnAirDrafts, useSeriesGames } from "../lib/seriesGames";
 import { clockState, elapsed, useSeriesClock } from "../lib/seriesClock";
+import { undoActions } from "../lib/undo";
 import { automationActions, describe, type AutomationEngine } from "../lib/automations";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
@@ -70,6 +71,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...showActions({ hub, series, teams, polls }),
     ...gameActions({ hub, series, teams, games, polls, clock }),
     ...automationActions(auto),
+    ...undoActions(),
     ...(admin ? adminActions({ id: meId }) : []),
   ], [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto]);
   const live = useRef({ actions, context: () => ({}) as unknown });

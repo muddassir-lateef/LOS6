@@ -7,6 +7,8 @@
 // Destructive operations (rebuilding or removing OBS scenes, deleting data) are not
 // actions on purpose: they stay manual in the Setup tab.
 
+import { offerUndo } from "./undo";
+import { restoreClock } from "./seriesClock";
 import { supabase } from "./auth";
 import type { HubConfig } from "./cameras";
 import type { PublishedTeam } from "./publishedTeams";
@@ -154,9 +156,15 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     if (!p) throw new Error(`No poll “${id}”.`);
     return p;
   };
-  const setPoll = async (p: Poll, patch: Partial<Poll>) => {
+  /** Changes a poll and offers an undo that puts the changed fields back (payouts follow the answer). */
+  const setPoll = async (p: Poll, patch: Partial<Poll>, text: string) => {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (p as Record<string, unknown>)[k] ?? null]));
     const { error } = await supabase.from("polls").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", p.id);
     if (error) throw new Error(error.message);
+    offerUndo(`${text}`, async () => {
+      const r = await supabase.from("polls").update({ ...before, updated_at: new Date().toISOString() }).eq("id", p.id);
+      if (r.error) throw new Error(r.error.message);
+    });
   };
   const live = () => series.find((x) => x.status === "live");
   return [
@@ -166,7 +174,13 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       params: [{ name: "code", type: "string", description: "Series code, e.g. M3 or GF" }],
       run: async (a) => {
         const s = findSeries(a?.code);
+        const before = { status: s.status, team_a: s.team_a, team_b: s.team_b }, prevLive = live(), prevSb = { ...sb };
         await putOnScoreboard(s, series, teams, hub.patch, sb);
+        offerUndo(`${s.label} put on the scoreboard`, async () => {
+          await updateSeries(s.id, before);
+          if (prevLive && prevLive.id !== s.id) await updateSeries(prevLive.id, { status: "live" });
+          hub.patch({ scoreboard: prevSb });
+        });
         return `${s.label} is now on air: the scoreboard shows its teams, Bo${s.best_of}, score ${s.score_a}-${s.score_b}.`;
       },
     },
@@ -176,7 +190,9 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       run: async () => {
         const s = live();
         if (!s) throw new Error("No series is on air.");
+        const { data: clock } = await supabase.from("series_clock").select("*").eq("series_id", s.id);
         await updateSeries(s.id, { status: "done" });
+        offerUndo(`${s.label} finished`, async () => { await updateSeries(s.id, { status: "live" }); await restoreClock(s.id, clock ?? []); });
         return `${s.label} finished ${s.score_a}-${s.score_b} (from the game log). Standings updated.`;
       },
     },
@@ -200,13 +216,19 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const kind = a?.kind === "poll" ? "poll" : "predict";
         const { data, error } = await supabase.from("polls").insert({ question, options, kind, closes_at }).select("id").single();
         if (error) throw new Error(error.message);
+        const wasShown = { poll: hub.state.show.poll, pollUntil: hub.state.show.pollUntil };
         hub.patch({ show: { poll: data.id, pollUntil: untilFrom(show) } });
+        offerUndo(`Poll “${question}” opened`, async () => {
+          hub.patch({ show: wasShown });
+          const r = await supabase.from("polls").delete().eq("id", data.id);
+          if (r.error) throw new Error(r.error.message);
+        });
         return `Opened ${kind === "poll" ? "poll" : "prediction"} "${question}" (id ${data.id}) and put it on stream and the venue TVs (replacing any poll showing). Voting: ${describeTiming("voteSecs", vote)}. On stream: ${describeTiming("pollSecs", show)}.`;
       },
     },
     { id: "poll.lock", label: "Lock a poll", risk: "safe", description: "Stop voting (do it when the game starts).",
       params: [{ name: "poll", type: "string", description: "Poll id from the context" }],
-      run: async (a) => { const p = findPoll(a?.poll); await setPoll(p, { status: "locked" }); return `Locked "${p.question}". Votes are frozen; it stays on stream.`; } },
+      run: async (a) => { const p = findPoll(a?.poll); await setPoll(p, { status: "locked" }, `Votes locked on “${p.question}”`); return `Locked "${p.question}". Votes are frozen; it stays on stream.`; } },
     {
       id: "poll.settle", label: "Pay out a prediction", risk: "sensitive",
       description: "Mark the right answer. Closes the poll and pays Indie Coins to the people who called it.",
@@ -215,7 +237,7 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const p = findPoll(a?.poll);
         const i = p.options.findIndex((o) => o.toLowerCase() === String(a?.answer ?? "").trim().toLowerCase());
         if (i < 0) throw new Error(`“${a?.answer}” isn’t one of: ${p.options.join(", ")}`);
-        await setPoll(p, { answer: i, status: "closed" });
+        await setPoll(p, { answer: i, status: "closed" }, `“${p.options[i]}” marked right on “${p.question}”`);
         return `Settled "${p.question}": ${p.options[i]} was right. Coins paid out; the overlay shows the winners.`;
       },
     },

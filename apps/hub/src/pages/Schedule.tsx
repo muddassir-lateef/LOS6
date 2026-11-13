@@ -3,6 +3,7 @@
 
 import { AlarmClock, Check, Copy, Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { offerUndo } from "../lib/undo";
 import { supabase } from "../lib/auth";
 import { EVENT } from "../lib/event";
 
@@ -85,20 +86,69 @@ export function Schedule() {
     const { error } = await q;
     if (error) setError(error.message); else load();
   };
+  /** Full rows, so a change can be put back exactly. */
+  const fullRows = async (ids: string[]) => {
+    const { data, error } = await supabase.from("schedule_items").select("*").in("id", ids);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  };
+  const putBack = (rows: object[]) => async () => {
+    const { error } = await supabase.from("schedule_items").upsert(rows);
+    if (error) throw new Error(error.message);
+    load();
+  };
   const save = async (d: DraftItem) => {
     if (!d.title.trim()) return setError("Give the item a title.");
     const row = { day: d.day, starts: d.starts, ends: d.ends || null, title: d.title.trim(), kind: d.kind, place: d.place?.trim() || null, owner: d.owner?.trim() || null, notes: d.notes?.trim() || null, updated_at: new Date().toISOString() };
-    await run(d.id ? supabase.from("schedule_items").update(row).eq("id", d.id) : supabase.from("schedule_items").insert(row));
+    try {
+      if (d.id) {
+        const was = await fullRows([d.id]);
+        await run(supabase.from("schedule_items").update(row).eq("id", d.id));
+        offerUndo(`“${row.title}” edited`, putBack(was));
+      } else {
+        const { data, error } = await supabase.from("schedule_items").insert(row).select("id").single();
+        if (error) throw new Error(error.message);
+        load();
+        offerUndo(`“${row.title}” added`, async () => {
+          const r = await supabase.from("schedule_items").delete().eq("id", data.id);
+          if (r.error) throw new Error(r.error.message);
+          load();
+        });
+      }
+    } catch (e) { return setError((e as Error).message); }
     setEditing(null);
   };
-  const remove = (i: Item) => confirm(`Delete “${i.title}”?`) && run(supabase.from("schedule_items").delete().eq("id", i.id));
+  const remove = async (i: Item) => {
+    try {
+      const was = await fullRows([i.id]);
+      await run(supabase.from("schedule_items").delete().eq("id", i.id));
+      offerUndo(`“${i.title}” deleted`, async () => {
+        const r = await supabase.from("schedule_items").insert(was);
+        if (r.error) throw new Error(r.error.message);
+        load();
+      });
+    } catch (e) { setError((e as Error).message); }
+  };
   const toggleDone = (i: Item) => {
     setItems((xs) => xs.map((x) => (x.id === i.id ? { ...x, done: !x.done } : x)));
     run(supabase.from("schedule_items").update({ done: !i.done }).eq("id", i.id));
+    offerUndo(`“${i.title}” ${i.done ? "marked not done" : "marked done"}`, async () => {
+      const r = await supabase.from("schedule_items").update({ done: i.done }).eq("id", i.id);
+      if (r.error) throw new Error(r.error.message);
+      load();
+    });
   };
   /** Push an item and everything after it that day by n minutes (negative = earlier). */
   const shift = async (from: Item, n: number) => {
     const later = items.filter((i) => i.day === from.day && mins(i.starts) >= mins(from.starts));
+    const was = later.map((i) => ({ id: i.id, starts: i.starts, ends: i.ends }));
+    offerUndo(`${later.length} item${later.length === 1 ? "" : "s"} from “${from.title}” moved ${Math.abs(n)} min ${n > 0 ? "later" : "earlier"}`, async () => {
+      for (const w of was) {
+        const r = await supabase.from("schedule_items").update({ starts: w.starts, ends: w.ends, updated_at: new Date().toISOString() }).eq("id", w.id);
+        if (r.error) throw new Error(r.error.message);
+      }
+      load();
+    });
     for (const i of later) {
       const { error } = await supabase.from("schedule_items").update({
         starts: fromMins(mins(i.starts) + n), ends: i.ends ? fromMins(mins(i.ends) + n) : null, updated_at: new Date().toISOString(),

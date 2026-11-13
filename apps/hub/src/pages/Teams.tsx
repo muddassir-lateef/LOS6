@@ -17,6 +17,8 @@ import {
 } from "../lib/teams";
 
 type SavedDraft = { id: string; name: string; data: Draft; updated_at: string };
+import { offerUndo } from "../lib/undo";
+
 const LOCAL = "los6.teamDraft.v2";
 const TIER_HINT: Record<Tier, string> = { S: "elite", A: "strong", B: "solid", C: "developing" };
 
@@ -24,7 +26,7 @@ export function Teams({ auth }: { auth: Auth }) {
   const [regs, setRegs] = useState<RegistrationRow[]>([]);
   const [rows, setRows] = useState<Record<string, TierRow>>({});
   const [drafts, setDrafts] = useState<SavedDraft[]>([]);
-  const [published, setPublished] = useState<{ published_at: string | null; locked_at: string | null } | null>(null);
+  const [published, setPublished] = useState<{ data?: unknown; published_at: string | null; published_by?: string | null; locked_at: string | null } | null>(null);
   const [draft, setDraftState] = useState<Draft>(() => {
     try { const s = localStorage.getItem(LOCAL); if (s) { const d = JSON.parse(s); return { ...emptyDraft(), ...d, settings: normSettings(d.settings) }; } } catch {}
     return emptyDraft();
@@ -47,7 +49,7 @@ export function Teams({ auth }: { auth: Auth }) {
         loadAllRegistrations(),
         supabase.from("player_ratings").select("user_id, tier, tier_order"),
         supabase.from("team_drafts").select("*").order("updated_at", { ascending: false }),
-        supabase.from("published_teams").select("published_at, locked_at").eq("id", 1).maybeSingle(),
+        supabase.from("published_teams").select("data, published_at, published_by, locked_at").eq("id", 1).maybeSingle(),
       ]);
       if (rt.error) throw new Error(rt.error.message);
       setRegs(rs.filter((r) => r.attend_as === "player"));
@@ -86,10 +88,22 @@ export function Teams({ auth }: { auth: Auth }) {
     const patch: TierRow[] = [];
     for (const t of new Set([from, tier])) if (t) next[t].forEach((x, i) => patch.push({ user_id: x, tier: t, tier_order: i + 1 }));
     if (!tier) patch.push({ user_id: id, tier: null, tier_order: null });
+    const was = patch.map((p) => rows[p.user_id] ?? { user_id: p.user_id, tier: null, tier_order: null });
     setRows((m) => ({ ...m, ...Object.fromEntries(patch.map((p) => [p.user_id, p])) }));
     const now = new Date().toISOString();
     const { error } = await supabase.from("player_ratings").upsert(patch.map((p) => ({ ...p, updated_at: now })));
-    if (error) setError(error.message);
+    if (error) return setError(error.message);
+    offerUndo(`${nameOf(id)} moved to ${tier ? `tier ${tier}` : "unranked"}`, async () => {
+      setRows((m) => ({ ...m, ...Object.fromEntries(was.map((p) => [p.user_id, p])) }));
+      const r = await supabase.from("player_ratings").upsert(was.map((p) => ({ user_id: p.user_id, tier: p.tier, tier_order: p.tier_order, updated_at: new Date().toISOString() })));
+      if (r.error) throw new Error(r.error.message);
+    });
+  };
+  /** A change to the working copy of the teams, with an undo back to how it was. */
+  const edit = (text: string, fn: (d: Draft) => Draft) => {
+    const prev = draft;
+    setDraft(fn);
+    offerUndo(text, () => setDraft(prev));
   };
 
   // ---- draft edits ----
@@ -101,15 +115,15 @@ export function Teams({ auth }: { auth: Auth }) {
       return { ...d, settings, teams, members, locks: d.locks.filter((id) => members[id] != null) };
     });
   const moveTo = (id: string, team: number | null) =>
-    setDraft((d) => {
+    edit(`${nameOf(id)} moved to ${team == null ? "the bench" : draft.teams[team]?.name ?? `team ${team + 1}`}`, (d) => {
       const members = { ...d.members };
       if (team == null) delete members[id]; else members[id] = team;
       return { ...d, members, locks: team == null ? d.locks.filter((x) => x !== id) : d.locks };
     });
-  const toggleLock = (id: string) => setDraft((d) => ({ ...d, locks: d.locks.includes(id) ? d.locks.filter((x) => x !== id) : [...d.locks, id] }));
+  const toggleLock = (id: string) => edit(`${nameOf(id)} ${draft.locks.includes(id) ? "unpinned" : "pinned"}`, (d) => ({ ...d, locks: d.locks.includes(id) ? d.locks.filter((x) => x !== id) : [...d.locks, id] }));
   const balance = () => {
     if (!TIERS.some((t) => lists[t].length)) return setMsg("Put players in tiers first.");
-    setDraft((d) => ({ ...d, members: autoBalance(d, ids, lists, value) }));
+    edit("Teams balanced", (d) => ({ ...d, members: autoBalance(d, ids, lists, value) }));
     setMsg("Balanced: each tier spread across the teams, then the closest total strengths. Pinned players stayed; the lowest-ranked players are left on the bench as subs. Press again for another equally even split, or pin the players you're happy with first.");
   };
 
@@ -117,9 +131,16 @@ export function Teams({ auth }: { auth: Auth }) {
   const save = async (asNew: boolean) => {
     setError(null);
     if (!asNew && current) {
-      const { error } = await supabase.from("team_drafts").update({ data: draft, updated_at: new Date().toISOString() }).eq("id", current);
+      const old = drafts.find((x) => x.id === current);
+      const id = current;
+      const { error } = await supabase.from("team_drafts").update({ data: draft, updated_at: new Date().toISOString() }).eq("id", id);
       if (error) return setError(error.message);
       setMsg("Draft saved.");
+      if (old) offerUndo(`Draft “${old.name}” saved over`, async () => {
+        const r = await supabase.from("team_drafts").update({ data: old.data, updated_at: new Date().toISOString() }).eq("id", id);
+        if (r.error) throw new Error(r.error.message);
+        load();
+      });
     } else {
       const name = prompt("Name this draft", `Draft ${drafts.length + 1}`)?.trim();
       if (!name) return;
@@ -127,6 +148,11 @@ export function Teams({ auth }: { auth: Auth }) {
       if (error) return setError(error.message);
       setCurrent((data as SavedDraft).id);
       setMsg(`Saved as “${name}”.`);
+      offerUndo(`Draft “${name}” saved`, async () => {
+        const r = await supabase.from("team_drafts").delete().eq("id", (data as SavedDraft).id);
+        if (r.error) throw new Error(r.error.message);
+        load();
+      });
     }
     load();
   };
@@ -137,11 +163,16 @@ export function Teams({ auth }: { auth: Auth }) {
     setMsg(`Opened “${d.name}”.`);
   };
   const removeDraft = async (d: SavedDraft) => {
-    if (!confirm(`Delete draft “${d.name}”?`)) return;
+    const { data: full } = await supabase.from("team_drafts").select("*").eq("id", d.id);
     const { error } = await supabase.from("team_drafts").delete().eq("id", d.id);
     if (error) return setError(error.message);
     if (current === d.id) setCurrent(null);
     load();
+    offerUndo(`Draft “${d.name}” deleted`, async () => {
+      const r = await supabase.from("team_drafts").insert(full ?? []);
+      if (r.error) throw new Error(r.error.message);
+      load();
+    });
   };
   const publish = async () => {
     const empty = stats.filter((s) => s.size === 0).length;
@@ -156,22 +187,34 @@ export function Teams({ auth }: { auth: Auth }) {
         }).sort((a, b) => a.name.localeCompare(b.name)),
       })),
     };
+    const before = { data: published?.data ?? null, published_at: published?.published_at ?? null, published_by: published?.published_by ?? null };
     const { error } = await supabase.from("published_teams").update({ data, published_at: new Date().toISOString(), published_by: auth.profile?.id ?? null }).eq("id", 1);
     if (error) return setError(error.message);
     setMsg("Published. Players see their team in the app now.");
     load();
+    offerUndo("Teams published", async () => {
+      const r = await supabase.from("published_teams").update(before).eq("id", 1);
+      if (r.error) throw new Error(r.error.message);
+      load();
+    });
   };
   const unpublish = async () => {
     if (!confirm("Hide the published teams from players?")) return;
+    const before = { data: published?.data ?? null, published_at: published?.published_at ?? null };
     const { error } = await supabase.from("published_teams").update({ data: null, published_at: null }).eq("id", 1);
     if (error) return setError(error.message);
     load();
+    offerUndo("Teams hidden from players", async () => {
+      const r = await supabase.from("published_teams").update(before).eq("id", 1);
+      if (r.error) throw new Error(r.error.message);
+      load();
+    });
   };
   /** Everyone back on the bench. Only the working copy changes: published teams stay until you publish again. */
   const clearTeams = () => {
     const note = published?.published_at ? "\n\nThe teams players can see right now stay published until you press Publish again (or Unpublish)." : "";
     if (!confirm(`Move everyone back to the bench and remove the pins? Team names and colours stay.${note}`)) return;
-    setDraft((d) => ({ ...d, members: {}, locks: [] }));
+    edit("Teams cleared (everyone on the bench)", (d) => ({ ...d, members: {}, locks: [] }));
     setCurrent(null);
     setMsg("Teams cleared.");
   };
@@ -180,11 +223,11 @@ export function Teams({ auth }: { auth: Auth }) {
   const locked = !!published?.locked_at;
   const lock = async () => {
     if (!confirm("Lock the teams as official?\n\nNobody (admins and crew included) can change, republish or unpublish them until someone presses Unlock.")) return;
-    try { await lockTeams(auth.profile?.id ?? null); setMsg("Teams locked. They're official now."); load(); } catch (e: any) { setError(e.message); }
+    try { await lockTeams(auth.profile?.id ?? null); setMsg("Teams locked. They're official now."); load(); offerUndo("Teams locked as official", async () => { await unlockTeams(); load(); }); } catch (e: any) { setError(e.message); }
   };
   const unlock = async () => {
     if (!confirm("Unlock the official teams?\n\nOnly do this to correct a mistake. Players keep seeing the published teams until you publish again.")) return;
-    try { await unlockTeams(); setMsg("Teams unlocked. Lock them again once you're done."); load(); } catch (e: any) { setError(e.message); }
+    try { await unlockTeams(); setMsg("Teams unlocked. Lock them again once you're done."); load(); offerUndo("Teams unlocked", async () => { await lockTeams(auth.profile?.id ?? null); load(); }); } catch (e: any) { setError(e.message); }
   };
 
   // ---- drag and drop: the same player chip can be dropped on a tier or a team ----

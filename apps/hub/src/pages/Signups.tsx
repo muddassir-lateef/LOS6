@@ -7,6 +7,7 @@ const Register = lazy(() => import("./Register").then((m) => ({ default: m.Regis
 const PickupMap = lazy(() => import("../components/Maps").then((m) => ({ default: m.PickupMap })));
 import { profileUrl } from "../components/AccountPicker";
 import { Attendance } from "./Attendance";
+import { offerUndo } from "../lib/undo";
 import { Avatar } from "./Portal";
 
 /** Straight-line distance in km (good enough to shortlist who could pick whom up). */
@@ -224,9 +225,14 @@ export function Signups({ auth }: { auth: Auth }) {
               editingFor={editing.profile ?? { username: null, display_name: null, nickname: null, avatar_url: null }}
               onCancel={() => setEditing(null)}
               onSave={async (d, nickname) => {
+                const was = editing, wasNick = editing.profile?.nickname ?? null;
                 await adminSaveRegistration(editing.user_id, d, nickname, full);
                 setEditing(null);
                 load();
+                offerUndo(`Sign-up of ${displayName(was.profile as any)} edited`, async () => {
+                  await adminSaveRegistration(was.user_id, was, nickname !== undefined ? wasNick : undefined, full);
+                  load();
+                });
               }}
             />
           </Suspense>

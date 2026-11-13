@@ -110,7 +110,7 @@ export function CrewGuide() {
           <dt>Automations</dt>
           <dd>Its own tab in the sidebar: “when this happens → do these steps”. While one runs, a strip under the top bar shows it on every tab, with <b>Cancel</b> and <b>Stop all automations</b>. See <Jump to="copilot">Copilot &amp; automations</Jump>.</dd>
           <dt>Undo</dt>
-          <dd>Pressed something by mistake? Every button that changes something shows <b>Undo</b> at the bottom of the screen for a few seconds, and <span className="kbd">Ctrl</span>+<span className="kbd">Z</span> (when you’re not typing in a box) undoes the latest one. Missed it? <b>Recent</b> in the bottom-left corner lists the last few, and each can still be undone. Only deleting a poll can’t be undone (its votes go with it).</dd>
+          <dd>Pressed something by mistake? Every button that changes something shows <b>Undo</b> at the bottom of the screen for a few seconds, and <span className="kbd">Ctrl</span>+<span className="kbd">Z</span> (when you’re not typing in a box) undoes the latest one. Missed it? <b>Recent</b> in the bottom-left corner lists the last 8, and each can still be undone; things go back exactly as they were (a deleted task or clip comes back with everything on it). Or ask Copilot: “undo that”. This works on every tab: Live (series, games and the timer, the game log, polls, clips), Automations, Setup (cameras, password, saved layout, removing the LOS6 scenes), Sign-ups, Teams (tiers, moves, pins, balance, drafts, publish, lock), Schedule (add, edit, delete, done, delays), the Checklist and Event info. Only two things can’t be undone: deleting a poll (its votes go with it) and the tournament reset. Undo lives on the dashboard you’re using: a reload or another person’s dashboard starts with an empty list.</dd>
           <dt>Copilot</dt>
           <dd>The assistant on the right, on any tab. Tell it what you want in plain words; it presses the same buttons you would. Routine things happen straight away; anything big (going live, recording a game, finishing a series) shows an <b>Allow</b> card first. It can’t delete anything. More in <Jump to="copilot">Copilot &amp; automations</Jump>.</dd>
         </dl>
@@ -178,10 +178,12 @@ export function CrewGuide() {
         <p>The <b>Copilot</b> button in the top bar opens it on the right, on any tab. Write in plain words, one request at a time. It uses the same buttons you do, and lists every step it took with a tick (done), a cross (failed or denied) or a shield (waiting for you).</p>
         <ul>
           <li><b>Happens straight away:</b> scenes, replays, the scoreboard, lower thirds, countdowns, opening and showing polls, the standings screen, the venue TVs, timings.</li>
-          <li><b>Asks you first (Allow / Deny):</b> going live, ending the stream, stopping the recording, paying out a prediction, finishing a series, recording a game, creating, changing or switching on an automation. Read the card before you press Allow: it shows exactly what will happen.</li>
+          <li><b>Asks you first (Allow / Deny):</b> going live, ending the stream, stopping the recording, paying out a prediction, finishing a series, recording a game, starting or ending a game on the timer, undoing something, creating, changing or switching on an automation. Read the card before you press Allow: it shows exactly what will happen.</li>
           <li><b>Never:</b> deleting anything, or touching teams, users, the Event fund or food &amp; stay.</li>
+          <li><b>Game timer and highlights:</b> “game 2 started”, “game over” (it asks Allow, then offers to record the result), “resume game 2”, “loop game 1 highlights”, “loop the whole series”, “stop the replay”. “How long did game 1 take?” works too.</li>
+          <li><b>Undo:</b> “undo that”, “I clicked the wrong thing”, “what can I undo?”. It lists the recent changes (yours, other buttons on this dashboard, and its own) and asks Allow before undoing one. Everything Copilot changes can be undone the same way, from the bar at the bottom or <span className="kbd">Ctrl</span>+<span className="kbd">Z</span>.</li>
           <li><b>Recording a game:</b> “game 2 was Lombardia, Lions won. Lions: Ali Huns pocket, Zain Mayans flank, Omar Byzantines flank. Falcons: …”. It needs every player’s civ and position and asks if something’s missing. The <b>Allow</b> card shows the whole result, the new score and the prediction it pays out. It can’t remove a game: use <b>Clear</b> in the Game log. “Write today’s results for WhatsApp” gives you a recap to copy.</li>
-          <li>Good requests: “put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “keep polls on screen for 2 minutes”, “tell the TVs food is here”, “what’s on air?”.</li>
+          <li>Good requests: “start game 1”, “loop game 2 highlights”, “undo that”, “put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “keep polls on screen for 2 minutes”, “tell the TVs food is here”, “what’s on air?”.</li>
           <li>It knows what’s on the dashboard right now, not what’s happening in the game. If it gets something wrong, tell it.</li>
           <li>Scene, replay and stream requests only work while <b>OBS is connected</b> on your dashboard.</li>
           <li>Each person gets 400 messages a day. The bin icon clears the conversation and starts fresh.</li>
@@ -212,7 +214,7 @@ export function CrewGuide() {
           <li>Happy with it? Press <b>Off</b> to switch it <b>On</b>.</li>
           <li>Want a different one? Ask Copilot: “when we cut to Break, start a 5 minute countdown and pin the standings on the TVs”. It shows the recipe in plain words before saving (Allow / Deny). To change one: “make the celebrate automation show the lower third for 12 seconds”.</li>
           <li>Something going wrong? <b>Stop all automations</b> (under the top bar while one runs, or <b>Stop all</b> at the top of the Automations panel), or tell Copilot “stop all automations”. Everything switches off and anything running is cancelled, on every dashboard. Then switch back on only the ones you trust.</li>
-          <li><b>Delete</b> (the bin on a card) is for people only; Copilot can’t delete automations.</li>
+          <li><b>Delete</b> (the bin on a card) is for people only; Copilot can’t delete automations. Deleted one by mistake? <b>Undo</b> brings it back as it was (switched off or on, same steps).</li>
         </ol>
         <h4>Good to know</h4>
         <ul>

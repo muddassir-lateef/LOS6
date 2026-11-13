@@ -1,7 +1,7 @@
 import { UtensilsCrossed } from "lucide-react";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
-import { draftId, useAoeDraft } from "../lib/draft";
+import { useOnAirDrafts } from "../lib/seriesGames";
 import { useEffect, useState } from "react";
 import { InfoView } from "./InfoPages";
 import { FoodGuide, NextMealCard } from "./FoodGuide";
@@ -116,7 +116,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
           </Page>
         )}
         {tab === "info" && (
-          <Page title="Rules & info" icon={BookOpen}>
+          <Page title="Event info" icon={BookOpen}>
             <InfoView />
           </Page>
         )}
@@ -170,18 +170,18 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
     <>
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens VI</p>
       <HomeHero hub={hub} />
-      <LiveDraftCard id={draftId(hub.state.draft.id)} />
+      <LiveDraftCard />
       <NextMealCard onOpen={() => go("food")} />
       <nav className="sp-quick" aria-label="Event pages">
         <a className="card sp-info-link" href="/public#matches"><CalendarDays size={18} /><span><b>Schedule & results</b><span className="muted small">Every match and the table</span></span></a>
         <a className="card sp-info-link" href="/public#prizes"><Gift size={18} /><span><b>Prizes</b><span className="muted small">The gear up for grabs</span></span></a>
         <a className="card sp-info-link" href="/public#maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus eight to draft</span></span></a>
-        <a className="card sp-info-link" href="/LOS6-Handbook.pdf" download><Download size={18} /><span><b>Handbook (PDF)</b><span className="muted small">Everything in one file</span></span></a>
+        <a className="card sp-info-link" href="/LOS6-Handbook.pdf" download><Download size={18} /><span><b>Handbook (print / PDF)</b><span className="muted small">Everything in one file</span></span></a>
       </nav>
       <TeamsSection me={me} />
       <button className="card sp-info-link" onClick={() => go("info")}>
         <BookOpen size={18} />
-        <span><b>Rules & event info</b><span className="muted small">Times, venue, what to bring and the tournament rules</span></span>
+        <span><b>Event info</b><span className="muted small">Times, venue, what to bring and the tournament rules</span></span>
         <span aria-hidden="true">›</span>
       </button>
 
@@ -221,8 +221,11 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
 }
 
 /** While a captains' draft is on stream: who's drafting and a link to watch it live. */
-function LiveDraftCard({ id }: { id: string }) {
-  const { draft } = useAoeDraft(id);
+function LiveDraftCard() {
+  const live = useSeries()?.find((s) => s.status === "live") ?? null;
+  const { latest } = useOnAirDrafts(live?.id ?? null);
+  const draft = latest?.draft;
+  const id = latest?.id ?? "";
   if (!id || !draft) return null;
   return (
     <a className="card sp-info-link sp-draft-live" href={`/draft?d=${id}`}>
@@ -481,7 +484,7 @@ function MeTab({ auth, theme, setTheme, reg, onEdit, go }: { auth: Auth; theme: 
           </div>
         </div>
         <button className="sp-list-row sp-link" onClick={() => go("info")}>
-          <span className="row"><BookOpen size={18} /> Rules & event info</span>
+          <span className="row"><BookOpen size={18} /> Event info</span>
           <span aria-hidden="true">›</span>
         </button>
         {isStaff(auth.profile) && (

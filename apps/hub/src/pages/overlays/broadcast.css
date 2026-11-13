@@ -221,11 +221,8 @@
 .bc-form b.L { background: #6d1b1b; color: rgba(255,255,255,.7); }
 .bc-table-foot { margin-top: 14px; font-size: 20px; color: rgba(246,236,216,.6); text-align: right; }
 
-.bc-bracket { position: absolute; left: 240px; right: 240px; top: 300px; height: 520px; display: grid; grid-template-columns: 1fr 160px 1fr; align-items: center; }
-.bc-bk-col { display: flex; flex-direction: column; justify-content: space-around; height: 100%; }
 .bc-bk-final { position: relative; justify-content: center; align-items: center; }
 .bc-bk-final .bc-bk-card { width: 100%; box-shadow: var(--trim), 0 0 0 3px var(--gold), 0 0 50px rgba(212,172,90,.35); }
-.bc-bk-lines { width: 160px; height: 520px; color: var(--gold); opacity: .7; }
 .bc-bk-card { padding: 14px 24px 18px; background: var(--panel-flat); box-shadow: var(--trim), 0 20px 50px rgba(0,0,0,.45); }
 .bc-bk-card.is-live { box-shadow: var(--trim), 0 0 0 3px #e53935, 0 20px 50px rgba(0,0,0,.45); }
 .bc-bk-label { display: flex; align-items: center; font-size: 18px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
@@ -287,7 +284,7 @@
 .bc-trophy { position: absolute; left: 50%; top: 250px; width: 300px; margin-left: -150px; filter: drop-shadow(0 0 60px rgba(240,212,143,.45)) drop-shadow(0 30px 40px rgba(0,0,0,.6)); }
 .bc-feather { position: absolute; top: 0; width: 60px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
 
-/* bracket view without semi-finals: the race for the two final spots + the final */
+/* bracket view: the race for the two final spots + the final */
 .bc-race { position: absolute; left: 200px; right: 200px; top: 270px; display: grid; grid-template-columns: 1fr 640px; gap: 70px; align-items: center; }
 .bc-race-list { position: relative; padding: 20px 30px 16px; }
 .bc-race-row { display: grid; grid-template-columns: 50px 60px 1fr auto 70px; align-items: center; gap: 12px; height: 72px; font-family: var(--display); font-size: 30px; font-weight: 800; }
@@ -361,3 +358,42 @@
 .bc-coins-empty { position: absolute; left: 460px; right: 460px; top: 330px; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 50px; text-align: center; font-size: 26px; }
 .bc-coins-empty img { width: 110px; height: 110px; }
 .bc-coins-empty b { font-family: var(--display); font-size: 44px; }
+
+/* ---------- civ & map stats (Standings "stats" view; compact on the venue TV) ---------- */
+.bc-stats { position: absolute; left: 140px; right: 140px; top: 270px; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 56px; }
+.bc-stats::before { content: ""; position: absolute; inset: -40px -80px; z-index: -1; background: radial-gradient(closest-side, rgba(12,8,5,.72), rgba(12,8,5,.4) 75%, transparent); }
+.bc-stats.compact { position: relative; left: auto; right: auto; top: auto; grid-template-columns: 1.4fr 1fr; gap: 48px; }
+.bc-stats .bc-ds-h { font-size: 17px; margin: 0 0 14px; }
+.bc-stats .bc-ds-h + * + .bc-ds-h, .bc-stats-list + .bc-ds-h { margin-top: 34px; }
+.bc-stats-civs, .bc-stats-list { list-style: none; margin: 0; padding: 0; }
+.bc-stats-civs li { display: grid; grid-template-columns: 52px minmax(0, 1fr) 160px 70px 64px; align-items: center; gap: 14px; height: 62px; border-bottom: 1px solid rgba(212,172,90,.14); }
+.bc-stats-civs img { width: 46px; height: 46px; object-fit: contain; }
+.bc-stats-name { font-family: var(--display); font-size: 28px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-stats-bar { height: 10px; border-radius: 99px; background: rgba(246,236,216,.12); overflow: hidden; }
+.bc-stats-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-deep), var(--gold-hi)); }
+.bc-stats-n { text-align: right; font-size: 24px; font-weight: 700; color: var(--gold-hi); }
+.bc-stats-sub { text-align: right; font-size: 18px; color: rgba(246,236,216,.6); }
+.bc-stats-list li { display: flex; align-items: center; gap: 14px; height: 56px; border-bottom: 1px solid rgba(212,172,90,.14); font-family: var(--display); font-size: 25px; font-weight: 800; }
+.bc-stats-list li > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-stats-list li > b { font-size: 22px; color: var(--gold-hi); }
+.bc-stats-list img { width: 42px; height: 42px; object-fit: contain; }
+.bc-stats-list img.ban { filter: grayscale(1) brightness(.7); }
+.bc-stats-list li > i { width: 42px; }
+.bc-stats-list small { display: block; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; color: rgba(246,236,216,.6); }
+.bc-stats-list li.muted { font-family: Inter, sans-serif; font-size: 18px; font-weight: 500; color: rgba(246,236,216,.55); }
+.bc-stats-empty { position: absolute; left: 460px; right: 460px; top: 380px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; font-size: 26px; color: rgba(246,236,216,.75); }
+.bc-stats-empty b { font-family: var(--display); font-size: 44px; color: var(--ink); }
+.bc-stats-empty.compact { position: relative; left: auto; right: auto; top: auto; padding: 80px 0; }
+
+/* versus: each player's civ for the next game (set up in the game log) */
+.bc-vs-ava { position: relative; display: inline-block; }
+.bc-vs-civ { position: absolute; right: -10px; bottom: -6px; width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 4px #000); }
+.bc-vs-civname { display: flex; flex-direction: column; align-items: center; max-width: 128px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: rgba(246,236,216,.7); line-height: 1.25; }
+.bc-vs-civname b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; letter-spacing: .02em; text-transform: none; color: var(--gold-hi); }
+
+/* champions: best predictor */
+.bc-oracle { position: absolute; right: 70px; top: 60px; display: flex; align-items: center; gap: 16px; text-align: left; filter: drop-shadow(0 6px 18px rgba(0,0,0,.8)); }
+.bc-oracle img { width: 64px; height: 64px; }
+.bc-oracle small { display: block; font-size: 15px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+.bc-oracle b { display: block; font-family: var(--display); font-size: 34px; font-weight: 800; }
+.bc-oracle em { display: block; font-style: normal; font-size: 17px; color: rgba(246,236,216,.75); }

@@ -16,18 +16,18 @@ From the repo root the same commands are `npm run los6 -- <args>` and `npm run m
 
 ```sh
 uv run los6 find decade                    # name/Steam id -> profile id
-uv run los6 fetch 9352896                  # last 20 4v4 games (the default)
-uv run los6 fetch 9352896 -n 50            # last 50 4v4 games
-uv run los6 fetch 9352896 --since 2026-09-01         # every 4v4 since that date
+uv run los6 fetch 9352896                  # last 20 3v3 games (the default)
+uv run los6 fetch 9352896 -n 50            # last 50 3v3 games
+uv run los6 fetch 9352896 --since 2026-09-01         # every 3v3 since that date
 uv run los6 fetch 9352896 --since 2026-09-01 -n 10   # at most 10 of them
-uv run los6 fetch 9352896 --teams any      # any game type (--teams 2v2, 3v3, ... also work)
+uv run los6 fetch 9352896 --teams any      # any game type (--teams 2v2, 4v4, ... also work)
 uv run los6 fetch 9352896 --force          # re-download and re-parse stored games
 ```
 
-"4v4" is decided from the actual lobby teams (2 teams × 4 players, spectators
+"3v3" is decided from the actual lobby teams (2 teams × 3 players, spectators
 ignored), so custom lobbies count as well as ranked Team Random Map. By default
 it looks back through the player's last 1000 games (`--max-scan`) so someone
-with few 4v4s doesn't page through their whole history. Games that failed to
+with few 3v3s doesn't page through their whole history. Games that failed to
 parse are retried automatically on the next run.
 
 ## Player identifier

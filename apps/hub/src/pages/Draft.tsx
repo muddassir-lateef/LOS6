@@ -15,7 +15,6 @@ import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSeriesDraft, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
-import { useHubState } from "../lib/state";
 import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
 import "./draft.css";
@@ -60,7 +59,6 @@ const draftLabel = (kind: CmKind) => (kind === "maps" ? "map draft" : "civ draft
 function Lobby() {
   const auth = useAuth();
   const isAdmin = isStaff(auth.profile);
-  const hub = useHubState(auth.session?.access_token);
   const series = useSeries();
   const teams = useTeamsOrPlaceholders(6);
   const drafts = useSeriesDrafts();
@@ -81,15 +79,12 @@ function Lobby() {
   const ready = !!sel?.a && !!sel?.b;
   const official = sel ? officialDraft(drafts, sel.s.id, kind) : null;
 
-  /** The official draft goes straight onto the broadcast's Draft scene. */
-  const onAir = (row: SeriesDraft) => { if (!row.practice) hub.patch({ draft: { id: row.draft_id, hostIsA: true } }); };
 
   async function start() {
     if (!sel?.a || !sel.b) return;
     setBusy(true); setErr(null);
     try {
       const row = await startSeriesDraft({ seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null });
-      onAir(row);
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -100,7 +95,6 @@ function Lobby() {
     setBusy(true); setErr(null);
     try {
       const row = await redraft(official, { seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });
-      onAir(row);
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -188,7 +182,6 @@ function Lobby() {
               <div className="cm-link-act">
                 <button className="cm-btn gold" onClick={() => setMade(official)}><Link2 size={16} /> Captain links</button>
                 <a className="cm-chip" href={`/draft?d=${official.draft_id}`}><Eye size={14} /> Watch</a>
-                <button className="cm-chip" onClick={() => onAir(official)} title="Point the broadcast's Draft scene at this draft"><Eye size={14} /> Put on stream</button>
                 <button className="cm-btn danger" disabled={busy} onClick={reset} aria-label="Void this draft and start it again (admins and crew)">
                   {busy ? <Loader2 className="spin" size={16} /> : <RotateCcw size={16} />} Reset draft
                 </button>

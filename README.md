@@ -8,7 +8,7 @@ Age of Empires Pakistan): broadcast hub, spectator app, and replay/stat services
 | Path | What | Stack |
 |---|---|---|
 | `apps/hub` | Broadcast dashboard, OBS overlays, spectator app | React + Vite ([README](apps/hub/README.md)) |
-| `services/replays` | Fetch, parse and store AoE2 replays; admin CLI | Python + uv ([README](services/replays/README.md)) |
+| `services/replays` | Admin CLI: `migrate` (database), `users`, `admin`; plus the replay fetcher used before the event to rank players for the team builder | Python + uv ([README](services/replays/README.md)) |
 | `supabase/migrations` | Shared database schema (Postgres + RLS) | SQL |
 | `packages/*` | Shared code between apps (none yet) | npm workspaces |
 

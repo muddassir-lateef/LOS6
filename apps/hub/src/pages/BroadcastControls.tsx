@@ -1,32 +1,32 @@
-// Live tab: the series on air, the versus intro, civ draft, standings view,
-// polls and the champions reveal. Everything here drives the Broadcast.tsx
-// overlays through hub_state, series and polls.
+// Live → Match (the series on air, its drafts, polls) and Live → Graphics (versus
+// intro, standings view, champions reveal). Everything here drives the Broadcast.tsx
+// overlays through hub_state, series and polls. The score comes only from the game
+// log (components/GameLog.tsx; the database recounts it, migration 0040).
 
-import { BarChart3, Check, Crown, ExternalLink, Lock, Play, Plus, Radio, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { BarChart3, Check, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
+import { useEffect, useState } from "react";
 import { supabase } from "../lib/auth";
 import { coinFmt, oddsFor, oddsLabel, pot } from "../lib/coins";
 import { fit, TEXT, untilFrom } from "../lib/limits";
 import { TimingField } from "../components/TimingField";
-import { draftId } from "../lib/draft";
+import type { LiveDraft } from "../lib/draft";
+import { useSeriesDraftPair } from "../lib/seriesGames";
 import {
-  mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, STAGE_LABEL, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
+  mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
 } from "../lib/series";
 import type { useHubState } from "../lib/state";
 
 type Hub = ReturnType<typeof useHubState>;
 
-export function BroadcastControls({ hub }: { hub: Hub }) {
+/** Live → Match: the series on air (score from the game log), its drafts, polls. */
+export function MatchPanel({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, game: number) => void }) {
   return (
     <section className="card">
-      <div className="card-head"><h2 className="card-title"><Swords size={16} /> Show</h2></div>
+      <div className="card-head"><h2 className="card-title"><Swords size={16} /> Match</h2></div>
       <div className="card-body stack">
-        <SeriesCard hub={hub} />
-        <div className="ov-grid">
-          <IntroCard hub={hub} />
-          <DraftCard hub={hub} />
-          <StandingsCard hub={hub} />
-          <ChampionsCard hub={hub} />
+        <div className="ov-grid match-grid">
+          <SeriesCard hub={hub} onRecord={onRecord} />
+          <DraftsCard />
         </div>
         <PollsCard hub={hub} />
       </div>
@@ -34,9 +34,25 @@ export function BroadcastControls({ hub }: { hub: Hub }) {
   );
 }
 
+/** Live → Graphics: the show moments (versus intro, standings view, champions). */
+export function ShowGraphics({ hub }: { hub: Hub }) {
+  return (
+    <section className="card">
+      <div className="card-head"><h2 className="card-title"><Swords size={16} /> Show</h2></div>
+      <div className="card-body">
+        <div className="ov-grid">
+          <IntroCard hub={hub} />
+          <StandingsCard hub={hub} />
+          <ChampionsCard hub={hub} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- series
 
-function SeriesCard({ hub }: { hub: Hub }) {
+function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, game: number) => void }) {
   const { state, patch } = hub;
   const sb = state.scoreboard;
   const series = useSeries();
@@ -44,17 +60,6 @@ function SeriesCard({ hub }: { hub: Hub }) {
   const [err, setErr] = useState<string | null>(null);
   const live = series?.find((s) => s.status === "live") ?? null;
   const run = (p: Promise<unknown>) => p.catch((e) => setErr((e as Error).message));
-
-  // While a series is on air, the scoreboard's score is its score (standings and bracket follow live).
-  const last = useRef("");
-  useEffect(() => {
-    if (!live || !hub.canEdit) return;
-    const key = `${live.id}:${sb.scoreA}:${sb.scoreB}`;
-    if (key === last.current || (live.score_a === sb.scoreA && live.score_b === sb.scoreB)) { last.current = key; return; }
-    last.current = key;
-    run(updateSeries(live.id, { score_a: sb.scoreA, score_b: sb.scoreB }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live?.id, sb.scoreA, sb.scoreB, hub.canEdit]);
 
   if (!series) return null;
   const all = series;
@@ -67,19 +72,22 @@ function SeriesCard({ hub }: { hub: Hub }) {
     if (live && live.id !== s.id && !confirm(`${live.label} is on the scoreboard (${live.score_a}–${live.score_b}). Take it off and put ${s.label} on instead? ${live.label} keeps its score and stays unfinished.`)) return;
     await putOnScoreboard(s, all, teams, patch, sb);
   };
-  const finish = (s: Series) => updateSeries(s.id, { status: "done", score_a: sb.scoreA, score_b: sb.scoreB });
+  const finish = (s: Series) => updateSeries(s.id, { status: "done" });
   const wins = live ? Math.ceil(live.best_of / 2) : 0;
-  const decided = live && (sb.scoreA >= wins || sb.scoreB >= wins);
+  const decided = !!live && (live.score_a >= wins || live.score_b >= wins);
+  const nextGame = live ? Math.min(live.best_of, live.score_a + live.score_b + 1) : 1;
 
   return (
     <div className="ov-card">
       <header><Radio size={16} /> Series {live && <span className="pill pill-accent">On air: {live.label}</span>}</header>
       {live && (
-        <div className="row">
-          <span className="small">{nameOf(live, "a")} <b className="mono">{sb.scoreA} – {sb.scoreB}</b> {nameOf(live, "b")}</span>
-          <span className="spacer" />
-          <button className={`btn btn-sm ${decided ? "btn-primary" : ""}`}
-            onClick={() => (decided || confirm(`The score is ${sb.scoreA}–${sb.scoreB} and nobody has won yet. Finish ${live.label} anyway?`)) && run(finish(live))}><Check size={14} /> Finish series</button>
+        <div className="series-live">
+          <span className="series-live-score">{nameOf(live, "a")} <b className="mono">{live.score_a} – {live.score_b}</b> {nameOf(live, "b")}</span>
+          <div className="row">
+            {!decided && <button className="btn btn-sm btn-primary" onClick={() => onRecord(live.id, nextGame)}><ScrollText size={14} /> Record game {nextGame}</button>}
+            <button className={`btn btn-sm ${decided ? "btn-primary" : ""}`}
+              onClick={() => (decided || confirm(`The score is ${live.score_a}–${live.score_b} and nobody has won yet. Finish ${live.label} anyway?`)) && run(finish(live))}><Check size={14} /> Finish series</button>
+          </div>
         </div>
       )}
       <div className="bcx-series">
@@ -97,12 +105,12 @@ function SeriesCard({ hub }: { hub: Hub }) {
               {s.status === "live"
                 ? <span className="pill pill-accent">Live</span>
                 : <button className="btn btn-sm btn-ghost" onClick={() => run(goLive(s))} title="Put this series on the scoreboard (doesn’t start the stream)">{s.status === "done" ? "Show again" : "Put on scoreboard"}</button>}
-              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Undo the result" onClick={() => confirm(`Undo the result of ${s.label} (${s.score_a}–${s.score_b})? The standings change straight away.`) && run(updateSeries(s.id, { status: "upcoming", score_a: 0, score_b: 0 }))}>Reset</button>}
+              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Mark it unfinished again (its games stay; fix them in the game log)" onClick={() => confirm(`Reopen ${s.label}? It goes back to unfinished; its ${s.score_a}–${s.score_b} from the game log stays until you change the games.`) && run(updateSeries(s.id, { status: "upcoming" }))}><RotateCcw size={13} /> Reopen</button>}
             </div>
           );
         })}
       </div>
-      <p className="muted xs"><b>Put on scoreboard</b> fills in the teams, colours and best-of. While a series is on air, its score follows the scoreboard; standings, the race to the final and the break screen update by themselves. The Grand Final fills with the top 2 from the standings once the group stage is done.</p>
+      <p className="muted xs"><b>Put on scoreboard</b> fills in the teams, colours and best-of. The score comes from the <b>game log</b>: <b>Record game N</b> after each game (map, winner, civs, players, positions); the scoreboard, standings, the race to the final and the break screen follow. The Grand Final fills with the top 2 from the standings once the group stage is done.</p>
       {err && <p className="error-text small" role="alert">{err}</p>}
     </div>
   );
@@ -134,41 +142,38 @@ function IntroCard({ hub }: { hub: Hub }) {
   );
 }
 
-function DraftCard({ hub }: { hub: Hub }) {
-  const d = hub.state.draft;
-  const [v, setV] = useState(d.id);
-  useEffect(() => setV(d.id), [d.id]);
-  const id = draftId(v);
+/** The drafts of the series on air (or next): where each stands, and a link to run them. */
+function DraftsCard() {
+  const series = useSeries();
+  const s = series?.find((x) => x.status === "live") ?? series?.find((x) => x.status === "upcoming") ?? null;
+  const pair = useSeriesDraftPair(s?.id ?? null);
+  const line = (label: string, d: LiveDraft | null, row: unknown) => (
+    <div className="drafts-row">
+      <span>{label}</span>
+      <b className={d?.done ? "ok-text" : ""}>{d ? (d.done ? "Done" : `Turn ${d.next + 1} of ${d.turns.length}`) : row ? "Loading…" : "Not started"}</b>
+    </div>
+  );
   return (
     <div className="ov-card">
-      <header><BarChart3 size={16} /> Map & civ draft <a className="btn btn-sm btn-ghost" style={{ marginLeft: "auto" }} href="/draft" target="_blank" rel="noreferrer"><ExternalLink size={14} /> Start a draft</a></header>
-      <label className="field">Draft link (from /draft, or any aoe2cm.net draft)
-        <input className="input" value={v} placeholder="https://los-6.vercel.app/draft?d=…" onChange={(e) => setV(e.target.value)}
-          onBlur={() => v !== d.id && hub.patch({ draft: { id: v.trim() } })} onKeyDown={(e) => e.key === "Enter" && hub.patch({ draft: { id: v.trim() } })} />
-      </label>
-      {v && !id && <p className="error-text xs">That doesn’t look like a draft link.</p>}
-      <div className="row">
-        <div className="seg" role="group" aria-label="Draft host">
-          <button aria-pressed={d.hostIsA} onClick={() => hub.patch({ draft: { hostIsA: true } })}>Host = Team A</button>
-          <button aria-pressed={!d.hostIsA} onClick={() => hub.patch({ draft: { hostIsA: false } })}>Host = Team B</button>
-        </div>
-        {id && <a className="btn btn-sm btn-ghost" href={`/draft?d=${id}`} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Spectate</a>}
-      </div>
-      <p className="muted xs">Starting or resetting a set's draft at /draft puts it here by itself, and the Draft scene fills in live. Paste a link only to show a different draft.</p>
+      <header><MapIcon size={16} /> Drafts {s && <span className="muted xs">{s.label}</span>}
+        <a className="btn btn-sm btn-ghost" style={{ marginLeft: "auto" }} href="/draft" target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open /draft</a></header>
+      {line("Map draft", pair.maps, pair.rows.maps)}
+      {line("Civ draft", pair.civs, pair.rows.civs)}
+      <p className="muted xs">Start each draft at /draft and send the captains their links. The Draft scene shows both drafts of the series on air by itself; finished drafts are kept.</p>
     </div>
   );
 }
 
 function StandingsCard({ hub }: { hub: Hub }) {
   const v = hub.state.show.standingsView;
-  const opts = [["table", "Table"], ["bracket", "Final race"], ["towers", "3D towers"], ["coins", "Indie Coins"]] as const;
+  const opts = [["table", "Table"], ["bracket", "Final race"], ["towers", "3D towers"], ["coins", "Indie Coins"], ["stats", "Civ & map stats"]] as const;
   return (
     <div className="ov-card">
       <header><BarChart3 size={16} /> Standings scene</header>
       <div className="seg" role="group" aria-label="Standings view">
         {opts.map(([k, label]) => <button key={k} aria-pressed={v === k} onClick={() => hub.patch({ show: { standingsView: k } })}>{label}</button>)}
       </div>
-      <p className="muted xs">What the Standings scene shows. Switching animates on stream. <b>Indie Coins</b> is the results screen: the coin leaderboard and the last prediction’s winners.</p>
+      <p className="muted xs">What the Standings scene shows. Switching animates on stream. <b>Indie Coins</b> is the results screen: the coin leaderboard and the last prediction’s winners. <b>Civ &amp; map stats</b> comes from the game log.</p>
     </div>
   );
 }
@@ -304,7 +309,7 @@ function PollsCard({ hub }: { hub: Hub }) {
           );
         })}
       </div>
-      <p className="muted xs">Viewers vote in the hub (Spectator → Predict / Polls). Polls earn voters 10 coins; predictions take a stake. <b>Lock votes</b> when the game starts, then click the option that was right to pay out (the overlay shows the winners). Clicking it again undoes it.</p>
+      <p className="muted xs">Viewers vote in the hub (Spectator → Predict / Polls). Polls earn voters 10 coins; predictions take a stake. <b>Lock votes</b> when the game starts. A “who wins” prediction between the two teams is paid out when you save the game’s result in the game log; for any other, click the option that was right (clicking it again undoes it). The overlay shows the winners.</p>
     </div>
   );
 }

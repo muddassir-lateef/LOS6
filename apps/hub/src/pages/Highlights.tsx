@@ -292,7 +292,6 @@ const LENGTHS = [60, 90, 120, 180, 300];
  * OBS reads it when the buffer starts, so changing it restarts the buffer.
  */
 function BufferLength({ obs }: { obs: Obs }) {
-  const [cat, setCat] = useState<"SimpleOutput" | "AdvOut" | null>(null);
   const [secs, setSecs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -302,7 +301,6 @@ function BufferLength({ obs }: { obs: Obs }) {
   const read = async () => {
     const mode = (await call("GetProfileParameter", { parameterCategory: "Output", parameterName: "Mode" })).parameterValue;
     const c = mode === "Advanced" ? "AdvOut" : "SimpleOutput";
-    setCat(c);
     const v = (await call("GetProfileParameter", { parameterCategory: c, parameterName: "RecRBTime" })).parameterValue;
     setSecs(Number(v ?? 0) || 20);
     return c;

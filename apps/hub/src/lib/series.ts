@@ -9,7 +9,7 @@ export type Series = {
   id: string;
   code: string;
   label: string;
-  stage: "group" | "semi" | "final" | "show";
+  stage: "group" | "final" | "show";
   team_a: number | null;
   team_b: number | null;
   seed_a: string | null;
@@ -22,7 +22,7 @@ export type Series = {
   position: number;
 };
 
-export const STAGE_LABEL: Record<Series["stage"], string> = { group: "Group stage", semi: "Semi-final", final: "Grand final", show: "Show match" };
+export const STAGE_LABEL: Record<Series["stage"], string> = { group: "Group stage", final: "Grand final", show: "Show match" };
 
 /** Live list of series, in running order. */
 export function useSeries() {

@@ -158,7 +158,7 @@ export function PublicPage() {
         {tab === "prizes" && <PrizesTab />}
         {tab === "maps" && <MapsTab />}
         {tab === "food" && <><Title kicker="Every meal, where and when" title="The Food Plan" /><FoodGuide /></>}
-        {tab === "info" && <><Title kicker="Before you come" title="Guide & rules" /><InfoView /></>}
+        {tab === "info" && <><Title kicker="Times, venue, what to bring, the rules" title="Event info" /><InfoView /></>}
 
         <footer className="pub-foot">
           <img src="/brand/logo-icon-96.webp" alt="" width={46} height={46} />

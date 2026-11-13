@@ -393,9 +393,6 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   log("Done. Program is on “LOS6 · Starting Soon”.");
 }
 
-/** Intended order of the LOS6 scenes (for the dashboard). */
-export const SCENE_ORDER = LAYOUTS.map((l) => l.name);
-
 /** Scenes that carry a team's comms audio (for the dashboard). */
 export const COMMS_SCENES: Record<string, "A" | "B"> = Object.fromEntries(
   LAYOUTS.flatMap((l) => l.layers.filter((x): x is { comms: "A" | "B" } => "comms" in x).map((x) => [l.name, x.comms])),

@@ -2,8 +2,10 @@
 // what's on now and what's next, with the stinger playing between panels:
 //
 //   live       the score on air, and the match after it (only while a series is live)
+//   draft      the map or civ draft running for the series on air (only while one runs)
 //   today      today's matches with times and results
 //   standings  the group table (top 2 to the Grand Final)
+//   stats      civ & map stats from the game log (once a game is recorded)
 //   coins      the Indie Coin leaderboard
 //   poll       the poll or prediction on stream, with a QR code to vote
 //   food       the next meal (or the one being served)
@@ -30,6 +32,11 @@ import {
 import { TV_PANELS, useHubState, type HubState, type TvPanel } from "../../lib/state";
 import { clampTiming } from "../../lib/limits";
 import { TeamCrest } from "../../lib/teamLogos";
+import { civEmblem } from "../../lib/cmPresets";
+import { findMap, mapIcon } from "../../lib/maps";
+import { useOnAirDrafts, useSeriesGames } from "../../lib/seriesGames";
+import type { DraftEntry, LiveDraft } from "../../lib/draft";
+import { StatsBoard } from "./Broadcast";
 import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
 
@@ -102,6 +109,9 @@ export function TvScreen() {
   const polls = usePolls() ?? [];
   const board = useLeaderboard(8);
   const meals = useMeals();
+  const liveSeries = series.find((s) => s.status === "live") ?? null;
+  const drafts = useOnAirDrafts(liveSeries?.id ?? null);
+  const anyGame = (useSeriesGames() ?? []).some((g) => g.winner);
 
   const today = eventDay(now);
   const todays = series.filter((s) => s.starts_at && eventDay(s.starts_at) === today);
@@ -110,6 +120,8 @@ export function TvScreen() {
   const countdownLive = !!state.countdown.endsAt && state.countdown.endsAt > now.getTime();
   const has: Record<TvPanel, boolean> = {
     live: series.some((s) => s.status === "live"), // between shows the scoreboard still holds the last match
+    draft: !!drafts.running,
+    stats: anyGame,
     today: true, // falls back to the four days when there are no matches today
     standings: series.some((s) => s.stage === "group" && s.status !== "upcoming"),
     coins: !!board?.length,
@@ -163,7 +175,9 @@ export function TvScreen() {
           >
             {panel === "live" && <LivePanel state={state} connected={connected} series={series} nameOf={nameOf} />}
             {panel === "today" && (todays.length ? <TodayPanel rows={todays} nameOf={nameOf} now={now} /> : <DaysPanel now={now} />)}
+            {panel === "draft" && drafts.running && <DraftPanel d={drafts.running.draft} names={{ host: state.scoreboard.teamA, guest: state.scoreboard.teamB }} />}
             {panel === "standings" && <StandingsPanel series={series} teams={teams} />}
+            {panel === "stats" && <div className="tv-stats"><Kicker>Civs &amp; maps · every game so far</Kicker><StatsBoard compact /></div>}
             {panel === "coins" && <CoinsPanel rows={board ?? []} url={joinUrl} />}
             {panel === "poll" && onAirPoll && <PollPanel p={onAirPoll} url={joinUrl} />}
             {panel === "food" && meal && <FoodPanel meal={meal} now={now} />}
@@ -175,6 +189,31 @@ export function TvScreen() {
       <Ticker message={state.tv.message} />
       {t >= 0 && <StingerFrame t={t} />}
     </Stage>
+  );
+}
+
+/** The draft running right now: each team's picks and bans, and whose turn it is. */
+function DraftPanel({ d, names }: { d: LiveDraft; names: { host: string; guest: string } }) {
+  const now = d.turns[d.next];
+  const art = (e: DraftEntry) => (d.isMaps ? (findMap(e.name) ? mapIcon(findMap(e.name)!.slug) : null) : civEmblem(e.name));
+  const side = (who: "host" | "guest") => {
+    const mine = d.entries.filter((e) => e.side === who);
+    const picks = mine.filter((e) => e.action === "pick" || e.action === "steal");
+    const bans = mine.filter((e) => e.action === "ban" || e.action === "snipe");
+    return (
+      <div className={`tv-draft-side${now?.side === who && !d.done ? " is-turn" : ""}`}>
+        <div className="tv-draft-team"><TeamCrest name={names[who]} className="tv-draft-crest" />{names[who]}</div>
+        <div className="tv-draft-picks">{picks.map((e, i) => <span key={i}>{art(e) && <img src={art(e)!} alt="" />}{e.name}</span>)}</div>
+        {bans.length > 0 && <div className="tv-draft-bans">{bans.map((e, i) => <span key={i}>{e.name}</span>)}</div>}
+      </div>
+    );
+  };
+  return (
+    <div className="tv-draft">
+      <Kicker>{d.isMaps ? "Map draft" : "Civ draft"} live · turn {Math.min(d.next + 1, d.turns.length)} of {d.turns.length}</Kicker>
+      <div className="tv-draft-grid">{side("host")}{side("guest")}</div>
+      {now && now.side !== "none" && <div className="tv-draft-now"><b>{names[now.side as "host" | "guest"]}</b> {now.action === "pick" ? "picks" : "bans"} a {d.isMaps ? "map" : "civ"}…</div>}
+    </div>
   );
 }
 

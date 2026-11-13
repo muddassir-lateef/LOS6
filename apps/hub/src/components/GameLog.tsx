@@ -1,27 +1,32 @@
-// Live → Game log: after each game, the crew records the map, the winner and the civs
-// each team played (optionally who played each civ and where: flank or pocket).
-// Saving also sets the scoreboard score from the log when that series is on air.
-// The Draft scene marks the maps and civs used here as played (lib/seriesGames.ts).
+// Match → Game log: the only place a series' score comes from (migration 0040 recounts
+// it from these games). After each game the crew records the map, the winner and each
+// team's three civs with who played them and flank/pocket: all required once there's a
+// winner. A game can also be set up before it starts (map and civs, no winner) for the
+// Versus matchup. Saving can pay out the "who wins" prediction in the same step.
 
-import { Crown, Eraser, ScrollText, Save } from "lucide-react";
+import { Coins, Crown, Eraser, Save, ScrollText, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
+import { coinFmt, pot } from "../lib/coins";
 import type { LiveDraft } from "../lib/draft";
 import { MAP_POOL } from "../lib/maps";
-import { sideName, sideTeam, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
-import { clearGame, saveGame, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type Position, type SeriesGame, type Side } from "../lib/seriesGames";
-import type { useHubState } from "../lib/state";
+import { sideName, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series } from "../lib/series";
+import {
+  clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, useSeriesDraftPair, useSeriesGames,
+  type GameCiv, type Position, type SeriesGame, type Side,
+} from "../lib/seriesGames";
 
-type Hub = ReturnType<typeof useHubState>;
 const PER_TEAM = 3;
 
 /** The draft's picks for one side (host = Team A). */
 const draftPicks = (d: LiveDraft | null, side: Side) =>
   (d?.entries ?? []).filter((e) => (e.side === "host" ? "a" : "b") === side && (e.action === "pick" || e.action === "steal")).map((e) => e.name);
 
-export function GameLog({ hub }: { hub: Hub }) {
+/** open: which game's form to open (set from the Series card's "Record game N"); key changes reopen it. */
+export function GameLog({ open: ask }: { open?: { series: string; game: number; key: number } | null }) {
   const series = useSeries();
   const teams = useTeamsOrPlaceholders();
+  const polls = usePolls() ?? [];
   const live = series?.find((s) => s.status === "live") ?? null;
   const [pick, setPick] = useState<string | null>(null);
   const sel = series?.find((s) => s.id === pick) ?? live ?? series?.find((s) => s.status === "upcoming") ?? null;
@@ -29,6 +34,11 @@ export function GameLog({ hub }: { hub: Hub }) {
   const pair = useSeriesDraftPair(sel?.id ?? null);
   const [open, setOpen] = useState<number | null>(null);
   useEffect(() => setOpen(null), [sel?.id]);
+  useEffect(() => {
+    if (!ask) return;
+    setPick(ask.series);
+    setTimeout(() => { setOpen(ask.game); document.getElementById("gl-title")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
+  }, [ask?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!series || !sel) return null;
   const mine = (games ?? []).filter((g) => g.series_id === sel.id);
@@ -48,12 +58,12 @@ export function GameLog({ hub }: { hub: Hub }) {
         <select id="gl-series" className="select gl-series" value={sel.id} onChange={(e) => setPick(e.target.value)}>
           {series.map((s) => <option key={s.id} value={s.id}>{s.label}: {sideName(s, "a", series, teams)} vs {sideName(s, "b", series, teams)}{s.status === "live" ? " (on air)" : s.status === "done" ? " (finished)" : ""}</option>)}
         </select>
-        <span className="pill mono">{t.a}–{t.b}</span>
+        <span className="pill mono" title="The series score, counted from these games">{t.a}–{t.b}</span>
       </div>
       <div className="card-body stack">
         <p className="muted xs">
-          After each game: the map, who won, and each team’s civs. Who played which civ and where (flank or pocket) is optional.
-          The Draft scene marks these maps and civs as played. Saving also sets the scoreboard score when this series is on air.
+          The score comes only from here. To record a winner you need the <b>map</b> and each team’s <b>three civs</b>, each with <b>who played it</b> and <b>flank or pocket</b>.
+          You can fill in the map and civs before the game starts (no winner yet): the Versus scene then shows the matchup.
         </p>
         <ol className="gl-list">
           {Array.from({ length: sel.best_of }, (_, i) => {
@@ -65,14 +75,14 @@ export function GameLog({ hub }: { hub: Hub }) {
                 <button className="gl-row" onClick={() => setOpen(isOpen ? null : n)} aria-expanded={isOpen}>
                   <b className="mono">G{n}</b>
                   <span>{g?.map ?? (n === 1 ? `${ADMIN_MAP} (admin pick)` : "Map not set")}</span>
-                  <span className="gl-res">{g?.winner ? <><Crown size={14} /> {names[g.winner]}</> : n === next ? "Up next" : ""}</span>
+                  <span className="gl-res">{g?.winner ? <><Crown size={14} /> {names[g.winner]}</> : n === next ? (g?.civs.length ? "Set up · up next" : "Up next") : ""}</span>
                   <span className="gl-civs muted xs">{g?.civs.length ? `${g.civs.filter((c) => c.side === "a").map((c) => c.civ).join(", ")} vs ${g.civs.filter((c) => c.side === "b").map((c) => c.civ).join(", ")}` : ""}</span>
-                  <span className="btn btn-sm">{isOpen ? "Close" : g ? "Edit" : "Record"}</span>
+                  <span className="btn btn-sm">{isOpen ? "Close" : g?.winner ? "Edit" : "Record"}</span>
                 </button>
                 {isOpen && (
                   <GameEditor key={`${sel.id}-${n}`} s={sel} n={n} g={g} names={names} roster={roster}
                     maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
-                    onAir={live?.id === sel.id} others={mine.filter((x) => x.game !== n)} hub={hub} onDone={() => setOpen(null)} />
+                    polls={polls} onDone={() => setOpen(null)} />
                 )}
               </li>
             );
@@ -83,52 +93,61 @@ export function GameLog({ hub }: { hub: Hub }) {
   );
 }
 
-function GameEditor({ s, n, g, names, roster, maps, civPicks, onAir, others, hub, onDone }: {
+function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone }: {
   s: Series; n: number; g: SeriesGame | null; names: Record<Side, string>; roster: (side: Side) => string[];
-  maps: string[]; civPicks: Record<Side, string[]>; onAir: boolean; others: SeriesGame[]; hub: Hub; onDone: () => void;
+  maps: string[]; civPicks: Record<Side, string[]>; polls: Poll[]; onDone: () => void;
 }) {
   const blank = (side: Side): GameCiv[] => Array.from({ length: PER_TEAM }, (_, i) => ({ side, civ: civPicks[side][i] ?? "", player: null, position: null }));
   const fromSaved = (side: Side): GameCiv[] => {
     const have = g?.civs.filter((c) => c.side === side) ?? [];
-    return have.length ? [...have, ...blank(side)].slice(0, Math.max(PER_TEAM, have.length)).map((c, i) => (i < have.length ? c : { ...c, civ: "" })) : blank(side);
+    return have.length ? [...have, ...blank(side).map((c) => ({ ...c, civ: "" }))].slice(0, PER_TEAM) : blank(side);
   };
   const [map, setMap] = useState(g?.map ?? (n === 1 ? ADMIN_MAP : ""));
   const [winner, setWinner] = useState<Side | null>(g?.winner ?? null);
   const [civs, setCivs] = useState<Record<Side, GameCiv[]>>({ a: fromSaved("a"), b: fromSaved("b") });
-  const [score, setScore] = useState(true);
+  const [pay, setPay] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const used = useMemo(() => new Set([...civs.a, ...civs.b].map((c) => c.civ).filter(Boolean)), [civs]);
+  const [tried, setTried] = useState(false);
+  const all = [...civs.a, ...civs.b];
+  const used = useMemo(() => new Set(all.map((c) => c.civ).filter(Boolean)), [civs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const problems = gameProblems({ map: map || null, winner, civs: all }, names);
+  const payout = !g?.winner ? payoutFor(polls, names, winner) : null;
 
   const set = (side: Side, i: number, patch: Partial<GameCiv>) => setCivs((c) => ({ ...c, [side]: c[side].map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
 
   const save = async () => {
+    setTried(true);
+    if (problems.length) return;
     setBusy(true); setErr(null);
     try {
-      const row = { series_id: s.id, game: n, map: map || null, winner, civs: [...civs.a, ...civs.b] };
-      await saveGame(row);
-      if (onAir && score) {
-        const t = tally([...others, { ...row, updated_at: "" }]);
-        hub.patch({ scoreboard: { scoreA: t.a, scoreB: t.b } });
-      }
+      await saveGame({ series_id: s.id, game: n, map: map || null, winner, civs: all });
+      if (payout && pay && payout.answer >= 0) await settlePoll(payout.poll.id, payout.answer);
       onDone();
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
+  const undoWinner = async () => {
+    if (!g || !confirm(`Take back game ${n}’s result? The score drops by one; the map and civs stay.`)) return;
+    setBusy(true);
+    try { await saveGame({ ...g, winner: null }); onDone(); } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
   const clear = async () => {
-    if (!confirm(`Clear what’s recorded for game ${n}?`)) return;
+    if (!confirm(`Clear everything recorded for game ${n}?${g?.winner ? " The score drops by one." : ""}`)) return;
     setBusy(true);
     try { await clearGame(s.id, n); onDone(); } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
 
   const drafted = [...new Set(maps)];
+  const need = (bad: boolean) => (tried && winner && bad ? " is-missing" : "");
   return (
     <div className="gl-edit">
       <div className="gl-top">
         <label className="field">Map
-          <select className="select" value={map} onChange={(e) => setMap(e.target.value)}>
-            <option value="">Not set yet</option>
+          <select className={`select${need(!map)}`} value={map} onChange={(e) => setMap(e.target.value)}>
+            <option value="">Pick the map…</option>
             <option value={ADMIN_MAP}>{ADMIN_MAP} (admin pick)</option>
             {drafted.length > 0 && <optgroup label="Drafted for this series">{drafted.map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>}
             <optgroup label="All maps">{MAP_POOL.filter((m) => m.name !== ADMIN_MAP && !drafted.includes(m.name)).map((m) => <option key={m.slug} value={m.name}>{m.name}</option>)}</optgroup>
@@ -137,7 +156,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, onAir, others, hub
         <div className="field">Who won
           <div className="seg gl-winner" role="group" aria-label="Who won">
             {(["a", "b"] as const).map((x) => <button key={x} type="button" aria-pressed={winner === x} onClick={() => setWinner(x)}><Crown size={13} /> {names[x]}</button>)}
-            <button type="button" aria-pressed={winner === null} onClick={() => setWinner(null)}>Not finished</button>
+            <button type="button" aria-pressed={winner === null} onClick={() => setWinner(null)}>Not played yet</button>
           </div>
         </div>
       </div>
@@ -146,22 +165,23 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, onAir, others, hub
         {(["a", "b"] as const).map((side) => (
           <fieldset key={side} className="gl-team">
             <legend>{names[side]} {winner === side && <Crown size={13} />}</legend>
+            <div className="gl-civ gl-civ-head muted xs" aria-hidden><span>Civ</span><span>Played by</span><span>Position</span></div>
             {civs[side].map((c, i) => (
               <div key={i} className="gl-civ">
-                <label className="sr-only" htmlFor={`gl-${side}-${i}-civ`}>Civ {i + 1}</label>
-                <select id={`gl-${side}-${i}-civ`} className="select" value={c.civ} onChange={(e) => set(side, i, { civ: e.target.value })}>
+                <label className="sr-only" htmlFor={`gl-${side}-${i}-civ`}>{names[side]} civ {i + 1}</label>
+                <select id={`gl-${side}-${i}-civ`} className={`select${need(!c.civ)}`} value={c.civ} onChange={(e) => set(side, i, { civ: e.target.value })}>
                   <option value="">Civ…</option>
-                  {civPicks[side].length > 0 && <optgroup label="Their picks">{civPicks[side].map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>}
+                  {civPicks[side].length > 0 && <optgroup label="Their picks">{civPicks[side].map((x) => <option key={x} value={x} disabled={used.has(x) && x !== c.civ}>{x}</option>)}</optgroup>}
                   <optgroup label="All civs">{CIVS.filter((x) => !civPicks[side].includes(x)).map((x) => <option key={x} value={x} disabled={used.has(x) && x !== c.civ}>{x}</option>)}</optgroup>
                 </select>
-                <label className="sr-only" htmlFor={`gl-${side}-${i}-p`}>Played by (optional)</label>
-                <select id={`gl-${side}-${i}-p`} className="select" value={c.player ?? ""} onChange={(e) => set(side, i, { player: e.target.value || null })}>
-                  <option value="">Player (optional)</option>
-                  {roster(side).map((p) => <option key={p} value={p}>{p}</option>)}
+                <label className="sr-only" htmlFor={`gl-${side}-${i}-p`}>{names[side]} civ {i + 1}: played by</label>
+                <select id={`gl-${side}-${i}-p`} className={`select${need(!c.player)}`} value={c.player ?? ""} onChange={(e) => set(side, i, { player: e.target.value || null })}>
+                  <option value="">Player…</option>
+                  {roster(side).map((p) => <option key={p} value={p} disabled={civs[side].some((x, j) => j !== i && x.player === p)}>{p}</option>)}
                 </select>
-                <label className="sr-only" htmlFor={`gl-${side}-${i}-pos`}>Position (optional)</label>
-                <select id={`gl-${side}-${i}-pos`} className="select" value={c.position ?? ""} onChange={(e) => set(side, i, { position: (e.target.value || null) as Position | null })}>
-                  <option value="">Position</option>
+                <label className="sr-only" htmlFor={`gl-${side}-${i}-pos`}>{names[side]} civ {i + 1}: position</label>
+                <select id={`gl-${side}-${i}-pos`} className={`select${need(!c.position)}`} value={c.position ?? ""} onChange={(e) => set(side, i, { position: (e.target.value || null) as Position | null })}>
+                  <option value="">Position…</option>
                   <option value="flank">Flank</option>
                   <option value="pocket">Pocket</option>
                 </select>
@@ -171,12 +191,22 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, onAir, others, hub
         ))}
       </div>
 
+      {payout && payout.answer >= 0 && (
+        <label className="row small gl-pay">
+          <input type="checkbox" checked={pay} onChange={(e) => setPay(e.target.checked)} />
+          <Coins size={14} /> Also pay out “{payout.poll.question}”: {names[winner!]} was right ({coinFmt(pot(payout.poll).total)} coins in the pot)
+        </label>
+      )}
+      {tried && problems.length > 0 && (
+        <ul className="error-text small gl-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+      )}
       {err && <p className="error-text small" role="alert">{err}</p>}
       <div className="row gl-actions">
-        {onAir && <label className="row small"><input type="checkbox" checked={score} onChange={(e) => setScore(e.target.checked)} /> Set the scoreboard from the log</label>}
+        <span className="muted xs">{winner ? "Saving updates the score and the standings." : "No winner yet: saves the setup only, the score doesn’t change."}</span>
         <span className="grow" />
+        {g?.winner && <button className="btn btn-sm btn-ghost" onClick={undoWinner} disabled={busy}><Undo2 size={14} /> Take back the result</button>}
         {g && <button className="btn btn-sm btn-ghost" onClick={clear} disabled={busy}><Eraser size={14} /> Clear</button>}
-        <button className="btn btn-primary" onClick={save} disabled={busy}><Save size={15} /> {busy ? "Saving…" : `Save game ${n}`}</button>
+        <button className="btn btn-primary" onClick={save} disabled={busy}><Save size={15} /> {busy ? "Saving…" : winner ? `Save game ${n} result` : `Save game ${n} setup`}</button>
       </div>
     </div>
   );

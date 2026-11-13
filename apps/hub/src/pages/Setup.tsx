@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { camInputName, commsInputName, commsPushUrl, monitorPushUrl, commsStreamId, commsViewUrl, DEFAULT_COMMS, LOS6_CAMERAS, pushUrl, viewUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
+import { camInputName, commsPushUrl, monitorPushUrl, DEFAULT_COMMS, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
 import { isFullAdmin, type Auth } from "../lib/auth";
 import { TournamentReset } from "../components/TournamentReset";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";

@@ -60,7 +60,6 @@ export function AskShaheen({ state, wallet, name }: { state: HubState; wallet: W
       coinLeaders: board?.map((r) => `${r.rank}. ${r.name} ${r.coins}`),
       meals: (meals ?? []).filter((m) => !m.day || m.day >= new Date(Date.now() - 6 * 3600_000).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" }))
         .slice(0, 12).map((m) => ({ day: m.day, at: m.at, until: m.ends, meal: m.title, where: m.vendor ?? m.place, menu: m.menu, payOwn: m.pay_own || undefined, note: m.public_note })),
-      draftOnStream: state.draft.id ? "A captains' draft is on stream: watch it from the Home tab." : undefined,
     };
   };
 

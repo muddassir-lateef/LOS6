@@ -1,13 +1,16 @@
-// Copilot's game log tool: "game 2 on Lombardia, Lions won, they played Huns, Mayans,
-// Byzantines". Recording a game changes the score, so it's sensitive: the person sees
-// the whole result in plain words and presses Allow first. There's no delete.
+// Copilot's game log tools. game.record: "game 2 on Lombardia, Lions won; Ali Huns
+// pocket, ...". The game log is the only source of the score, so recording a winner
+// needs the whole game (map, both teams' three civs with player and flank/pocket) and is
+// sensitive: the person sees it all in plain words, with the prediction it pays out,
+// and presses Allow first. games.read lists results (for recaps). There's no delete.
 
 import type { BroadcastAction } from "./actions";
 import { ADMIN_MAP, CIVS } from "./cmPresets";
 import { MAP_POOL } from "./maps";
 import type { PublishedTeam } from "./publishedTeams";
 import { sideName, sideTeam, type Series } from "./series";
-import { saveGame, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
+import { gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
+import type { Poll } from "./series";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -44,8 +47,8 @@ function parseCivs(raw: unknown, side: Side, roster: string[]): GameCiv[] {
 
 const civText = (c: GameCiv) => c.civ + (c.player || c.position ? ` (${[c.player, c.position].filter(Boolean).join(", ")})` : "");
 
-export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedTeam[]; games: SeriesGame[] }): BroadcastAction[] {
-  const { hub, series, teams, games } = ctx;
+export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedTeam[]; games: SeriesGame[]; polls: Poll[] }): BroadcastAction[] {
+  const { series, teams, games, polls } = ctx;
   const findSeries = (code: unknown) => {
     const c = String(code ?? "").trim().toLowerCase();
     const s = c ? series.find((x) => x.code.toLowerCase() === c || x.label.toLowerCase() === c || x.label.toLowerCase() === `match ${c.replace(/^m/, "")}`)
@@ -81,41 +84,67 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     const clash = civsA.find((x) => civsB.some((y) => y.civ === x.civ));
     if (clash) throw new Error(`${clash.civ} is on both teams; civs can’t be mirrored.`);
     const row = { series_id: s.id, game: n, map, winner, civs: [...civsA, ...civsB] };
-    const onAir = s.status === "live" && a.setScore !== false;
+    const problems = gameProblems(row, names);
+    if (problems.length) throw new Error(problems.join(" "));
     const t = tally([...games.filter((g) => g.series_id === s.id && g.game !== n), { ...row, updated_at: "" }]);
-    return { s, n, names, row, prev, onAir, t, civsA, civsB };
+    const pay = a.payout !== false && !prev?.winner ? payoutFor(polls, names, winner) : null;
+    return { s, n, names, row, prev, t, civsA, civsB, pay: pay && pay.answer >= 0 ? pay : null };
   };
 
   return [
     {
       id: "game.record", label: "Record a game in the game log", risk: "sensitive",
-      description: "Save one game of a series: the map, who won, and each team's civs (optionally who played each civ and flank/pocket). "
-        + "Only the fields given change; the rest stay as recorded. When the series is on air it also sets the scoreboard score from the log. "
-        + "Civs format: \"Franks (Ali, pocket), Britons, Mongols (flank)\". Game 1 is Arabia unless said otherwise. The game log is in the LIVE CONTEXT under gameLog.",
+      description: "Save one game of a series. The game log is the ONLY way the score changes. Recording a winner needs the complete game: the map, and both teams' "
+        + "3 civs, each with who played it and flank or pocket (one pocket, two flanks per team). If the person didn't say any of that, ask for it instead of guessing. "
+        + "Without a winner it saves a setup before the game (shown on the Versus scene). Only the fields given change; the rest stay as recorded. "
+        + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1 is Arabia unless said otherwise. "
+        + "It also pays out the open who-wins prediction between the two teams, unless payout is false. The game log is in the LIVE CONTEXT under gameLog.",
       params: [
         { name: "series", type: "string", description: "Series code, e.g. M3 or GF. Empty = the one on air", optional: true },
         { name: "game", type: "number", description: "Game number in the series", min: 1, max: 7 },
         { name: "map", type: "string", description: "Map name", optional: true },
         { name: "winner", type: "string", description: "Winning team's name, or \"none\" if not finished", optional: true },
-        { name: "civsA", type: "string", description: "Team A's civs (the first team in the series)", optional: true },
-        { name: "civsB", type: "string", description: "Team B's civs", optional: true },
-        { name: "setScore", type: "boolean", description: "Set the scoreboard from the log (default true, only when on air)", optional: true },
+        { name: "civsA", type: "string", description: "Team A's civs with player and position (the first team in the series)", optional: true },
+        { name: "civsB", type: "string", description: "Team B's civs with player and position", optional: true },
+        { name: "payout", type: "boolean", description: "Also pay out the open who-wins prediction (default true)", optional: true },
       ],
       preview: (a) => {
         try {
           const p = plan(a);
           const team = (side: Side, list: GameCiv[]) => `${p.names[side]}: ${list.length ? list.map(civText).join(", ") : "civs not set"}`;
           return `${p.s.label}, game ${p.n}${p.prev ? " (replaces what’s recorded)" : ""}: ${p.row.map ?? "map not set"}, `
-            + `${p.row.winner ? `${p.names[p.row.winner]} won` : "not finished"}. ${team("a", p.civsA)}. ${team("b", p.civsB)}.`
-            + (p.onAir ? ` The scoreboard becomes ${p.names.a} ${p.t.a}–${p.t.b} ${p.names.b}.` : "");
+            + `${p.row.winner ? `${p.names[p.row.winner]} won` : "not played yet (setup only)"}. ${team("a", p.civsA)}. ${team("b", p.civsB)}.`
+            + (p.row.winner || p.prev?.winner ? ` The score becomes ${p.names.a} ${p.t.a}–${p.t.b} ${p.names.b}.` : "")
+            + (p.pay ? ` Pays out “${p.pay.poll.question}”: ${p.pay.poll.options[p.pay.answer]} was right.` : "");
         } catch (e) { return `This can’t be saved: ${(e as Error).message}`; }
       },
       run: async (a) => {
         const p = plan(a ?? {});
         await saveGame(p.row);
-        if (p.onAir) hub.patch({ scoreboard: { scoreA: p.t.a, scoreB: p.t.b } });
-        return `Saved ${p.s.label} game ${p.n}: ${p.row.map ?? "no map"}, ${p.row.winner ? `${p.names[p.row.winner]} won` : "not finished"}, ${p.row.civs.length} civs.`
-          + (p.onAir ? ` Scoreboard now ${p.t.a}-${p.t.b}.` : "");
+        if (p.pay) await settlePoll(p.pay.poll.id, p.pay.answer);
+        return `Saved ${p.s.label} game ${p.n}: ${p.row.map ?? "no map"}, ${p.row.winner ? `${p.names[p.row.winner]} won` : "setup only"}, ${p.row.civs.length} civs.`
+          + ` Score ${p.t.a}-${p.t.b} (the scoreboard and standings follow).` + (p.pay ? ` Paid out "${p.pay.poll.question}".` : "");
+      },
+    },
+    {
+      id: "games.read", label: "Look up results", risk: "safe",
+      description: "Every recorded game, series by series: map, winner, civs with players and positions. Read-only. Use it for recaps (e.g. today's results for WhatsApp) and stats questions.",
+      params: [{ name: "series", type: "string", description: "Only this series code (e.g. M3); empty = all", optional: true }],
+      run: async (a) => {
+        const only = a?.series ? findSeries(a.series).id : null;
+        const out: string[] = [];
+        for (const s of series) {
+          if (only && s.id !== only) continue;
+          const mine = games.filter((g) => g.series_id === s.id).sort((x, y) => x.game - y.game);
+          if (!mine.length) continue;
+          const names = { a: sideName(s, "a", series, teams), b: sideName(s, "b", series, teams) };
+          out.push(`${s.code} ${s.label} (${s.status}${s.starts_at ? `, ${new Date(s.starts_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short" })}` : ""}): ${names.a} ${s.score_a}-${s.score_b} ${names.b}`);
+          for (const g of mine) {
+            const team = (side: Side) => `${names[side]}: ${g.civs.filter((c) => c.side === side).map(civText).join(", ") || "civs not set"}`;
+            out.push(`  G${g.game} ${g.map ?? "?"}, ${g.winner ? `${names[g.winner]} won` : "not played yet"}. ${team("a")}; ${team("b")}`);
+          }
+        }
+        return (out.join("\n") || "No games recorded yet.").slice(0, 7000);
       },
     },
   ];

@@ -22,10 +22,9 @@ import { supabase } from "./auth";
 import { logAction, type Mode } from "./assistant";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "./actions";
 import type { HubConfig } from "./cameras";
-import { draftId as parseDraftId, useAoeDraft } from "./draft";
 import type { Obs } from "./obs";
 import { lahoreTime, pollOpen, sideName, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Series } from "./series";
-import { useDraftRecord } from "./seriesDrafts";
+import { useSeriesDraftPair } from "./seriesGames";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -48,10 +47,10 @@ export const TRIGGERS = {
 } as const;
 export type TriggerKind = keyof typeof TRIGGERS;
 const TRIGGER_HELP: Record<TriggerKind, string> = {
-  "game.won": "the scoreboard score goes up by one; {winner}/{loser} = that game's teams",
+  "game.won": "a game's result is recorded in the game log; {winner}/{loser} = that game's teams",
   "series.live": "a series is put on the scoreboard",
   "series.done": "a series is marked finished; {winner}/{loser} = the series winner/loser",
-  "draft.done": "the draft shown on the Draft scene completes; option draft: maps | civs | any",
+  "draft.done": "a draft of the series on air completes; option draft: maps | civs | any",
   "scene.changed": "OBS cuts to a scene; option scene (required), e.g. Break",
   "poll.opened": "a new poll or prediction opens; {question}, {poll}",
   "poll.closed": "voting stops (locked or its time ran out); {question}, {poll}",
@@ -91,7 +90,7 @@ export const VARS: Record<string, string> = {
 
 // What each action can cause, so an automation's own changes don't set off others.
 const CAUSES: Record<string, TriggerKind[]> = {
-  "score.set": ["game.won"], "series.scoreboard": ["series.live"], "series.finish": ["series.done"],
+  "game.record": ["game.won", "poll.settled", "poll.closed"], "series.scoreboard": ["series.live"], "series.finish": ["series.done"],
   "scene.go": ["scene.changed"], "replay.instant": ["scene.changed"], "replay.reel": ["scene.changed"], "replay.stop": ["scene.changed"],
   "poll.open": ["poll.opened"], "poll.lock": ["poll.closed"], "poll.settle": ["poll.settled", "poll.closed"],
 };
@@ -110,7 +109,7 @@ export function normalize(raw: { trigger?: unknown; steps?: unknown; cooldown?: 
   if (!(on in TRIGGERS)) throw new Error(`Unknown trigger “${t.on}”. One of: ${Object.keys(TRIGGERS).join(", ")}.`);
   const trigger: Trigger = { on };
   if (t.series) trigger.series = String(t.series).trim().toUpperCase().slice(0, 8);
-  if (t.stage && ["group", "semi", "final", "show"].includes(String(t.stage))) trigger.stage = t.stage as Series["stage"];
+  if (t.stage && ["group", "final", "show"].includes(String(t.stage))) trigger.stage = t.stage as Series["stage"];
   if (on === "draft.done") trigger.draft = t.draft === "maps" || t.draft === "civs" ? t.draft : "any";
   if (on === "scene.changed" || on === "every") {
     const scene = sceneLabel(String(t.scene ?? "").trim()).slice(0, 40);
@@ -158,7 +157,7 @@ export function describeTrigger(t: Trigger) {
     : t.on === "draft.done" && t.draft !== "any" ? `a ${t.draft === "maps" ? "map" : "civ"} draft is finished`
     : TRIGGERS[t.on];
   if (t.series) s += ` (only ${t.series})`;
-  else if (t.stage) s += ` (only ${t.stage === "group" ? "group matches" : t.stage === "final" ? "the Grand Final" : t.stage === "semi" ? "semi-finals" : "the show match"})`;
+  else if (t.stage) s += ` (only ${t.stage === "group" ? "group matches" : t.stage === "final" ? "the Grand Final" : "the show match"})`;
   return t.on === "every" ? s[0].toUpperCase() + s.slice(1) : `When ${s}`;
 }
 
@@ -199,13 +198,12 @@ export const TEMPLATES: Template[] = [
   },
   {
     key: "game-won", name: "Game won → celebrate",
-    why: "When a game is won: the winner's lower third, an instant replay, then it asks you to pay out the prediction on stream.",
+    why: "When a game is won: the winner's lower third, then an instant replay. (The prediction is paid out when the game is saved.)",
     trigger: { on: "game.won" },
     steps: [
       { do: "lowerthird.show", args: { title: "{winner} take game {game}!", subtitle: "{teamA} {score} {teamB}", seconds: 8 } },
       { wait: 2 },
       { do: "replay.instant", args: { seconds: 20 } },
-      { do: "poll.settle", args: { poll: "{poll}", answer: "{winner}" } },
     ],
     cooldown: 30,
   },
@@ -322,11 +320,10 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const localRunsRef = useRef<string[]>([]);
   localRunsRef.current = localRuns;
 
-  // The draft on the Draft scene, only watched when a recipe needs it.
+  // The drafts of the series on air, only watched when a recipe needs them.
   const wantsDraft = !!rows?.some((r) => r.enabled && r.trigger.on === "draft.done");
-  const draftKey = wantsDraft ? parseDraftId(hub.state.draft.id) : "";
-  const { draft } = useAoeDraft(draftKey);
-  const draftRow = useDraftRecord(draftKey);
+  const onAir = series?.find((x) => x.status === "live") ?? null;
+  const drafts = useSeriesDraftPair(wantsDraft ? onAir?.id ?? null : null);
 
   /** What {placeholders} mean right now. */
   const liveVars = useCallback((): Record<string, string> => {
@@ -502,20 +499,22 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
     emit({ kind: "scene.changed", key: `scene:${program}`, vars: { scene: program }, scene: program });
   }, [program, connected, emit]);
 
-  // the draft on stream completes
-  const prevDraft = useRef<{ id: string; done: boolean } | null>(null);
+  // a draft of the series on air completes (seen running first, so an old finished one doesn't fire)
+  const prevDraft = useRef<Record<string, boolean>>({});
   useEffect(() => {
-    if (!draft || !draftKey) return;
-    const p = prevDraft.current;
-    prevDraft.current = { id: draftKey, done: draft.done };
-    if (!p || p.id !== draftKey || p.done || !draft.done) return;
-    const s = live.current.series.find((x) => x.id === draftRow?.series_id);
-    emit({
-      kind: "draft.done", key: `draft:${draftKey}`, draft: draft.isMaps ? "maps" : "civs",
-      vars: { draft: draft.isMaps ? "map draft" : "civ draft", ...(s ? { seriesCode: s.code, series: s.label } : {}) },
-      ...(s ? { seriesCode: s.code, stage: s.stage } : {}),
-    });
-  }, [draft, draftKey, draftRow, emit]);
+    if (!onAir) return;
+    for (const [kind, d, row] of [["maps", drafts.maps, drafts.rows.maps], ["civs", drafts.civs, drafts.rows.civs]] as const) {
+      if (!d || !row) continue;
+      const was = prevDraft.current[row.id];
+      prevDraft.current[row.id] = d.done;
+      if (was !== false || !d.done) continue;
+      emit({
+        kind: "draft.done", key: `draft:${row.draft_id}`, draft: kind,
+        vars: { draft: kind === "maps" ? "map draft" : "civ draft", seriesCode: onAir.code, series: onAir.label },
+        seriesCode: onAir.code, stage: onAir.stage,
+      });
+    }
+  }, [drafts.maps, drafts.civs, drafts.rows.maps, drafts.rows.civs, onAir, emit]);
 
   // every N minutes (and the clock for polls that close by themselves)
   const buckets = useRef(new Map<string, number>());

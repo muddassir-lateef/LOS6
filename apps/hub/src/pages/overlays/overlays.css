@@ -346,3 +346,23 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .tv-food { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .tv-food-time { margin-top: 26px; font-size: 120px; line-height: 1; padding: 10px 50px 20px; background: rgba(26, 17, 11, .75); box-shadow: var(--trim); }
 .tv-food-where { margin: 30px 0 0; font-size: 44px; font-weight: 700; color: var(--gold-hi); }
+
+/* venue TV: draft and stats panels */
+.tv-draft { display: flex; flex-direction: column; align-items: center; gap: 34px; width: 100%; }
+.tv-draft-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; width: 100%; max-width: 1500px; }
+.tv-draft-side { display: flex; flex-direction: column; gap: 18px; }
+.tv-draft-side:last-child { align-items: flex-end; text-align: right; }
+.tv-draft-team { display: flex; align-items: center; gap: 16px; font-family: var(--display); font-size: 54px; font-weight: 800; }
+.tv-draft-side:last-child .tv-draft-team { flex-direction: row-reverse; }
+.tv-draft-side.is-turn .tv-draft-team { color: var(--gold-hi); text-shadow: 0 0 24px rgba(240,212,143,.5); }
+.tv-draft-crest { width: 70px; height: 70px; object-fit: contain; }
+.tv-draft-picks { display: flex; flex-wrap: wrap; gap: 14px 26px; font-family: var(--display); font-size: 36px; font-weight: 800; }
+.tv-draft-side:last-child .tv-draft-picks { justify-content: flex-end; }
+.tv-draft-picks span { display: inline-flex; align-items: center; gap: 12px; }
+.tv-draft-picks img { width: 52px; height: 52px; object-fit: contain; }
+.tv-draft-bans { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 26px; color: rgba(246,236,216,.55); text-decoration: line-through; text-decoration-color: #e0473f; }
+.tv-draft-side:last-child .tv-draft-bans { justify-content: flex-end; }
+.tv-draft-now { font-size: 34px; color: rgba(246,236,216,.85); }
+.tv-draft-now b { font-family: var(--display); color: var(--gold-hi); }
+.tv-stats { display: flex; flex-direction: column; align-items: center; gap: 30px; width: 100%; max-width: 1560px; }
+.tv-stats .bc-stats { width: 100%; }

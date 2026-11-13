@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Minus, Monitor, Moon, Plus, Radio, RotateCcw, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -28,24 +28,25 @@ import { Schedule } from "./Schedule";
 import { FoodStay } from "./FoodStay";
 import { Venue } from "./Venue";
 import { Users } from "./Users";
-import { BroadcastControls } from "./BroadcastControls";
+import { MatchPanel, ShowGraphics } from "./BroadcastControls";
 import { SceneDeck } from "./SceneDeck";
 import { Copilot } from "./Copilot";
 import { CrewGuide } from "./CrewGuide";
 import { AutomationsPanel, AutomationStrip } from "../components/Automations";
 import { GameLog } from "../components/GameLog";
 import { useKeepDraftResults } from "../lib/seriesGames";
-import { useAutomationEngine, type AutomationEngine } from "../lib/automations";
+import { useAutomationEngine } from "../lib/automations";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "crew" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
 
 // adminOnly: hidden from the broadcast crew (and the database refuses them too).
 const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true }[] = [
   { id: "live", label: "Live", icon: Radio },
+  { id: "automations", label: "Automations", icon: Workflow },
   { id: "crew", label: "Crew guide", icon: HardHat },
   { id: "setup", label: "Setup", icon: Wrench },
   { id: "signups", label: "Sign-ups", icon: ClipboardList },
@@ -55,7 +56,7 @@ const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true }[] = 
   { id: "venue", label: "Venue plan", icon: MapIcon },
   { id: "donations", label: "Event fund", icon: HandCoins, adminOnly: true },
   { id: "checklist", label: "Checklist", icon: ListChecks },
-  { id: "info", label: "Rules & info", icon: BookOpen },
+  { id: "info", label: "Event info", icon: BookOpen },
   { id: "users", label: "Users", icon: UsersIcon, adminOnly: true },
 ];
 
@@ -88,6 +89,13 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   // Finished drafts of the series on air are saved, so the Draft scene keeps them.
   const onAirSeries = useSeries()?.find((s) => s.status === "live") ?? null;
   useKeepDraftResults(onAirSeries?.id ?? null, hub.canEdit);
+  // The scoreboard's score is the series on air's, which the database counts from the game log.
+  const sbA = hub.state.scoreboard.scoreA, sbB = hub.state.scoreboard.scoreB;
+  useEffect(() => {
+    if (!onAirSeries || !hub.canEdit) return;
+    if (sbA !== onAirSeries.score_a || sbB !== onAirSeries.score_b) hub.patch({ scoreboard: { scoreA: onAirSeries.score_a, scoreB: onAirSeries.score_b } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onAirSeries?.id, onAirSeries?.score_a, onAirSeries?.score_b, sbA, sbB, hub.canEdit]);
   const auto = useAutomationEngine({ obs, hub, config, hl, mode: admin ? "admin" : "crew", enabled: hub.canEdit });
   const toggleCopilot = (v: boolean) => { setCopilot(v); try { localStorage.setItem("los6.copilot", v ? "1" : "0"); } catch {} };
 
@@ -142,8 +150,9 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             </div>
           )}
           <TabPanel id={tab} className="dash-tab stagger">
-            {(tab === "live" || tab === "setup") && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} auto={auto} />}
+            {tab === "setup" && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
+            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
+            {tab === "automations" && <AutomationsPanel engine={auto} />}
             {tab === "crew" && <CrewGuide />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
             {tab === "signups" && <Signups auth={auth} />}
@@ -315,9 +324,24 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
 
 const sceneLabel = (s: string | null) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
 
-function Live({ obs, hub, config, setConfig, hl, auto }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights>; auto: AutomationEngine }) {
+type LivePart = "air" | "match" | "graphics";
+const LIVE_PARTS: { id: LivePart; label: string; icon: typeof Radio; hint: string }[] = [
+  { id: "air", label: "On air", icon: Radio, hint: "Scenes, replays, cameras, sound" },
+  { id: "match", label: "Match", icon: Clapperboard, hint: "Series, game log, drafts, polls" },
+  { id: "graphics", label: "Graphics", icon: Palette, hint: "Scoreboard, lower third, countdown, TVs, standings" },
+];
+
+/** Live: On air (OBS), Match (the result and everything around it), Graphics (what's drawn on screen). */
+function Live({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights> }) {
   const { info } = obs;
   const call = obs.obs.call.bind(obs.obs);
+  const on = obs.status === "connected";
+  const [part, setPartState] = useState<LivePart>(() => {
+    try { const v = localStorage.getItem("los6.livePart"); if (v === "air" || v === "match" || v === "graphics") return v; } catch {}
+    return "air";
+  });
+  const setPart = (p: LivePart) => { setPartState(p); try { localStorage.setItem("los6.livePart", p); } catch {} };
+  const [record, setRecord] = useState<{ series: string; game: number; key: number } | null>(null);
 
   // Clips need the buffer already rolling: start it if it's enabled but stopped when we
   // first connect. Only that first look counts: if it stops later, someone stopped it on
@@ -338,21 +362,33 @@ function Live({ obs, hub, config, setConfig, hl, auto }: { obs: Obs; hub: Hub; c
   }, [info.studioMode]);
 
   const hasLos6 = info.slots.length > 0;
-  // Without OBS (e.g. running scores and polls from a phone) the overlay and show
-  // controls still work; the scene, replay, camera and audio panels need OBS.
-  const on = obs.status === "connected";
 
   return (
     <div className="live-grid">
-      {on && <Monitors obs={obs} config={config} />}
-      {on && <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
-      {on && <HighlightsPanel obs={obs} hl={hl} hub={hub} />}
-      {on && hasLos6 && <Cameras obs={obs} config={config} />}
-      <OverlayControls hub={hub} />
-      <BroadcastControls hub={hub} />
-      <GameLog hub={hub} />
-      <AutomationsPanel engine={auto} />
-      {on && <Mixer obs={obs} />}
+      <nav className="live-parts" aria-label="Live">
+        {LIVE_PARTS.map(({ id, label, icon: Icon, hint }) => (
+          <button key={id} className="live-part" aria-current={part === id ? "page" : undefined} onClick={() => setPart(id)} title={hint}>
+            <Icon size={16} /> <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+      {part === "air" && <>
+        {!on && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
+        {on && <Monitors obs={obs} config={config} />}
+        {on && <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
+        {on && <HighlightsPanel obs={obs} hl={hl} hub={hub} />}
+        {on && hasLos6 && <Cameras obs={obs} config={config} />}
+        {on && <Mixer obs={obs} />}
+        {!on && <p className="muted small">Without OBS (e.g. on your phone) the <b>Match</b> and <b>Graphics</b> parts still work.</p>}
+      </>}
+      {part === "match" && <>
+        <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
+        <GameLog open={record} />
+      </>}
+      {part === "graphics" && <>
+        <OverlayControls hub={hub} />
+        <ShowGraphics hub={hub} />
+      </>}
     </div>
   );
 }
@@ -538,11 +574,6 @@ function OverlayControls({ hub }: { hub: Hub }) {
   const liveSeries = useSeries()?.find((x) => x.status === "live") ?? null;
   useEffect(() => setLt({ title: l.title, subtitle: l.subtitle }), [l.title, l.subtitle]);
 
-  const bump = (side: "A" | "B", d: number) => {
-    const key = side === "A" ? "scoreA" : "scoreB";
-    patch({ scoreboard: { [key]: Math.max(0, s[key] + d) } });
-  };
-
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
@@ -583,11 +614,7 @@ function OverlayControls({ hub }: { hub: Hub }) {
                 <input type="color" className="input-color" aria-label={`Team ${side} colour`} value={side === "A" ? s.colorA : s.colorB}
                   onChange={(e) => patch({ scoreboard: { [side === "A" ? "colorA" : "colorB"]: e.target.value } })} />
                 <Field label={`Team ${side} name`} value={side === "A" ? s.teamA : s.teamB} onCommit={(v) => patch({ scoreboard: { [side === "A" ? "teamA" : "teamB"]: v } })} className="score-name" />
-                <div className="stepper">
-                  <button className="btn btn-icon btn-sm" onClick={() => bump(side, -1)} aria-label={`Team ${side} score down`}><Minus size={15} /></button>
-                  <span className="mono stepper-n">{side === "A" ? s.scoreA : s.scoreB}</span>
-                  <button className="btn btn-icon btn-sm" onClick={() => bump(side, 1)} aria-label={`Team ${side} score up`}><Plus size={15} /></button>
-                </div>
+                <span className="mono stepper-n" title="Comes from the game log (Live → Match)">{side === "A" ? s.scoreA : s.scoreB}</span>
               </div>
             ))}
             <div className="ov-row">
@@ -603,8 +630,8 @@ function OverlayControls({ hub }: { hub: Hub }) {
                 onClick={() => patch({ scoreboard: { teamA: s.teamB, teamB: s.teamA, scoreA: s.scoreB, scoreB: s.scoreA, colorA: s.colorB, colorB: s.colorA } })}>
                 <ArrowLeftRight size={14} /> Swap sides
               </button>
-              <button className="btn btn-sm btn-ghost" onClick={() => confirm(liveSeries ? `Reset the score to 0–0? This also resets ${liveSeries.label}.` : "Reset the score to 0–0?") && patch({ scoreboard: { scoreA: 0, scoreB: 0 } })}><RotateCcw size={14} /> Reset score</button>
             </div>
+            <p className="muted xs">The score comes from the <b>game log</b> (Live → Match → Record game). Names and colours here are only how they look on stream.</p>
           </div>
 
           <div className="ov-card">

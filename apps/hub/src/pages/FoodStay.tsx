@@ -2,7 +2,7 @@
 // sponsor, or everyone themselves), accommodation options (the Airbnb) with who
 // sleeps where, and one contacts book for the venue, caterers and hosts.
 
-import { BedDouble, Copy, ExternalLink, MessageCircle, Pencil, Phone, Plus, Trash2, Users, UtensilsCrossed, X, BookUser } from "lucide-react";
+import { BedDouble, ExternalLink, MessageCircle, Pencil, Phone, Plus, Trash2, Users, UtensilsCrossed, X, BookUser } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { displayName, supabase } from "../lib/auth";
 import { EVENT } from "../lib/event";

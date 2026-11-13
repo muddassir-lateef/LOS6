@@ -25,10 +25,10 @@ export type Countdown = { title: string; subtitle: string; endsAt: number | null
 export type Replay = { label: string; sub: string };
 
 /** The venue TV's panels, in rotation order (see pages/overlays/Tv.tsx). */
-export const TV_PANELS = ["live", "today", "standings", "coins", "poll", "food", "next", "join"] as const;
+export const TV_PANELS = ["live", "draft", "today", "standings", "stats", "coins", "poll", "food", "next", "join"] as const;
 export type TvPanel = (typeof TV_PANELS)[number];
 export const TV_PANEL_LABEL: Record<TvPanel, string> = {
-  live: "Score & up next", today: "Today’s matches", standings: "Standings", coins: "Indie Coin ranks",
+  live: "Score & up next", draft: "Draft (while one runs)", today: "Today’s matches", standings: "Standings", stats: "Civ & map stats", coins: "Indie Coin ranks",
   poll: "Poll on stream", food: "Next meal", next: "Countdown", join: "Join QR code",
 };
 /**
@@ -37,17 +37,14 @@ export const TV_PANEL_LABEL: Record<TvPanel, string> = {
  */
 export type Tv = { message: string; pin: TvPanel | null; off: TvPanel[] };
 
-/** Live civ/map draft from aoe2cm.net. hostIsA: the draft's host is the scoreboard's Team A. */
-export type Draft = { id: string; hostIsA: boolean };
-
 /**
  * Extra broadcast moments. Each *Key is a timestamp: changing it replays that
  * animation on the overlay. poll: which poll the poll overlay shows (null = hidden).
  */
 export type Show = {
   introKey: number;
-  /** coins: the Indie Coin leaderboard and the last prediction result. */
-  standingsView: "table" | "bracket" | "towers" | "coins";
+  /** coins: the Indie Coin leaderboard and the last prediction result; stats: civ & map stats from the game log. */
+  standingsView: "table" | "bracket" | "towers" | "coins" | "stats";
   trophyKey: number;
   champion: number | null;
   poll: string | null;
@@ -62,7 +59,6 @@ export type HubState = {
   countdown: Countdown;
   replay: Replay;
   tv: Tv;
-  draft: Draft;
   show: Show;
   /** The crew's timing settings (lib/limits.ts keeps them in range). */
   timing: Timing;
@@ -85,7 +81,6 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [] },
-  draft: { id: "", hostIsA: true },
   show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null },
   timing: DEFAULT_TIMING,
 };
@@ -100,7 +95,6 @@ function withDefaults(s: Partial<HubState>): HubState {
     countdown: { ...DEFAULT_STATE.countdown, ...s.countdown },
     replay: { ...DEFAULT_STATE.replay, ...s.replay },
     tv: { ...DEFAULT_STATE.tv, ...s.tv },
-    draft: { ...DEFAULT_STATE.draft, ...s.draft },
     show: { ...DEFAULT_STATE.show, ...s.show },
     // whatever is stored, read it back in range
     timing: Object.fromEntries((Object.keys(DEFAULT_TIMING) as TimingKey[]).map((k) => [k, clampTiming(k, { ...DEFAULT_TIMING, ...s.timing }[k])])) as Timing,

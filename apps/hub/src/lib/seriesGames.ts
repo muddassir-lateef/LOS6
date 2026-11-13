@@ -58,11 +58,11 @@ export type PlayedMap = { game: number; winner: Side | null };
 export type PlayedCiv = { game: number; side: Side; won: boolean | null; player?: string | null; position?: Position | null };
 const key = (s: string) => s.trim().toLowerCase();
 
-/** What's been played so far: maps by name, civs by name (a civ can only be on one team: drafts are global). */
+/** What's been played so far (games with a result; a setup isn't played yet): maps and civs by name. */
 export function played(games: SeriesGame[]) {
   const maps = new Map<string, PlayedMap[]>();
   const civs = new Map<string, PlayedCiv[]>();
-  for (const g of [...games].sort((x, y) => x.game - y.game)) {
+  for (const g of [...games].filter((x) => x.winner).sort((x, y) => x.game - y.game)) {
     if (g.map) maps.set(key(g.map), [...(maps.get(key(g.map)) ?? []), { game: g.game, winner: g.winner }]);
     for (const c of g.civs) {
       civs.set(key(c.civ), [...(civs.get(key(c.civ)) ?? []), { game: g.game, side: c.side, won: g.winner ? g.winner === c.side : null, player: c.player, position: c.position }]);
@@ -122,4 +122,67 @@ export function useKeepDraftResults(seriesId: string | null, canEdit: boolean) {
       supabase.from("series_drafts").update({ result: d }).eq("id", row.id).then(({ error }) => { if (error) { console.warn("[drafts]", error.message); saving.current.delete(row.id); } });
     }
   }, [todo, canEdit]);
+}
+
+// ---------------------------------------------------------------- the rules (same as the database's)
+
+/**
+ * Why a game can't be saved yet, in plain words (empty = fine). A game with a winner
+ * changes the score, so it must be complete: the map, and each team's three civs, each
+ * with who played it and flank/pocket (one pocket, two flanks). Without a winner (set up
+ * before the game starts) anything goes, except the same civ twice.
+ * Mirrors series_games_check (migration 0040), which has the final say.
+ */
+export function gameProblems(g: { map: string | null; winner: Side | null; civs: GameCiv[] }, names: Record<Side, string>): string[] {
+  const out: string[] = [];
+  const civs = g.civs.filter((c) => c.civ);
+  const dup = civs.find((c, i) => civs.findIndex((x) => x.civ === c.civ) !== i);
+  if (dup) out.push(`${dup.civ} is in twice: a civ can only be played once per game.`);
+  if (!g.winner) return out;
+  if (!g.map) out.push("Pick the map.");
+  for (const side of ["a", "b"] as const) {
+    const mine = civs.filter((c) => c.side === side);
+    if (mine.length !== 3) { out.push(`${names[side]}: pick all 3 civs, each with who played it and flank or pocket.`); continue; }
+    if (mine.some((c) => !c.player)) out.push(`${names[side]}: say who played each civ.`);
+    if (mine.some((c) => !c.position)) out.push(`${names[side]}: set flank or pocket for each civ.`);
+    else if (mine.filter((c) => c.position === "pocket").length !== 1) out.push(`${names[side]}: one pocket and two flanks.`);
+    const players = mine.map((c) => c.player?.trim().toLowerCase()).filter(Boolean);
+    if (new Set(players).size !== players.length) out.push(`${names[side]}: the same player is in twice.`);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- paying out with the result
+
+type PollLike = { id: string; kind: string; question: string; options: string[]; answer: number | null; created_at: string; status: string };
+
+/**
+ * The prediction a game's result settles: the newest unsettled "who wins" prediction
+ * whose options are the two teams. Returns it with the winner's option index.
+ */
+export function payoutFor<P extends PollLike>(polls: P[], names: Record<Side, string>, winner: Side | null) {
+  if (!winner) return null;
+  const norm = (s: string) => s.trim().toLowerCase();
+  const p = [...polls].sort((x, y) => y.created_at.localeCompare(x.created_at)).find((x) =>
+    x.kind === "predict" && x.answer === null && x.options.length === 2
+    && x.options.some((o) => norm(o) === norm(names.a)) && x.options.some((o) => norm(o) === norm(names.b)));
+  if (!p) return null;
+  return { poll: p, answer: p.options.findIndex((o) => norm(o) === norm(names[winner])) };
+}
+
+export async function settlePoll(pollId: string, answer: number) {
+  const { error } = await supabase.from("polls").update({ answer, status: "closed", updated_at: new Date().toISOString() }).eq("id", pollId);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * The drafts of the series on air, and the one running right now (maps first, then civs),
+ * for the spectator app, the map pool scene and Copilot. No series on air: nothing.
+ */
+export function useOnAirDrafts(seriesId: string | null) {
+  const pair = useSeriesDraftPair(seriesId);
+  const running = pair.maps && !pair.maps.done ? { draft: pair.maps, id: pair.rows.maps?.draft_id ?? "" }
+    : pair.civs && !pair.civs.done ? { draft: pair.civs, id: pair.rows.civs?.draft_id ?? "" } : null;
+  const latest = running ?? (pair.civs ? { draft: pair.civs, id: pair.rows.civs?.draft_id ?? "" } : pair.maps ? { draft: pair.maps, id: pair.rows.maps?.draft_id ?? "" } : null);
+  return { ...pair, running, latest };
 }

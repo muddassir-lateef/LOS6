@@ -132,7 +132,7 @@ export function GuidePage() {
         <a className="btn btn-sm" href="/">Open the hub</a>
       </header>
       <main className="sp-main">
-        <h1 className="sp-page-title"><BookOpen size={22} /> Guide</h1>
+        <h1 className="sp-page-title"><BookOpen size={22} /> Event info</h1>
         <InfoView initial={initial} />
       </main>
     </div>
@@ -149,7 +149,7 @@ export function InfoEditor({ auth }: { auth: Auth }) {
   return (
     <>
       {error && <p className="error-text small" role="alert">{error}</p>}
-      <p className="muted small">These pages show in the spectator app under <b>Rules & info</b>, and publicly at <a href="/guide" target="_blank" rel="noreferrer">/guide</a> (no sign-in, so you can share it). Use <code>## Heading</code>, <code>- bullet</code>, <code>- [ ] tick box</code>, <code>**bold**</code>, <code>[link](https://…)</code> and <code>&gt; note</code>.</p>
+      <p className="muted small">These pages are the <b>Event info</b>: in the spectator app, on the public page, in the printed <b>Handbook</b>, and publicly at <a href="/guide" target="_blank" rel="noreferrer">/guide</a> (no sign-in, so you can share it). Use <code>## Heading</code>, <code>- bullet</code>, <code>- [ ] tick box</code>, <code>**bold**</code>, <code>[link](https://…)</code> and <code>&gt; note</code>.</p>
       {pages.map((p) => <PageEditor key={p.slug} page={p} auth={auth} onSaved={(np) => setPages((ps) => ps.map((x) => (x.slug === np.slug ? np : x)))} />)}
     </>
   );

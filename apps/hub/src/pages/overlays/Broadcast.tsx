@@ -6,7 +6,8 @@ import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Crown } from "lucide-react";
-import { draftId, useAoeDraft, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
+import { draftId, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
+import { useStats, winRate, type Stats } from "../../lib/stats";
 import { played, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type PlayedCiv, type PlayedMap, type SeriesGame } from "../../lib/seriesGames";
 import { ADMIN_MAP, CIVS, civEmblem, civPortrait, cmPreset } from "../../lib/cmPresets";
 import {
@@ -168,6 +169,10 @@ export function VersusOverlay() {
   const A = side(ia >= 0 ? teams[ia].name : nameA, ia >= 0 && q.has("a") ? teams[ia].color : s.colorA, ia);
   const B = side(ib >= 0 ? teams[ib].name : nameB, ib >= 0 && q.has("b") ? teams[ib].color : s.colorB, ib);
   const stage = live ? `${live.stage === "group" ? `${STAGE_LABEL.group} · ${live.label}` : live.label}` : s.title;
+  // The next game, if the crew has set it up in the game log (map and civs, no winner yet).
+  const logged = useSeriesGames(live?.id ?? null);
+  const setup = (logged ?? []).filter((g) => g.series_id === live?.id && !g.winner && g.civs.length).sort((x, y) => x.game - y.game)[0] ?? null;
+  const civOf = (player: string) => setup?.civs.find((c) => c.player && c.player.trim().toLowerCase() === player.trim().toLowerCase()) ?? null;
 
   return (
     <Stage solid>
@@ -175,7 +180,7 @@ export function VersusOverlay() {
       <Suspense fallback={null}><VersusBanners colorA={A.color} colorB={B.color} logoA={teamLogo(A.name)} logoB={teamLogo(B.name)} playKey={key} /></Suspense>
       <div className="bc-vs" key={key}>
         <motion.div className="bc-vs-kicker" initial={{ opacity: 0, y: -30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }}>
-          <Kicker>{stage} · Best of {s.bestOf}</Kicker>
+          <Kicker>{stage} · {setup ? `Game ${setup.game}${setup.map ? ` · ${setup.map}` : ""}` : `Best of ${s.bestOf}`}</Kicker>
         </motion.div>
         {[A, B].map((t, i) => (
           <motion.div key={i} className={`bc-vs-team ${i ? "b" : "a"}`} style={{ ["--c" as any]: t.color }}
@@ -184,12 +189,19 @@ export function VersusOverlay() {
             {t.record && <div className="bc-vs-rec">{t.record}</div>}
             {t.players.length > 0 && (
               <div className="bc-vs-players">
-                {t.players.map((p, j) => (
-                  <motion.div key={p.user_id} className="bc-vs-player" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5 + i * 0.2 + j * 0.08 }}>
-                    <Avatar url={p.avatar} name={p.name} size={72} />
-                    <span>{p.name}</span>
-                  </motion.div>
-                ))}
+                {t.players.map((p, j) => {
+                  const c = civOf(p.name);
+                  return (
+                    <motion.div key={p.user_id} className={`bc-vs-player${c ? " has-civ" : ""}`} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5 + i * 0.2 + j * 0.08 }}>
+                      <span className="bc-vs-ava">
+                        <Avatar url={p.avatar} name={p.name} size={72} />
+                        {c && <img className="bc-vs-civ" src={civEmblem(c.civ)} alt="" />}
+                      </span>
+                      <span>{p.name}</span>
+                      {c && <small className="bc-vs-civname"><b>{c.civ}</b>{c.position ? (c.position === "pocket" ? "Pocket" : "Flank") : ""}</small>}
+                    </motion.div>
+                  );
+                })}
               </div>
             )}
           </motion.div>
@@ -232,7 +244,7 @@ export function DraftOverlay() {
   const demo = useDemoSet(q.has("demo"), q.get("step"));
   const series = useSeries() ?? [];
   const live = currentSeries(series);
-  const pair = useSeriesDraftPair(demo ? null : live?.id ?? null, demo ? "" : draftId(q.get("draft") ?? state.draft.id));
+  const pair = useSeriesDraftPair(demo ? null : live?.id ?? null, demo ? "" : draftId(q.get("draft") ?? ""));
   const allGames = useSeriesGames();
   const maps = demo ? demo.maps : pair.maps;
   const civs = demo ? demo.civs : pair.civs;
@@ -408,7 +420,7 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
             {message ? <b className="bc-dc-msg">{message}</b>
               : active && now && now.side !== "none" ? <>
                 <small>{active.isMaps ? "Map draft" : "Civ draft"} · turn {active.next + 1} of {active.turns.length}</small>
-                <b className="bc-dc-who">{names[sideOf(now.side as "host" | "guest")]}</b>
+                <b className="bc-dc-who" style={{ fontSize: names[sideOf(now.side as "host" | "guest")].length > 16 ? 36 : names[sideOf(now.side as "host" | "guest")].length > 12 ? 42 : undefined }}>{names[sideOf(now.side as "host" | "guest")]}</b>
                 <span className={`bc-dc-act ${isPick(now.action) ? "pick" : "ban"}`}>{isPick(now.action) ? "picks" : "bans"} a {active.isMaps ? "map" : "civ"}</span>
               </>
               : doneBoth ? <><small>Drafts complete</small><b className="bc-dc-msg">{decided ? `${a > b ? names.a : names.b} win the series` : `Game ${nextGame} up next`}</b></>
@@ -578,15 +590,16 @@ function DonorTicker({ names }: { names: string[] }) {
 // ---------------------------------------------------------------- map pool
 
 /**
- * The map pool: Arabia (admin pick) plus the eight drafted maps. During a map draft
- * on aoe2cm (the draft link set in the hub) bans and picks show live on the cards.
+ * The map pool: Arabia (admin pick) plus the eight drafted maps. During the map draft
+ * of the series on air, bans and picks show live on the cards (?draft= checks another).
  */
 export function MapPoolOverlay() {
   const { state } = useHubState();
   const s = state.scoreboard;
-  const id = draftId(new URLSearchParams(location.search).get("draft") ?? state.draft.id);
-  const { draft } = useAoeDraft(id);
-  const left = state.draft.hostIsA ? "host" : "guest";
+  const live = currentSeries(useSeries() ?? []);
+  const pair = useSeriesDraftPair(live?.status === "live" ? live.id : null, draftId(new URLSearchParams(location.search).get("draft") ?? ""));
+  const draft = pair.maps;
+  const left = "host"; // the draft's host is Team A
   const marks = new Map<string, { action: "pick" | "ban"; team: string; color: string }>();
   // ?demo shows a made-up ban and pick, to check the stamps without a live draft
   if (new URLSearchParams(location.search).has("demo")) {
@@ -647,6 +660,92 @@ export function MapPoolOverlay() {
   );
 }
 
+// ---------------------------------------------------------------- best predictor (Champions scene)
+
+/** The top of the Indie Coin leaderboard, crowned next to the champions. */
+function BestPredictor({ playKey }: { playKey: number }) {
+  const board = useLeaderboard(1);
+  // ?demo shows a made-up one, to check the look before anyone has predicted
+  const top = new URLSearchParams(location.search).has("demo") ? { name: "Ali", coins: 4250, right_calls: 9 } : board?.[0];
+  if (!top) return null;
+  return (
+    <motion.div key={playKey} className="bc-oracle" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 4, duration: 0.8 }}>
+      <img src="/brand/coin-96.webp" alt="" />
+      <span>
+        <small>Best predictor</small>
+        <b>{top.name}</b>
+        <em className="mono">{coinFmt(top.coins)} coins · {top.right_calls} right call{top.right_calls === 1 ? "" : "s"}</em>
+      </span>
+    </motion.div>
+  );
+}
+
+// ---------------------------------------------------------------- civ & map stats
+
+/** Civ & map stats from the game log: most played civs with win rates, most banned, maps, top players. */
+export function StatsBoard({ compact }: { compact?: boolean }) {
+  const stats = useStats();
+  if (!stats) return null;
+  if (!stats.games) {
+    return (
+      <div className={`bc-stats-empty${compact ? " compact" : ""}`}>
+        <b>No games recorded yet</b>
+        <span>Civ and map stats appear here after the first game.</span>
+      </div>
+    );
+  }
+  return <StatsGrid stats={stats} compact={compact} />;
+}
+
+function StatsGrid({ stats, compact }: { stats: Stats; compact?: boolean }) {
+  const played = stats.civs.filter((c) => c.played).slice(0, compact ? 6 : 8);
+  const banned = stats.civs.filter((c) => c.bans).sort((a, b) => b.bans - a.bans).slice(0, compact ? 4 : 5);
+  const players = stats.players.filter((p) => p.games >= 1).slice(0, compact ? 0 : 5);
+  return (
+    <div className={`bc-stats${compact ? " compact" : ""}`}>
+      <section className="bc-stats-col wide">
+        <h3 className="bc-ds-h">Most played civs <b className="mono">{stats.games} game{stats.games === 1 ? "" : "s"}</b></h3>
+        <ol className="bc-stats-civs">
+          {played.map((c) => (
+            <li key={c.civ}>
+              <img src={civEmblem(c.civ)} alt="" />
+              <span className="bc-stats-name">{c.civ}</span>
+              <span className="bc-stats-bar"><i style={{ width: `${winRate(c.wins, c.played)}%` }} /></span>
+              <span className="mono bc-stats-n">{winRate(c.wins, c.played)}%</span>
+              <span className="mono bc-stats-sub">{c.wins}–{c.played - c.wins}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="bc-stats-col">
+        <h3 className="bc-ds-h">Most banned</h3>
+        <ol className="bc-stats-list">
+          {banned.length ? banned.map((c) => <li key={c.civ}><img className="ban" src={civEmblem(c.civ)} alt="" /><span>{c.civ}</span><b className="mono">{c.bans}×</b></li>)
+            : <li className="muted">No finished drafts yet</li>}
+        </ol>
+        <h3 className="bc-ds-h">Maps</h3>
+        <ol className="bc-stats-list">
+          {stats.maps.slice(0, compact ? 3 : 5).map((m) => {
+            const fm = findMap(m.map);
+            return <li key={m.map}>{fm ? <img src={mapIcon(fm.slug)} alt="" /> : <i />}<span>{m.map}</span><b className="mono">{m.played}×</b></li>;
+          })}
+        </ol>
+      </section>
+      {players.length > 0 && (
+        <section className="bc-stats-col">
+          <h3 className="bc-ds-h">Top players</h3>
+          <ol className="bc-stats-list">
+            {players.map((p) => {
+              const best = [...p.civs].sort((a, b) => b.wins - a.wins || b.games - a.games)[0];
+              return <li key={p.player}><span><b>{p.player}</b><small>{best ? `best: ${best.civ}` : ""}{p.pocket > p.flank ? " · pocket" : p.flank ? " · flank" : ""}</small></span><b className="mono">{p.wins}–{p.games - p.wins}</b></li>;
+            })}
+          </ol>
+        </section>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- standings & bracket
 
 export function StandingsOverlay() {
@@ -654,7 +753,7 @@ export function StandingsOverlay() {
   const teams = useTeamsOrPlaceholders();
   const series = useSeries() ?? [];
   const q = new URLSearchParams(location.search).get("view");
-  const view = (q === "table" || q === "bracket" || q === "towers" || q === "coins" ? q : null) ?? state.show.standingsView;
+  const view = (q === "table" || q === "bracket" || q === "towers" || q === "coins" || q === "stats" ? q : null) ?? state.show.standingsView;
   const demo = new URLSearchParams(location.search).has("demo");
   const rows = standings(series, teams.length);
   const group = series.filter((s) => s.stage === "group");
@@ -665,8 +764,8 @@ export function StandingsOverlay() {
       <div className="bc-st">
         <div className="bc-scrim" />
         <header className="bc-st-head">
-          <Kicker>{view === "bracket" ? "Race to the Grand Final" : view === "coins" ? "Predictions & polls" : `Group stage · ${played} of ${group.length} played`}</Kicker>
-          <h1 className="bc-st-title">{view === "bracket" ? "Road to the final" : view === "coins" ? "Indie Coin leaderboard" : "Standings"}</h1>
+          <Kicker>{view === "bracket" ? "Race to the Grand Final" : view === "coins" ? "Predictions & polls" : view === "stats" ? "From every game played" : `Group stage · ${played} of ${group.length} played`}</Kicker>
+          <h1 className="bc-st-title">{view === "bracket" ? "Road to the final" : view === "coins" ? "Indie Coin leaderboard" : view === "stats" ? "Civs & maps" : "Standings"}</h1>
         </header>
         <Torch n={2} flip style={{ left: 300, top: 34, height: 200 }} />
         <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
@@ -676,6 +775,7 @@ export function StandingsOverlay() {
             {view === "bracket" && <Bracket series={series} teams={teams} rows={rows} />}
             {view === "towers" && <Towers rows={rows} teams={teams} />}
             {view === "coins" && <CoinBoard demo={demo} />}
+            {view === "stats" && <StatsBoard />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -708,7 +808,6 @@ function StandingsTable({ rows, teams, series }: { rows: StandingRow[]; teams: P
 }
 
 function Bracket({ series, teams, rows }: { series: Series[]; teams: PublishedTeam[]; rows: StandingRow[] }) {
-  const semis = series.filter((s) => s.stage === "semi");
   const final = series.find((s) => s.stage === "final");
   const card = (s: Series) => {
     const sides = sidesOf(s, series, teams);
@@ -724,43 +823,29 @@ function Bracket({ series, teams, rows }: { series: Series[]; teams: PublishedTe
       </div>
     );
   };
-  // no semi-finals (round-robin straight to the final): the race for the two final spots
-  if (!semis.length) {
-    const group = series.filter((s) => s.stage === "group");
-    const left = group.filter((s) => s.status !== "done").length;
-    const second = rows[FINALISTS - 1]?.points ?? 0;
-    return (
-      <div className="bc-race">
-        <div className="bc-panel bc-race-list">
-          <div className="bc-bk-label">Race to the Grand Final · {left ? `${left} match${left === 1 ? "" : "es"} left` : "group stage done"}</div>
-          {rows.map((r, i) => {
-            const t = teams[r.team];
-            const tag = i < FINALISTS ? (left ? "In a final spot" : "Finalist") : left ? (second - r.points ? `${second - r.points} pts behind` : "Level on points") : "Out";
-            return (
-              <div key={r.team} className={`bc-race-row${i < FINALISTS ? " is-in" : ""}`} style={{ ["--c" as any]: t?.color }}>
-                <span className="bc-pos">{i + 1}</span>
-                <TeamCrest name={t?.name} className="bc-race-crest" />
-                <span className="bc-race-name">{t?.name}</span>
-                <span className="bc-race-tag">{tag}</span>
-                <b className="mono">{r.points}</b>
-              </div>
-            );
-          })}
-        </div>
-        <div className="bc-bk-final">
-          {final && card(final)}
-          <img className="bc-bk-trophy" src="/brand/medal-gold.webp" alt="" />
-        </div>
-      </div>
-    );
-  }
+  // round robin straight to the final: the race for the two final spots, and the final
+  const group = series.filter((s) => s.stage === "group");
+  const left = group.filter((s) => s.status !== "done").length;
+  const second = rows[FINALISTS - 1]?.points ?? 0;
   return (
-    <div className="bc-bracket">
-      <div className="bc-bk-col">{semis.map((s) => <div key={s.id}>{card(s)}</div>)}</div>
-      <svg className="bc-bk-lines" viewBox="0 0 160 520" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 130 H80 V260 H160 M0 390 H80 V260" fill="none" stroke="currentColor" strokeWidth="3" />
-      </svg>
-      <div className="bc-bk-col bc-bk-final">
+    <div className="bc-race">
+      <div className="bc-panel bc-race-list">
+        <div className="bc-bk-label">Race to the Grand Final · {left ? `${left} match${left === 1 ? "" : "es"} left` : "group stage done"}</div>
+        {rows.map((r, i) => {
+          const t = teams[r.team];
+          const tag = i < FINALISTS ? (left ? "In a final spot" : "Finalist") : left ? (second - r.points ? `${second - r.points} pts behind` : "Level on points") : "Out";
+          return (
+            <div key={r.team} className={`bc-race-row${i < FINALISTS ? " is-in" : ""}`} style={{ ["--c" as any]: t?.color }}>
+              <span className="bc-pos">{i + 1}</span>
+              <TeamCrest name={t?.name} className="bc-race-crest" />
+              <span className="bc-race-name">{t?.name}</span>
+              <span className="bc-race-tag">{tag}</span>
+              <b className="mono">{r.points}</b>
+            </div>
+          );
+        })}
+      </div>
+      <div className="bc-bk-final">
         {final && card(final)}
         <img className="bc-bk-trophy" src="/brand/medal-gold.webp" alt="" />
       </div>
@@ -962,6 +1047,7 @@ export function ChampionsOverlay() {
           </motion.div>
         )}
       </div>
+      <BestPredictor playKey={key} />
     </Stage>
   );
 }

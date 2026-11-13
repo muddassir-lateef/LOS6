@@ -1,7 +1,7 @@
-import { BedDouble, CalendarDays, Car, Download, Mic, Pencil, RefreshCw, Search, Swords, Users } from "lucide-react";
+import { BedDouble, Car, Download, Mic, Pencil, RefreshCw, Search, Swords, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { displayName, isFullAdmin, type Auth } from "../lib/auth";
-import { dayLong, dayShort, defaultHours, EVENT, minutesOfDay } from "../lib/event";
+import { dayShort, EVENT } from "../lib/event";
 import { adminSaveRegistration, loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 const Register = lazy(() => import("./Register").then((m) => ({ default: m.Register })));
 const PickupMap = lazy(() => import("../components/Maps").then((m) => ({ default: m.PickupMap })));
@@ -9,7 +9,6 @@ import { profileUrl } from "../components/AccountPicker";
 import { Attendance } from "./Attendance";
 import { Avatar } from "./Portal";
 
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 /** Straight-line distance in km (good enough to shortlist who could pick whom up). */
 function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371, rad = Math.PI / 180;

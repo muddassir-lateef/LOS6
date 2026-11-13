@@ -34,7 +34,6 @@ const dayShort = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en
 const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "");
 const evDay = (iso: string) => new Date(+new Date(iso) - 6 * 3600e3).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
 const city = (n: string) => n.split(" ")[0];
-const ordinal = (n: number) => `${n}${["st", "nd", "rd"][n - 1] ?? "th"}`;
 
 function sideOf(s: Series, k: "a" | "b", d: Data) {
   const i = sideTeam(s, k, d.series, d.teams.length);

@@ -91,11 +91,6 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
     { id: "replay.reel", label: "Play the highlight reel", risk: "safe", description: "Play every starred clip back to back, then cut back.", run: () => replay.playStarred() },
     { id: "replay.stop", label: "Stop the replay", risk: "safe", description: "Stop a playing replay and cut back.", run: async () => replay.stop() },
     {
-      id: "score.set", label: "Set the scoreboard score", risk: "safe", description: "Set the games won on the scoreboard overlay.",
-      params: [{ name: "a", type: "number", description: "Team A games" }, { name: "b", type: "number", description: "Team B games" }],
-      run: async (a) => hub.patch({ scoreboard: { scoreA: num(a?.a, 0), scoreB: num(a?.b, 0) } }),
-    },
-    {
       id: "lowerthird.show", label: "Show a lower third", risk: "safe",
       description: `Show a title strip at the bottom. It hides itself after the crew's lower-third time unless seconds is given (0 = until hidden). Title up to ${TEXT.lowerThirdTitle} characters, subtitle up to ${TEXT.lowerThirdSub}.`,
       params: [
@@ -113,8 +108,6 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
     { id: "countdown.start", label: "Start a countdown", risk: "safe", description: "Countdown on Starting Soon, BRB and Break.",
       params: [{ name: "minutes", type: "number", description: "Minutes", min: TIMING.countdownMins.min, max: TIMING.countdownMins.max }],
       run: async (a) => { const m = clampTiming("countdownMins", num(a?.minutes, hub.state.timing.countdownMins)); hub.patch({ countdown: { endsAt: Date.now() + m * 60000 } }); return `Countdown running: ${m} min.`; } },
-    { id: "draft.show", label: "Show a draft on stream", risk: "safe", description: "Point the Draft scene at a draft (link or code from /draft).",
-      params: [{ name: "draft", type: "string", description: "Draft link or code" }], run: async (a) => hub.patch({ draft: { id: String(a?.draft ?? "").trim() } }) },
     { id: "audio.mute", label: "Mute or unmute an input", risk: "safe", description: "Mute or unmute one OBS audio input.",
       params: [{ name: "input", type: "string", description: "OBS input name" }, { name: "muted", type: "boolean", description: "true to mute" }],
       run: async (a) => { await call("SetInputMute", { inputName: String(a?.input), inputMuted: !!a?.muted }); } },
@@ -162,12 +155,12 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     },
     {
       id: "series.finish", label: "Finish the series on air", risk: "sensitive",
-      description: "Record the series on air as finished with the scoreboard's score. Standings change.",
+      description: "Record the series on air as finished. Its score is the game log's (record the games first with game.record). Standings change.",
       run: async () => {
         const s = live();
         if (!s) throw new Error("No series is on air.");
-        await updateSeries(s.id, { status: "done", score_a: sb.scoreA, score_b: sb.scoreB });
-        return `${s.label} finished ${sb.scoreA}-${sb.scoreB}. Standings updated.`;
+        await updateSeries(s.id, { status: "done" });
+        return `${s.label} finished ${s.score_a}-${s.score_b} (from the game log). Standings updated.`;
       },
     },
     {
@@ -218,9 +211,9 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         return `"${p.question}" is on stream and the venue TVs: ${describeTiming("pollSecs", show)}.`;
       } },
     { id: "poll.hide", label: "Hide the poll", risk: "safe", description: "Take the poll off the stream.", run: async () => { hub.patch({ show: { poll: null, pollUntil: null } }); return "No poll on stream now."; } },
-    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, or the Indie Coin leaderboard (results screen).",
-      params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins"] }],
-      run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
+    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, the Indie Coin leaderboard (results screen), or civ & map stats from the game log.",
+      params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins", "stats"] }],
+      run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins", "stats"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
     {
       id: "timing.set", label: "Change a timing", risk: "safe",
       description: "Change one of the crew's timing settings. Values outside the allowed range are pulled back into it. Ranges: "

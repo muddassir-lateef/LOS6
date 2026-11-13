@@ -5,10 +5,10 @@
   los6 users                       list people who signed in to the hub
   los6 admin <discord name|id>     give someone the admin (broadcaster) role
   los6 admin --revoke <...>        make them a spectator again
-  los6 fetch <profile_id>          download, parse and store the last 20 4v4 games
+  los6 fetch <profile_id>          download, parse and store the last 20 3v3 games
       -n 50                        how many games (default 20)
       --since 2026-09-01           all games since this date (no count limit unless -n given)
-      --teams 2v2 | any            team layout filter (default 4v4)
+      --teams 2v2 | any            team layout filter (default 3v3)
 """
 
 import argparse
@@ -130,7 +130,7 @@ def main():
     p.add_argument("profile_id", type=int)
     p.add_argument("-n", "--limit", type=int, default=None, help="max games (default 20, or unlimited with --since)")
     p.add_argument("--since", type=_date, help="only games started on/after this date (YYYY-MM-DD, UTC)")
-    p.add_argument("--teams", default="4v4", help="team layout, e.g. 4v4, 3v3, 1v1, or 'any' (default 4v4)")
+    p.add_argument("--teams", default="3v3", help="team layout, e.g. 3v3, 4v4, 1v1, or 'any' (default 3v3)")
     p.add_argument("--max-scan", type=int, default=1000, help="how far back in history to look (default 1000 games)")
     p.add_argument("--force", action="store_true", help="re-download and re-parse stored matches")
     p.set_defaults(fn=cmd_fetch)

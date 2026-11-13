@@ -12,7 +12,7 @@ import { ChatText } from "../components/ChatText";
 import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assistant";
 import { adminActions } from "../lib/adminActions";
 import { gameActions } from "../lib/gameActions";
-import { useSeriesGames } from "../lib/seriesGames";
+import { useOnAirDrafts, useSeriesGames } from "../lib/seriesGames";
 import { automationActions, describe, type AutomationEngine } from "../lib/automations";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
@@ -51,6 +51,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const teams = useTeamsOrPlaceholders();
   const polls = usePolls() ?? [];
   const games = useSeriesGames() ?? [];
+  const onAirDrafts = useOnAirDrafts(series.find((x) => x.status === "live")?.id ?? null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,7 +65,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const actions = useMemo(() => [
     ...(connected ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
-    ...gameActions({ hub, series, teams, games }),
+    ...gameActions({ hub, series, teams, games, polls }),
     ...automationActions(auto),
     ...(admin ? adminActions({ id: meId }) : []),
   ], [connected, obs, hub, config, hl, series, teams, polls, games, admin, meId, auto]);
@@ -89,7 +90,8 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
         answer: p.answer === null ? null : p.options[p.answer], pot: p.kind === "predict" ? pot(p).total : undefined, onStream: s.show.poll === p.id,
       })),
       lowerThird: s.lowerThird.visible ? s.lowerThird.title : "hidden",
-      standingsView: s.show.standingsView, venueTv: s.tv, draftOnStream: s.draft.id || null,
+      standingsView: s.show.standingsView, venueTv: s.tv, drafts: { maps: onAirDrafts.maps ? (onAirDrafts.maps.done ? "done" : `turn ${onAirDrafts.maps.next + 1} of ${onAirDrafts.maps.turns.length}`) : "not started",
+        civs: onAirDrafts.civs ? (onAirDrafts.civs.done ? "done" : `turn ${onAirDrafts.civs.next + 1} of ${onAirDrafts.civs.turns.length}`) : "not started" },
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
       gameLog: (() => {
         const on = series.find((x) => x.status === "live");
@@ -203,7 +205,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
             <ul className="cop-legend">
               <li><Check size={14} /> Routine things (scenes, replays, scores, polls) happen straight away.</li>
               <li><ShieldQuestion size={14} /> Going live, paying out predictions or finishing a series ask you first.</li>
-              <li><ShieldQuestion size={14} /> It can fill in the game log (“game 2 on Lombardia, Lions won with Huns, Mayans, Byzantines”). It shows the whole result and the new score, and saves only when you press Allow.</li>
+              <li><ShieldQuestion size={14} /> It can record games: the map, the winner, and every player’s civ and flank/pocket (it asks if anything’s missing). It shows the whole result, the new score and the prediction it pays out, and saves only when you press Allow.</li>
               <li><ShieldQuestion size={14} /> It can set up automations (“when a game is won, show the winner’s lower third”). Creating or changing one asks you first; “stop all automations” never does.</li>
               {admin ? <>
                 <li><ShieldQuestion size={14} /> It can look up sign-ups, teams, the schedule, the fund, food &amp; stay, users and the checklist. Any edit or add (schedule, checklist, fund, meals, nicknames, roles, team lock) asks you first and shows the exact change.</li>

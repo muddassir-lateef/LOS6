@@ -47,8 +47,8 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
     {
       id: "teams.read", label: "Look up the teams", risk: "safe", description: "Published teams with players, and whether they're locked. Read-only.",
       run: async () => {
-        const t = must(await supabase.from("published_teams").select("data, published_at, locked_at").eq("id", 1).maybeSingle()) as { data: { name: string; players: { name: string }[] }[] | null; published_at: string | null; locked_at: string | null } | null;
-        return out("Teams", (t?.data ?? []).map((x) => ({ team: x.name, players: x.players.map((p) => p.name) })), { published: !!t?.published_at, locked: !!t?.locked_at });
+        const t = must(await supabase.from("published_teams").select("data, published_at, locked_at").eq("id", 1).maybeSingle()) as { data: { teams?: { name: string; players: { name: string }[] }[] } | null; published_at: string | null; locked_at: string | null } | null;
+        return out("Teams", (t?.data?.teams ?? []).map((x) => ({ team: x.name, players: x.players.map((p) => p.name) })), { published: !!t?.published_at, locked: !!t?.locked_at });
       },
     },
     {
@@ -113,7 +113,8 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       ],
       run: async (a) => {
         const f = changed(given(a, ["day", "starts", "ends", "title", "place", "owner", "notes", "done"]));
-        must(await supabase.from("schedule_items").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("id").single());
+        const r = must(await supabase.from("schedule_items").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("id").maybeSingle());
+        if (!r) throw new Error(`No schedule item with id ${a?.id}. Look it up with schedule.read.`);
         return `Schedule item updated: ${Object.entries(f).map(([k, v]) => `${k} = ${v}`).join(", ")}.`;
       },
     },
@@ -150,7 +151,8 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       params: [{ name: "id", type: "string", description: "Item id from checklist.read" }, { name: "done", type: "boolean", description: "true = done" }],
       run: async (a) => {
         const done = a?.done !== false;
-        const r = must(await supabase.from("checklist_items").update({ done, done_at: done ? new Date().toISOString() : null, done_by: done ? me.id : null }).eq("id", String(a?.id)).select("title").single()) as { title: string };
+        const r = must(await supabase.from("checklist_items").update({ done, done_at: done ? new Date().toISOString() : null, done_by: done ? me.id : null }).eq("id", String(a?.id)).select("title").maybeSingle()) as { title: string } | null;
+        if (!r) throw new Error(`No checklist item with id ${a?.id}. Look it up with checklist.read.`);
         return `"${r.title}" marked ${done ? "done" : "not done"}.`;
       },
     },
@@ -176,7 +178,8 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       params: [{ name: "id", type: "string", description: "Entry id from fund.read" }, { name: "status", type: "string", description: "received or pledged", enum: ["received", "pledged"] },
         { name: "received_on", type: "string", description: "YYYY-MM-DD (when received)", optional: true }],
       run: async (a) => {
-        const r = must(await supabase.from("donations").update({ status: a?.status === "pledged" ? "pledged" : "received", ...given(a, ["received_on"]), updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("donor_name, amount, currency, status").single()) as { donor_name: string; amount: number; currency: string; status: string };
+        const r = must(await supabase.from("donations").update({ status: a?.status === "pledged" ? "pledged" : "received", ...given(a, ["received_on"]), updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("donor_name, amount, currency, status").maybeSingle()) as { donor_name: string; amount: number; currency: string; status: string } | null;
+        if (!r) throw new Error(`No fund entry with id ${a?.id}. Look it up with fund.read.`);
         return `${r.donor_name}: ${r.amount} ${r.currency} is now ${r.status}.`;
       },
     },
@@ -192,7 +195,8 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       ],
       run: async (a) => {
         const f = changed(given(a, ["at", "ends", "place", "vendor", "status", "headcount", "public_note", "hidden"]));
-        const r = must(await supabase.from("meals").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("title").single()) as { title: string };
+        const r = must(await supabase.from("meals").update({ ...f, updated_at: new Date().toISOString() }).eq("id", String(a?.id)).select("title").maybeSingle()) as { title: string } | null;
+        if (!r) throw new Error(`No meal with id ${a?.id}. Look it up with food.read.`);
         return `${r.title} updated: ${Object.entries(f).map(([k, v]) => `${k} = ${v}`).join(", ")}.`;
       },
     },
@@ -208,11 +212,12 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       id: "user.role", label: "Change someone's role", risk: "sensitive", description: "Make someone broadcast crew or a spectator. Making admins isn't available here (Users tab only), and nobody can change their own role.",
       params: [{ name: "user_id", type: "string", description: "From users.read" }, { name: "role", type: "string", description: "New role", enum: ["spectator", "crew"] }],
       run: async (a) => {
-        const role = a?.role === "crew" ? "crew" : "spectator";
+        if (a?.role !== "crew" && a?.role !== "spectator") throw new Error("Only crew or spectator can be set here. Admins are made in the Users tab.");
+        const role = a.role;
         if (String(a?.user_id) === me.id) throw new Error("You can't change your own role.");
-        const r = must(await supabase.from("profiles").update({ role }).eq("id", String(a?.user_id)).neq("role", "admin").select("username").maybeSingle()) as { username: string } | null;
+        const r = must(await supabase.from("profiles").update({ role }).eq("id", String(a?.user_id)).neq("role", "admin").select("username, nickname, display_name").maybeSingle()) as { username: string | null; nickname: string | null; display_name: string | null } | null;
         if (!r) throw new Error("No change: that person is an admin (change admins in the Users tab) or wasn't found.");
-        return `@${r.username} is now ${role === "crew" ? "broadcast crew" : "a spectator"}.`;
+        return `${r.nickname || r.display_name || (r.username ? "@" + r.username : "They")} is now ${role === "crew" ? "broadcast crew" : "a spectator"}.`;
       },
     },
     {

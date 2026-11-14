@@ -5,7 +5,8 @@
 
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
-import { Tv, Users } from "lucide-react";
+import { ImageDown, Tv, Users } from "lucide-react";
+import { resultCardFor } from "../lib/resultCard";
 import { BarChart3, Check, Clock, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/auth";
@@ -161,6 +162,7 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
               {s.status === "live"
                 ? <span className="pill pill-accent">Live</span>
                 : <button className="btn btn-sm btn-ghost" onClick={() => run(goLive(s))} title="Put this series on the scoreboard (doesn’t start the stream)">{s.status === "done" ? "Show again" : "Put on scoreboard"}</button>}
+              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Results card: a picture of this result (crests, score, games, MVP) to post" onClick={() => run(resultCardFor(s.code))}><ImageDown size={13} /> Card</button>}
               {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Mark it unfinished again (its games stay; fix them in the game log)" onClick={async () => (await ask(`Reopen ${s.label}? It goes back to unfinished; its ${s.score_a}–${s.score_b} from the game log stays until you change the games.`)) && run(reopen(s))}><RotateCcw size={13} /> Reopen</button>}
             </div>
           );

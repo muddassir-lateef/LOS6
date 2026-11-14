@@ -108,3 +108,9 @@ export async function togglePipNow(obs: Obs, on: boolean) {
   }
   return true;
 }
+
+/** Puts the live game back where a new replay expects it (hidden, in the corner box): after a reload mid-replay. */
+export async function resetPip(obs: Obs) {
+  const id = await item(obs);
+  if (id !== null) await setNow(obs, id, PIP_BOX, false);
+}

@@ -38,7 +38,7 @@ import { AutomationsPanel, AutomationStrip } from "../components/Automations";
 import { GameLog } from "../components/GameLog";
 import { useKeepDraftResults } from "../lib/seriesGames";
 import { useAutomationEngine } from "../lib/automations";
-import { ActivityFeed, setActivityUser, UndoBar } from "../lib/undo";
+import { ActivityFeed, RecentButton, setActivityUser, UndoBar } from "../lib/undo";
 import { LevelBar, MicWarning } from "../components/LiveHealth";
 import { StatusHub } from "../components/StatusHub";
 import { SettingsSheet } from "../components/SettingsSheet";
@@ -48,6 +48,10 @@ import "../lib/confirm.css";
 import { WaitingList, type Go } from "../components/WaitingList";
 import { NextStep } from "../components/NextStep";
 import { useRemoteRunner } from "../lib/remote";
+import { NetBanner } from "../components/NetBanner";
+import { ResumeBanner } from "../components/ResumeBanner";
+import { RunOfShow } from "../components/RunOfShow";
+import { shortcutFor } from "../lib/shortcuts";
 import { CommandPalette } from "../components/CommandPalette";
 import "../styles/theme.css";
 import "./portal.css";
@@ -97,7 +101,11 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   const [activity, setActivity] = useState(false);
   const [palette, setPalette] = useState(false);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); } };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
+      // "Do the next step" (Settings → Keyboard shortcuts): presses the Next step bar's big button
+      else if (shortcutFor(e) === "nextStep") { e.preventDefault(); dispatchEvent(new Event("los6:nextstep")); }
+    };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
@@ -108,6 +116,14 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     history.replaceState(null, "", t === "live" ? location.pathname : "#" + t);
     setTabState(t);
   };
+  // other parts of the dashboard open a tab by name (the run-of-show bar → Schedule)
+  const navRef = useRef(nav);
+  navRef.current = nav;
+  useEffect(() => {
+    const on = (e: Event) => { const t = (e as CustomEvent<Tab>).detail; if (navRef.current.some((n) => n.id === t)) setTab(t); };
+    addEventListener("los6:tab", on);
+    return () => removeEventListener("los6:tab", on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [theme, setTheme] = useTheme("dark");
   const [settings, setSettings] = useState(false);
   // Replays live here (not in the Live tab) so Copilot can use them from any tab.
@@ -181,6 +197,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
         <TopBar obs={obs} hub={hub} config={config} title={(nav.find((n) => n.id === tab) ?? NAV[0]).label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)}
           activity={activity} onActivity={() => setActivity((a) => !a)} onPalette={() => setPalette(true)}
           go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} />
+        <NetBanner obsNote />
+        <ResumeBanner obs={obs} hub={hub} config={config} go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} />
         <AutomationStrip engine={auto} />
         <div className="dash-content">
           {reg === null && (
@@ -270,6 +288,7 @@ function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActiv
       </div>
       <button className="btn btn-sm btn-ghost" onClick={onPalette} title="Command box (Ctrl+K): type a command or search"><Command size={14} /> <span className="kbd">Ctrl K</span></button>
       <button className="btn btn-sm btn-ghost btn-icon" onClick={() => dispatchEvent(new Event("los6:shortcuts"))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><span className="kbd">?</span></button>
+      <RecentButton />
       <button className={`btn btn-sm ${activity ? "btn-on" : "btn-ghost"}`} onClick={onActivity} aria-pressed={activity} title="Activity: who changed what, on every dashboard"><History size={14} /> Activity</button>
       <button className={`btn btn-sm ${copilot ? "btn-on" : ""}`} onClick={onCopilot} aria-pressed={copilot} title="Copilot: tell it what to do">
         <Sparkles size={14} /> Copilot
@@ -438,6 +457,7 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
           </button>
         ))}
       </nav>
+      <RunOfShow />
       <NextStep obs={obs} hub={hub} config={config} hl={hl} onRecord={(series, game) => { setPart("match"); setRecord({ series, game, key: Date.now() }); }} />
       {part === "air" && <>
         {!on && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}

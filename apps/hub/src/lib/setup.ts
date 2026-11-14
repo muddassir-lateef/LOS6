@@ -86,6 +86,8 @@ type Layer = { slot: string; box?: Box } | { overlay: Overlay } | { comms: "A" |
 
 /** Media source the dashboard loads highlight clips into; lives only in the Replay scene. */
 export const REPLAY_PLAYER = "LOS6 Replay Player";
+/** The second player: clips take turns between the two so back-to-back clips don't flash black (lib/replayPlayers.ts). Kept off screen when idle. */
+export const REPLAY_PLAYER_B = "LOS6 Replay Player B";
 export const REPLAY_SCENE = "Replay";
 /** The live game inside the Replay scene (shrunk into a corner while a clip plays; lib/replayPip.ts). */
 export const REPLAY_PIP_SOURCE = SLOT_PREFIX + "Game";
@@ -440,6 +442,15 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
           inputSettings: { is_local_file: true, local_file: "", looping: false, restart_on_activate: true, close_when_inactive: true, clear_on_media_end: false },
         });
         await place(scene, sceneItemId as number, FULL);
+        // the second player, just above it, off screen until a clip swaps onto it
+        const b = await obs.call("CreateInput", {
+          sceneName: scene, inputName: REPLAY_PLAYER_B, inputKind: "ffmpeg_source", sceneItemEnabled: true,
+          inputSettings: { is_local_file: true, local_file: "", looping: false, restart_on_activate: false, close_when_inactive: false, clear_on_media_end: false },
+        });
+        await place(scene, b.sceneItemId as number, FULL);
+        const { baseWidth } = await obs.call("GetVideoSettings");
+        await obs.call("SetSceneItemTransform", { sceneName: scene, sceneItemId: b.sceneItemId as number, sceneItemTransform: { positionX: Number(baseWidth) * 2 + 100 } });
+        await obs.call("SetInputMute", { inputName: REPLAY_PLAYER_B, inputMuted: true });
       } else if ("comms" in layer) {
         const cm = cfg.comms.find((c) => c.team === layer.comms);
         if (!cm) continue;

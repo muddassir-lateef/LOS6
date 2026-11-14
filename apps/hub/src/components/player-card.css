@@ -20,3 +20,4 @@
 .pc-none { color: var(--muted); margin: 0; }
 .pc-open { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer; text-align: inherit; display: inline-flex; align-items: center; gap: 6px; }
 .pc-open:hover b, .pc-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pc-cut { height: 104px; width: auto; max-width: 110px; object-fit: contain; object-position: bottom; margin: -24px 0 -6px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }

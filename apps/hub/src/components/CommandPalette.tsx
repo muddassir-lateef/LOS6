@@ -19,6 +19,9 @@ import type { useHubState } from "../lib/state";
 import { undoActions } from "../lib/undo";
 import { predictorActions } from "../lib/predictors";
 import { playerActions } from "../lib/players";
+import { planActions } from "../lib/runOfShow";
+import { exportActions } from "../lib/exportAll";
+import { cardActions } from "../lib/resultCard";
 import { usePublishedTeams } from "../lib/publishedTeams";
 import { useStats } from "../lib/stats";
 
@@ -52,6 +55,9 @@ const PRESETS: { label: string; words: string; id: string; args: Record<string, 
   { label: "Save a clip (last N seconds)", words: "clip save highlight", id: "replay.clip", args: {}, num: "seconds" },
   { label: "Instant replay (last N seconds)", words: "replay instant", id: "replay.instant", args: {}, num: "seconds" },
   { label: "Undo the last change", words: "undo", id: "undo.run", args: {} },
+  { label: "Export everything (download a .zip of spreadsheets)", words: "export download data csv spreadsheet zip backup", id: "export.download", args: {} },
+  { label: "Results card for the last finished series (picture to post)", words: "card picture image result post social instagram", id: "card.results", args: {} },
+  { label: "Running late: push the schedule back", words: "late delay behind push schedule run of show", id: "schedule.delay", args: {}, num: "minutes" },
 ];
 
 export function CommandPalette({ open, onClose, obs, hub, config, hl, tabs }: {
@@ -90,6 +96,9 @@ function Palette({ onClose, obs, hub, config, hl, tabs }: { onClose: () => void;
     ...gameActions({ hub, series, teams, games, polls, clock }),
     ...predictorActions(hub),
     ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
+    ...planActions({ series, clock }),
+    ...exportActions(),
+    ...cardActions(),
     ...undoActions(),
   ].filter((a) => !/\.read$|^undo\.list$/.test(a.id) && toolOn(hub.state, a.id)), [obs, hub, config, hl, series, teams, polls, games, clock]);
 

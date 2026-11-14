@@ -57,3 +57,5 @@ html, body { background: var(--bg); }
 .rc-daylink { border: 0; background: transparent; color: var(--brand-text); font: inherit; font-weight: 700; padding: 0; cursor: pointer; margin-bottom: 4px; }
 .rc-line { margin: 2px 0; font-size: 15px; }
 .rc-dim { color: var(--muted); font-weight: 500; }
+.rc-card-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; border-radius: var(--r); border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.rc-card-btn svg { color: var(--gold-text); }

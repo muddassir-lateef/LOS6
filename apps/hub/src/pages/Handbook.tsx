@@ -297,7 +297,7 @@ function TeamsPage({ teams }: { teams: Teams }) {
           <article key={t.name + i} className="hb-team" style={{ ["--c" as any]: t.color }}>
             <div className="hb-team-badge">{teamLogo(t.name, "badge") ? <img src={teamLogo(t.name, "badge")!} alt="" /> : <span>{t.name[0]}</span>}</div>
             <h3>{t.name}</h3>
-            <ul>{t.players.map((p) => <li key={p.user_id}><img src={p.avatar ?? "/brand/logo-icon-96.webp"} alt="" referrerPolicy="no-referrer" /><span>{p.name}</span></li>)}</ul>
+            <ul>{t.players.map((p) => <li key={p.user_id}><img src={p.photo ?? p.avatar ?? "/brand/logo-icon-96.webp"} alt="" referrerPolicy="no-referrer" /><span>{p.name}</span></li>)}</ul>
             {!t.players.length && <p className="hb-muted">Announced soon</p>}
           </article>
         ))}

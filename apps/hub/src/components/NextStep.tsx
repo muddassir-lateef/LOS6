@@ -5,7 +5,8 @@
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { ArrowRight, Footprints } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { readPlan, usePlan } from "../lib/runOfShow";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { gameActions } from "../lib/gameActions";
@@ -28,12 +29,21 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
   const clock = useSeriesClock() ?? [];
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const plan = usePlan();
+  // the "Do the next step" key (Settings → Keyboard shortcuts) presses the big button
+  const press = useRef<() => void>(() => {});
+  useEffect(() => {
+    const on = () => press.current();
+    addEventListener("los6:nextstep", on);
+    return () => removeEventListener("los6:nextstep", on);
+  }, []);
   if (!series) return null;
   const on = obs.status === "connected";
   const n = nextStep({
     series, clock, games, polls, clips: hl.items ?? [], mvp: featureOn(hub.state, "mvp"),
     program: on ? sceneLabel(obs.info.program) : null,
     scenes: on ? obs.info.scenes.filter((s) => s.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined,
+    late: plan?.length ? readPlan(plan, series, clock).late : null,
   });
 
   const run = async (st: Step) => {
@@ -59,6 +69,7 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
     }
     setBusy(false);
   };
+  press.current = () => { if (n.primary && !busy) void run(n.primary); };
 
   return (
     <section className="next-step" aria-label="Next step">

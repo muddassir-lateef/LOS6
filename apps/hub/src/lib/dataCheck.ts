@@ -27,7 +27,7 @@ export function checkData(d: { teams: PublishedTeam[] | null; series: Series[]; 
     if (name && !teamLogo(name)) out.push({ level: "warn", text: `${name} has no crest`, fix: "Name it after its city (e.g. “Lahore …”) so its crest shows, or ask for a crest." });
     if (t.players.length !== PLAYERS) out.push({ level: t.players.length ? "warn" : "bad", text: `${name || `Team ${i + 1}`} has ${t.players.length} player${t.players.length === 1 ? "" : "s"}`, fix: `Teams → ${PLAYERS} players per team.` });
     for (const p of t.players) {
-      if (!p.name?.trim()) out.push({ level: "bad", text: `A player in ${name} has no name`, fix: "Fix their nickname in Sign-ups." });
+      if (!p.name?.trim()) out.push({ level: "bad", text: `A player in ${name} has no name`, fix: "Give them a Known as name in Teams → People." });
       const k = p.name.trim().toLowerCase();
       if (seen.has(k) && seen.get(k) !== name) out.push({ level: "bad", text: `${p.name} is in ${seen.get(k)} and ${name}`, fix: "Teams → keep them in one team." });
       seen.set(k, name);

@@ -22,7 +22,7 @@ export function PlayerCardDialog({ card, onClose }: { card: PlayerCardData | nul
       <div className="pc" role="dialog" aria-label={`${c.name}'s card`} style={{ ["--c" as any]: c.color ?? "var(--accent)" }}>
         <button className="pc-close" aria-label="Close" onClick={onClose}><X size={18} /></button>
         <div className="pc-head">
-          {c.avatar ? <img className="pc-ava" src={c.avatar} alt="" /> : <span className="pc-ava pc-ini">{c.name.slice(0, 1).toUpperCase()}</span>}
+          {c.photo ? <img className="pc-cut" src={c.photo} alt="" /> : c.avatar ? <img className="pc-ava" src={c.avatar} alt="" /> : <span className="pc-ava pc-ini">{c.name.slice(0, 1).toUpperCase()}</span>}
           <div>
             <h2>{c.name}</h2>
             {c.team && <span className="pc-team">{c.team}</span>}

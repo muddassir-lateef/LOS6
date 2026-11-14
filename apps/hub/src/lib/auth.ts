@@ -1,5 +1,6 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
+import { makeNetFetch } from "./net";
 
 // Baked in at build time (Vite). Missing on a host = env vars not set before the build.
 const SUPABASE_URL: string | undefined = import.meta.env.VITE_SUPABASE_URL;
@@ -7,8 +8,10 @@ const SUPABASE_KEY: string | undefined = import.meta.env.VITE_SUPABASE_PUBLISHAB
 export const MISSING_CONFIG = [!SUPABASE_URL && "VITE_SUPABASE_URL", !SUPABASE_KEY && "VITE_SUPABASE_PUBLISHABLE_KEY"].filter(Boolean) as string[];
 
 // Placeholder values keep the module loadable so the app can explain the problem instead of crashing.
+// Its fetch holds changes while the server can't be reached and sends them when it's back (lib/net.ts).
 export const supabase = createClient(SUPABASE_URL || "https://missing-config.invalid", SUPABASE_KEY || "missing", {
   auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  global: { fetch: makeNetFetch(SUPABASE_URL || "https://missing-config.invalid", SUPABASE_KEY || "missing") },
 });
 
 /**

@@ -163,7 +163,7 @@ function TeamsSection({ me }: { me?: string }) {
         {order.map((t, i) => (
           <div key={t.name + i} className={`card sp-teamcard${mine >= 0 && i === 0 ? " is-mine" : ""}`} style={{ ["--c" as any]: t.color }}>
             <div className="sp-teamcard-head"><TeamCrest name={t.name} className="sp-teamcard-crest" /><span className="sp-teamcard-bar" /><b>{t.name}</b>{mine >= 0 && i === 0 && <span className="pill pill-accent">Your team</span>}</div>
-            <ul>{t.players.map((p) => <li key={p.user_id}><button className="pc-open" onClick={() => setCard(p.name)} title={`${p.name}'s card: record, civs, MVPs`}><Avatar url={p.avatar} name={p.name} size={24} /> {p.name}</button></li>)}</ul>
+            <ul>{t.players.map((p) => <li key={p.user_id}><button className="pc-open" onClick={() => setCard(p.name)} title={`${p.name}'s card: record, civs, MVPs`}><Avatar url={p.photo ?? p.avatar} name={p.name} size={24} /> {p.name}</button></li>)}</ul>
           </div>
         ))}
       </div>

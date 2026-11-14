@@ -867,8 +867,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .undo-foot { display: flex; justify-content: flex-end; gap: 6px; }
 .undo-bar:has(.undo-foot > :only-child) { padding-right: 44px; }
 .undo-foot:has(> :only-child) { position: absolute; top: 8px; right: 8px; }
-.undo-peek { position: fixed; left: 16px; bottom: 16px; z-index: 60; opacity: .8; }
-.undo-peek:hover { opacity: 1; }
+
 
 /* series timer (components/SeriesClock.tsx) */
 .sc { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); }
@@ -880,7 +879,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .hl-group-head { display: flex; align-items: center; gap: 8px; padding: 6px 0 2px; border-bottom: 1px solid var(--line); }
 .hl-group-head b { font-size: 13px; letter-spacing: .04em; }
 .hl-game { width: auto; min-height: 30px; padding-block: 2px; font-size: 12px; }
-@media (max-width: 560px) { .undo-peek { bottom: 72px; } }
+
 
 /* activity feed (lib/undo.tsx ActivityFeed) */
 .act-feed { position: fixed; right: 16px; top: 72px; bottom: 16px; width: min(420px, calc(100vw - 32px)); z-index: 55; display: flex; flex-direction: column; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(0,0,0,.35); }
@@ -1046,3 +1045,63 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 
 /* phones: never scroll sideways (the fixed paper background can be a scrollbar wider than the page) */
 @media (max-width: 640px) { html, body { overflow-x: clip; } }
+
+/* run of show (Live, above Next step) */
+.ros { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
+.ros.is-warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.ros.is-bad { border-color: color-mix(in srgb, var(--live) 60%, var(--line)); }
+.ros-head { display: inline-flex; align-items: center; gap: 6px; }
+.ros-item { min-width: 0; }
+.ros-item .muted:first-child { text-transform: uppercase; font-size: 11px; letter-spacing: .06em; margin-right: 4px; }
+.ros-alert { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); }
+.ros-alert.is-bad { background: var(--live-soft); color: var(--live); }
+.ros .error-text { flex-basis: 100%; margin: 0; }
+
+/* connection lost / back online (every dashboard, the phone remote) */
+.net { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 9px 16px; background: var(--live); color: #fff; font-size: 14px; }
+.net.is-back { background: var(--ok); }
+.net-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; margin-left: auto; flex: none; animation: mic-warn 1.6s ease-in-out infinite; }
+
+/* resume after a reload */
+.resume { display: flex; align-items: flex-start; gap: 12px; margin: 12px 24px 0; padding: 10px 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--warn); }
+.resume > svg { color: var(--warn); margin-top: 6px; flex: none; }
+.resume-body { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.resume-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; font-size: 14px; }
+.resume-row > span { flex: 1 1 280px; }
+.gl-restored { background: var(--warn-soft); }
+
+/* shortcuts sheet: changing keys */
+.kb-sheet { max-height: calc(100dvh - 32px); overflow: auto; }
+.kb-bind { min-width: 120px; justify-content: flex-start; }
+.kb-sheet li.is-waiting .kb-bind { border-color: var(--accent); color: var(--accent); }
+.kb-note { margin: 0 0 8px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--surface-2); }
+.kb-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; color: inherit; }
+.linkish:hover { color: var(--text); }
+.set-note { margin: 8px 0 0; padding: 6px 10px; border-radius: var(--r-sm); background: var(--surface-2); }
+
+@media (max-width: 640px) {
+  .ros { padding: 10px 12px; }
+  .ros .spacer { display: none; }
+  .resume { margin: 10px 12px 0; }
+  .resume-row .btn { flex: 1 1 auto; }
+}
+
+/* Teams → People: names and photos */
+.ppl-how { padding: 10px 14px; border-radius: var(--r-sm); background: var(--surface-2); }
+.ppl-how ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.ppl-how blockquote { margin: 6px 0; padding: 8px 10px; border-left: 3px solid var(--gold); background: var(--surface); font-size: 13px; }
+.ppl-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ppl-search { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 220px; }
+.ppl-search .input { flex: 1; }
+.ppl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px 16px; }
+.ppl-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ppl-face { flex: none; width: 52px; height: 52px; display: grid; place-items: end center; overflow: hidden; border-radius: var(--r-sm);
+  background: repeating-conic-gradient(var(--surface-2) 0 25%, var(--surface) 0 50%) 0 0 / 12px 12px; }
+.ppl-face img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ppl-face img.is-round { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; align-self: center; }
+.ppl-ini { align-self: center; font-weight: 800; color: var(--muted); }
+.ppl-names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ppl-names small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppl-acts { display: flex; gap: 6px; flex: none; }
+@media (max-width: 640px) { .ppl-list { grid-template-columns: 1fr; } }

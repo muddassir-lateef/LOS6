@@ -29,18 +29,7 @@ export function buildRecap(day: string, d: { series: Series[]; teams: PublishedT
   const played = new Set<string>();
   for (const c of d.clock) if (c.game > 0 && eventDay(c.started_at) === day) played.add(c.series_id);
   for (const g of d.games) if (g.winner && eventDay(g.updated_at) === day && !d.clock.some((c) => c.series_id === g.series_id && c.game > 0)) played.add(g.series_id);
-  const series = d.series.filter((s) => played.has(s.id)).sort((x, y) => x.position - y.position).map((s): RecapSeries => {
-    const a = sideName(s, "a", d.series, d.teams), b = sideName(s, "b", d.series, d.teams);
-    const games = d.games.filter((g) => g.series_id === s.id && g.winner).sort((x, y) => x.game - y.game).map((g) => {
-      const c = d.clock.find((r) => r.series_id === s.id && r.game === g.game);
-      return { game: g.game, map: g.map, winner: g.winner === "a" ? a : b, secs: c?.ended_at ? Math.round((Date.parse(c.ended_at) - Date.parse(c.started_at)) / 1000) : null };
-    });
-    const wins = Math.ceil(s.best_of / 2);
-    const winner = s.score_a >= wins ? a : s.score_b >= wins ? b : null;
-    const poll = d.polls.find((p) => p.purpose === "mvp" && p.series_id === s.id);
-    const top = poll ? topOption(poll) : null;
-    return { s, a, b, winner, games, mvp: poll && top ? { player: poll.options[top.i], pct: Math.round((top.votes / top.total) * 100) } : null };
-  });
+  const series = d.series.filter((s) => played.has(s.id)).sort((x, y) => x.position - y.position).map((s) => recapSeries(s, d));
   const clipPoll = d.polls.filter((p) => p.purpose === "clip" && eventDay(p.created_at) === day).sort((x, y) => y.created_at.localeCompare(x.created_at))[0];
   const ct = clipPoll ? topOption(clipPoll) : null;
   const allGames = series.flatMap((r) => r.games.map((g) => ({ ...g, code: r.s.code })));
@@ -52,6 +41,20 @@ export function buildRecap(day: string, d: { series: Series[]; teams: PublishedT
     longest: long ? { secs: long.secs!, label: `${long.code} game ${long.game}${long.map ? ` on ${long.map}` : ""}` } : null,
     photos: d.photos.filter((p) => eventDay(p.created_at) === day),
   };
+}
+
+/** One series' result: teams, winner, each game (map, winner, length) and its MVP. Also the results card's data. */
+export function recapSeries(s: Series, d: { series: Series[]; teams: PublishedTeam[]; games: SeriesGame[]; clock: ClockRow[]; polls: Poll[] }): RecapSeries {
+  const a = sideName(s, "a", d.series, d.teams), b = sideName(s, "b", d.series, d.teams);
+  const games = d.games.filter((g) => g.series_id === s.id && g.winner).sort((x, y) => x.game - y.game).map((g) => {
+    const c = d.clock.find((r) => r.series_id === s.id && r.game === g.game);
+    return { game: g.game, map: g.map, winner: g.winner === "a" ? a : b, secs: c?.ended_at ? Math.round((Date.parse(c.ended_at) - Date.parse(c.started_at)) / 1000) : null };
+  });
+  const wins = Math.ceil(s.best_of / 2);
+  const winner = s.score_a >= wins ? a : s.score_b >= wins ? b : s.status === "done" && s.score_a !== s.score_b ? (s.score_a > s.score_b ? a : b) : null;
+  const poll = d.polls.find((p) => p.purpose === "mvp" && p.series_id === s.id);
+  const top = poll ? topOption(poll) : null;
+  return { s, a, b, winner, games, mvp: poll && top ? { player: poll.options[top.i], pct: Math.round((top.votes / top.total) * 100) } : null };
 }
 
 /** Plain text for WhatsApp (and Copilot). */

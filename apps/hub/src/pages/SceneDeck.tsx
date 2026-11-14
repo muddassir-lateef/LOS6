@@ -1,6 +1,6 @@
 // Live tab → Scenes: the one panel a volunteer needs. Scenes are grouped by the moment
 // in the show; clicking one puts it on air and sets the mics for it (lib/sceneProfiles).
-// Instant replay sits on top. Keyboard: 1–9 scenes, R instant replay, H save a clip.
+// Instant replay sits on top. Keyboard (changeable, lib/shortcuts.ts): 1–9 scenes, R instant replay, H save a clip.
 // Every button runs a named action from lib/actions.ts.
 
 import {
@@ -14,6 +14,7 @@ import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { COMMS_SCENES } from "../lib/setup";
 import { guessRole, ROLE_LABEL, roleOf, ROLES, SCENE_GROUPS, sceneAudio, type AudioRole } from "../lib/sceneProfiles";
 import type { useHubState } from "../lib/state";
+import { bindings, shortcutFor } from "../lib/shortcuts";
 
 type Hub = ReturnType<typeof useHubState>;
 type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: { starred: boolean; series_id: string | null; game: number | null }[] };
@@ -46,20 +47,27 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
   const program = sceneLabel(info.program);
   const auto = config.autoAudio !== false;
 
-  // Keyboard: 1-9 scenes, R instant replay (Shift+R: at half speed), H save a clip.
+  // Keyboard (Settings → Keyboard shortcuts): scenes 1–9, instant replay (slow), save a clip, stop, the corner.
   const latest = useRef({ order, run, hl });
   latest.current = { order, run, hl };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
-      const k = e.key.toLowerCase();
-      if (k === "h") latest.current.run("replay.clip");
-      else if (k === "r") latest.current.run("replay.instant", { seconds: latest.current.hl.lastLen, ...(e.shiftKey ? { slow: true } : {}) });
-      else if (/^[1-9]$/.test(k)) { const s = latest.current.order[Number(k) - 1]; if (s) latest.current.run("scene.go", { scene: s }); }
+      const id = shortcutFor(e);
+      if (!id || id === "nextStep") return;
+      e.preventDefault();
+      const { run, hl, order } = latest.current;
+      if (id === "clip") run("replay.clip");
+      else if (id === "replay" || id === "replaySlow") run("replay.instant", { seconds: hl.lastLen, ...(id === "replaySlow" ? { slow: true } : {}) });
+      else if (id === "stopReplay") hl.stop();
+      else if (id === "corner") void hl.setPip?.(hl.pipOn === false);
+      else { const s = order[Number(id.slice(5)) - 1]; if (s) run("scene.go", { scene: s }); }
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
+  const [, keysChanged] = useState(0);
+  useEffect(() => { const f = () => keysChanged((n) => n + 1); addEventListener("los6:keys", f); return () => removeEventListener("los6:keys", f); }, []);
+  const kb = bindings();
 
   const setSceneRole = (scene: string, role: AudioRole, on: boolean) => {
     const next = { ...config, sceneAudio: { ...config.sceneAudio, [scene]: { ...config.sceneAudio?.[scene], [role]: on } } };
@@ -77,7 +85,10 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
           title="When on, switching a scene also mutes and unmutes the mics for that scene">
           <span className="dot" /> Mics follow scenes
         </button>
-        <span className="muted xs kbd-help"><span className="kbd">1</span>–<span className="kbd">9</span> scene · <span className="kbd">R</span> replay · <span className="kbd">H</span> clip</span>
+        <button className="muted xs kbd-help linkish" onClick={() => dispatchEvent(new Event("los6:shortcuts"))} title="Every shortcut, and change them (?)">
+          {kb.scene1 && kb.scene9 ? <><span className="kbd">{kb.scene1}</span>–<span className="kbd">{kb.scene9}</span> scene · </> : null}
+          {kb.replay && <><span className="kbd">{kb.replay}</span> replay · </>}{kb.clip && <><span className="kbd">{kb.clip}</span> clip · </>}<span className="kbd">?</span> all keys
+        </button>
       </div>
       <div className="card-body stack">
         {!info.slots.length && <p className="muted small">No LOS6 scenes in OBS yet. <>Open <b>Setup</b> and click <b>Build LOS6 scenes in OBS</b>.</></p>}

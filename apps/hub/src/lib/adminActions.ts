@@ -9,6 +9,7 @@ import { displayName, supabase } from "./auth";
 import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, nightlyFor, nightsBetween, parseAmount, typeOf, type Booking, type Expense } from "./expenses";
 import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
+import { setAlias } from "./people";
 
 const MAX = 7000; // characters per tool result, so answers stay quick and cheap
 const out = (title: string, rows: unknown[], extra?: Record<string, unknown>) => {
@@ -347,11 +348,13 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "user.nickname", label: "Set someone's nickname", risk: "sensitive", description: "The name shown instead of their Discord name across the hub (empty = use Discord's).",
+      id: "user.nickname", label: "Set someone's Known as name", risk: "sensitive", description: "The name everyone knows them by, shown instead of their Discord name everywhere: overlays, versus, line-up, player cards, casters, TVs, the app, recap. It also renames them in the published teams, the game log and MVP votes (empty = use Discord's). Undoable.",
       params: [{ name: "user_id", type: "string", description: "From users.read or signups.read" }, { name: "nickname", type: "string", description: "Up to 40 characters, or empty" }],
       run: async (a) => {
-        must(await supabase.rpc("admin_set_nickname", { target: String(a?.user_id), nick: String(a?.nickname ?? "").slice(0, 40) }));
-        return a?.nickname ? `Nickname set to "${a.nickname}".` : "Nickname cleared.";
+        const id = String(a?.user_id);
+        const was = (must(await supabase.from("profiles").select("nickname").eq("id", id).maybeSingle()) as { nickname: string | null } | null)?.nickname ?? null;
+        const name = await setAlias(id, String(a?.nickname ?? "").slice(0, 40), was);
+        return a?.nickname ? `Known as "${name}" everywhere now (teams, game log and MVP votes too).` : `Back to their Discord name: ${name}.`;
       },
     },
     {

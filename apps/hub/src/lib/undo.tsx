@@ -120,7 +120,7 @@ type LogRow = { id: number; at: string; by: string | null; by_name: string | nul
 export function ActivityFeed({ onClose }: { onClose: () => void }) {
   const [rows, setRows] = useState<LogRow[] | null>(null);
   const [mine, setMine] = useState<Map<number, number>>(new Map()); // log id → local entry id
-  const [, bump] = useState(0);
+  const [tick, bump] = useState(0);
   useEffect(() => {
     let alive = true;
     const load = () => supabase.from("activity_log").select("*").order("at", { ascending: false }).limit(100)
@@ -133,14 +133,17 @@ export function ActivityFeed({ onClose }: { onClose: () => void }) {
     listeners.add(l);
     return () => { alive = false; supabase.removeChannel(ch); listeners.delete(l); };
   }, []);
-  // which log rows this dashboard can still undo
+  // which log rows this dashboard can still undo: worked out when the feed or the undo list
+  // changes, and only stored when it's different (storing a new Map every render looped forever)
   useEffect(() => {
     let alive = true;
     Promise.all(entries.map(async (e) => [await e.logId, e.id] as const)).then((pairs) => {
-      if (alive) setMine(new Map(pairs.filter(([l]) => l).map(([l, id]) => [l as number, id])));
+      if (!alive) return;
+      const next = new Map(pairs.filter(([l]) => l).map(([l, id]) => [l as number, id]));
+      setMine((was) => (was.size === next.size && [...next].every(([k, v]) => was.get(k) === v) ? was : next));
     });
     return () => { alive = false; };
-  });
+  }, [rows, tick]);
   const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   let lastDay = "";
   return (
@@ -177,6 +180,22 @@ export function ActivityFeed({ onClose }: { onClose: () => void }) {
 
 const typing = (el: Element | null) => !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el as HTMLElement).isContentEditable);
 
+/** "Recent (3)" in the top bar: opens the list of recent changes this dashboard can still undo. */
+export function RecentButton() {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    listeners.add(l);
+    return () => { listeners.delete(l); };
+  }, []);
+  if (!entries.length) return null;
+  return (
+    <button className="btn btn-sm btn-ghost" onClick={() => dispatchEvent(new Event("los6:undo-list"))} title="Recent changes on this dashboard you can still undo">
+      <RotateCcw size={14} /> Recent ({entries.length})
+    </button>
+  );
+}
+
 export function UndoBar() {
   const [, bump] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -205,13 +224,14 @@ export function UndoBar() {
     return () => removeEventListener("keydown", onKey);
   }, []);
 
-  if (!up) {
-    return entries.length ? (
-      <button className="undo-peek btn btn-sm" onClick={() => setList(true)} title="Take back a recent action">
-        <RotateCcw size={14} /> Recent ({entries.length})
-      </button>
-    ) : null;
-  }
+  // the top bar's Recent button opens the list
+  useEffect(() => {
+    const open = () => { setList(true); setNow(Date.now()); };
+    addEventListener("los6:undo-list", open);
+    return () => removeEventListener("los6:undo-list", open);
+  }, []);
+
+  if (!up) return null;
   const ago = (t: number) => { const s = Math.round((now - t) / 1000); return s < 60 ? `${s}s ago` : `${Math.floor(s / 60)} min ago`; };
   return (
     <div className="undo-bar" role="status" aria-live="polite">

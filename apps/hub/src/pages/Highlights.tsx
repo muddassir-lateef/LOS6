@@ -10,11 +10,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { REPLAY_PLAYER, REPLAY_SCENE } from "../lib/setup";
+import { ensurePlayers, play, resetPlayers, seekToLast, show, startOffscreen, type Player } from "../lib/replayPlayers";
 import type { useHubState } from "../lib/state";
 import { useSeries, type Series } from "../lib/series";
 import { clipGame, useSeriesClock } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
+import { notePlayback } from "../lib/resume";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -64,6 +66,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   const pipRef = useRef(pipOn);
   pipRef.current = pipOn;
   const pipShown = useRef(false);
+  const playGen = useRef(0);
   const cfgRef = useRef(config);
   cfgRef.current = config;
 
@@ -177,17 +180,30 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   /**
    * Play clips back-to-back on the Replay scene, then return to where we were. With
    * `loop`, it starts over after the last one until Stop, or until someone cuts to
-   * another scene (then it stays on their scene). One file plays at a time, so a long
-   * loop uses no more memory than a single clip.
+   * another scene (then it stays on their scene). Two players take turns: each clip loads off
+   * screen and only comes on once it shows a picture, so there's no black at the start or between
+   * clips; a long loop still holds only two files at a time.
    */
   const playList = async (list: Highlight[], opts: { loop?: string; slow?: boolean } = {}) => {
     if (!list.length) return;
     stopRef.current?.();
+    // a newer playList replaces this one: then this one's clean-up mustn't cut back or stop its players
+    const gen = ++playGen.current;
     const back = obs.info.program && obs.info.program !== REPLAY ? obs.info.program : SCENE_PREFIX + "Game";
     let stopped = false, leftByHand = false, onReplay = false;
+    const alive = () => !stopped && playGen.current === gen;
+    // localStorage "los6.debugReplay" = "1": each step in the console, with times
+    const T0 = Date.now();
+    const dbg = (...a: unknown[]) => { try { if (localStorage.getItem("los6.debugReplay") === "1") console.log("[replay]", Date.now() - T0, ...a); } catch {} };
     let pip: Awaited<ReturnType<typeof preparePip>> = null;
     let wake: () => void = () => {};
-    const onEnded = (d: { inputName: string }) => d.inputName === REPLAY_PLAYER && wake();
+    // two players taking turns (lib/replayPlayers.ts): a clip only comes on screen once it shows a picture
+    const ps = await ensurePlayers(obs).catch(() => null);
+    const two = !!ps?.b;
+    let front: Player = ps?.a ?? { name: REPLAY_PLAYER, id: -1 };
+    const other = (p: Player) => (ps?.b && p.name === ps.a.name ? ps.b : ps!.a);
+    let ready: { h: Highlight; to: Player; done: Promise<boolean> } | null = null;
+    const onEnded = (d: { inputName: string }) => d.inputName === front.name && wake();
     const onScene = (d: { sceneName: string }) => {
       if (d.sceneName === REPLAY) onReplay = true;
       else if (onReplay) { leftByHand = true; stopped = true; wake(); }
@@ -199,13 +215,13 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
       wake();
     };
     setLooping(opts.loop ?? null);
+    const slow = !!opts.slow;
     try {
       for (let pass = 0; !stopped; pass++) {
         const t0 = Date.now();
         for (const [j, h] of list.entries()) {
         const i = pass * list.length + j;
         if (stopped) break;
-        setPlaying(h);
         let cut: Promise<void> | null = null;
         if (i === 0) {
           // the live game: full size (to shrink after the cut), already in the corner, or hidden
@@ -213,66 +229,93 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           pipShown.current = !!pip;
           await applySceneAudio(obs, cfgRef.current, "Replay", "before");
         }
-        hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, opts.slow && "Slow motion"].filter(Boolean).join(" · "), pip: pipShown.current } });
-        // slow motion: OBS's own media speed (50%); every other play resets it to normal
-        await obs.obs.call("SetInputSettings", { inputName: REPLAY_PLAYER, inputSettings: { local_file: h.file_path, speed_percent: opts.slow ? 50 : 100 } });
-        // OBS only opens the file once its scene is live, so switch first; with the stinger
-        // the jump below happens while the wipe still covers the screen.
-        if (i === 0) {
-          cut = transitionDone(obs);
-          await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
-        }
-        await obs.obs.call("TriggerMediaInputAction", { inputName: REPLAY_PLAYER, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART" });
-        // Jump to "last N seconds": wait until OBS knows the file's length.
-        if (h.seconds) {
-          for (let t = 0; t < 75; t++) {
-            const st = await obs.obs.call("GetMediaInputStatus", { inputName: REPLAY_PLAYER }).catch(() => null);
-            const dur = Number(st?.mediaDuration ?? 0);
-            if (dur > 0) {
-              if (dur > h.seconds * 1000 + 250) await obs.obs.call("SetMediaInputCursor", { inputName: REPLAY_PLAYER, mediaCursor: dur - h.seconds * 1000 });
-              break;
-            }
-            await new Promise((r) => setTimeout(r, 40));
+        if (two && ps) {
+          // the clip loads off screen and only comes on once it shows a picture: never a black frame
+          const to = i === 0 ? ps.b! : other(front);
+          let lit = ready?.h === h && ready.to.name === to.name ? await ready.done : false;
+          dbg("clip", i, "ready?", !!ready, "lit", lit);
+          if (!lit && alive()) lit = await startOffscreen(obs, to, h.file_path, h.seconds, slow, alive);
+          dbg("clip", i, "on", to.name, "lit", lit);
+          if (!alive()) break;
+          setPlaying(h);
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: pipShown.current } });
+          // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
+          await show(obs, ps, to, i === 0 ? ps.a : front, !(i === 0 && pip?.shrink));
+          dbg("shown", to.name);
+          front = to;
+          if (i === 0) {
+            cut = transitionDone(obs);
+            await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+            // a reload from here on would leave OBS on the Replay scene: the resume banner offers the way back
+            notePlayback({ back, label: h.label || "Highlight" });
           }
+          if (!lit) console.warn("[replay] the clip didn't show a picture in time:", h.file_path);
+        } else {
+          // one player only (scenes built before the second one, and it couldn't be added)
+          setPlaying(h);
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: pipShown.current } });
+          await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
+          if (i === 0) {
+            cut = transitionDone(obs);
+            await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+            notePlayback({ back, label: h.label || "Highlight" });
+          }
+          await obs.obs.call("TriggerMediaInputAction", { inputName: front.name, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART" });
+          await seekToLast(obs, front, h.seconds);
         }
         if (cut) {
-          // hold the clip while the live game shrinks into the corner, so nothing is missed under it
-          const hold = !!pip?.shrink;
-          if (hold) await obs.obs.call("TriggerMediaInputAction", { inputName: REPLAY_PLAYER, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE" }).catch(() => {});
           await cut;
+          dbg("cut done");
           applySceneAudio(obs, cfgRef.current, "Replay", "after").catch(() => {});
-          if (hold) {
+          if (pip?.shrink) {
             await shrinkPip(obs, pip).catch(() => {});
-            await obs.obs.call("TriggerMediaInputAction", { inputName: REPLAY_PLAYER, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY" }).catch(() => {});
+            if (two) await play(obs, front).catch(() => {});
           }
+          dbg("corner done");
         }
+        // the next clip loads off screen now and waits on its first frame
+        const next = j + 1 < list.length ? list[j + 1] : opts.loop ? list[0] : null;
+        if (two && ps && next && alive()) {
+          const to = other(front), from = front;
+          dbg("loading next into", to.name, "while", from.name, "plays");
+          ready = { h: next, to, done: startOffscreen(obs, to, next.file_path, next.seconds, slow, alive).then((x) => { dbg("next ready", x); return x; }, (e) => { dbg("next failed", String(e)); return false; }) };
+        } else ready = null;
         // Wait for the clip to end (or Stop); a cap in case OBS never reports the end.
         await new Promise<void>((r) => {
           wake = r;
           setTimeout(r, 5 * 60_000);
         });
+        dbg("clip", i, "ended");
         }
-        if (!opts.loop) break;
+        if (!opts.loop || stopped) break;
         // a whole pass in under 2 s means the files aren't playing (moved or deleted): don't spin
         if (Date.now() - t0 < 2000) throw new Error("the clips ended straight away; are the files still on the OBS PC?");
       }
     } catch (e: any) {
+      dbg("failed", String(e?.message ?? e));
       setError(`Playback failed: ${e?.message ?? e}. Was the Replay scene built? (Setup → Rebuild)`);
     } finally {
       obs.obs.off("MediaInputPlaybackEnded" as any, onEnded as any);
       obs.obs.off("CurrentProgramSceneChanged" as any, onScene as any);
-      stopRef.current = null;
-      setPlaying(null);
-      setLooping(null);
-      const shown = pipShown.current;
-      pipShown.current = false;
-      hub.patch({ replay: { ...hub.state.replay, pip: false } });
-      if (!leftByHand) {
-        // the live game grows back to full screen, then the cut back looks like one move
-        if (shown && pip) await growPip(obs, pip, back).catch(() => {});
-        await applySceneAudio(obs, cfgRef.current, sceneLabel(back), "before").catch(() => {});
-        await obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
-        setTimeout(() => applySceneAudio(obs, cfgRef.current, sceneLabel(back), "after").catch(() => {}), 700);
+      // replaced by a newer replay: leave the stage to it
+      const current = playGen.current === gen;
+      if (current) {
+        stopRef.current = null;
+        notePlayback(null);
+        setPlaying(null);
+        setLooping(null);
+        const shown = pipShown.current;
+        pipShown.current = false;
+        hub.patch({ replay: { ...hub.state.replay, pip: false } });
+        if (!leftByHand) {
+          // the live game grows back to full screen, then the cut back looks like one move
+          if (shown && pip) await growPip(obs, pip, back).catch(() => {});
+          await applySceneAudio(obs, cfgRef.current, sceneLabel(back), "before").catch(() => {});
+          await obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
+          setTimeout(() => applySceneAudio(obs, cfgRef.current, sceneLabel(back), "after").catch(() => {}), 700);
+        }
+        // players back to normal once we're off the Replay scene (after the cut, so nothing blinks on air)
+        if (ps) setTimeout(() => { if (playGen.current === gen) resetPlayers(obs, ps).catch(() => {}); }, 1500);
       }
     }
   };

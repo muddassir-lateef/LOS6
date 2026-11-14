@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
 
-export type PublishedTeam = { name: string; color: string; players: { user_id: string; name: string; avatar: string | null }[] };
+/** photo: their cut-out (lib/people.ts); avatar: the Discord picture. name = Known as. */
+export type PublishedTeam = { name: string; color: string; players: { user_id: string; name: string; avatar: string | null; photo?: string | null }[] };
 
 /** The teams an admin published from the team builder (live), or null if none. */
 export function usePublishedTeams() {

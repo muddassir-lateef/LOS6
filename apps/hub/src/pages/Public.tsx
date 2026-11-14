@@ -321,7 +321,7 @@ function TeamsTab({ series, teams }: { series: Series[]; teams: Teams }) {
               <h3 className="pub-team-name">{t.name}</h3>
               {anyPlayed && r && <div className="pub-team-rec">{rankOf(i) + 1}{["st", "nd", "rd"][rankOf(i)] ?? "th"} · {r.points} pts · {r.wins}–{r.losses}</div>}
               <ul className="pub-team-players">
-                {t.players.map((p) => <li key={p.user_id}><Avatar url={p.avatar} name={p.name} size={34} /><span>{p.name}</span></li>)}
+                {t.players.map((p) => <li key={p.user_id}><Avatar url={p.photo ?? p.avatar} name={p.name} size={34} /><span>{p.name}</span></li>)}
               </ul>
             </article>
           );

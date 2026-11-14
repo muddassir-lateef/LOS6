@@ -14,6 +14,9 @@ import { levelsText } from "../lib/meters";
 import { nextStep, nextText } from "../lib/nextStep";
 import { buildEventRecap, buildRecap, eventRecapText, recapText } from "../lib/recap";
 import { playerActions } from "../lib/players";
+import { planActions, planText, readPlan, usePlan } from "../lib/runOfShow";
+import { exportActions } from "../lib/exportAll";
+import { cardActions } from "../lib/resultCard";
 import { checkData, checkImages, issuesText } from "../lib/dataCheck";
 import { usePublishedTeams } from "../lib/publishedTeams";
 import { useStats } from "../lib/stats";
@@ -85,6 +88,9 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const published = usePublishedTeams();
   const stats = useStats();
   const hlItems = hl.items ?? [];
+  const plan = usePlan();
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const onAirDrafts = useOnAirDrafts(series.find((x) => x.status === "live")?.id ?? null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [text, setText] = useState("");
@@ -109,6 +115,9 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...photoActions(meId),
     ...predictorActions(hub),
     ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
+    ...planActions({ series, clock }),
+    ...exportActions(),
+    ...cardActions(),
     { id: "recap.read", label: "A day's recap", risk: "safe",
       description: "A day's recap as WhatsApp-ready text (results, MVPs, longest game, clip and predictor of the day) with the public link to the recap page (/recap). Read-only.",
       params: [{ name: "day", type: "string", description: "YYYY-MM-DD, \"day 2\", or \"all\" for the whole event (champions, table, MVP, each day's picks). Empty = today's event day", optional: true }],
@@ -138,24 +147,27 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
         const dn = EVENT.days.indexOf(day) + 1;
         return recapText(r, `LOS6 ${dn ? `Day ${dn}` : day} recap`, `${location.origin}/recap?day=${day}`) + (r.photos.length ? `\n(${r.photos.length} crowd photos on the page)` : "");
       } } as BroadcastAction,
-    { id: "status.read", label: "Status: next step, ready, stream, audio, data", risk: "safe",
+    { id: "status.read", label: "Status: next step, schedule, ready, stream, audio, data", risk: "safe",
       description: "How things stand, in one read-only tool. what = next (the obvious next step, like the dashboard's Next step bar; then do it with the action it names), "
+        + "schedule (the run of show: on time or how many minutes behind, what's on now and next from the Schedule tab, a break about to run over), "
         + "ready (the Ready for show list: OBS, scenes, replay buffer, disk, overlays, cameras, audio, teams, data, next series), "
         + "stream (stream health: PC, encoder, CPU, network, disk; needs OBS), audio (each input's level and any mic that should be heard but is muted or silent; needs OBS), "
-        + "data (what would look wrong on stream: teams, players, series, game-log civs and maps, missing pictures), or all (next + ready + stream + audio). "
-        + "Use it for: what now?, are we ready?, is the stream OK?, are the mics working?, check the data.",
-      params: [{ name: "what", type: "string", description: "next | ready | stream | audio | data | all (default all)", optional: true, enum: ["next", "ready", "stream", "audio", "data", "all"] }],
+        + "data (what would look wrong on stream: teams, players, series, game-log civs and maps, missing pictures), or all (next + schedule + ready + stream + audio). "
+        + "Use it for: what now?, are we on time?, are we ready?, is the stream OK?, are the mics working?, check the data.",
+      params: [{ name: "what", type: "string", description: "next | schedule | ready | stream | audio | data | all (default all)", optional: true, enum: ["next", "schedule", "ready", "stream", "audio", "data", "all"] }],
       run: async (a) => {
         const what = String(a?.what ?? "all").toLowerCase();
         const parts: string[] = [];
         const want = (k: string) => what === k || (what === "all" && k !== "data");
         if (want("next")) parts.push("NEXT STEP\n" + nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
-          scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined, mvp: featureOn(hub.state, "mvp") })));
+          scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined, mvp: featureOn(hub.state, "mvp"),
+          late: planRef.current?.length ? readPlan(planRef.current, series, clock).late : null })));
+        if (want("schedule")) parts.push("RUN OF SHOW\n" + (planRef.current?.length ? planText(readPlan(planRef.current, series, clock)) : "Nothing on the Schedule tab yet."));
         if (want("ready")) parts.push("READY FOR SHOW\n" + readyRef.current.map((c) => `${c.label}: ${c.level === "ok" ? "OK" : c.level === "warn" ? "worth a look" : "NOT OK (fix this)"}. ${c.note}`).join("\n"));
         if (want("stream")) parts.push("STREAM HEALTH\n" + (connected ? healthText(await healthNow(obs)) : "OBS isn't connected on this dashboard."));
         if (want("audio")) parts.push("AUDIO\n" + (connected ? levelsText(obs, config) : "OBS isn't connected on this dashboard."));
         if (what === "data") parts.push("DATA CHECK\n" + issuesText([...checkData({ teams: published, series, games }), ...(await checkImages(published ?? []))]));
-        return parts.join("\n\n") || "Say what: next, ready, stream, audio, data or all.";
+        return parts.join("\n\n") || "Say what: next, schedule, ready, stream, audio, data or all.";
       } } as BroadcastAction,
     ...(admin ? adminActions({ id: meId }) : []),
   ].filter((a) => toolOn(hub.state, a.id))), [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto]);

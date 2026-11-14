@@ -14,6 +14,8 @@ import { mvpTally } from "./votes";
 type Hub = ReturnType<typeof useHubState>;
 export type PlayerCardData = {
   name: string; team: string | null; color: string | null; avatar: string | null;
+  /** their cut-out photo (Teams → People), shown standing instead of the round picture */
+  photo: string | null;
   games: number; wins: number; pocket: number; flank: number;
   civs: { civ: string; games: number; wins: number }[];
   mvp: string[]; mvpVotes: number;
@@ -34,7 +36,7 @@ export function playerCard(name: string, d: { stats: Stats | null; teams: Publis
   const mvp = mvpTally(d.polls, d.series);
   const m = mvp.ranking.find((r) => same(r.player, real));
   return {
-    name: real, team: p?.team.name ?? null, color: p?.team.color ?? null, avatar: p?.avatar ?? null,
+    name: real, team: p?.team.name ?? null, color: p?.team.color ?? null, avatar: p?.avatar ?? null, photo: p?.photo ?? null,
     games: s?.games ?? 0, wins: s?.wins ?? 0, pocket: s?.pocket ?? 0, flank: s?.flank ?? 0,
     civs: [...(s?.civs ?? [])].sort((a, b) => b.games - a.games || b.wins - a.wins),
     mvp: m?.series ?? [], mvpVotes: m?.votes ?? 0,

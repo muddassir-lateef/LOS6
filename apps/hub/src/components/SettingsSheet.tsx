@@ -3,8 +3,10 @@
 // where they're used (½ speed and the corner in Replays, Mics follow scenes in Scenes, the
 // clock in Graphics): this is just one place to find and check them all. Changes can be undone.
 
-import { ExternalLink, Settings, X } from "lucide-react";
-import { useEffect } from "react";
+import { Download, ExternalLink, ImageDown, Keyboard, Settings, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { exportAll } from "../lib/exportAll";
+import { resultCardFor } from "../lib/resultCard";
 import type { HubConfig } from "../lib/cameras";
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import type { ThemeMode } from "../lib/theme";
@@ -24,7 +26,14 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
   }, [open, onClose]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   if (!open) return null;
+  const doing = (what: string, f: () => Promise<string>) => async () => {
+    setBusy(what); setNote(null);
+    try { setNote(await f()); } catch (e) { setNote((e as Error).message); }
+    setBusy(null);
+  };
 
   const flip = (label: string, now: boolean, set: (v: boolean) => void) => {
     set(!now);
@@ -60,6 +69,11 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
           </div>
         </div>
 
+        <div className="set-row">
+          <span><b>Keyboard shortcuts</b><small>Change the keys on this dashboard, e.g. for a Stream Deck or macro pad.</small></span>
+          <button className="btn btn-sm" onClick={() => { onClose(); dispatchEvent(new CustomEvent("los6:shortcuts", { detail: { edit: true } })); }}><Keyboard size={14} /> Change keys</button>
+        </div>
+
         <h3>Everyone</h3>
         <p className="muted xs">Shared: changing these changes them for the whole crew and the stream.</p>
         <Row label="Mics follow scenes" hint="Switching a scene also turns the caster mics, game sound and music on or off (Live → Scenes)." on={auto}
@@ -84,6 +98,17 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
           <Row key={f.key} label={f.label} hint={f.hint} on={featureOn(hub.state, f.key)}
             onChange={() => { const was = hub.state.features; const on = featureOn(hub.state, f.key); hub.patch({ features: { [f.key]: !on } }); offerUndo(`${f.label} ${on ? "off" : "on"}`, () => hub.patch({ features: was })); }} />
         ))}
+        <h3>Event data</h3>
+        <p className="muted xs">Saved to this computer; nothing changes.</p>
+        <div className="set-row">
+          <span><b>Export everything</b><small>One .zip of spreadsheets: results, every game (map, civs, players), standings, teams, player, civ and map stats, MVPs, saved clips, predictors, Indie Coins, plus the whole-event recap.</small></span>
+          <button className="btn btn-sm" disabled={!!busy} onClick={doing("export", exportAll)}><Download size={14} /> {busy === "export" ? "Exporting…" : "Export"}</button>
+        </div>
+        <div className="set-row">
+          <span><b>Results card</b><small>A picture of the last finished series to post. Any series: Match → Series → Card.</small></span>
+          <button className="btn btn-sm" disabled={!!busy} onClick={doing("card", () => resultCardFor(null))}><ImageDown size={14} /> {busy === "card" ? "Drawing…" : "Card"}</button>
+        </div>
+        {note && <p className="small set-note" role="status">{note}</p>}
         <p className="muted xs" style={{ marginTop: 14 }}><button className="btn btn-sm btn-ghost" onClick={() => { onClose(); dispatchEvent(new Event("los6:tour")); }}>Take the dashboard tour again</button></p>
       </aside>
     </div>

@@ -160,7 +160,7 @@ const POSTERS: Poster[] = [
           <h1 className="ps-one-name">{t.name}</h1>
           <div className="ps-one-players">
             {t.players.map((p) => (
-              <div key={p.user_id}><img src={p.avatar ?? "/brand/logo-icon-96.webp"} alt="" crossOrigin="anonymous" /><b>{p.name}</b></div>
+              <div key={p.user_id}><img src={p.photo ?? p.avatar ?? "/brand/logo-icon-96.webp"} alt="" crossOrigin="anonymous" /><b>{p.name}</b></div>
             ))}
           </div>
           <div className="ps-one-games">

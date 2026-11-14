@@ -11,6 +11,7 @@ import "../styles/theme.css";
 import "./remote.css";
 import { useHubState } from "../lib/state";
 import { featureOn } from "../lib/features";
+import { NetBanner } from "../components/NetBanner";
 
 type Clip = { id: string; label: string | null; created_at: string; starred: boolean; game: number | null };
 type Done = { text: string; ok: boolean | null; undo?: () => Promise<void> };
@@ -118,6 +119,7 @@ export function RemotePage() {
   const online = listeners.length > 0;
   return (
     <main className="rmt">
+      <NetBanner />
       <header className="rmt-top">
         <h1><Film size={20} /> Replay remote</h1>
         <span className={`rmt-status ${online ? "is-on" : "is-off"}`}>

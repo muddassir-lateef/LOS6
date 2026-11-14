@@ -19,6 +19,7 @@ import {
 
 type SavedDraft = { id: string; name: string; data: Draft; updated_at: string };
 import { offerUndo } from "../lib/undo";
+import { PeopleCard } from "../components/People";
 
 const LOCAL = "los6.teamDraft.v2";
 const TIER_HINT: Record<Tier, string> = { S: "elite", A: "strong", B: "solid", C: "developing" };
@@ -184,7 +185,7 @@ export function Teams({ auth }: { auth: Auth }) {
         name: t.name, color: t.color,
         players: stats[i].members.map((id) => {
           const r = regs.find((x) => x.user_id === id);
-          return { user_id: id, name: nameOf(id), avatar: r?.profile?.avatar_url ?? null };
+          return { user_id: id, name: nameOf(id), avatar: r?.profile?.avatar_url ?? null, photo: r?.profile?.photo_url ?? null };
         }).sort((a, b) => a.name.localeCompare(b.name)),
       })),
     };
@@ -271,6 +272,7 @@ export function Teams({ auth }: { auth: Auth }) {
   return (
     <>
       {error && <p className="error-text small" role="alert">{error}</p>}
+      <PeopleCard />
       <section className="card">
         <div className="card-head">
           <h2 className="card-title"><Users size={16} /> Team builder</h2>

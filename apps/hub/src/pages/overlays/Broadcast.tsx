@@ -19,7 +19,8 @@ import {
   currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries,
   useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow,
 } from "../../lib/series";
-import type { PublishedTeam } from "../../lib/publishedTeams";
+import { usePublishedTeams, type PublishedTeam } from "../../lib/publishedTeams";
+import { photoByName } from "../../lib/people";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
 import { findMap, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../../lib/maps";
 import { useHubState, type HubState } from "../../lib/state";
@@ -79,7 +80,9 @@ function Kicker({ children }: { children: React.ReactNode }) {
   return <div className="bc-kicker"><span className="bc-rule" />{children}<span className="bc-rule r" /></div>;
 }
 
-function Avatar({ url, name, size = 64 }: { url: string | null; name: string; size?: number }) {
+/** A player's cut-out photo (standing, no circle) when they have one; else their round Discord picture or first letter. */
+function Avatar({ url, name, size = 64, photo }: { url: string | null; name: string; size?: number; photo?: string | null }) {
+  if (photo) return <img className="bc-cut" src={photo} alt="" style={{ height: Math.round(size * 1.45) }} />;
   return url
     ? <img className="bc-avatar" src={url} alt="" width={size} height={size} />
     : <span className="bc-avatar bc-avatar-x" style={{ width: size, height: size, fontSize: size * 0.42 }}>{name.slice(0, 1).toUpperCase()}</span>;
@@ -200,7 +203,7 @@ export function VersusOverlay() {
                   return (
                     <motion.div key={p.user_id} className={`bc-vs-player${c ? " has-civ" : ""}`} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5 + i * 0.2 + j * 0.08 }}>
                       <span className="bc-vs-ava">
-                        <Avatar url={p.avatar} name={p.name} size={72} />
+                        <Avatar url={p.avatar} photo={p.photo} name={p.name} size={72} />
                         {c && <img className="bc-vs-civ" src={civEmblem(c.civ)} alt="" />}
                       </span>
                       <span>{p.name}</span>
@@ -295,7 +298,10 @@ export function LineupOverlay() {
                 const r = rec(c.player, c.civ);
                 return (
                   <motion.div key={c.civ + j} className="bc-lu-row" initial={{ opacity: 0, x: k ? 60 : -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + j * 0.15 + k * 0.1, type: "spring", stiffness: 150, damping: 20 }}>
-                    <img className="bc-lu-civ" src={civPortrait(c.civ)} alt="" />
+                    <span className="bc-lu-art">
+                      <img className="bc-lu-civ" src={civPortrait(c.civ)} alt="" />
+                      {photoByName(teams, c.player) && <img className="bc-lu-face" src={photoByName(teams, c.player)!} alt="" />}
+                    </span>
                     <div className="bc-lu-info">
                       <div className="bc-lu-player">{c.player || "TBD"}{c.position && <span className="bc-lu-pos">{c.position === "pocket" ? "Pocket" : "Flank"}</span>}</div>
                       <div className="bc-lu-civname">{c.civ}</div>
@@ -678,7 +684,8 @@ function BreakCorner({ series, teams, features }: { series: Series[]; teams: Pub
           </div>
         )}
         {view === "mvp" && mvp && (
-          <div className="bc-mvp">
+          <div className={`bc-mvp${photoByName(teams, mvp.player) ? " has-face" : ""}`}>
+            {photoByName(teams, mvp.player) && <img className="bc-mvp-face" src={photoByName(teams, mvp.player)!} alt="" />}
             <Kicker>{mvp.series.label} MVP</Kicker>
             <b>{mvp.player}</b>
             <span>{Math.round((mvp.votes / mvp.total) * 100)}% of {mvp.total} votes</span>
@@ -1034,6 +1041,7 @@ const DEMO_BOARD: LeaderRow[] = ["Shaheen", "Saladin", "Tamerlane", "Bayinnaung"
 export function PollOverlay() {
   const { state } = useHubState();
   const polls = usePolls() ?? [];
+  const people = usePublishedTeams();
   // ?demo=1 shows a made-up poll, to check the look in a normal browser
   const demo = new URLSearchParams(location.search).has("demo");
   const now = useNow(1000);
@@ -1065,6 +1073,7 @@ export function PollOverlay() {
               return (
                 <div key={i} className={`bc-poll-opt${p.answer === i ? " is-answer" : p.answer !== null ? " is-dim" : ""}`}>
                   <motion.span className="bc-poll-fill" animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 80, damping: 18 }} />
+                  {p.purpose === "mvp" && photoByName(people, p.ref?.[i] ?? o) && <img className="bc-poll-face" src={photoByName(people, p.ref?.[i] ?? o)!} alt="" />}
                   <span className="bc-poll-o">{o}</span>
                   {predict && !settled && <span className="bc-poll-odds mono">{oddsLabel(oddsFor(p, i))}</span>}
                   <span className="bc-poll-pct mono">{pct}%</span>

@@ -3,7 +3,8 @@
 // ?day=YYYY-MM-DD picks the day (default: today's event day); ?day=all is the whole event (champions,
 // final table, tournament MVP, Indie Coin champion, every day's results and picks). Built by lib/recap.ts.
 
-import { Camera, Check, Clock, Copy, Crown, Film, Share2, Swords, Trophy } from "lucide-react";
+import { Camera, Check, Clock, Copy, Crown, Film, ImageDown, Share2, Swords, Trophy } from "lucide-react";
+import { drawResultCard, shareOrDownload } from "../lib/resultCard";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/auth";
 import { dayLong, EVENT, eventDay } from "../lib/event";
@@ -103,6 +104,10 @@ export function RecapPage() {
             <div className="rc-meta">
               <span>{x.s.code} · {x.s.label} · Bo{x.s.best_of}</span>
               {x.mvp && <span className="rc-mvp"><Crown size={14} /> MVP <b>{x.mvp.player}</b> ({x.mvp.pct}%)</span>}
+              {x.winner && <button className="rc-card-btn" title="A picture of this result to post" onClick={async () => {
+                const col = (n: string) => teams.find((t) => t.name === n)?.color;
+                await shareOrDownload(await drawResultCard(x, { a: col(x.a), b: col(x.b) }, dayNo ? `Day ${dayNo}` : undefined), `los6-${x.s.code.toLowerCase()}-result.png`, `${x.a} ${x.s.score_a}–${x.s.score_b} ${x.b}`);
+              }}><ImageDown size={14} /> Picture</button>}
             </div>
             {x.games.length > 0 && (
               <ol className="rc-games">

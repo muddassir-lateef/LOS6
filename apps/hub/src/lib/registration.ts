@@ -69,13 +69,13 @@ export function useMyRegistration(userId: string | undefined) {
 
 /** Admin: everyone's registration joined with their Discord profile. */
 export type RegistrationRow = Registration & {
-  profile: { username: string | null; display_name: string | null; nickname: string | null; avatar_url: string | null } | null;
+  profile: { username: string | null; display_name: string | null; nickname: string | null; avatar_url: string | null; photo_url?: string | null } | null;
 };
 
 export async function loadAllRegistrations(): Promise<RegistrationRow[]> {
   const { data, error } = await supabase
     .from("registrations")
-    .select("*, profile:profiles(username, display_name, nickname, avatar_url)")
+    .select("*, profile:profiles(username, display_name, nickname, avatar_url, photo_url)")
     .order("created_at");
   if (error) throw new Error(error.message);
   return data as RegistrationRow[];

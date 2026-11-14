@@ -19,11 +19,19 @@ export type NextInput = {
   mvp?: boolean;
   /** scenes in OBS (short labels); a scene step is only offered if it exists */
   scenes?: string[];
+  /** the run of show (lib/runOfShow.ts): minutes behind (+) or ahead (−), null = nothing to measure */
+  late?: number | null;
 };
 
 const GAME_SCENES = ["Game", "Game + PiP", "Team A", "Team B"];
 
 export function nextStep(x: NextInput): Next {
+  const n = core(x);
+  if (x.late != null && x.late >= 5) n.why += ` Running ${x.late} min behind the schedule.`;
+  return n;
+}
+
+function core(x: NextInput): Next {
   const obs = x.program !== null;
   const live = x.series.find((s) => s.status === "live") ?? null;
   const extra: Step[] = [];

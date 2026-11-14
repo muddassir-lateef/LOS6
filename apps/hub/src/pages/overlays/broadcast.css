@@ -430,3 +430,19 @@
 .bc-lu-pos { font-family: Inter, system-ui, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-hi, #e8c478); }
 .bc-lu-civname { font-size: 28px; font-weight: 600; color: #e8dcc4; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
 .bc-lu-rec { font-size: 22px; color: #cdbb9b; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+
+/* player cut-out photos (Teams → People): standing figures, no frame */
+.bc-cut { display: block; width: auto; max-width: 150px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+/* same footprint as a round picture, so names line up; the figure rises above it */
+.bc-vs-player .bc-vs-ava { overflow: visible; max-width: none; }
+.bc-vs-ava:has(.bc-cut) { width: 72px; height: 72px; }
+.bc-vs-ava .bc-cut { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+.bc-vs-ava:has(.bc-cut) .bc-vs-civ { z-index: 1; }
+.bc-lu-art { position: relative; flex: none; display: inline-block; }
+.bc-lu-face { position: absolute; bottom: -6px; right: -34px; height: 132px; width: auto; filter: drop-shadow(0 6px 12px rgba(0,0,0,.7)); }
+.bc-lu-team.b .bc-lu-face { right: auto; left: -34px; }
+.bc-lu-art:has(.bc-lu-face) + .bc-lu-info { margin-left: 28px; }
+.bc-lu-team.b .bc-lu-art:has(.bc-lu-face) + .bc-lu-info { margin-left: 0; margin-right: 28px; }
+.bc-mvp.has-face { position: relative; padding-left: 190px; }
+.bc-mvp-face { position: absolute; left: 0; bottom: 0; height: 100%; max-height: 260px; width: auto; filter: drop-shadow(0 8px 16px rgba(0,0,0,.6)); }
+.bc-poll-face { position: relative; height: 46px; width: auto; margin: 0 10px -4px -6px; align-self: flex-end; }

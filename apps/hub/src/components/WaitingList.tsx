@@ -15,6 +15,7 @@ import { usePolls, useSeries } from "../lib/series";
 import { clockState, recordedGames, useSeriesClock } from "../lib/seriesClock";
 import { useSeriesGames } from "../lib/seriesGames";
 import { featureOn } from "../lib/features";
+import { readPlan, usePlan } from "../lib/runOfShow";
 import type { HubState } from "../lib/state";
 
 export type Go = (where: "air" | "match" | "graphics", record?: { series: string; game: number }) => void;
@@ -31,6 +32,7 @@ export function WaitingList({ obs, config, go, features }: { obs: Obs; config: H
   const clock = useSeriesClock() ?? [];
   const polls = usePolls() ?? [];
   const { rows: preds } = useDayPredictors(eventDay(), 1);
+  const plan = usePlan();
   const items: Item[] = [];
   const now = Date.now();
 
@@ -42,6 +44,9 @@ export function WaitingList({ obs, config, go, features }: { obs: Obs; config: H
     const st = clockState(clock, live, recordedGames(games, live.id));
     if (st.needsRecord !== null) items.push({ key: "rec", urgent: true, text: `${live.code} game ${st.needsRecord} isn't recorded yet`, act: `Record game ${st.needsRecord}`, run: () => go("match", { series: live.id, game: st.needsRecord! }) });
   }
+  // the run of show: a break about to run over, a set that's late
+  const ros = plan?.length ? readPlan(plan, series, clock, now) : null;
+  if (ros?.alert) items.push({ key: "ros", urgent: ros.alert.level === "bad", text: ros.alert.text, act: "Schedule", run: () => dispatchEvent(new CustomEvent("los6:tab", { detail: "schedule" })) });
   const pending = photos.filter((p) => p.status === "pending").length;
   if (pending && featureOn(features, "photos")) items.push({ key: "photos", text: `${pending} crowd photo${pending === 1 ? "" : "s"} waiting for approval`, act: "Review", run: () => go("graphics") });
   const lastDone = [...series].filter((x) => x.status === "done").sort((a, b) => b.position - a.position)[0];

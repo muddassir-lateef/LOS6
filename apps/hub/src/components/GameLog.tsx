@@ -6,7 +6,8 @@
 
 import { ask } from "../lib/confirm";
 import { Coins, Crown, Eraser, Save, ScrollText, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { dropRecordDraft, readRecordDraft, saveRecordDraft } from "../lib/resume";
 import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
 import { coinFmt, pot } from "../lib/coins";
 import type { LiveDraft } from "../lib/draft";
@@ -42,11 +43,26 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
   const games = useSeriesGames(sel?.id ?? null);
   const pair = useSeriesDraftPair(sel?.id ?? null);
   const [open, setOpen] = useState<number | null>(null);
-  useEffect(() => setOpen(null), [sel?.id]);
+  // a game asked for from elsewhere ("Record game N", the bell, resume): opened once its series is
+  // showing, which may be after the series list has loaded (this card can be mounted by the request)
+  const want = useRef<{ series: string; game: number } | null>(null);
+  useEffect(() => {
+    const w = want.current;
+    if (w && sel?.id === w.series) {
+      want.current = null;
+      setOpen(w.game);
+      setTimeout(() => document.getElementById("gl-title")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    } else if (!w) setOpen(null);
+  }, [sel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!ask) return;
+    want.current = { series: ask.series, game: ask.game };
     setPick(ask.series);
-    setTimeout(() => { setOpen(ask.game); document.getElementById("gl-title")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
+    if (sel?.id === ask.series) {
+      want.current = null;
+      setOpen(ask.game);
+      setTimeout(() => document.getElementById("gl-title")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    }
   }, [ask?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!series || !sel) return null;
@@ -129,9 +145,21 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
     const have = g?.civs.filter((c) => c.side === side) ?? [];
     return have.length ? [...have, ...blank(side).map((c) => ({ ...c, civ: "" }))].slice(0, PER_TEAM) : blank(side);
   };
-  const [map, setMap] = useState(g?.map ?? (n === 1 ? ADMIN_MAP : ""));
-  const [winner, setWinner] = useState<Side | null>(g?.winner ?? null);
-  const [civs, setCivs] = useState<Record<Side, GameCiv[]>>({ a: fromSaved("a"), b: fromSaved("b") });
+  // what the form starts with; unsaved changes are kept in this browser, so a reload fills them back in
+  const base = useRef({ map: g?.map ?? (n === 1 ? ADMIN_MAP : ""), winner: g?.winner ?? null, civs: { a: fromSaved("a"), b: fromSaved("b") } as Record<Side, GameCiv[]> }).current;
+  const [kept] = useState(() => { const d = readRecordDraft(s.id, n); return d && (!g || d.at > Date.parse(g.updated_at)) ? d : null; });
+  const [restored, setRestored] = useState(!!kept);
+  const [map, setMap] = useState(kept?.map ?? base.map);
+  const [winner, setWinner] = useState<Side | null>(kept ? kept.winner : base.winner);
+  const [civs, setCivs] = useState<Record<Side, GameCiv[]>>(kept ? { a: kept.civs.filter((c) => c.side === "a"), b: kept.civs.filter((c) => c.side === "b") } : base.civs);
+  useEffect(() => {
+    const same = JSON.stringify({ map, winner, civs }) === JSON.stringify(base);
+    if (same) dropRecordDraft(s.id, n);
+    else saveRecordDraft({ series: s.id, code: s.code, game: n, map, winner, civs: [...civs.a, ...civs.b] });
+  }, [map, winner, civs]); // eslint-disable-line react-hooks/exhaustive-deps
+  // saved, cleared or closed: nothing left to keep (a reload doesn't run this, so it keeps them)
+  useEffect(() => () => dropRecordDraft(s.id, n), [s.id, n]);
+  const startOver = () => { setMap(base.map); setWinner(base.winner); setCivs(base.civs); setRestored(false); };
   const [pay, setPay] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -207,7 +235,12 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
         </div>
       </div>
 
-      {showPrefill && prev && (
+      {restored && (
+        <p className="gl-prefill gl-restored small" role="status">
+          Filled back in from before the page reloaded: <b>not saved yet</b>. Check it and save. <button type="button" className="btn btn-ghost btn-sm" onClick={startOver}>Start over</button>
+        </p>
+      )}
+      {showPrefill && !restored && prev && (
         <p className="gl-prefill small">
           Filled in from <b>game {prev.game}</b>: who played each slot and flank/pocket{fresh("a").length || fresh("b").length ? ", plus drafted civs not played yet" : ""}.
           Change anything that’s different, it’s all editable. <button type="button" className="btn btn-ghost btn-sm" onClick={clearPrefill}>Clear players &amp; positions</button>

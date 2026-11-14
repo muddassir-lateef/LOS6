@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { offerUndo } from "../lib/undo";
 import { supabase } from "../lib/auth";
 import { EVENT } from "../lib/event";
+import { shiftPlan } from "../lib/runOfShow";
 
 type Kind = "arrival" | "match" | "showmatch" | "meal" | "break" | "ceremony" | "broadcast" | "logistics" | "other";
 type Item = {
@@ -32,7 +33,6 @@ const hm = (t: string) => t.slice(0, 5);
 export const ampm = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 /** Minutes from 06:00 of the item's day, so 00:30 sorts after 23:00 (play runs past midnight). */
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + m; };
-const fromMins = (n: number) => { const m = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 const dur = (a: string, b: string | null) => {
   if (!b) return null;
   let d = mins(b) - mins(a);
@@ -138,25 +138,10 @@ export function Schedule() {
       load();
     });
   };
-  /** Push an item and everything after it that day by n minutes (negative = earlier). */
+  /** Push an item and everything after it that day by n minutes (negative = earlier); same as Live's run-of-show bar. */
   const shift = async (from: Item, n: number) => {
-    const later = items.filter((i) => i.day === from.day && mins(i.starts) >= mins(from.starts));
-    const was = later.map((i) => ({ id: i.id, starts: i.starts, ends: i.ends }));
-    offerUndo(`${later.length} item${later.length === 1 ? "" : "s"} from “${from.title}” moved ${Math.abs(n)} min ${n > 0 ? "later" : "earlier"}`, async () => {
-      for (const w of was) {
-        const r = await supabase.from("schedule_items").update({ starts: w.starts, ends: w.ends, updated_at: new Date().toISOString() }).eq("id", w.id);
-        if (r.error) throw new Error(r.error.message);
-      }
-      load();
-    });
-    for (const i of later) {
-      const { error } = await supabase.from("schedule_items").update({
-        starts: fromMins(mins(i.starts) + n), ends: i.ends ? fromMins(mins(i.ends) + n) : null, updated_at: new Date().toISOString(),
-      }).eq("id", i.id);
-      if (error) { setError(error.message); break; }
-    }
+    try { await shiftPlan(items, from, n, load); } catch (e) { setError((e as Error).message); }
     setDelayFrom(null);
-    load();
   };
 
   const shown = (i: Item) => (day === "all" || i.day === day) && (!kinds.length || kinds.includes(i.kind)) && (!owner || i.owner?.trim() === owner);

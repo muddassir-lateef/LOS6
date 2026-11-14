@@ -165,8 +165,8 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
                 <Avatar url={editingFor.avatar_url} name={name} size={36} />
                 <span>Editing someone else’s sign-up · <span className="muted">@{editingFor.username} on Discord{editingFor.display_name ? ` (${editingFor.display_name})` : ""}</span></span>
               </div>
-              <label className="field">Nickname
-                <span className="reg-help">Shown instead of their Discord name across the hub. Leave empty to use the Discord name.</span>
+              <label className="field">Known as
+                <span className="reg-help">The name everyone knows them by, shown instead of their Discord name everywhere (overlays, game log, MVP votes, the app). Leave empty to use the Discord name. Photos: Teams → People.</span>
                 <input className="input" maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder={editingFor.display_name || editingFor.username || "Nickname"} />
               </label>
             </div>

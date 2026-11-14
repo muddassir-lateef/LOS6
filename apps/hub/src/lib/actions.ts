@@ -39,10 +39,12 @@ export type BroadcastAction = {
 /** The highlights hook's surface the actions need (pages/Highlights.tsx). */
 export type ReplayControls = {
   clip: (seconds?: number) => Promise<unknown>;
-  instant: (seconds?: number) => Promise<void>;
+  instant: (seconds?: number, o?: { slow?: boolean }) => Promise<unknown>;
   playStarred: () => Promise<void>;
   /** Plays the latest clip of a game (or the series) once. */
-  playLast: (series?: string | null, game?: number | null) => string;
+  playLast: (series?: string | null, game?: number | null, o?: { slow?: boolean }) => string;
+  /** "½ speed" switch on this dashboard (instant replays default to it). */
+  slow?: boolean;
   /** Opens the clip of the day vote; plays the winner. */
   clipVote: () => Promise<string>;
   playClipWinner: () => string;
@@ -91,12 +93,15 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
     },
     {
       id: "replay.instant", label: "Instant replay", risk: "safe",
-      description: "Clip the last N seconds, play it on the Replay scene, then cut back.",
-      params: [{ name: "seconds", type: "number", description: "Clip length", optional: true, min: TIMING.replaySecs.min, max: TIMING.replaySecs.max }],
+      description: "Clip the last N seconds, play it on the Replay scene, then cut back. slow = half speed (slow motion); empty = the dashboard's ½ speed switch.",
+      params: [
+        { name: "seconds", type: "number", description: "Clip length", optional: true, min: TIMING.replaySecs.min, max: TIMING.replaySecs.max },
+        { name: "slow", type: "boolean", description: "true = half speed (slow motion)", optional: true },
+      ],
       run: async (a) => {
         const back = sceneLabel(obs.info.program);
         await applySceneAudio(obs, config, "Replay", "before");
-        await replay.instant(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds));
+        await replay.instant(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds), a?.slow === undefined || a?.slow === "" ? {} : { slow: a.slow === true || a.slow === "true" });
         if (back) await applySceneAudio(obs, config, back);
       },
     },
@@ -122,10 +127,11 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
       params: [
         { name: "series", type: "string", description: "Series code, e.g. M3. Empty = the one on air", optional: true },
         { name: "game", type: "number", description: "Game number. Empty = the latest clip of the series", optional: true, min: 1, max: 7 },
+        { name: "slow", type: "boolean", description: "true = half speed (slow motion)", optional: true },
       ],
       run: async (a) => {
         await applySceneAudio(obs, config, "Replay", "before");
-        return replay.playLast(a?.series ? String(a.series) : null, a?.game === undefined || a?.game === "" ? null : Number(a.game));
+        return replay.playLast(a?.series ? String(a.series) : null, a?.game === undefined || a?.game === "" ? null : Number(a.game), { slow: a?.slow === true || a?.slow === "true" });
       } },
     { id: "clips.vote", label: "Open the clip of the day vote", risk: "safe",
       description: "Turn today's starred clips (up to 6) into a spectator poll and put it on stream. Voting earns Indie Coins. Can be undone.",

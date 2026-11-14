@@ -17,7 +17,7 @@ import {
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import { logActivity, offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
-import { CasterCuesCard, ChaptersCard, MvpCard, PhotosCard } from "../components/ShowExtras";
+import { CasterCuesCard, ChaptersCard, MvpCard, PhotosCard, PredictorCard } from "../components/ShowExtras";
 import { restoreClock } from "../lib/seriesClock";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -55,6 +55,7 @@ export function ShowGraphics({ hub, me }: { hub: Hub; me?: string | null }) {
           <ClockCard hub={hub} />
           <CasterCuesCard hub={hub} />
           <PhotosCard me={me ?? null} />
+          <PredictorCard hub={hub} />
         </div>
       </div>
     </section>

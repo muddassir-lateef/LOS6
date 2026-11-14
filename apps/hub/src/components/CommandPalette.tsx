@@ -15,6 +15,7 @@ import { useSeriesClock } from "../lib/seriesClock";
 import { useSeriesGames } from "../lib/seriesGames";
 import type { useHubState } from "../lib/state";
 import { undoActions } from "../lib/undo";
+import { predictorActions } from "../lib/predictors";
 
 type Hub = ReturnType<typeof useHubState>;
 type Item =
@@ -37,6 +38,9 @@ const PRESETS: { label: string; words: string; id: string; args: Record<string, 
   { label: "Resume the last game (ended by mistake)", words: "resume game", id: "game.timer", args: { do: "resume" }, num: "game" },
   { label: "Start the series timer", words: "start series timer", id: "game.timer", args: { do: "series" } },
   { label: "Loop a game's highlights", words: "loop highlights game", id: "replay.loop", args: {}, num: "game" },
+  { label: "Crown the predictor of the day", words: "crown predictor of the day bonus", id: "predictor.crown", args: {} },
+  { label: "Line-up scene (civs and players for the next game)", words: "lineup line-up civs players", id: "scene.go", args: { scene: "Line-up" } },
+  { label: "Slow-motion instant replay (last N seconds, half speed)", words: "slow motion slowmo replay half speed", id: "replay.instant", args: { slow: true }, num: "seconds" },
   { label: "Live game in the corner during replays: on", words: "corner pip live game replay on", id: "replay.corner", args: { on: true } },
   { label: "Live game in the corner during replays: off", words: "corner pip live game replay off clip alone", id: "replay.corner", args: { on: false } },
   { label: "Loop the whole series' highlights", words: "loop series all whole", id: "replay.loop", args: { game: "all" } },
@@ -77,6 +81,7 @@ function Palette({ onClose, obs, hub, config, hl, tabs }: { onClose: () => void;
     ...(obs.status === "connected" ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
     ...gameActions({ hub, series, teams, games, polls, clock }),
+    ...predictorActions(hub),
     ...undoActions(),
   ].filter((a) => !/\.read$|^undo\.list$/.test(a.id)), [obs, hub, config, hl, series, teams, polls, games, clock]);
 

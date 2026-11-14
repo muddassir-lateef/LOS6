@@ -3,6 +3,9 @@
 // The three.js parts load lazily from ./three so the plain overlays stay light.
 
 import { mvpTally } from "../../lib/votes";
+import { eventDay } from "../../lib/event";
+import { predictorLine, useDayPredictors } from "../../lib/predictors";
+import { clockState, recordedGames, useSeriesClock } from "../../lib/seriesClock";
 import { photoUrl, usePhotos } from "../../lib/photos";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
@@ -219,6 +222,90 @@ export function VersusOverlay() {
             Head to head <b>{h2h.a} – {h2h.b}</b>
           </motion.div>
         )}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------------------------------------------------------------- line-up
+
+const DEMO_LINEUP: GameCiv[] = [
+  { side: "a", civ: "Franks", player: "Shaheen", position: "flank" }, { side: "a", civ: "Britons", player: "Saladin", position: "pocket" }, { side: "a", civ: "Mongols", player: "Babur", position: "flank" },
+  { side: "b", civ: "Huns", player: "Tamerlane", position: "flank" }, { side: "b", civ: "Aztecs", player: "Akbar", position: "pocket" }, { side: "b", civ: "Mayans", player: "Ranjit", position: "flank" },
+];
+
+/**
+ * The Line-up scene: before a game, both teams' civs with who plays each one, flank or pocket,
+ * and how that player has done on that civ (and overall) in LOS6. From the game's setup in the
+ * game log (Record game N, saved without a winner) or, once played, its record. Open layout over
+ * the backdrop. ?demo shows made-up players.
+ */
+export function LineupOverlay() {
+  const { state } = useHubState();
+  const s = state.scoreboard;
+  const series = useSeries() ?? [];
+  const teams = useTeamsOrPlaceholders();
+  const stats = useStats();
+  const live = currentSeries(series);
+  const logged = useSeriesGames(live?.id ?? null) ?? [];
+  const clock = useSeriesClock(live?.id ?? null);
+  const demo = new URLSearchParams(location.search).has("demo");
+  const mine = logged.filter((g) => g.series_id === live?.id);
+  const st = clockState(clock, live, recordedGames(mine, live?.id));
+  // the game running, else one that ended but isn't recorded, else the next one
+  const n = st.running?.game ?? (st.last && !mine.some((g) => g.game === st.last!.game && g.winner) ? st.last.game : st.next);
+  const row = mine.find((g) => g.game === n) ?? null;
+  const civs = demo ? DEMO_LINEUP : row?.civs ?? [];
+  const ta = live ? sideTeam(live, "a", series, teams.length) : null, tb = live ? sideTeam(live, "b", series, teams.length) : null;
+  const team = (side: "a" | "b") => {
+    const i = side === "a" ? ta : tb;
+    const fallback = side === "a" ? s.teamA : s.teamB;
+    return { name: i !== null ? teams[i]?.name ?? fallback : fallback, color: side === "a" ? s.colorA : s.colorB };
+  };
+  const rec = (player?: string | null, civ?: string) => {
+    const p = player ? stats?.players.find((x) => x.player.toLowerCase() === player.toLowerCase()) : null;
+    const c = p?.civs.find((x) => x.civ === civ);
+    return { civ: c ? `${c.wins}–${c.games - c.wins} on ${civ}` : `First time on ${civ}`, all: p ? `${p.wins}–${p.games - p.wins} in LOS6` : null };
+  };
+  // flanks either side of the pocket
+  const order = (side: "a" | "b") => {
+    const l = civs.filter((c) => c.side === side);
+    const pocket = l.filter((c) => c.position === "pocket"), rest = l.filter((c) => c.position !== "pocket");
+    return rest.length === 2 && pocket.length === 1 ? [rest[0], pocket[0], rest[1]] : l;
+  };
+  const map = demo ? "Arabia" : row?.map;
+  return (
+    <Stage solid>
+      <BrandStage corners={false} />
+      <div className="bc-lu" key={`${live?.id}-${n}`}>
+        <motion.div className="bc-lu-kicker" initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+          <Kicker>{live ? live.label : s.title} · Game {n}{map ? ` · ${map}` : ""}</Kicker>
+        </motion.div>
+        {civs.length === 0 ? (
+          <motion.div className="bc-lu-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>The line-up for game {n} isn’t set yet</motion.div>
+        ) : (["a", "b"] as const).map((side, k) => {
+          const t = team(side);
+          return (
+            <div key={side} className={`bc-lu-team ${side}`} style={{ ["--c" as any]: t.color }}>
+              <motion.div className="bc-lu-name" initial={{ opacity: 0, x: k ? 80 : -80 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, type: "spring", stiffness: 140, damping: 18 }}>
+                <TeamCrest name={t.name} className="bc-lu-crest" />{t.name}
+              </motion.div>
+              {order(side).map((c, j) => {
+                const r = rec(c.player, c.civ);
+                return (
+                  <motion.div key={c.civ + j} className="bc-lu-row" initial={{ opacity: 0, x: k ? 60 : -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + j * 0.15 + k * 0.1, type: "spring", stiffness: 150, damping: 20 }}>
+                    <img className="bc-lu-civ" src={civPortrait(c.civ)} alt="" />
+                    <div className="bc-lu-info">
+                      <div className="bc-lu-player">{c.player || "TBD"}{c.position && <span className="bc-lu-pos">{c.position === "pocket" ? "Pocket" : "Flank"}</span>}</div>
+                      <div className="bc-lu-civname">{c.civ}</div>
+                      <div className="bc-lu-rec">{r.civ}{r.all ? ` · ${r.all}` : ""}</div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
     </Stage>
   );
@@ -566,7 +653,8 @@ function BreakCorner({ series, teams }: { series: Series[]; teams: PublishedTeam
   const photos = usePhotos("approved", 24) ?? [];
   const polls = usePolls() ?? [];
   const mvp = mvpTally(polls, series).perSeries.filter((m) => m.series.status === "done").sort((a, b) => b.series.position - a.series.position)[0];
-  const views = ["standings", ...(photos.length ? ["photo"] : []), ...(mvp ? ["mvp"] : [])];
+  const top = useDayPredictors(eventDay(), 1).rows?.[0] ?? null;
+  const views = ["standings", ...(photos.length ? ["photo"] : []), ...(mvp ? ["mvp"] : []), ...(top ? ["predictor"] : [])];
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 12_000); return () => clearInterval(t); }, []);
   const view = views[tick % views.length];
@@ -579,6 +667,13 @@ function BreakCorner({ series, teams }: { series: Series[]; teams: PublishedTeam
           <div className="bc-crowd">
             <img src={photoUrl(photo.path)} alt="" />
             <div><Kicker>From the crowd</Kicker><p>{photo.caption || "Share yours in the LOS6 app"}</p></div>
+          </div>
+        )}
+        {view === "predictor" && top && (
+          <div className="bc-mvp">
+            <Kicker>{top.crowned ? "Predictor of the day" : "Top predictor today"}</Kicker>
+            <b>{top.name}</b>
+            <span>{predictorLine(top)}</span>
           </div>
         )}
         {view === "mvp" && mvp && (

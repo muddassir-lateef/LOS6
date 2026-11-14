@@ -942,3 +942,17 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 @media (max-width: 760px) { .dash-top .kbd { display: none; } }
 .hl-pip { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer; margin-left: auto; }
 .hl-pip input { accent-color: var(--accent); }
+
+/* live level meter under each mixer channel (components/LiveHealth.tsx) */
+.ch-meter { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 4px 0 2px; }
+.ch-meter > span { display: block; height: 100%; background: var(--muted); transition: width .1s linear; }
+.ch-meter > span.is-good { background: var(--ok); }
+.ch-meter > span.is-hot { background: var(--warn); }
+.mic-warn { animation: mic-warn 1.6s ease-in-out infinite; }
+@keyframes mic-warn { 50% { opacity: .55; } }
+
+/* Live → Next step bar (components/NextStep.tsx) */
+.next-step { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line-strong); }
+.next-step-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft, rgba(220,60,60,.15)); color: var(--accent); flex: none; }
+.next-step-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
+.next-step-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }

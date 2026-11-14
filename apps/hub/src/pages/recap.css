@@ -1,0 +1,41 @@
+/* /recap: a day's recap, made to be opened from a WhatsApp link on a phone. */
+html, body { background: var(--bg); }
+.rc { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; color: var(--text); display: flex; flex-direction: column; gap: 20px; }
+.rc-head { display: flex; align-items: center; gap: 14px; }
+.rc-logo { width: 52px; height: 52px; }
+.rc-head > div { flex: 1; min-width: 0; }
+.rc-head h1 { margin: 0; font-family: var(--font-display); font-size: clamp(22px, 5vw, 30px); color: var(--brand-text); }
+.rc-head p { margin: 2px 0 0; color: var(--muted); }
+.rc-share { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px; border-radius: var(--r); border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.rc-days { display: flex; gap: 6px; flex-wrap: wrap; }
+.rc-days button { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.rc-days button[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.rc-sec { display: flex; flex-direction: column; gap: 12px; }
+.rc-sec h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-text); }
+.rc-muted { color: var(--muted); margin: 0; }
+.rc-series { padding: 14px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.rc-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.rc-team { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; min-width: 0; color: var(--muted); }
+.rc-team.is-win { color: var(--text); }
+.rc-team.right { flex-direction: row-reverse; justify-self: end; text-align: right; }
+.rc-crest { width: 32px; height: 32px; flex: none; }
+.rc-num { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rc-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 14px; }
+.rc-mvp { display: inline-flex; align-items: center; gap: 5px; color: var(--text); }
+.rc-mvp svg { color: var(--gold-text); }
+.rc-games { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.rc-games b { color: var(--text); font-weight: 600; }
+.rc-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.rc-hl { display: flex; gap: 10px; align-items: flex-start; }
+.rc-hl > svg { color: var(--gold-text); margin-top: 3px; flex: none; }
+.rc-hl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rc-hl small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.rc-hl b { font-size: 18px; overflow-wrap: anywhere; }
+.rc-hl span { color: var(--muted); font-size: 14px; }
+.rc-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.rc-photos figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.rc-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r); }
+.rc-photos figcaption { font-size: 13px; color: var(--muted); }
+.rc-foot { color: var(--muted); font-size: 13px; text-align: center; }
+.rc-foot a { color: var(--brand-text); }
+@media (max-width: 480px) { .rc-team { font-size: 15px; } .rc-crest { width: 24px; height: 24px; } .rc-num { font-size: 22px; } }

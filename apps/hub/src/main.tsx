@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 const App = lazy(() => import("./App").then((m) => ({ default: m.App })));
 const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder") =>
   lazy(() => import("./pages/overlays/Overlays").then((m) => ({ default: m[name] })));
-const bc = (name: "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay") =>
+const bc = (name: "LineupOverlay" | "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay") =>
   lazy(() => import("./pages/overlays/Broadcast").then((m) => ({ default: m[name] })));
 
 const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>> = {
@@ -23,6 +23,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/stinger": ov("StingerOverlay"),
   "/overlay/clock": ov("ClockOverlay"),
   "/overlay/versus": bc("VersusOverlay"),
+  "/overlay/lineup": bc("LineupOverlay"),
   "/overlay/draft": bc("DraftOverlay"),
   "/overlay/break": bc("BreakOverlay"),
   "/overlay/standings": bc("StandingsOverlay"),
@@ -38,6 +39,8 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/handbook": lazy(() => import("./pages/Handbook").then((m) => ({ default: m.HandbookPage }))),
   "/draft": lazy(() => import("./pages/Draft").then((m) => ({ default: m.DraftPage }))),
   "/casters": lazy(() => import("./pages/Casters").then((m) => ({ default: m.CastersPage }))),
+  "/remote": lazy(() => import("./pages/Remote").then((m) => ({ default: m.RemotePage }))),
+  "/recap": lazy(() => import("./pages/Recap").then((m) => ({ default: m.RecapPage }))),
   "/posters": lazy(() => import("./pages/Posters").then((m) => ({ default: m.PostersPage }))),
 };
 

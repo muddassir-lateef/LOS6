@@ -6,7 +6,7 @@ import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
 import { displayName, isFullAdmin, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
-import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
+import { camInputName, CASTER_MIC_INPUT, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
 import { SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { TV_PANEL_LABEL, TV_PANELS, useHubState } from "../lib/state";
@@ -38,6 +38,9 @@ import { useKeepDraftResults } from "../lib/seriesGames";
 import { useAutomationEngine } from "../lib/automations";
 import { ActivityFeed, setActivityUser, UndoBar } from "../lib/undo";
 import { ReadyCheck } from "../components/ReadyCheck";
+import { LevelBar, MicWarning, StreamHealthPill } from "../components/LiveHealth";
+import { NextStep } from "../components/NextStep";
+import { useRemoteRunner } from "../lib/remote";
 import { CommandPalette } from "../components/CommandPalette";
 import "../styles/theme.css";
 import "./portal.css";
@@ -101,6 +104,17 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   const [theme, setTheme] = useTheme("dark");
   // Replays live here (not in the Live tab) so Copilot can use them from any tab.
   const hl = useHighlights(obs, hub, auth, config, setConfig);
+  // the phone replay remote (/remote): this dashboard runs its commands while it has OBS
+  useRemoteRunner(obs, {
+    clip: (s) => hl.clip(s),
+    replay: async (s, slow) => {
+      const h = await hl.clip(s);
+      if (h) void hl.playList([{ ...h, label: h.label || "Instant replay" }], { slow });
+      return h;
+    },
+    playLast: hl.playLast,
+    stop: hl.stop,
+  }, { id: auth.profile?.id ?? null, name: displayName(auth.profile) });
   const [copilot, setCopilot] = useState(() => { try { return localStorage.getItem("los6.copilot") === "1"; } catch { return false; } });
   // Automations run from here (every tab), so they keep going whatever tab is open.
   // Finished drafts of the series on air are saved, so the Draft scene keeps them.
@@ -244,6 +258,8 @@ function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActiv
           <span className="dot" /> Overlays {!hub.connected ? "offline" : hub.canEdit ? "synced" : hub.checking ? "checking…" : "read-only"}
         </span>
         <ReadyCheck obs={obs} hub={hub} config={config} />
+        {status === "connected" && <StreamHealthPill obs={obs} />}
+        {status === "connected" && <MicWarning obs={obs} config={config} />}
       </div>
       <button className="btn btn-sm btn-ghost" onClick={onPalette} title="Command box (Ctrl+K): type a command or search"><Command size={14} /> <span className="kbd">Ctrl K</span></button>
       <button className={`btn btn-sm ${activity ? "btn-on" : "btn-ghost"}`} onClick={onActivity} aria-pressed={activity} title="Activity: who changed what, on every dashboard"><History size={14} /> Activity</button>
@@ -403,6 +419,7 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
           </button>
         ))}
       </nav>
+      <NextStep obs={obs} hub={hub} config={config} hl={hl} onRecord={(series, game) => { setPart("match"); setRecord({ series, game, key: Date.now() }); }} />
       {part === "air" && <>
         {!on && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
         {on && <Monitors obs={obs} config={config} />}
@@ -739,7 +756,7 @@ function OverlayControls({ hub }: { hub: Hub }) {
 // Real audio: devices, desktop/app capture, media files. Browser sources (our overlays and
 // the silent camera feeds) and video captures also get a mixer channel in OBS; hide those.
 const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|ffmpeg_source|vlc_source)/;
-const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LOS6 Comms") || AUDIO_KIND.test(a.kind);
+const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LOS6 Comms") || a.name === CASTER_MIC_INPUT || AUDIO_KIND.test(a.kind);
 
 function Mixer({ obs }: { obs: Obs }) {
   const { info } = obs;
@@ -776,6 +793,7 @@ function Mixer({ obs }: { obs: Obs }) {
                   <button className="btn btn-icon btn-sm btn-ghost" aria-pressed={tools === a.name} aria-label={`Audio tools for ${a.name}`} title="Voice polish, ducking, sync offset"
                     onClick={() => setTools(tools === a.name ? null : a.name)}><Wand2 size={14} /></button>
                 </div>
+                <LevelBar obs={obs} name={a.name} />
                 <input type="range" min={-60} max={0} step={0.5} value={Math.max(-60, a.volumeDb)} aria-label={`${a.name} volume`}
                   onChange={(e) => obs.obs.call("SetInputVolume", { inputName: a.name, inputVolumeDb: Number(e.target.value) })} />
                 {tools === a.name && <AudioTools obs={obs} input={a.name} mics={real.map((r) => r.name).filter((n) => n !== a.name)} />}

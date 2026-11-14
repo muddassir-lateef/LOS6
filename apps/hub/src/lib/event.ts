@@ -40,3 +40,11 @@ export const minutesOfDay = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return (h < 6 ? h + 24 : h) * 60 + m;
 };
+
+/**
+ * The event day a moment belongs to (YYYY-MM-DD, Pakistan time). Nights run late, so a day
+ * lasts until 4 am: a game at 1 am on the 18th counts for the 17th. Same rule in the database
+ * (day_predictors, migration 0046).
+ */
+export const eventDay = (at: string | number = Date.now()) =>
+  new Date((typeof at === "number" ? at : Date.parse(at)) - 4 * 3600_000).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });

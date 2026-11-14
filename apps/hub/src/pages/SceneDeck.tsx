@@ -46,7 +46,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
   const program = sceneLabel(info.program);
   const auto = config.autoAudio !== false;
 
-  // Keyboard: 1-9 scenes, R instant replay, H save a clip.
+  // Keyboard: 1-9 scenes, R instant replay (Shift+R: at half speed), H save a clip.
   const latest = useRef({ order, run, hl });
   latest.current = { order, run, hl };
   useEffect(() => {
@@ -54,7 +54,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
       if ((e.target as HTMLElement).closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === "h") latest.current.run("replay.clip");
-      else if (k === "r") latest.current.run("replay.instant", { seconds: latest.current.hl.lastLen });
+      else if (k === "r") latest.current.run("replay.instant", { seconds: latest.current.hl.lastLen, ...(e.shiftKey ? { slow: true } : {}) });
       else if (/^[1-9]$/.test(k)) { const s = latest.current.order[Number(k) - 1]; if (s) latest.current.run("scene.go", { scene: s }); }
     };
     addEventListener("keydown", onKey);

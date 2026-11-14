@@ -7,7 +7,14 @@
 // Every action and its outcome goes to assistant_log.
 
 import { useReadyChecks } from "../components/ReadyCheck";
-import { photoActions } from "../lib/photos";
+import { photoActions, type Photo } from "../lib/photos";
+import { healthNow, healthText } from "../lib/streamHealth";
+import { levelsText } from "../lib/meters";
+import { nextStep, nextText } from "../lib/nextStep";
+import { buildRecap, recapText } from "../lib/recap";
+import { dayPredictors, predictorActions } from "../lib/predictors";
+import { EVENT, eventDay } from "../lib/event";
+import { supabase } from "../lib/auth";
 import { asSource } from "../lib/undo";
 import { Check, CircleAlert, Loader2, Lock, Send, ShieldQuestion, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -80,6 +87,31 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...automationActions(auto),
     ...undoActions(),
     ...photoActions(meId),
+    ...predictorActions(hub),
+    { id: "next.read", label: "What to do next", risk: "safe",
+      description: "The obvious next step for the show right now (the dashboard's Next step bar): from the series on air, its timer, the game log, the scene on air and the clips. Read-only; then do it with the action it names.",
+      run: async () => nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
+        scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined })) } as BroadcastAction,
+    { id: "recap.read", label: "A day's recap", risk: "safe",
+      description: "A day's recap as WhatsApp-ready text (results, MVPs, longest game, clip and predictor of the day) with the public link to the recap page (/recap). Read-only.",
+      params: [{ name: "day", type: "string", description: "YYYY-MM-DD or \"day 2\". Empty = today's event day", optional: true }],
+      run: async (a) => {
+        const q = String(a?.day ?? "").trim().toLowerCase();
+        const n = q.match(/^day\s*(\d)$/);
+        const day = n ? EVENT.days[Number(n[1]) - 1] : /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : eventDay();
+        if (!day) throw new Error(`The event has ${EVENT.days.length} days.`);
+        const [{ data: ph }, { data: pl }, preds] = await Promise.all([
+          supabase.from("crowd_photos").select("*").eq("status", "approved").limit(300),
+          supabase.from("polls").select("*").not("purpose", "is", null),
+          dayPredictors(day, 5),
+        ]);
+        const r = buildRecap(day, { series, teams, games, clock, polls: (pl ?? []) as typeof polls, photos: (ph ?? []) as Photo[], predictors: preds });
+        const dn = EVENT.days.indexOf(day) + 1;
+        return recapText(r, `LOS6 ${dn ? `Day ${dn}` : day} recap`, `${location.origin}/recap?day=${day}`) + (r.photos.length ? `\n(${r.photos.length} crowd photos on the page)` : "");
+      } } as BroadcastAction,
+    ...(connected ? [{ id: "stream.health", label: "Stream health and mic levels", risk: "safe",
+      description: "Is the stream OK? Reads OBS twice, 2 s apart: PC keeping up (skipped frames), encoder, CPU, network (dropped frames, bitrate, reconnecting), disk; plus each audio input's level and any mic that should be heard on the scene on air but is muted or silent. Read-only.",
+      run: async () => `${healthText(await healthNow(obs))}\n\nAudio:\n${levelsText(obs, config)}` } as BroadcastAction] : []),
     { id: "ready.read", label: "Ready for show?", risk: "safe", description: "The pre-show checklist from the top bar: OBS connected, LOS6 scenes built, replay buffer, disk space for clips, overlays synced, camera sources, mics, teams published, next series. Each ok / warning / problem with what to do. Read-only.",
       run: async () => readyRef.current.map((c) => `${c.label}: ${c.level === "ok" ? "OK" : c.level === "warn" ? "worth a look" : "NOT OK (fix this)"}. ${c.note}`).join("\n") } as BroadcastAction,
     ...(admin ? adminActions({ id: meId }) : []),
@@ -109,6 +141,8 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
         civs: onAirDrafts.civs ? (onAirDrafts.civs.done ? "done" : `turn ${onAirDrafts.civs.next + 1} of ${onAirDrafts.civs.turns.length}`) : "not started" },
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
       replayCorner: hl.pipOn === false ? "off" : "on",
+      nextStep: nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
+        scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined })),
       casterCue: s.cue.text ? { text: s.cue.text, sentMinutesAgo: s.cue.at ? Math.round((Date.now() - s.cue.at) / 60000) : null } : "none",
       gameLog: (() => {
         const on = series.find((x) => x.status === "live");

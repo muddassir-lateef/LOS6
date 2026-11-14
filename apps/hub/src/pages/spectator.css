@@ -252,3 +252,14 @@
 .sp-photo-mine img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-sm); }
 .sp-photo .spin { animation: sp-spin 1s linear infinite; }
 @keyframes sp-spin { to { transform: rotate(360deg); } }
+
+/* streak and predictor-of-the-day badges (Indie Coins) */
+.sp-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--accent); }
+.sp-badge.gold { color: var(--gold-text); }
+.sp-today { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.sp-today-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-text); }
+.sp-today-row { display: flex; align-items: center; gap: 8px; }
+.sp-today-row .sp-board-name { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 4px; }
+.sp-today-row.is-me { font-weight: 700; }
+.sp-crowned { color: var(--gold-text); }

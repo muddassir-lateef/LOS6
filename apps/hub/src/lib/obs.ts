@@ -215,7 +215,8 @@ export function useObs() {
       try {
         for (const url of urls) {
           try {
-            await obs.connect(url, c.password || undefined, { eventSubscriptions: EventSubscription.All });
+            // All + the level meters (for the mic meters and the "mic silent" warning, lib/meters.ts)
+            await obs.connect(url, c.password || undefined, { eventSubscriptions: EventSubscription.All | EventSubscription.InputVolumeMeters });
             inAttempt.current = false;
             setStatus("connected");
             setError(null);

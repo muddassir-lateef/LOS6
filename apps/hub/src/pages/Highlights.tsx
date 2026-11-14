@@ -1,4 +1,4 @@
-import { Film, ListVideo, PictureInPicture2, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
+import { Film, ListVideo, PictureInPicture2, Snail, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
 import { applySceneAudio, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { growPip, preparePip, shrinkPip, togglePipNow, transitionDone } from "../lib/replayPip";
@@ -178,7 +178,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
    * another scene (then it stays on their scene). One file plays at a time, so a long
    * loop uses no more memory than a single clip.
    */
-  const playList = async (list: Highlight[], opts: { loop?: string } = {}) => {
+  const playList = async (list: Highlight[], opts: { loop?: string; slow?: boolean } = {}) => {
     if (!list.length) return;
     stopRef.current?.();
     const back = obs.info.program && obs.info.program !== REPLAY ? obs.info.program : SCENE_PREFIX + "Game";
@@ -211,8 +211,9 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           pipShown.current = !!pip;
           await applySceneAudio(obs, cfgRef.current, "Replay", "before");
         }
-        hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`].filter(Boolean).join(" · "), pip: pipShown.current } });
-        await obs.obs.call("SetInputSettings", { inputName: REPLAY_PLAYER, inputSettings: { local_file: h.file_path } });
+        hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, opts.slow && "Slow motion"].filter(Boolean).join(" · "), pip: pipShown.current } });
+        // slow motion: OBS's own media speed (50%); every other play resets it to normal
+        await obs.obs.call("SetInputSettings", { inputName: REPLAY_PLAYER, inputSettings: { local_file: h.file_path, speed_percent: opts.slow ? 50 : 100 } });
         // OBS only opens the file once its scene is live, so switch first; with the stinger
         // the jump below happens while the wipe still covers the screen.
         if (i === 0) {
@@ -289,10 +290,14 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   };
 
   const stop = () => stopRef.current?.();
-  /** Instant replay: clip the last N seconds and put it straight on air, then cut back. */
-  const instant = async (seconds?: number) => {
+  /** "½ speed" for single replays started from this dashboard (remembered here only). */
+  const [slow, setSlowState] = useState(() => { try { return localStorage.getItem("los6.slowReplay") === "1"; } catch { return false; } });
+  const setSlow = (on: boolean) => { setSlowState(on); try { localStorage.setItem("los6.slowReplay", on ? "1" : "0"); } catch {} };
+  /** Instant replay: clip the last N seconds and put it straight on air, then cut back. slow = half speed (default: the ½ speed switch). */
+  const instant = async (seconds?: number, o: { slow?: boolean } = {}) => {
     const h = await clip(seconds);
-    if (h) await playList([{ ...h, label: h.label || "Instant replay" }]);
+    if (h) await playList([{ ...h, label: h.label || "Instant replay" }], { slow: o.slow ?? slow });
+    return h;
   };
   const playStarred = () => playList(items.filter((h) => h.starred).sort((a, b) => a.created_at.localeCompare(b.created_at)));
 
@@ -311,14 +316,14 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   };
 
   /** Plays the latest clip of a game (or of the series) once, then cuts back. */
-  const playLast = (seriesRef?: string | null, game?: number | null) => {
+  const playLast = (seriesRef?: string | null, game?: number | null, o: { slow?: boolean } = {}) => {
     const q = String(seriesRef ?? "").trim().toLowerCase();
     const s = q ? series?.find((x) => x.code.toLowerCase() === q || x.id === seriesRef) : live;
     const pool = s ? clipsOf(items, s, game ?? "all") : [...items].sort((a, b) => a.created_at.localeCompare(b.created_at));
     const h = pool[pool.length - 1];
     if (!h) throw new Error(`No clips${s ? ` for ${loopName(s, game ?? "all")}` : ""} yet.`);
-    playList([h]);
-    return `Playing “${h.label || "Highlight"}” on the Replay scene, then cutting back.`;
+    playList([h], { slow: o.slow });
+    return `Playing “${h.label || "Highlight"}”${o.slow ? " at half speed" : ""} on the Replay scene, then cutting back.`;
   };
   /** Opens the clip of the day vote from today's starred clips. */
   const clipVote = () => openClipVote(hub, items);
@@ -333,7 +338,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     return `Playing the clip of the day: “${h.label || "Highlight"}” (${w.votes} of ${w.total} votes).`;
   };
 
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip };
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, slow, setSlow };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -424,6 +429,10 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
             <input type="checkbox" checked={hl.pipOn} onChange={(e) => hl.setPip(e.target.checked)} />
             <PictureInPicture2 size={15} /> Live game in the corner
           </label>
+          <label className="hl-pip" style={{ marginLeft: 0 }} title="Instant replays and Play on air from this dashboard run at half speed (OBS media speed). Loops and reels stay normal. Shift+R is always a slow replay.">
+            <input type="checkbox" checked={hl.slow} onChange={(e) => hl.setSlow(e.target.checked)} />
+            <Snail size={15} /> ½ speed
+          </label>
         </div>
         <p className="muted xs">Saves exactly what was on stream, tagged with the game that’s running. Click right after the moment; <span className="kbd">H</span> clips the length you used last. <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
         {note && <p className="muted small">{note}</p>}
@@ -472,7 +481,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
                         {Array.from({ length: sr.best_of }, (_, i) => <option key={i} value={i + 1}>Game {i + 1}</option>)}
                       </select>
                     )}
-                    <button className="btn btn-sm" disabled={!!hl.playing} onClick={() => hl.playList([h])} aria-label="Play on stream"><Play size={14} /> Play on air</button>
+                    <button className="btn btn-sm" disabled={!!hl.playing} onClick={() => hl.playList([h], { slow: hl.slow })} aria-label="Play on stream"><Play size={14} /> Play on air</button>
                     <button className={`btn btn-icon btn-sm ${h.starred ? "hl-star-on" : "btn-ghost"}`} aria-pressed={h.starred} aria-label={h.starred ? "Unstar" : "Star for the reel"}
                       onClick={() => hl.update(h.id, { starred: !h.starred })}>
                       <Star size={16} fill={h.starred ? "currentColor" : "none"} />

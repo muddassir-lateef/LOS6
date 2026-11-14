@@ -69,7 +69,11 @@ export function useAuth(): Auth {
         try {
           const back = sessionStorage.getItem("los6.returnTo");
           sessionStorage.removeItem("los6.returnTo");
-          if (back && back !== "/" && back.startsWith("/")) history.replaceState(null, "", back);
+          if (back && back !== "/" && back.startsWith("/")) {
+            // a page with its own bundle (e.g. /remote) needs a real load; the dashboard's tabs (/#…) don't
+            if (back.split(/[?#]/)[0] !== "/" && location.pathname === "/") location.replace(back);
+            else history.replaceState(null, "", back);
+          }
         } catch {}
       }
       setSession(s);

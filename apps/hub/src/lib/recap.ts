@@ -1,0 +1,69 @@
+// A day's recap (the public /recap page, and Copilot's recap.read): the results of every series
+// played that event day with its games and MVP, the clip of the day, the predictor of the day,
+// the longest game, and the crowd's approved photos. Built from data that's already public
+// (series, the game log, the series timer, polls, approved photos, day_predictors).
+
+import type { Photo } from "./photos";
+import type { DayPredictor } from "./predictors";
+import { sideName, type Poll, type Series } from "./series";
+import type { ClockRow } from "./seriesClock";
+import type { SeriesGame } from "./seriesGames";
+import type { PublishedTeam } from "./publishedTeams";
+import { eventDay } from "./event";
+import { minutes } from "./stats";
+import { topOption } from "./votes";
+
+export type RecapGame = { game: number; map: string | null; winner: string | null; secs: number | null };
+export type RecapSeries = { s: Series; a: string; b: string; winner: string | null; games: RecapGame[]; mvp: { player: string; pct: number } | null };
+export type Recap = {
+  day: string;
+  series: RecapSeries[];
+  clip: { label: string; votes: number; total: number } | null;
+  predictor: DayPredictor | null;
+  longest: { secs: number; label: string } | null;
+  photos: Photo[];
+};
+
+export function buildRecap(day: string, d: { series: Series[]; teams: PublishedTeam[]; games: SeriesGame[]; clock: ClockRow[]; polls: Poll[]; photos: Photo[]; predictors: DayPredictor[] }): Recap {
+  // a series belongs to the day its games were played (timer), or recorded (game log) if untimed
+  const played = new Set<string>();
+  for (const c of d.clock) if (c.game > 0 && eventDay(c.started_at) === day) played.add(c.series_id);
+  for (const g of d.games) if (g.winner && eventDay(g.updated_at) === day && !d.clock.some((c) => c.series_id === g.series_id && c.game > 0)) played.add(g.series_id);
+  const series = d.series.filter((s) => played.has(s.id)).sort((x, y) => x.position - y.position).map((s): RecapSeries => {
+    const a = sideName(s, "a", d.series, d.teams), b = sideName(s, "b", d.series, d.teams);
+    const games = d.games.filter((g) => g.series_id === s.id && g.winner).sort((x, y) => x.game - y.game).map((g) => {
+      const c = d.clock.find((r) => r.series_id === s.id && r.game === g.game);
+      return { game: g.game, map: g.map, winner: g.winner === "a" ? a : b, secs: c?.ended_at ? Math.round((Date.parse(c.ended_at) - Date.parse(c.started_at)) / 1000) : null };
+    });
+    const wins = Math.ceil(s.best_of / 2);
+    const winner = s.score_a >= wins ? a : s.score_b >= wins ? b : null;
+    const poll = d.polls.find((p) => p.purpose === "mvp" && p.series_id === s.id);
+    const top = poll ? topOption(poll) : null;
+    return { s, a, b, winner, games, mvp: poll && top ? { player: poll.options[top.i], pct: Math.round((top.votes / top.total) * 100) } : null };
+  });
+  const clipPoll = d.polls.filter((p) => p.purpose === "clip" && eventDay(p.created_at) === day).sort((x, y) => y.created_at.localeCompare(x.created_at))[0];
+  const ct = clipPoll ? topOption(clipPoll) : null;
+  const allGames = series.flatMap((r) => r.games.map((g) => ({ ...g, code: r.s.code })));
+  const long = allGames.filter((g) => g.secs).sort((x, y) => (y.secs ?? 0) - (x.secs ?? 0))[0];
+  return {
+    day, series,
+    clip: clipPoll && ct ? { label: clipPoll.options[ct.i], votes: ct.votes, total: ct.total } : null,
+    predictor: d.predictors.find((p) => p.crowned) ?? d.predictors[0] ?? null,
+    longest: long ? { secs: long.secs!, label: `${long.code} game ${long.game}${long.map ? ` on ${long.map}` : ""}` } : null,
+    photos: d.photos.filter((p) => eventDay(p.created_at) === day),
+  };
+}
+
+/** Plain text for WhatsApp (and Copilot). */
+export function recapText(r: Recap, title: string, url?: string) {
+  const lines = [`*${title}*`];
+  if (!r.series.length) lines.push("No games recorded on this day yet.");
+  for (const x of r.series) {
+    lines.push(`${x.s.code}: ${x.a} ${x.s.score_a}–${x.s.score_b} ${x.b}${x.winner ? ` (${x.winner} win)` : ""}${x.mvp ? ` · MVP ${x.mvp.player}` : ""}`);
+  }
+  if (r.longest) lines.push(`Longest game: ${r.longest.label}, ${minutes(r.longest.secs)}`);
+  if (r.clip) lines.push(`Clip of the day: ${r.clip.label}`);
+  if (r.predictor) lines.push(`Predictor of the day: ${r.predictor.name} (${r.predictor.right_calls} right calls)${r.predictor.crowned ? "" : " so far"}`);
+  if (url) lines.push("", url);
+  return lines.join("\n");
+}

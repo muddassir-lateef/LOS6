@@ -410,3 +410,23 @@
 /* the live game is in the top-right corner of a replay (lib/replayPip.ts): the poll moves below it */
 .bc-poll { transition: top .45s ease; }
 .bc-poll.is-low { top: 430px; }
+
+/* ---------- line-up (before a game): open layout, no panels ---------- */
+.bc-lu { position: absolute; inset: 0; }
+.bc-lu-kicker { position: absolute; top: 70px; left: 0; right: 0; }
+.bc-lu-empty { position: absolute; top: 480px; left: 0; right: 0; text-align: center; font-family: var(--display); font-size: 44px; color: #e8dcc4; text-shadow: 0 4px 20px rgba(0,0,0,.6); }
+.bc-lu-team { position: absolute; top: 190px; width: 760px; display: flex; flex-direction: column; gap: 26px; }
+.bc-lu-team.a { left: 130px; }
+.bc-lu-team.b { right: 130px; align-items: flex-end; text-align: right; }
+.bc-lu-name { display: flex; align-items: center; gap: 16px; font-family: var(--display); font-weight: 800; font-size: 54px; letter-spacing: .03em; color: #fff; text-shadow: 0 4px 22px rgba(0,0,0,.6); }
+.bc-lu-team.b .bc-lu-name { flex-direction: row-reverse; }
+.bc-lu-crest { width: 76px; height: 76px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+.bc-lu-row { display: flex; align-items: center; gap: 24px; }
+.bc-lu-team.b .bc-lu-row { flex-direction: row-reverse; }
+.bc-lu-civ { width: 150px; height: 150px; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 3px var(--c), 0 12px 30px rgba(0,0,0,.55); }
+.bc-lu-info { display: flex; flex-direction: column; gap: 4px; }
+.bc-lu-player { display: flex; align-items: center; gap: 14px; font-family: var(--display); font-weight: 800; font-size: 44px; color: #fff; text-shadow: 0 3px 16px rgba(0,0,0,.6); }
+.bc-lu-team.b .bc-lu-player { flex-direction: row-reverse; }
+.bc-lu-pos { font-family: Inter, system-ui, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-hi, #e8c478); }
+.bc-lu-civname { font-size: 28px; font-weight: 600; color: #e8dcc4; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+.bc-lu-rec { font-size: 22px; color: #cdbb9b; text-shadow: 0 2px 10px rgba(0,0,0,.6); }

@@ -3,9 +3,12 @@
 //   PhotosCard      (Graphics) approve / reject spectators' crowd photos for the TVs and break screen
 //   MvpCard         (Match)    open a series' MVP vote, see each series' MVP and the tournament MVP race
 //   ChaptersCard    (Match)    YouTube chapters for each day's stream, ready to copy
+//   PredictorCard   (Graphics) crown the predictor of the day; the day's recap link
 // Every change here can be undone (bottom bar / Ctrl+Z).
 
-import { BellRing, Check, Clapperboard, Copy, Crown, ExternalLink, Image as ImageIcon, Trash2, Undo2, X } from "lucide-react";
+import { BellRing, Check, Clapperboard, Copy, Crown, ExternalLink, Image as ImageIcon, Trash2, Trophy, Undo2, X } from "lucide-react";
+import { eventDay } from "../lib/event";
+import { crownPredictor, DEFAULT_BONUS, predictorLine, useDayPredictors } from "../lib/predictors";
 import { useState } from "react";
 import { vodChapters } from "../lib/chapters";
 import { photoUrl, reviewPhoto, usePhotos, type Photo } from "../lib/photos";
@@ -131,6 +134,49 @@ export function ChaptersCard() {
           <pre className="chap-text">{d.text}</pre>
         </details>
       ))}
+    </div>
+  );
+}
+
+/** Graphics: today's best predictors, crown the predictor of the day (bonus + lower third), and the day's recap link. */
+export function PredictorCard({ hub }: { hub: Hub }) {
+  const day = eventDay();
+  const { rows, reload } = useDayPredictors(day, 5);
+  const [bonus, setBonus] = useState(DEFAULT_BONUS);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const crowned = rows?.find((r) => r.crowned);
+  const crown = async () => {
+    if (!rows?.length) return;
+    if (!confirm(`Crown ${rows[0].name} predictor of the day, pay ${bonus} bonus Indie Coins and show it on stream?${crowned ? `\n\n${crowned.name} was crowned earlier: that crown and its bonus are replaced.` : ""}`)) return;
+    try { setMsg(await crownPredictor(hub, day, bonus)); setErr(null); reload(); } catch (e) { setErr((e as Error).message); }
+  };
+  const recapUrl = `${location.origin}/recap?day=${day}`;
+  return (
+    <div className="ov-card">
+      <header><Trophy size={16} /> Predictor of the day</header>
+      <p className="muted xs">Most right calls on today’s predictions, then most coins won. Crowning pays a bonus and shows a lower third on stream; undo takes both back.</p>
+      {rows === null ? <p className="muted small">Loading…</p> : rows.length === 0 ? <p className="muted small">Nobody has called a prediction right today yet.</p> : (
+        <ol className="mvp-race">
+          {rows.map((r) => (
+            <li key={r.rank + r.name}><b>{r.rank}. {r.name}</b>{r.crowned && <span className="pill pill-ok" style={{ marginLeft: 6 }}><Crown size={11} /> crowned</span>} <span className="muted xs">{predictorLine(r)} · streak {r.streak}</span></li>
+          ))}
+        </ol>
+      )}
+      <div className="row">
+        <label className="field" style={{ width: 120 }}>Bonus
+          <input className="input" type="number" min={0} max={1000} step={50} value={bonus} onChange={(e) => setBonus(Math.max(0, Math.min(1000, Number(e.target.value) || 0)))} />
+        </label>
+        <button className="btn btn-sm btn-primary" disabled={!rows?.length} onClick={crown} style={{ alignSelf: "flex-end" }}><Crown size={14} /> Crown {rows?.[0]?.name ?? "the top predictor"}</button>
+      </div>
+      {msg && <p className="muted small">{msg}</p>}
+      {err && <p className="error-text small" role="alert">{err}</p>}
+      <div className="row" style={{ marginTop: 6 }}>
+        <span className="small"><b>Day recap</b> (results, MVPs, clip and predictor of the day, crowd photos): </span>
+        <a className="btn btn-sm btn-ghost" href={recapUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open</a>
+        <button className="btn btn-sm btn-ghost" onClick={() => navigator.clipboard.writeText(recapUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })}>{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy link"}</button>
+      </div>
     </div>
   );
 }

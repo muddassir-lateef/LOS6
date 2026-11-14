@@ -30,7 +30,7 @@ const SLOTS: SlotDef[] = [
 ];
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
-  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "mappool" | "poll" | "champions" | "clock";
+  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "mappool" | "poll" | "champions" | "clock" | "lineup";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -51,6 +51,7 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   poll: "/overlay/poll",
   champions: "/overlay/champions",
   clock: "/overlay/clock",
+  lineup: "/overlay/lineup",
 };
 const OVERLAY_NAME: Record<Overlay, string> = {
   backdrop: "LOS6 Overlay · Backdrop",
@@ -72,6 +73,7 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   poll: "LOS6 Overlay · Poll",
   champions: "LOS6 Overlay · Champions",
   clock: "LOS6 Overlay · Clock",
+  lineup: "LOS6 Overlay · Line-up",
 };
 
 // comms: that team's voice feed. It only exists in the scenes that list it, so OBS
@@ -155,6 +157,8 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: REPLAY_SCENE, layers: [{ media: "replay" }, { pip: "Game" }, { overlay: "replay" }] },
   // Before a set: the versus intro (plays each time it's cut to), then the civ draft with the casters on top.
   { name: "Versus", layers: [{ overlay: "versus" }] },
+  // before each game: both teams' civs, who plays each, flank/pocket and their record on it
+  { name: "Line-up", layers: [{ overlay: "backdrop3d" }, { overlay: "lineup" }] },
   { name: "Draft", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" }] },
   // Between sets: up next, countdown, crowd cam, standings, donor ticker.
   { name: "Break", layers: [{ overlay: "backdrop3d" }, { slot: "Feature", box: { x: 0.552, y: 0.148, w: 0.406, h: 0.406 } }, { overlay: "break" }] },

@@ -36,8 +36,12 @@ export function SharePhotoCard() {
       <div className="card sp-photo">
         <b className="sp-photo-title"><Camera size={18} /> Share a photo</b>
         <p className="muted small">Your best shot of the day goes on the venue TVs and the stream’s break screen once the crew approve it.</p>
-        <input ref={input} type="file" accept="image/*" capture="environment" className="sp-photo-file" aria-label="Photo"
+        {/* no "capture": the phone offers the camera or the gallery, so a photo taken earlier works too */}
+        <input ref={input} type="file" accept="image/*" className="sp-photo-file" aria-label="Photo" hidden
           onChange={(e) => { setFile(e.target.files?.[0] ?? null); setMsg(null); }} />
+        <button type="button" className={`btn ${file ? "" : "btn-primary"} sp-photo-pick`} onClick={() => input.current?.click()}>
+          <Camera size={16} /> {file ? "Choose a different photo" : "Take or choose a photo"}
+        </button>
         {preview && <img className="sp-photo-preview" src={preview} alt="Your photo" />}
         {file && (
           <>

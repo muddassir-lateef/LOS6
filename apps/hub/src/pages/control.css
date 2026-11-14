@@ -1105,3 +1105,13 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .ppl-names small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ppl-acts { display: flex; gap: 6px; flex: none; }
 @media (max-width: 640px) { .ppl-list { grid-template-columns: 1fr; } }
+
+/* Live → Match → Series: when the card itself is narrow (a laptop with Drafts beside it), the two
+   team menus get their own full-width line instead of shrinking to "Laho" / "Karac" */
+.bcx-series { container-type: inline-size; }
+@container (max-width: 600px) {
+  .bcx-srow { grid-template-columns: 44px 1fr auto auto; row-gap: 6px; padding: 8px; }
+  .bcx-srow > .bcx-teams { grid-column: 1 / -1; grid-row: 2; }
+  .bcx-srow > .bcx-teams select { flex: 1; min-width: 0; }
+}
+.dash-signup-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

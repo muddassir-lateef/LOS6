@@ -305,3 +305,9 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 
 /* cut-out player photos (bucket "faces") in round badges: keep the face, not the chest, in view */
 :where(img[src*="/object/public/faces/"]) { object-position: 50% 12%; }
+
+/* "A poll is open" bar on pages without sign-in (components/PollNudge.tsx) */
+.poll-nudge { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 8px 14px; background: var(--accent); color: var(--on-accent, #fff); font-size: 14px; }
+.poll-nudge > span { flex: 1 1 180px; min-width: 0; }
+.poll-nudge .btn-primary { background: #fff; color: var(--accent); border-color: transparent; min-height: 36px; }
+.poll-nudge .btn-ghost { color: inherit; }

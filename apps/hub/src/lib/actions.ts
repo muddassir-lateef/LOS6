@@ -238,9 +238,9 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const question = fit(a?.question, TEXT.pollQuestion);
         const vote = clampTiming("voteSecs", a?.voteSeconds ?? hub.state.timing.voteSecs);
         const show = clampTiming("pollSecs", a?.showSeconds ?? hub.state.timing.pollSecs);
-        const closes_at = vote > 0 ? new Date(Date.now() + vote * 1000).toISOString() : null;
         const kind = a?.kind === "poll" ? "poll" : "predict";
-        const { data, error } = await supabase.from("polls").insert({ question, options, kind, closes_at }).select("id").single();
+        // the database starts the voting window on its own clock (migration 0050)
+        const { data, error } = await supabase.from("polls").insert({ question, options, kind, vote_secs: vote > 0 ? vote : null }).select("id").single();
         if (error) throw new Error(error.message);
         const wasShown = { poll: hub.state.show.poll, pollUntil: hub.state.show.pollUntil };
         hub.patch({ show: { poll: data.id, pollUntil: untilFrom(show) } });

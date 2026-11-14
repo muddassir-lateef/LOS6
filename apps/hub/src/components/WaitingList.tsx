@@ -17,6 +17,7 @@ import { useSeriesGames } from "../lib/seriesGames";
 import { featureOn } from "../lib/features";
 import { readPlan, usePlan } from "../lib/runOfShow";
 import type { HubState } from "../lib/state";
+import { useDismiss } from "../lib/dismiss";
 
 export type Go = (where: "air" | "match" | "graphics", record?: { series: string; game: number }) => void;
 type Item = { key: string; text: string; act: string; run: () => void; urgent?: boolean };
@@ -25,6 +26,7 @@ const LOCKED_TOO_LONG = 10 * 60_000;
 
 export function WaitingList({ obs, config, go, features }: { obs: Obs; config: HubConfig; go: Go; features: Pick<HubState, "features"> }) {
   const [open, setOpen] = useState(false);
+  const box = useDismiss<HTMLDivElement>(open, () => setOpen(false));
   useTick(5000);
   const photos = usePhotos("all", 200) ?? [];
   const series = useSeries() ?? [];
@@ -65,7 +67,7 @@ export function WaitingList({ obs, config, go, features }: { obs: Obs; config: H
 
   const urgent = items.some((i) => i.urgent);
   return (
-    <div className="ready">
+    <div className="ready" ref={box}>
       <button className={`pill ready-pill ${items.length ? (urgent ? "pill-live" : "pill-warn") : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
         title="Waiting for you: things that need someone" aria-label={`Waiting for you: ${items.length}`}>
         <Bell size={13} /> {items.length || ""}

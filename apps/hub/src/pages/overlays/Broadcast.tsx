@@ -82,9 +82,10 @@ function Kicker({ children }: { children: React.ReactNode }) {
 
 /** A player's cut-out photo (standing, no circle) when they have one; else their round Discord picture or first letter. */
 function Avatar({ url, name, size = 64, photo }: { url: string | null; name: string; size?: number; photo?: string | null }) {
-  if (photo) return <img className="bc-cut" src={photo} alt="" style={{ height: Math.round(size * 1.45) }} />;
-  return url
-    ? <img className="bc-avatar" src={url} alt="" width={size} height={size} />
+  const [bad, setBad] = useState<string | null>(null);
+  if (photo && bad !== photo) return <img className="bc-cut" src={photo} alt="" style={{ height: Math.round(size * 1.45) }} onError={() => setBad(photo)} />;
+  return url && bad !== url
+    ? <img className="bc-avatar" src={url} alt="" width={size} height={size} onError={() => setBad(url)} />
     : <span className="bc-avatar bc-avatar-x" style={{ width: size, height: size, fontSize: size * 0.42 }}>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
@@ -1048,8 +1049,9 @@ export function PollOverlay() {
   // the crew's "on stream for N s": it leaves by itself (pollUntil), whoever has the dashboard open
   const shown = demo || !state.show.pollUntil || now < state.show.pollUntil;
   const p = demo ? DEMO_POLL : shown ? polls.find((x) => x.id === state.show.poll) : undefined;
-  const open = !!p && pollOpen(p, now);
-  const left = p ? pollLeft(p, now) : null;
+  // voting window on the server's clock (lib/serverTime), whatever the OBS PC's clock says
+  const open = !!p && pollOpen(p);
+  const left = p ? pollLeft(p) : null;
   const [qr, setQr] = useState<string | null>(null);
   const url = `${location.origin}/spectator#${p?.kind === "predict" ? "predict" : "polls"}`;
   useEffect(() => {

@@ -149,7 +149,7 @@
 .pub-pos { font-family: var(--font-display); font-weight: 800; color: #c8a25a; display: grid; place-items: center; }
 .pub-pos img { width: 28px; height: 28px; object-fit: contain; }
 .pub-tname { display: flex; align-items: center; gap: 8px; min-width: 0; font-family: var(--font-display); font-weight: 700; font-size: 15px; }
-.pub-tname > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pub-tname > span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
 .pub-t-crest { height: 38px; width: auto; flex: none; }
 .pub-table-foot { margin: 10px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
 @media (max-width: 480px) { .pub-maps { display: none; } .pub-tr { grid-template-columns: 30px minmax(0, 1fr) 26px 46px 36px; } .pub-t-crest { height: 32px; } }
@@ -244,4 +244,5 @@
 .pub-prize-foot i { font-style: normal; font-weight: 800; color: var(--text); }
 .pub-prize-note { text-align: center; margin-top: 14px; }
 
-@media (max-width: 420px) { .pub-pdf { padding-inline: 8px; } .pub-hub { display: none; } }
+/* phones: keep the way back to the app; the handbook is also linked at the bottom */
+@media (max-width: 420px) { .pub-pdf { display: none; } .pub-hub { padding-inline: 10px; } }

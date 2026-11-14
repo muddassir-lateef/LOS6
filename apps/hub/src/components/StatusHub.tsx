@@ -10,6 +10,7 @@ import type { Obs } from "../lib/obs";
 import type { useHubState } from "../lib/state";
 import { useStreamHealth } from "../lib/streamHealth";
 import { useReadyChecks } from "./ReadyCheck";
+import { useDismiss } from "../lib/dismiss";
 
 type Hub = ReturnType<typeof useHubState>;
 type Level = "ok" | "warn" | "bad";
@@ -19,6 +20,7 @@ const Icon = ({ l }: { l: Level }) => (l === "ok" ? <CheckCircle2 size={16} /> :
 
 export function StatusHub({ obs, hub, config }: { obs: Obs; hub: Hub; config: HubConfig }) {
   const [open, setOpen] = useState(false);
+  const box = useDismiss<HTMLDivElement>(open, () => setOpen(false));
   const ready = useReadyChecks(obs, hub, config, open ? 30_000 : 60_000);
   const health = useStreamHealth(obs);
   const conn: Line[] = [
@@ -51,7 +53,7 @@ export function StatusHub({ obs, hub, config }: { obs: Obs; hub: Hub; config: Hu
 
   return (
     <>
-      <div className="ready">
+      <div className="ready" ref={box}>
         <button className={`pill ready-pill status-pill ${level === "ok" ? "pill-ok" : level === "warn" ? "pill-warn" : "pill-live"}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
           title="Status: connections, stream health and the Ready for show list">
           <ClipboardCheck size={13} /> {text}

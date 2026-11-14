@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
 import { usePublishedTeams, type PublishedTeam } from "./publishedTeams";
+import { serverNow } from "./serverTime";
 
 export type Series = {
   id: string;
@@ -186,6 +187,8 @@ export type Poll = {
   pots: Record<string, number>;
   /** Voting closes by itself at this time (null = until the crew locks it). */
   closes_at: string | null;
+  /** voting window in seconds; the database sets closes_at from it when the poll opens (migration 0050) */
+  vote_secs?: number | null;
   created_at: string;
   /** mvp: a series' MVP vote (ref = the players); clip: the clip of the day vote (ref = highlight ids, in option order). */
   purpose?: "mvp" | "clip" | null;
@@ -212,9 +215,9 @@ export function usePolls() {
 }
 
 /** Voting is open: status open and its window (if any) hasn't run out. */
-export const pollOpen = (p: Poll, now = Date.now()) => p.status === "open" && (!p.closes_at || now < Date.parse(p.closes_at));
+export const pollOpen = (p: Poll, now = serverNow()) => p.status === "open" && (!p.closes_at || now < Date.parse(p.closes_at));
 /** Seconds of voting left (null = no window). */
-export const pollLeft = (p: Poll, now = Date.now()) => (p.closes_at && p.status === "open" ? Math.max(0, Math.ceil((Date.parse(p.closes_at) - now) / 1000)) : null);
+export const pollLeft = (p: Poll, now = serverNow()) => (p.closes_at && p.status === "open" ? Math.max(0, Math.ceil((Date.parse(p.closes_at) - now) / 1000)) : null);
 export const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 
 export const pollTotal = (p: Poll) => Object.values(p.counts ?? {}).reduce((a, b) => a + b, 0);
@@ -223,10 +226,13 @@ export const pollTotal = (p: Poll) => Object.values(p.counts ?? {}).reduce((a, b
 export function useMyVotes(userId: string | undefined) {
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [stakes, setStakes] = useState<Record<string, number>>({});
+  /** true once the viewer's votes have come back (so nothing asks them to vote on a poll they already did) */
+  const [loaded, setLoaded] = useState(false);
   const load = () => {
     if (!userId) return;
     supabase.from("poll_votes").select("poll_id, choice, stake").eq("user_id", userId).then(({ data }) => {
       if (!data) return;
+      setLoaded(true);
       setVotes(Object.fromEntries(data.map((v) => [v.poll_id, v.choice])));
       setStakes(Object.fromEntries(data.map((v) => [v.poll_id, v.stake])));
     });
@@ -240,7 +246,7 @@ export function useMyVotes(userId: string | undefined) {
     const { error } = await supabase.from("poll_votes").upsert({ poll_id: pollId, user_id: userId, choice, stake });
     if (error) { load(); throw new Error(error.message); }
   };
-  return { votes, stakes, vote };
+  return { votes, stakes, vote, loaded };
 }
 
 // ---------- donors ----------

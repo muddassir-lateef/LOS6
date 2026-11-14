@@ -32,6 +32,7 @@
 .cst-players b { font-size: 19px; }
 .cst-players small { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
 .cst-civs li { display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center; gap: 10px; }
+.cst-civs li.muted { display: block; }
 .cst-civs img { width: 28px; height: 28px; }
 .cst-civs small { color: var(--muted); }
 .cst-len { margin: 0; color: var(--muted); font-size: 15px; }
@@ -42,3 +43,4 @@
   .cst-num { font-size: 32px; }
   .cst-cue { font-size: 24px; }
 }
+.cst-players .pc-open { min-height: 40px; }

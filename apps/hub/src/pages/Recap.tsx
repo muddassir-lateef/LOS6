@@ -22,6 +22,7 @@ import { minutes } from "../lib/stats";
 import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
 import "./recap.css";
+import { PollNudge } from "../components/PollNudge";
 
 /** MVP and clip of the day polls (all of them: usePolls only keeps the latest 50). */
 function useRecapPolls() {
@@ -74,6 +75,7 @@ export function RecapPage() {
 
   return (
     <main className="rc">
+      <PollNudge />
       <header className="rc-head">
         <img src="/brand/logo-icon-192.webp" alt="" className="rc-logo" />
         <div>

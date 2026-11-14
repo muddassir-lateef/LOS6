@@ -208,6 +208,8 @@ export function CrewGuide() {
           <li>Clicked the wrong option? Click it again to undo, then click the right one: payouts are redone. <b>Reopen</b> takes the payouts back and lets people vote again.</li>
           <li><b>Show on stream</b> puts a poll in the corner of <b>whatever scene is on air</b> (it stays when you switch scenes), and it jumps onto the venue TVs. Hide it when you’re done. The lower third works the same way: on every scene.</li>
           <li><b>Lock votes</b> before the outcome is obvious (at the start of a game, not halfway through).</li>
+          <li>When you open a poll or prediction it <b>pops up on everyone’s phone and PC</b> that has the app open (within a second or two), with the countdown: they vote right there, or tap <b>Not now</b>. It doesn’t pop up again for them, and people who open the app later and haven’t voted get it too. Pages without sign-in (schedule, recap) show a bar: “Poll open: vote in the app”.</li>
+          <li>The voting window (“closes after 2 min”) runs on the server’s clock, so it’s the same on every phone even if a crew PC’s clock is wrong.</li>
         </ul>
       </Section>
 

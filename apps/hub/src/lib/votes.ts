@@ -26,8 +26,8 @@ export function seriesPlayers(s: Series, all: Series[], teams: PublishedTeam[]) 
 
 /** Opens a poll for this purpose, shows it on stream, and offers an undo. */
 async function openPoll(hub: Hub, row: { question: string; options: string[]; purpose: "mvp" | "clip"; series_id?: string | null; ref: string[] }, undoText: string) {
-  const closes_at = hub.state.timing.voteSecs > 0 ? new Date(Date.now() + hub.state.timing.voteSecs * 1000).toISOString() : null;
-  const { data, error } = await supabase.from("polls").insert({ kind: "poll", status: "open", closes_at, ...row }).select("id").single();
+  const vote_secs = hub.state.timing.voteSecs > 0 ? hub.state.timing.voteSecs : null; // the window starts on the server's clock
+  const { data, error } = await supabase.from("polls").insert({ kind: "poll", status: "open", vote_secs, ...row }).select("id").single();
   if (error) throw new Error(/polls_one_mvp_per_series/.test(error.message) ? "This series already has an MVP vote (Live → Match → Polls)." : error.message);
   const wasShown = { poll: hub.state.show.poll, pollUntil: hub.state.show.pollUntil };
   hub.patch({ show: { poll: data.id, pollUntil: untilFrom(hub.state.timing.pollSecs) } });

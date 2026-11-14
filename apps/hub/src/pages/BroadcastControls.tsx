@@ -296,8 +296,8 @@ function PollsCard({ hub }: { hub: Hub }) {
   const create = async (question: string, options: string[], k: Poll["kind"]) => {
     const clean = options.map((o) => fit(o, TEXT.pollOption)).filter(Boolean).slice(0, TEXT.pollOptions);
     if (!question.trim() || clean.length < 2) return setErr("A question and at least two options.");
-    const closes_at = tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null;
-    const { data, error } = await supabase.from("polls").insert({ question: fit(question, TEXT.pollQuestion), options: clean, kind: k, closes_at }).select("id").single();
+    // the voting window starts on the server's clock (migration 0050), whatever this PC's clock says
+    const { data, error } = await supabase.from("polls").insert({ question: fit(question, TEXT.pollQuestion), options: clean, kind: k, vote_secs: tm.voteSecs > 0 ? tm.voteSecs : null }).select("id").single();
     if (error) return setErr(error.message);
     setErr(null);
     setQ(""); setOpts(["", ""]);
@@ -361,8 +361,8 @@ function PollsCard({ hub }: { hub: Hub }) {
         {(polls ?? []).slice(0, 8).map((p) => {
           const total = pollTotal(p);
           const predict = p.kind === "predict";
-          const open = pollOpen(p, now);
-          const left = pollLeft(p, now);
+          const open = pollOpen(p);
+          const left = pollLeft(p);
           const air = onAir === p.id && (!until || now < until);
           const coins = predict ? pot(p) : null;
           const settle = async (i: number) => {
@@ -391,7 +391,7 @@ function PollsCard({ hub }: { hub: Hub }) {
                 </button>
                 {open
                   ? <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "locked" }, `Votes locked on “${p.question}”`)}><Lock size={14} /> Lock votes</button>
-                  : <button className="btn btn-sm btn-ghost" onClick={async () => (p.answer === null || (await ask("Reopen it? The payouts are taken back until you pick the answer again."))) && set(p, { status: "open", answer: null, closes_at: tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null }, `“${p.question}” reopened`)}><Unlock size={14} /> Reopen</button>}
+                  : <button className="btn btn-sm btn-ghost" onClick={async () => (p.answer === null || (await ask("Reopen it? The payouts are taken back until you pick the answer again."))) && set(p, { status: "open", answer: null, vote_secs: tm.voteSecs > 0 ? tm.voteSecs : null, closes_at: null }, `“${p.question}” reopened`)}><Unlock size={14} /> Reopen</button>}
                 <span className="spacer" />
                 <button className="btn btn-icon btn-sm btn-ghost" aria-label="Delete poll" onClick={() => remove(p)}><Trash2 size={14} /></button>
               </div>

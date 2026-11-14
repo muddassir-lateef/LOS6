@@ -42,8 +42,10 @@ export function CastersPage() {
   const cue = state.cue;
   const cueAge = cue.at ? now - cue.at : Infinity;
   const st = clockState(clock, live);
-  const ta = live ? sideTeam(live, "a", series, teams.length) : null, tb = live ? sideTeam(live, "b", series, teams.length) : null;
-  const h2h = ta !== null && tb !== null ? headToHead(series.filter((s) => s.id !== live?.id), ta, tb, teams.length) : null;
+  // nothing on air: the next match (its teams and players), so the casters can prepare
+  const focus = live ?? next;
+  const ta = focus ? sideTeam(focus, "a", series, teams.length) : null, tb = focus ? sideTeam(focus, "b", series, teams.length) : null;
+  const h2h = ta !== null && tb !== null ? headToHead(series.filter((s) => s.id !== focus?.id), ta, tb, teams.length) : null;
   const side = (i: number | null, fallback: string, color: string) => (i !== null ? teams[i] : { name: fallback, color, players: [] });
   const A = side(ta, sb.teamA, sb.colorA), B = side(tb, sb.teamB, sb.colorB);
   const [card, setCard] = useState<string | null>(null);
@@ -61,12 +63,12 @@ export function CastersPage() {
 
       <header className="cst-top">
         <div className="cst-title">
-          <b>{live ? live.label : "No match on air"}</b>
-          <span>{live ? `Best of ${live.best_of}` : next ? `Next: ${next.label}${next.starts_at ? ` · ${lahoreTime(next.starts_at)}` : ""}` : ""}</span>
+          <b>{live ? live.label : next ? `Up next: ${next.label}` : "No match on air"}</b>
+          <span>{live ? `Best of ${live.best_of}` : next ? `Best of ${next.best_of}${next.starts_at ? ` · ${lahoreTime(next.starts_at)}` : ""} · not on air yet` : ""}</span>
         </div>
         <div className="cst-score">
           <Team t={A} />
-          <span className="cst-num mono">{sb.scoreA} – {sb.scoreB}</span>
+          <span className="cst-num mono">{live ? `${sb.scoreA} – ${sb.scoreB}` : "vs"}</span>
           <Team t={B} right />
         </div>
         <div className="cst-timer">

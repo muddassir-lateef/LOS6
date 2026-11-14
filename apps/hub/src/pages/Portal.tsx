@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import { useState } from "react";
 import { Crest, Logo } from "../components/Brand";
 import { displayName, type Auth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
@@ -7,8 +8,10 @@ import "./portal.css";
 import { motion } from "../components/Motion";
 
 export function Avatar({ url, name, size = 32 }: { url: string | null | undefined; name: string; size?: number }) {
-  return url ? (
-    <img className="avatar" src={url} alt="" width={size} height={size} />
+  // an old Discord picture can stop loading: show the first letter instead of a broken image
+  const [bad, setBad] = useState<string | null>(null);
+  return url && bad !== url ? (
+    <img className="avatar" src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" onError={() => setBad(url)} />
   ) : (
     <span className="avatar avatar-fallback" style={{ width: size, height: size, fontSize: size * 0.45 }}>
       {name.slice(0, 1).toUpperCase()}

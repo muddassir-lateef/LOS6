@@ -11,6 +11,8 @@ import { predictorLine, useDayPredictors, useMyStreak } from "../lib/predictors"
 import { eventDay } from "../lib/event";
 import { useOnAirDrafts } from "../lib/seriesGames";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { serverNow } from "../lib/serverTime";
 import { InfoView } from "./InfoPages";
 import { FoodGuide, NextMealCard } from "./FoodGuide";
 import { usePublishedTeams } from "../lib/publishedTeams";
@@ -132,6 +134,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
       </main>
 
       <AskShaheen state={hub.state} wallet={wallet} name={name} />
+      <PollPopup polls={polls} my={my} coins={coins} tab={tab} go={go} />
 
       <nav className="sp-nav" aria-label="Sections">
         {TABS.map(({ id, label, glyph }) => (
@@ -265,11 +268,11 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
   const [err, setErr] = useState<string | null>(null);
   const [want, setWant] = useState<Record<string, number>>({});
   // tick while any poll has a voting window, so the countdown and the lock happen on time
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   const timed = polls.some((p) => p.status === "open" && p.closes_at);
   useEffect(() => {
     if (!timed) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(t);
   }, [timed]);
   const bal = coins.wallet?.coins ?? START_COINS;
@@ -343,6 +346,55 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
       })}
       {err && <p className="error-text small" role="alert">{err}</p>}
     </div>
+  );
+}
+
+/**
+ * A poll or prediction just opened (or is open and you haven't voted): it pops up on your screen,
+ * phone or PC, so you can vote right there. The same card as the Polls / Predict tab. "Not now"
+ * puts it away for that poll; it doesn't pop up while you're on that tab anyway. After you vote it
+ * says so and closes by itself.
+ */
+function PollPopup({ polls, my, coins, tab, go }: { polls: Poll[]; my: MyVotes; coins: Coins; tab: Tab; go: (t: Tab) => void }) {
+  const [now, setNow] = useState(serverNow());
+  const [shown, setShown] = useState<string | null>(null);
+  const [, bump] = useState(0);
+  useEffect(() => { const t = setInterval(() => setNow(serverNow()), 2000); return () => clearInterval(t); }, []);
+  const seen = (id: string) => { try { return localStorage.getItem("los6.pollSeen." + id) === "1"; } catch { return false; } };
+  const markSeen = (id: string) => { try { localStorage.setItem("los6.pollSeen." + id, "1"); } catch {} bump((n) => n + 1); };
+  const onItsTab = (p: Poll) => (p.kind === "predict" && tab === "predict") || (p.kind === "poll" && tab === "polls");
+  const current = shown ? polls.find((p) => p.id === shown) ?? null : null;
+  const next = my.loaded ? polls.find((p) => pollOpen(p, now) && my.votes[p.id] === undefined && !seen(p.id) && !onItsTab(p)) ?? null : null;
+  useEffect(() => { if (!shown && next) setShown(next.id); }, [shown, next?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // voted: say so for a moment, then put it away; closed or moved to its tab: put it away
+  const voted = current ? my.votes[current.id] !== undefined : false;
+  // its own timer: the 2-second tick mustn't keep restarting it
+  useEffect(() => {
+    if (!voted || !current) return;
+    const id = current.id;
+    const t = setTimeout(() => { markSeen(id); setShown(null); }, 2200);
+    return () => clearTimeout(t);
+  }, [voted, current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!current) { if (shown) setShown(null); return; }
+    if (!voted && (!pollOpen(current, now) || onItsTab(current))) setShown(null);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!current) return null;
+  const predict = current.kind === "predict";
+  const close = () => { markSeen(current.id); setShown(null); };
+  return createPortal(
+    <div className="sp-pop-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="sp-pop" role="dialog" aria-label={predict ? "New prediction" : "New poll"}>
+        <div className="sp-pop-head">
+          <b>{predict ? <><Coins size={16} /> New prediction</> : <><Vote size={16} /> New poll</>}</b>
+          <span className="muted xs">{voted ? "Done! It stays in " + (predict ? "Predict" : "Polls") + "." : predict ? "Stake Indie Coins on your call" : `Vote and earn ${VOTE_REWARD} coins`}</span>
+          <button className="btn btn-ghost btn-sm sp-pop-later" onClick={close}>{voted ? "Close" : "Not now"}</button>
+        </div>
+        <PollList polls={[current]} my={my} coins={coins} />
+        {!voted && <button className="btn btn-ghost btn-sm sp-pop-more" onClick={() => { close(); go(predict ? "predict" : "polls"); }}>See all {predict ? "predictions" : "polls"}</button>}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

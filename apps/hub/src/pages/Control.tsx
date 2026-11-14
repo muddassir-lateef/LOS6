@@ -139,6 +139,10 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     playLast: hl.playLast,
     stop: hl.stop,
   }, { id: auth.profile?.id ?? null, name: displayName(auth.profile) }, featureOn(hub.state, "remote"));
+  // "You haven't signed up": crew who aren't attending can hide it (this browser, this person)
+  const nagKey = `los6.signupNag.${auth.profile?.id ?? ""}`;
+  const [nagHidden, setNagHidden] = useState(() => { try { return localStorage.getItem(nagKey) === "off"; } catch { return false; } });
+  const hideNag = () => { setNagHidden(true); try { localStorage.setItem(nagKey, "off"); } catch {} };
   const [copilot, setCopilot] = useState(() => { try { return localStorage.getItem("los6.copilot") === "1"; } catch { return false; } });
   // Automations run from here (every tab), so they keep going whatever tab is open.
   // Finished drafts of the series on air are saved, so the Draft scene keeps them.
@@ -201,14 +205,17 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
         <ResumeBanner obs={obs} hub={hub} config={config} go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} />
         <AutomationStrip engine={auto} />
         <div className="dash-content">
-          {reg === null && (
+          {reg === null && !nagHidden && (
             <div className="card dash-signup">
               <IdCard size={20} />
               <div>
                 <b>You haven’t signed up for LOS6 yet</b>
                 <p className="muted small">Playing or attending too? Sign up as a player or spectator so you’re counted in the schedule, casting, transport and beds.</p>
               </div>
-              <button className="btn btn-primary" onClick={onEditRegistration}>Sign up</button>
+              <span className="dash-signup-acts">
+                <button className="btn btn-primary" onClick={onEditRegistration}>Sign up</button>
+                <button className="btn btn-ghost btn-sm" onClick={hideNag} title="Hide this on this dashboard (My sign-up in the menu still works)">Not attending, hide this</button>
+              </span>
             </div>
           )}
           <TabPanel id={tab} className="dash-tab stagger">

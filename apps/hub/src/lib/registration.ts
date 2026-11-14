@@ -78,7 +78,8 @@ export async function loadAllRegistrations(): Promise<RegistrationRow[]> {
     .select("*, profile:profiles(username, display_name, nickname, avatar_url, photo_url)")
     .order("created_at");
   if (error) throw new Error(error.message);
-  return data as RegistrationRow[];
+  // a day saved in an older shape (just the date) mustn't break the lists
+  return (data as RegistrationRow[]).map((r) => ({ ...r, days: (Array.isArray(r.days) ? r.days : []).map((d) => (typeof d === "string" ? { date: d, from: "", to: "" } : d)).filter((d) => d?.date) }));
 }
 
 /** Admin: overwrite someone else's sign-up, and optionally their nickname. */

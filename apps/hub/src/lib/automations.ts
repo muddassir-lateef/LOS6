@@ -532,10 +532,10 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   useEffect(() => {
     if (!polls) return;
     const p = prevPolls.current;
-    prevPolls.current = new Map(polls.map((x) => [x.id, { open: pollOpen(x, now), answer: x.answer }]));
+    prevPolls.current = new Map(polls.map((x) => [x.id, { open: pollOpen(x), answer: x.answer }]));
     if (!p) return;
     for (const x of polls) {
-      const was = p.get(x.id), open = pollOpen(x, now);
+      const was = p.get(x.id), open = pollOpen(x);
       const vars = { poll: x.id, question: x.question };
       if (!was) { if (open) emit({ kind: "poll.opened", key: `pollopen:${x.id}`, vars }); continue; }
       if (was.open && !open) emit({ kind: "poll.closed", key: `pollclose:${x.id}`, vars });

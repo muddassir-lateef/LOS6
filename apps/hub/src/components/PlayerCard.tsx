@@ -3,6 +3,7 @@
 
 import { Crown, X } from "lucide-react";
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { civEmblem } from "../lib/cmPresets";
 import { cardLine, type PlayerCardData } from "../lib/players";
 import "./player-card.css";
@@ -17,7 +18,8 @@ export function PlayerCardDialog({ card, onClose }: { card: PlayerCardData | nul
   if (!card) return null;
   const c = card;
   const rate = c.games ? Math.round((c.wins / c.games) * 100) : null;
-  return (
+  // rendered on the page itself, so no animated section can trap it under the bottom bar
+  return createPortal(
     <div className="pc-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="pc" role="dialog" aria-label={`${c.name}'s card`} style={{ ["--c" as any]: c.color ?? "var(--accent)" }}>
         <button className="pc-close" aria-label="Close" onClick={onClose}><X size={18} /></button>
@@ -47,6 +49,7 @@ export function PlayerCardDialog({ card, onClose }: { card: PlayerCardData | nul
           </ul>
         ) : <p className="pc-none">No games recorded yet.</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

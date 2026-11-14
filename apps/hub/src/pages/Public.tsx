@@ -21,6 +21,7 @@ import "./portal.css";
 import "./spectator.css";
 import "./food.css";
 import "./public.css";
+import { PollNudge } from "../components/PollNudge";
 
 type Tab = "schedule" | "teams" | "matches" | "prizes" | "maps" | "food" | "info";
 const TABS: { id: Tab; label: string; glyph?: string; icon: typeof Trophy }[] = [
@@ -100,12 +101,13 @@ export function PublicPage() {
   return (
     <div className="sp pub">
       <PaperBackdrop />
+      <PollNudge />
       <header className="sp-bar pub-bar">
         <Wordmark size={20} sub />
         <span className="spacer" />
         <a className="btn btn-sm btn-ghost pub-pdf" href="/LOS6-Handbook.pdf" download><Download size={14} /> Handbook</a>
         <button className="btn btn-sm pub-share" onClick={share}><Share2 size={14} /> {copied ? "Link copied" : "Share"}</button>
-        <a className="btn btn-sm btn-ghost pub-hub" href="/">Hub</a>
+        <a className="btn btn-sm btn-ghost pub-hub" href="/">← App</a>
       </header>
 
       <section className="fp-hero pub-hero">

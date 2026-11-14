@@ -108,7 +108,13 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (problems.length) return;
+    if (problems.length) {
+      // take them to the part that needs fixing (on a phone the list is far below it)
+      const p = problems[0];
+      const n = /^Players:/.test(p) ? 1 : /day|leaving time/i.test(p) ? 2 : /^Casting/.test(p) ? 3 : /^(Ride|Offering|Accommodation)/.test(p) ? 4 : /^Pledge/.test(p) ? 6 : null;
+      if (n) document.getElementById(`reg-s${n}`)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -212,6 +218,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
         <Section n={2} icon={CalendarDays} glyph="schedule" title="When will you be there?"
           hint={isPlayer ? undefined : "Pick the days you’re coming, and the hours if it’s not the whole day."}>
           <MonthPicker selected={d.days.map((x) => x.date)} onToggle={toggleDay} locked={isPlayer} />
+          {tried && !d.days.length && <p className="error-text small" role="alert">Tap the days you’re coming (17–20, the outlined ones). Not sure yet? Pick your best guess: you can change it any time from Me.</p>}
           {isPlayer && (
             <p className="reg-locked"><Lock size={15} /> Players play all four days, from {timeLabel(EVENT.firstDayStart)} on {dayShort(EVENT.days[0])} until late on {dayShort(EVENT.days[EVENT.days.length - 1])}.</p>
           )}

@@ -406,3 +406,7 @@
 .bc-mvp { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .bc-mvp b { font-family: var(--display); font-size: 64px; line-height: 1; color: var(--gold-hi); }
 .bc-mvp span { font-size: 22px; color: #e8dcc4; }
+
+/* the live game is in the top-right corner of a replay (lib/replayPip.ts): the poll moves below it */
+.bc-poll { transition: top .45s ease; }
+.bc-poll.is-low { top: 430px; }

@@ -16,7 +16,7 @@ import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assista
 import { adminActions } from "../lib/adminActions";
 import { gameActions } from "../lib/gameActions";
 import { useOnAirDrafts, useSeriesGames } from "../lib/seriesGames";
-import { clockState, elapsed, useSeriesClock } from "../lib/seriesClock";
+import { clockState, elapsed, recordedGames, useSeriesClock } from "../lib/seriesClock";
 import { undoActions } from "../lib/undo";
 import { automationActions, describe, type AutomationEngine } from "../lib/automations";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
@@ -108,14 +108,16 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
       standingsView: s.show.standingsView, venueTv: s.tv, drafts: { maps: onAirDrafts.maps ? (onAirDrafts.maps.done ? "done" : `turn ${onAirDrafts.maps.next + 1} of ${onAirDrafts.maps.turns.length}`) : "not started",
         civs: onAirDrafts.civs ? (onAirDrafts.civs.done ? "done" : `turn ${onAirDrafts.civs.next + 1} of ${onAirDrafts.civs.turns.length}`) : "not started" },
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
+      replayCorner: hl.pipOn === false ? "off" : "on",
       casterCue: s.cue.text ? { text: s.cue.text, sentMinutesAgo: s.cue.at ? Math.round((Date.now() - s.cue.at) / 60000) : null } : "none",
       gameLog: (() => {
         const on = series.find((x) => x.status === "live");
         if (!on) return "No series on air.";
-        const t = clockState(clock, on);
+        const t = clockState(clock, on, recordedGames(games, on.id));
         return { series: on.code, bestOf: on.best_of, teamA: sideName(on, "a", series, teams), teamB: sideName(on, "b", series, teams),
           timer: { series: t.series ? (t.series.ended_at ? "finished" : `running ${elapsed(t.series.started_at)}`) : "not started",
-            gameRunning: t.running ? { game: t.running.game, for: elapsed(t.running.started_at) } : null, lastEnded: t.last?.game ?? null, nextToStart: t.canStart ? t.next : null },
+            gameRunning: t.running ? { game: t.running.game, for: elapsed(t.running.started_at) } : null, lastEnded: t.last?.game ?? null, nextToStart: t.canStart ? t.next : null,
+            recordFirst: t.needsRecord, timerEnded: t.over },
           clips: hlItems.filter((h) => h.series_id === on.id).reduce<Record<string, number>>((m, h) => { const k = h.game ? `game ${h.game}` : "between games"; m[k] = (m[k] ?? 0) + 1; return m; }, {}),
           games: games.filter((g) => g.series_id === on.id).map((g) => ({ game: g.game, map: g.map, winner: g.winner ? sideName(on, g.winner, series, teams) : null,
             civs: g.civs.map((c) => `${sideName(on, c.side, series, teams)}: ${c.civ}${c.player ? ` (${c.player}${c.position ? `, ${c.position}` : ""})` : c.position ? ` (${c.position})` : ""}`) })) };

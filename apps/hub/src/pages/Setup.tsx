@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
-import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
+import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, Mic, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { camInputName, commsPushUrl, monitorPushUrl, DEFAULT_COMMS, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
+import { camInputName, casterMicPushUrl, commsPushUrl, monitorPushUrl, DEFAULT_CASTER_MIC, DEFAULT_COMMS, GAME_SOUND_INPUT, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
 import { isFullAdmin, type Auth } from "../lib/auth";
 import { TournamentReset } from "../components/TournamentReset";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
@@ -208,6 +208,44 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
       </section>
 
       <section className="card">
+        <div className="card-head"><h2 className="card-title"><Mic size={16} /> Caster mic &amp; game sound</h2></div>
+        <div className="card-body stack">
+          <div className="seg" role="group" aria-label="Where the caster mic comes from">
+            {(["pc", "vdo"] as const).map((src) => (
+              <button key={src} aria-pressed={(config.casterMic ?? DEFAULT_CASTER_MIC).source === src}
+                onClick={() => (config.casterMic ?? DEFAULT_CASTER_MIC).source !== src
+                  && change(`Caster mic: ${src === "pc" ? "plugged into the OBS PC" : "VDO.Ninja"}`, { ...config, casterMic: { ...(config.casterMic ?? DEFAULT_CASTER_MIC), source: src } })}>
+                {src === "pc" ? "Plugged into the OBS PC" : "VDO.Ninja (phone or laptop)"}
+              </button>
+            ))}
+          </div>
+          {(config.casterMic ?? DEFAULT_CASTER_MIC).source === "pc" ? (
+            <p className="muted small">
+              <b>Best when the casters sit at the stream PC:</b> no delay, no Wi-Fi in the way. Plug the mic in (USB, or XLR through an audio interface),
+              add it in OBS (Sources → + → Audio Input Capture), and check it’s tagged <b>Caster mics</b> in Live → Scenes → audio. It then turns on and off with the scenes by itself.
+            </p>
+          ) : (
+            <>
+              <p className="muted small">
+                <b>For casters away from the stream PC.</b> Open the <b>Caster mic</b> link (in Camera links below) on a phone or laptop at the desk, pick the headset or desk mic, and tap Start.
+                Then <b>Rebuild</b>: “LOS6 Caster Mic” goes into every scene and turns on and off with them, like a plugged-in mic.
+                It arrives about 0.1–0.3 s late and needs good Wi-Fi (a cable for the laptop is better). The desk camera comes the same way, so they stay in sync.
+              </p>
+              <label className="field" style={{ maxWidth: 320 }}>
+                Stream id
+                <input className="input mono" value={(config.casterMic ?? DEFAULT_CASTER_MIC).streamId}
+                  onChange={(e) => setConfig({ ...config, casterMic: { source: "vdo", streamId: e.target.value.replace(/[^\w-]/g, "") || DEFAULT_CASTER_MIC.streamId } })} />
+              </label>
+            </>
+          )}
+          <p className="muted small">
+            <b>Game sound:</b> Rebuild adds <b>{GAME_SOUND_INPUT}</b>, which only hears CaptureAge (or the AoE2 window). Keep <b>Desktop Audio muted</b> all the time:
+            it would put Discord and Windows sounds on stream. The window capture itself has no sound, so nothing doubles up. The Ready check warns if Desktop Audio is on.
+          </p>
+        </div>
+      </section>
+
+      <section className="card">
         <div className="card-head"><h2 className="card-title"><Hammer size={16} /> Build OBS scenes</h2></div>
         <div className="card-body stack">
           <label className="field" style={{ maxWidth: 520 }}>
@@ -221,7 +259,8 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             </p>
           )}
           <p className="muted small">
-            Creates 6 camera slots and 18 scenes. <b>Team A</b> and <b>Team B</b> are the normal game cast with only that team’s comms audio on. The <b>Game</b> slot gets a <b>window capture</b> that picks the <b>CaptureAge</b> window automatically if it’s open (falls back to the AoE2 window; otherwise choose it in OBS).
+            Creates 6 camera slots and 18 scenes. <b>Team A</b> and <b>Team B</b> are the normal game cast with only that team’s comms audio on. The <b>Game</b> slot gets a <b>window capture</b> that picks the <b>CaptureAge</b> window automatically if it’s open (falls back to the AoE2 window; otherwise choose it in OBS), and the game’s sound.
+            The <b>poll</b>, the <b>lower third</b> and the clock sit on top of <b>every</b> scene, and the <b>Replay</b> scene can keep the live game in its corner.
             Only things named <b>LOS6…</b> are touched, and your own sources inside a slot are kept.
           </p>
           <div className="row">
@@ -353,6 +392,7 @@ function CameraLinks({ config }: { config: HubConfig }) {
   const links = [
     ...vdo.map((c) => ({ id: c.id, title: c.name, hint: "Camera", url: pushUrl(c, config) })),
     ...commsDevices.map((c) => ({ id: "comms" + c.team, title: `Team ${c.team} comms`, hint: "Audio only: choose the mic, or the Discord output (Stereo Mix / virtual cable)", url: commsPushUrl(c, config) })),
+    ...(config.casterMic?.source === "vdo" ? [{ id: "castermic", title: "Caster mic", hint: "Audio only: on a phone or laptop at the desk, pick the headset or desk mic", url: casterMicPushUrl(config) }] : []),
   ];
   const [qr, setQr] = useState<Record<string, string>>({});
   useEffect(() => {

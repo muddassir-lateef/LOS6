@@ -49,6 +49,9 @@ export type ReplayControls = {
   /** Loops a game's clips until stopped (game null = draft / between games, "all" = whole series). */
   loop: (series?: string | null, game?: number | null | "all") => string;
   stop: () => void;
+  /** "Live game in the corner" during replays: on/off (undoable; moves at once if a replay is playing). */
+  setPip?: (on: boolean) => Promise<string>;
+  pipOn?: boolean;
   /** The saved clips (for Copilot's context: how many per game). */
   items?: { series_id: string | null; game: number | null }[];
 };
@@ -131,6 +134,13 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
       description: "Play the clip with the most votes in the latest clip of the day vote on the Replay scene, then cut back.",
       run: async () => { await applySceneAudio(obs, config, "Replay", "before"); return replay.playClipWinner(); } },
     { id: "replay.stop", label: "Stop the replay", risk: "safe", description: "Stop a playing replay and cut back.", run: async () => replay.stop() },
+    { id: "replay.corner", label: "Live game in the corner (replays)", risk: "safe",
+      description: `While a replay, reel or loop plays, the live game stays on in the top-right corner of the Replay scene (it shrinks there after the cut and grows back before cutting back). Now: ${replay.pipOn === false ? "off" : "on"}. Changes at once if a replay is playing; can be undone.`,
+      params: [{ name: "on", type: "boolean", description: "true = show the live game in the corner, false = the clip alone" }],
+      run: async (a) => {
+        if (!replay.setPip) throw new Error("Not available on this dashboard.");
+        return replay.setPip(a?.on === true || a?.on === "true");
+      } },
     {
       id: "lowerthird.show", label: "Show a lower third", risk: "safe",
       description: `Show a title strip at the bottom. It hides itself after the crew's lower-third time unless seconds is given (0 = until hidden). Title up to ${TEXT.lowerThirdTitle} characters, subtitle up to ${TEXT.lowerThirdSub}.`,

@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
-import type { Series } from "./series";
+import { updateSeries, type Series } from "./series";
 import { offerUndo } from "./undo";
 
 export type ClockRow = { series_id: string; game: number; started_at: string; ended_at: string | null; stream_tc: string | null; updated_at: string };
@@ -37,8 +37,12 @@ export function useSeriesClock(seriesId?: string | null) {
 /** How long after a game ends a clip still counts as that game (the last moment, the instant replay). */
 export const AFTER_GAME_MS = 90_000;
 
-/** Where a series is: its own clock, the game running, the last one ended, and what to start next. */
-export function clockState(rows: ClockRow[] | null | undefined, s: Series | null) {
+/**
+ * Where a series is: its own clock, the game running, the last one ended, and what to start next.
+ * `recorded` = the game numbers with a winner in the game log: game N+1 can only start once
+ * games 1..N are recorded (needsRecord says which one is missing).
+ */
+export function clockState(rows: ClockRow[] | null | undefined, s: Series | null, recorded: number[] = []) {
   const mine = s ? (rows ?? []).filter((r) => r.series_id === s.id) : [];
   const series = mine.find((r) => r.game === 0) ?? null;
   const games = mine.filter((r) => r.game > 0).sort((a, b) => a.game - b.game);
@@ -46,10 +50,23 @@ export function clockState(rows: ClockRow[] | null | undefined, s: Series | null
   const ended = games.filter((g) => g.ended_at);
   const last = ended.sort((a, b) => b.ended_at!.localeCompare(a.ended_at!))[0] ?? null;
   const top = games.reduce((n, g) => Math.max(n, g.game), 0);
-  const next = s ? Math.min(s.best_of, top + 1) : 1;
-  const canStart = !!s && !running && top < s.best_of && !decided(s);
-  return { series, games, running, last, next, canStart };
+  const done = recorded.reduce((n, g) => Math.max(n, g), 0);
+  const next = s ? Math.min(s.best_of, Math.max(top, done) + 1) : 1;
+  const needsRecord = !s || running ? null : firstUnrecorded(next, recorded);
+  const over = !!series?.ended_at;
+  const canStart = !!s && !running && !over && Math.max(top, done) < s.best_of && !decided(s) && needsRecord === null;
+  return { series, games, running, last, next, canStart, needsRecord, over, decided: !!s && decided(s) };
 }
+
+/** The first game before `n` with no winner in the game log (null = all recorded). */
+const firstUnrecorded = (n: number, recorded: number[]) => {
+  for (let g = 1; g < n; g++) if (!recorded.includes(g)) return g;
+  return null;
+};
+
+/** Game numbers of a series with a winner recorded. */
+export const recordedGames = (games: { series_id: string; game: number; winner: string | null }[] | null | undefined, seriesId?: string | null) =>
+  (games ?? []).filter((g) => g.series_id === seriesId && g.winner).map((g) => g.game);
 
 const decided = (s: Series) => { const w = Math.ceil(s.best_of / 2); return s.score_a >= w || s.score_b >= w; };
 
@@ -101,6 +118,13 @@ export const startSeriesClock = (s: Series, tc?: string | null) =>
 /** Starts game n (and the series, if it hadn't). Restarting a game re-stamps its start. */
 export async function startGame(s: Series, n: number, tc?: string | null) {
   if (!Number.isInteger(n) || n < 1 || n > s.best_of) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
+  // the next game only starts once the one before it is in the game log (the score comes from there)
+  if (n > 1) {
+    const { data, error } = await supabase.from("series_games").select("game").eq("series_id", s.id).not("winner", "is", null);
+    if (error) throw new Error(error.message);
+    const missing = firstUnrecorded(n, (data ?? []).map((g: { game: number }) => g.game));
+    if (missing !== null) throw new Error(`Record game ${missing} first (who won, map, civs and players): game ${n} can start after that.`);
+  }
   return change(s, `game ${n} started`, async () => {
     // another game still running ends now: only one game runs at a time
     const r = await supabase.from("series_clock").update({ ended_at: stamp(), updated_at: stamp() }).eq("series_id", s.id).gt("game", 0).neq("game", n).is("ended_at", null);
@@ -120,6 +144,31 @@ export const resumeGame = (s: Series, n: number) =>
 /** Started by mistake: game n's times are removed (its clips stay, tagged with it). */
 export const cancelGame = (s: Series, n: number) =>
   change(s, `game ${n} start cancelled`, () => supabase.from("series_clock").delete().eq("series_id", s.id).eq("game", n));
+
+/**
+ * Ends the whole series on the timer, whatever the score (a 2-0 in a Bo3, a forfeit).
+ * A running game ends too. If a team has won, the series is also finished (standings,
+ * the "series finished" automations); if not, only the timer stops and the score stays
+ * as recorded. Undo puts the timer and the series back.
+ */
+export async function endSeries(s: Series) {
+  const snap = await snapshot(s.id);
+  const finish = decided(s) && s.status !== "done";
+  const at = stamp();
+  const r1 = await supabase.from("series_clock").update({ ended_at: at, updated_at: at }).eq("series_id", s.id).gt("game", 0).is("ended_at", null);
+  if (r1.error) throw new Error(r1.error.message);
+  const r2 = snap.some((x) => x.game === 0)
+    ? await supabase.from("series_clock").update({ ended_at: at, updated_at: at }).eq("series_id", s.id).eq("game", 0)
+    : await supabase.from("series_clock").insert({ series_id: s.id, game: 0, started_at: at, ended_at: at, updated_at: at });
+  if (r2.error) throw new Error(r2.error.message);
+  if (finish) await updateSeries(s.id, { status: "done" });
+  const text = finish ? `series ended and finished ${s.score_a}-${s.score_b}` : `series timer ended (score ${s.score_a}-${s.score_b} not final)`;
+  offerUndo(`${s.code}: ${text}`, async () => {
+    if (finish) await updateSeries(s.id, { status: s.status });
+    await restoreClock(s.id, snap);
+  });
+  return text;
+}
 
 /** m:ss or h:mm:ss since `from` (to `to`, or now). */
 export function elapsed(from: string, to?: string | null, now = Date.now()) {

@@ -12,7 +12,7 @@ import type { PublishedTeam } from "./publishedTeams";
 import { sideName, sideTeam, type Series } from "./series";
 import { clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
 import type { Poll } from "./series";
-import { cancelGame, clockState, elapsed, endGame, restoreClock, resumeGame, startGame, startSeriesClock, type ClockRow } from "./seriesClock";
+import { cancelGame, clockState, elapsed, endGame, endSeries, recordedGames, restoreClock, resumeGame, startGame, startSeriesClock, type ClockRow } from "./seriesClock";
 import { offerUndo } from "./undo";
 import { supabase } from "./auth";
 import type { useHubState } from "./state";
@@ -99,7 +99,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
   /** What a game.timer call would do, without doing it. */
   const timerPlan = (a: Record<string, unknown>) => {
     const s = findSeries(a.series);
-    const st = clockState(clock, s);
+    const st = clockState(clock, s, recordedGames(games, s.id));
     const what = String(a.do ?? "").trim().toLowerCase();
     const given = a.game === undefined || a.game === "" || a.game === null ? null : Number(a.game);
     if (given !== null && (!Number.isInteger(given) || given < 1 || given > s.best_of)) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
@@ -109,7 +109,10 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         return { s, text: "start the series timer now", run: () => startSeriesClock(s) };
       case "start": {
         const n = given ?? st.next;
-        if (!given && !st.canStart) throw new Error(st.running ? `Game ${st.running.game} is still running: end it first.` : `${s.code} has no game left to start.`);
+        // a game N+1 only starts once games 1..N are recorded (restarting the running game is fine)
+        const missing = st.running?.game === n ? null : (() => { for (let g = 1; g < n; g++) if (!recordedGames(games, s.id).includes(g)) return g; return null; })();
+        if (missing !== null) throw new Error(`Record game ${missing} first (game.record: winner, map, every civ with player and flank/pocket); game ${n} can start after that.`);
+        if (!given && !st.canStart) throw new Error(st.running ? `Game ${st.running.game} is still running: end it first.` : st.over ? `${s.code}'s timer has ended.` : `${s.code} has no game left to start.`);
         return { s, text: `start game ${n} now${st.running && st.running.game !== n ? ` (game ${st.running.game} ends)` : ""}${st.games.some((g) => g.game === n) ? " (re-times it from now)" : ""}`, run: () => startGame(s, n) };
       }
       case "end": {
@@ -122,13 +125,17 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         if (!n || !st.games.some((g) => g.game === n && g.ended_at)) throw new Error(n ? `Game ${n} hasn’t ended.` : "No game has ended yet.");
         return { s, text: `resume game ${n} (clear its end)`, run: () => resumeGame(s, n) };
       }
+      case "finish": {
+        if (!st.series || st.over) throw new Error(st.over ? `${s.code}'s timer has already ended.` : `${s.code}'s timer hasn't started.`);
+        return { s, text: st.decided ? `end the series timer and finish ${s.code} ${s.score_a}-${s.score_b}` : `end the series timer (nobody has won: the score ${s.score_a}-${s.score_b} stays, not finished)`, run: () => endSeries(s) };
+      }
       case "cancel": {
         const n = given ?? st.running?.game;
         if (!n || !st.games.some((g) => g.game === n)) throw new Error(n ? `Game ${n} was never started.` : "No game is running.");
         return { s, text: `cancel game ${n}'s start (its times are removed; clips stay)`, run: () => cancelGame(s, n) };
       }
       default:
-        throw new Error("do must be start, end, resume, cancel or series.");
+        throw new Error("do must be start, end, resume, cancel, series or finish.");
     }
   };
 
@@ -177,10 +184,11 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     {
       id: "game.timer", label: "Start or end a game (timer)", risk: "sensitive",
       description: "The series timer, which tags clips with their game: start (a game), end (a game), resume (a game ended by mistake), cancel (a game started by mistake), "
-        + "or series (start the series' own timer; it also starts by itself with the official draft). Only times: the score still comes only from game.record. "
+        + "series (start the series' own timer; it also starts by itself with the official draft), or finish (end the whole series' timer, e.g. after a 2-0 or a forfeit; "
+        + "if a team has won it also finishes the series). Game N+1 can only start once game N is recorded with game.record. Only times: the score still comes only from game.record. "
         + "Recording a winner ends that game by itself. Every change can be undone from the dashboard's undo bar. Current state: LIVE CONTEXT gameLog.timer.",
       params: [
-        { name: "do", type: "string", description: "start | end | resume | cancel | series" },
+        { name: "do", type: "string", description: "start | end | resume | cancel | series | finish" },
         { name: "series", type: "string", description: "Series code, e.g. M3. Empty = the one on air", optional: true },
         { name: "game", type: "number", description: "Game number. Empty = the next one to start, or the one running", optional: true, min: 1, max: 7 },
       ],

@@ -39,7 +39,21 @@ export type HubConfig = {
   sceneAudio?: Record<string, Partial<Record<"casters" | "game" | "music", boolean>>>;
   /** Switching a scene also sets the mics (default on). */
   autoAudio?: boolean;
+  /**
+   * Where the caster mic comes from. "pc" (default): a mic plugged into the OBS PC (USB, or
+   * XLR through an interface), added in OBS by hand. "vdo": a phone/laptop at the desk sends it
+   * over VDO.Ninja, and Setup adds "LOS6 Caster Mic" to every scene. Either way it's tagged
+   * "Caster mics" and follows the scenes (lib/sceneProfiles.ts).
+   */
+  casterMic?: { source: "pc" | "vdo"; streamId: string };
+  /** During a replay the live game stays on in the top-right corner (default on). */
+  replayPip?: boolean;
 };
+
+export const DEFAULT_CASTER_MIC = { source: "pc" as const, streamId: "los6_castermic" };
+/** OBS input for the VDO.Ninja caster mic, and for the game's own sound (Application Audio Capture). */
+export const CASTER_MIC_INPUT = "LOS6 Caster Mic";
+export const GAME_SOUND_INPUT = "LOS6 Game Sound";
 
 const KEY = "los6.config";
 
@@ -225,6 +239,18 @@ export function commsViewUrl(cm: Comms, cfg: HubConfig) {
 /** Push link for a dedicated comms device (source = custom): audio only, pick the mic or Discord output. */
 export function commsPushUrl(cm: Comms, cfg: HubConfig) {
   return vdo({ push: cm.streamId, ...pw(cfg), videodevice: "0", label: `Team ${cm.team} comms` });
+}
+
+/** Audio-only view of the VDO.Ninja caster mic, loaded by OBS. */
+export function casterMicViewUrl(cfg: HubConfig) {
+  const m = cfg.casterMic ?? DEFAULT_CASTER_MIC;
+  return vdo({ view: m.streamId, ...pw(cfg), novideo: true, cleanoutput: true });
+}
+
+/** Opened on the phone/laptop at the casters' desk: sends its mic only (pick the headset or desk mic). */
+export function casterMicPushUrl(cfg: HubConfig) {
+  const m = cfg.casterMic ?? DEFAULT_CASTER_MIC;
+  return vdo({ push: m.streamId, ...pw(cfg), videodevice: "0", audiobitrate: "128", label: "Caster mic" });
 }
 
 /** Dashboard's view of the program feed (muted: you monitor audio in OBS / on your headphones). */

@@ -7,7 +7,7 @@
 // themselves (setup.ts), so they're not a role here.
 // Roles and per-scene changes live in the shared hub config (all admins see the same).
 
-import type { HubConfig } from "./cameras";
+import { CASTER_MIC_INPUT, GAME_SOUND_INPUT, type HubConfig } from "./cameras";
 import type { AudioInput } from "./obs";
 
 export type AudioRole = "casters" | "game" | "music";
@@ -53,9 +53,14 @@ export const sceneAudio = (cfg: HubConfig, scene: string): Record<AudioRole, boo
 /** A first guess from the input's name and kind; the admin can correct it. */
 export function guessRole(a: AudioInput): AudioRole | "none" {
   const n = a.name.toLowerCase();
-  if (a.name.startsWith("LOS6")) return "none"; // our comms feeds and overlays
+  if (a.name === CASTER_MIC_INPUT) return "casters";
+  if (a.name === GAME_SOUND_INPUT) return "game";
+  if (a.name.startsWith("LOS6")) return "none"; // our comms feeds, replay player and overlays
   if (/music|spotify|playlist|song|bgm|lofi/.test(n)) return "music";
-  if (/desktop|game|aoe|captureage|system/.test(n) || /wasapi_output/.test(a.kind)) return "game";
+  // Desktop Audio would carry Discord and Windows sounds too: it stays muted (the Ready check says so);
+  // the game's sound comes from LOS6 Game Sound (Setup), which only hears CaptureAge / AoE2.
+  if (/wasapi_output/.test(a.kind) || /^desktop audio/.test(n)) return "none";
+  if (/game|aoe|captureage/.test(n) || /wasapi_process_output/.test(a.kind)) return "game";
   if (/mic|caster|\bdesk\b|host|rode|shure|yeti|headset|voice/.test(n)) return "casters";
   if (/wasapi_input|coreaudio_input/.test(a.kind)) return "casters";
   return "none";

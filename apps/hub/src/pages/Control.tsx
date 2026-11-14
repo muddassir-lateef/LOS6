@@ -100,7 +100,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   };
   const [theme, setTheme] = useTheme("dark");
   // Replays live here (not in the Live tab) so Copilot can use them from any tab.
-  const hl = useHighlights(obs, hub, auth);
+  const hl = useHighlights(obs, hub, auth, config, setConfig);
   const [copilot, setCopilot] = useState(() => { try { return localStorage.getItem("los6.copilot") === "1"; } catch { return false; } });
   // Automations run from here (every tab), so they keep going whatever tab is open.
   // Finished drafts of the series on air are saved, so the Draft scene keeps them.

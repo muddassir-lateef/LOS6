@@ -12,7 +12,7 @@
 // scenes and sources in the collection are left alone.
 
 import type OBSWebSocket from "obs-websocket-js";
-import { camInputName, commsInputName, commsViewUrl, viewUrl, type HubConfig } from "./cameras";
+import { camInputName, CASTER_MIC_INPUT, casterMicViewUrl, commsInputName, commsViewUrl, GAME_SOUND_INPUT, viewUrl, type HubConfig } from "./cameras";
 import { FRAME_PREFIX, SCENE_PREFIX, SLOT_PREFIX } from "./obs";
 
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
@@ -78,11 +78,21 @@ const OVERLAY_NAME: Record<Overlay, string> = {
 // plays it only while one of those scenes is live.
 // A slot placed with a box (i.e. not full screen) is shown through its framed
 // wrapper scene, so the camera and its frame resize together in OBS.
-type Layer = { slot: string; box?: Box } | { overlay: Overlay } | { comms: "A" | "B" } | { media: "replay" };
+// pip: the live slot again, full size and hidden; the dashboard shrinks it into a corner during a replay.
+// mic: the VDO.Ninja caster mic (audio only).
+type Layer = { slot: string; box?: Box } | { overlay: Overlay } | { comms: "A" | "B" } | { media: "replay" } | { pip: string } | { mic: true };
 
 /** Media source the dashboard loads highlight clips into; lives only in the Replay scene. */
 export const REPLAY_PLAYER = "LOS6 Replay Player";
 export const REPLAY_SCENE = "Replay";
+/** The live game inside the Replay scene (shrunk into a corner while a clip plays; lib/replayPip.ts). */
+export const REPLAY_PIP_SOURCE = SLOT_PREFIX + "Game";
+
+/**
+ * Pop-ups that can be shown on any scene: on top of every scene, in this order (one shared
+ * source each, so they keep their state when the scene changes). The Pakistan-time clock too.
+ */
+const TOP_LAYERS: Overlay[] = ["poll", "lowerthird", "clock"];
 
 /** Frame style per camera slot (query string for /overlay/frame). */
 const FRAME_STYLE: Record<string, string> = {
@@ -103,8 +113,6 @@ const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
     { slot: `Team ${team} Cam`, box: { x: 0.012, y: 0.45, w: 0.28, h: 0.28 } },
     { overlay: "scoreboard" },
     { overlay: team === "A" ? "commsA" : "commsB" },
-    { overlay: "poll" },
-    { overlay: "lowerthird" },
     { comms: team },
   ],
 });
@@ -112,7 +120,7 @@ const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
 // Bottom layer first. PiP sits mid-left, clear of the AoE2 minimap and score panel.
 const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Starting Soon", layers: [{ overlay: "starting" }] },
-  { name: "Casters", layers: [{ slot: "Desk" }, { overlay: "casters" }, { overlay: "poll" }, { overlay: "lowerthird" }] },
+  { name: "Casters", layers: [{ slot: "Desk" }, { overlay: "casters" }] },
   {
     name: "Casters + Teams",
     layers: [
@@ -121,23 +129,20 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
       { slot: "Team A Cam", box: { x: 0.61, y: 0.12, w: 0.36, h: 0.36 } },
       { slot: "Team B Cam", box: { x: 0.61, y: 0.52, w: 0.36, h: 0.36 } },
       { overlay: "scoreboard" },
-      { overlay: "lowerthird" },
     ],
   },
-  { name: "Game", layers: [{ slot: "Game" }, { overlay: "scoreboard" }, { overlay: "poll" }, { overlay: "lowerthird" }] },
+  { name: "Game", layers: [{ slot: "Game" }, { overlay: "scoreboard" }] },
   {
     name: "Game + PiP",
     layers: [
       { slot: "Game" },
       { slot: "PiP", box: { x: 0.012, y: 0.5, w: 0.24, h: 0.24 } },
       { overlay: "scoreboard" },
-      { overlay: "poll" },
-      { overlay: "lowerthird" },
     ],
   },
   teamScene("A"),
   teamScene("B"),
-  { name: "Room Cam", layers: [{ slot: "Feature" }, { overlay: "lowerthird" }] },
+  { name: "Room Cam", layers: [{ slot: "Feature" }] },
   {
     name: "Both Teams",
     layers: [
@@ -145,10 +150,9 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
       { slot: "Team A Cam", box: { x: 0.02, y: 0.24, w: 0.47, h: 0.47 } },
       { slot: "Team B Cam", box: { x: 0.51, y: 0.24, w: 0.47, h: 0.47 } },
       { overlay: "scoreboard" },
-      { overlay: "lowerthird" },
     ],
   },
-  { name: REPLAY_SCENE, layers: [{ media: "replay" }, { overlay: "replay" }] },
+  { name: REPLAY_SCENE, layers: [{ media: "replay" }, { pip: "Game" }, { overlay: "replay" }] },
   // Before a set: the versus intro (plays each time it's cut to), then the civ draft with the casters on top.
   { name: "Versus", layers: [{ overlay: "versus" }] },
   { name: "Draft", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" }] },
@@ -162,6 +166,34 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
 ];
 
 const GAME_CAPTURE = "LOS6 Game Capture";
+
+/**
+ * The game's own sound: an Application Audio Capture (built into OBS 28+, Windows) that only
+ * hears CaptureAge (or the AoE2 window), so Desktop Audio can stay muted (no Discord or Windows
+ * sounds on stream). It sits in the Game slot, so it plays wherever the game is on screen; the
+ * scene presets mute it where the game's sound isn't wanted (e.g. the Replay scene).
+ */
+async function addGameSound(obs: OBSWebSocket, scene: string, previous: Record<string, unknown> | null, log: (s: string) => void) {
+  const { inputKinds } = await obs.call("GetInputKindList");
+  if (!(inputKinds as string[]).includes("wasapi_process_output_capture")) {
+    log("Application Audio Capture isn’t available (needs OBS 28+ on Windows): add the game’s sound another way.");
+    return;
+  }
+  const settings: Record<string, unknown> = previous ?? { priority: 2 /* match by executable */ };
+  await obs.call("CreateInput", { sceneName: scene, inputName: GAME_SOUND_INPUT, inputKind: "wasapi_process_output_capture", inputSettings: settings as any, sceneItemEnabled: true });
+  if (settings.window) return log("Game sound keeps its previous program");
+  try {
+    const { propertyItems } = await obs.call("GetInputPropertiesListPropertyItems", { inputName: GAME_SOUND_INPUT, propertyName: "window" });
+    const items = propertyItems as { itemName: string; itemValue: string }[];
+    const match = (re: RegExp) => items.find((it) => re.test(`${it.itemName} ${it.itemValue}`));
+    const pick = match(/CaptureAge|CA:DE/i) ?? match(/AoE2DE|Age of Empires II/i);
+    if (pick) {
+      await obs.call("SetInputSettings", { inputName: GAME_SOUND_INPUT, inputSettings: { window: pick.itemValue, priority: 2 } });
+      return log(`Game sound → ${pick.itemName}`);
+    }
+  } catch {}
+  log(`Game sound created. Open CaptureAge, then pick it in OBS → “${GAME_SOUND_INPUT}” → Properties (or rebuild).`);
+}
 
 /**
  * Window capture for the observer's view. The observer spectates in CaptureAge
@@ -217,6 +249,7 @@ export async function syncCameraSources(obs: OBSWebSocket, cfg: HubConfig): Prom
   const targets = [
     ...cfg.cameras.map((c) => ({ name: camInputName(c), url: viewUrl(c, cfg), label: `${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : "test pattern"}` })),
     ...cfg.comms.map((cm) => ({ name: commsInputName(cm.team), url: commsViewUrl(cm, cfg), label: `Team ${cm.team} comms` })),
+    ...(cfg.casterMic?.source === "vdo" ? [{ name: CASTER_MIC_INPUT, url: casterMicViewUrl(cfg), label: "Caster mic (VDO.Ninja)" }] : []),
   ];
   for (const t of targets) {
     if (!existing.has(t.name)) continue;
@@ -255,11 +288,13 @@ export async function removeLos6(obs: OBSWebSocket, log: (s: string) => void) {
     log(`Removed ${ours.length} old LOS6 scenes`);
   }
   const { inputs } = await obs.call("GetInputList");
-  // Remember which window the game capture was pointed at, so a rebuild doesn't lose it.
-  let captureSettings: Record<string, unknown> | null = null;
-  if ((inputs as { inputName: string }[]).some((i) => i.inputName === GAME_CAPTURE)) {
-    captureSettings = (await obs.call("GetInputSettings", { inputName: GAME_CAPTURE })).inputSettings as Record<string, unknown>;
-  }
+  // Remember which window the game capture (and game sound) was pointed at, so a rebuild doesn't lose it.
+  const settingsOf = async (name: string) =>
+    (inputs as { inputName: string }[]).some((i) => i.inputName === name)
+      ? ((await obs.call("GetInputSettings", { inputName: name })).inputSettings as Record<string, unknown>)
+      : null;
+  const captureSettings = await settingsOf(GAME_CAPTURE);
+  const soundSettings = await settingsOf(GAME_SOUND_INPUT);
   for (const inp of inputs as { inputName: string }[]) {
     if (inp.inputName.startsWith("LOS6")) {
       try {
@@ -267,8 +302,19 @@ export async function removeLos6(obs: OBSWebSocket, log: (s: string) => void) {
       } catch {}
     }
   }
+  // OBS lets go of removed scenes and sources a moment later; a rebuild straight away would
+  // hit "a source already exists by that name". Wait (up to ~6 s) until they're really gone.
+  for (let i = 0; i < 30; i++) {
+    const [{ scenes: sl }, { inputs: il }] = await Promise.all([obs.call("GetSceneList"), obs.call("GetInputList")]);
+    const left = [...(sl as { sceneName: string }[]).map((s) => s.sceneName), ...(il as { inputName: string }[]).map((x) => x.inputName)].filter((n) => n.startsWith("LOS6"));
+    if (!left.length) break;
+    for (const n of left) {
+      await obs.call("RemoveScene", { sceneName: n }).catch(() => obs.call("RemoveInput", { inputName: n }).catch(() => {}));
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
 
-  return { kept, captureSettings };
+  return { kept, captureSettings, soundSettings };
 }
 
 export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: string) => void) {
@@ -280,7 +326,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   });
 
   // --- 1. clear previous LOS6 build ---
-  const { kept, captureSettings } = await removeLos6(obs, log);
+  const { kept, captureSettings, soundSettings } = await removeLos6(obs, log);
 
   // --- 2. helpers ---
   const created = new Set<string>();
@@ -327,6 +373,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
         // Placeholder stays visible underneath until a window is chosen (an empty capture is transparent).
         if (found.hasWindow) await obs.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: phId, sceneItemEnabled: false });
       }
+      await addGameSound(obs, scene, soundSettings, log);
       continue;
     }
     for (const [i, cam] of cfg.cameras.entries()) {
@@ -366,9 +413,21 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   for (const layout of [...LAYOUTS].reverse()) {
     const scene = SCENE_PREFIX + layout.name;
     await obs.call("CreateScene", { sceneName: scene });
-    // the Pakistan-time clock goes on top of every scene (one shared source; the crew picks its corner or turns it off)
-    for (const layer of [...layout.layers, { overlay: "clock" } as Layer]) {
-      if ("slot" in layer) {
+    // On top of every scene: the poll, the lower third and the Pakistan-time clock (one shared
+    // source each), and the VDO.Ninja caster mic when that's where the mic comes from
+    // (an audio-only source has to be in a scene to be heard; the scene presets mute it).
+    const top: Layer[] = TOP_LAYERS.map((overlay) => ({ overlay }));
+    const mic: Layer[] = cfg.casterMic?.source === "vdo" ? [{ mic: true }] : [];
+    for (const layer of [...layout.layers, ...top, ...mic]) {
+      if ("mic" in layer) {
+        await addSource(scene, CASTER_MIC_INPUT, {
+          url: casterMicViewUrl(cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true,
+        });
+      } else if ("pip" in layer) {
+        // hidden until a replay plays with "Live game in the corner" on
+        const id = await addSource(scene, SLOT_PREFIX + layer.pip, null, false);
+        await place(scene, id, FULL);
+      } else if ("slot" in layer) {
         const id = await addSource(scene, (layer.box ? FRAME_PREFIX : SLOT_PREFIX) + layer.slot, null);
         await place(scene, id, layer.box ?? FULL);
       } else if ("media" in layer) {

@@ -940,3 +940,5 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .chap summary .btn { margin-left: auto; }
 .chap-text { margin: 6px 0 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .dash-top .kbd { display: none; } }
+.hl-pip { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer; margin-left: auto; }
+.hl-pip input { accent-color: var(--accent); }

@@ -22,7 +22,8 @@ export type Casters = { visible: boolean; names: string[] };
 export type Countdown = { title: string; subtitle: string; endsAt: number | null };
 
 /** Text on the REPLAY badge while a highlight plays. */
-export type Replay = { label: string; sub: string };
+/** The clip on the Replay scene; pip = the live game is in the top-right corner (the overlay tags it LIVE). */
+export type Replay = { label: string; sub: string; pip?: boolean };
 
 /** The venue TV's panels, in rotation order (see pages/overlays/Tv.tsx). */
 export const TV_PANELS = ["live", "draft", "today", "standings", "stats", "coins", "poll", "food", "next", "photos", "join"] as const;

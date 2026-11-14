@@ -25,17 +25,20 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace
 /** Extra words people type for an action. */
 const ALIAS: Record<string, string> = {
   "replay.clip": "clip save highlight", "replay.instant": "instant replay", "replay.loop": "loop highlights", "replay.stop": "stop replay loop",
-  "game.timer": "start game end game resume cancel timer", "series.scoreboard": "scoreboard put on air", "poll.open": "poll prediction open",
+  "game.timer": "start game end game end series resume cancel timer", "series.scoreboard": "scoreboard put on air", "poll.open": "poll prediction open",
   "undo.run": "undo", "scene.go": "scene cut go", "countdown.start": "countdown timer", "tv.announce": "tv message announce",
 };
 
 /** Common commands with their settings filled in; a number typed after one goes to `num`. */
 const PRESETS: { label: string; words: string; id: string; args: Record<string, unknown>; num?: string }[] = [
   { label: "Start the next game (timer)", words: "start game next", id: "game.timer", args: { do: "start" }, num: "game" },
-  { label: "End the running game (timer)", words: "end game over finish", id: "game.timer", args: { do: "end" }, num: "game" },
+  { label: "End the running game (timer)", words: "end game over", id: "game.timer", args: { do: "end" }, num: "game" },
+  { label: "End the series (timer; finishes it if a team has won)", words: "end series finish set over", id: "game.timer", args: { do: "finish" } },
   { label: "Resume the last game (ended by mistake)", words: "resume game", id: "game.timer", args: { do: "resume" }, num: "game" },
   { label: "Start the series timer", words: "start series timer", id: "game.timer", args: { do: "series" } },
   { label: "Loop a game's highlights", words: "loop highlights game", id: "replay.loop", args: {}, num: "game" },
+  { label: "Live game in the corner during replays: on", words: "corner pip live game replay on", id: "replay.corner", args: { on: true } },
+  { label: "Live game in the corner during replays: off", words: "corner pip live game replay off clip alone", id: "replay.corner", args: { on: false } },
   { label: "Loop the whole series' highlights", words: "loop series all whole", id: "replay.loop", args: { game: "all" } },
   { label: "Save a clip (last N seconds)", words: "clip save highlight", id: "replay.clip", args: {}, num: "seconds" },
   { label: "Instant replay (last N seconds)", words: "replay instant", id: "replay.instant", args: {}, num: "seconds" },

@@ -1,4 +1,7 @@
-import { Film, ListVideo, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
+import { Film, ListVideo, PictureInPicture2, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
+import { applySceneAudio, sceneLabel } from "../lib/actions";
+import type { HubConfig } from "../lib/cameras";
+import { growPip, preparePip, shrinkPip, togglePipNow, transitionDone } from "../lib/replayPip";
 import { clipWinner, openClipVote } from "../lib/votes";
 import { usePolls } from "../lib/series";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -43,7 +46,7 @@ const tcOf = tc;
  * OBS always saves all of it; a clip remembers how many seconds were asked for, and
  * playback starts that far before the end of the file, then cuts back when it ends.
  */
-export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
+export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig, setConfig: (c: HubConfig) => void) {
   const [items, setItems] = useState<Highlight[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +57,13 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
   const polls = usePolls();
   const live = series?.find((x) => x.status === "live") ?? null;
   const stopRef = useRef<(() => void) | null>(null);
+  // "Live game in the corner" (shared setting, default on); the ref is what the playing replay reads
+  const pipOn = config.replayPip !== false;
+  const pipRef = useRef(pipOn);
+  pipRef.current = pipOn;
+  const pipShown = useRef(false);
+  const cfgRef = useRef(config);
+  cfgRef.current = config;
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("highlights").select("*").order("created_at", { ascending: false }).limit(300);
@@ -173,6 +183,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
     stopRef.current?.();
     const back = obs.info.program && obs.info.program !== REPLAY ? obs.info.program : SCENE_PREFIX + "Game";
     let stopped = false, leftByHand = false, onReplay = false;
+    let pip: Awaited<ReturnType<typeof preparePip>> = null;
     let wake: () => void = () => {};
     const onEnded = (d: { inputName: string }) => d.inputName === REPLAY_PLAYER && wake();
     const onScene = (d: { sceneName: string }) => {
@@ -193,11 +204,21 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
         const i = pass * list.length + j;
         if (stopped) break;
         setPlaying(h);
-        hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`].filter(Boolean).join(" · ") } });
+        let cut: Promise<void> | null = null;
+        if (i === 0) {
+          // the live game: full size (to shrink after the cut), already in the corner, or hidden
+          pip = await preparePip(obs, pipRef.current, obs.info.program).catch(() => null);
+          pipShown.current = !!pip;
+          await applySceneAudio(obs, cfgRef.current, "Replay", "before");
+        }
+        hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`].filter(Boolean).join(" · "), pip: pipShown.current } });
         await obs.obs.call("SetInputSettings", { inputName: REPLAY_PLAYER, inputSettings: { local_file: h.file_path } });
         // OBS only opens the file once its scene is live, so switch first; with the stinger
         // the jump below happens while the wipe still covers the screen.
-        if (i === 0) await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+        if (i === 0) {
+          cut = transitionDone(obs);
+          await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+        }
         await obs.obs.call("TriggerMediaInputAction", { inputName: REPLAY_PLAYER, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART" });
         // Jump to "last N seconds": wait until OBS knows the file's length.
         if (h.seconds) {
@@ -209,6 +230,17 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
               break;
             }
             await new Promise((r) => setTimeout(r, 40));
+          }
+        }
+        if (cut) {
+          // hold the clip while the live game shrinks into the corner, so nothing is missed under it
+          const hold = !!pip?.shrink;
+          if (hold) await obs.obs.call("TriggerMediaInputAction", { inputName: REPLAY_PLAYER, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE" }).catch(() => {});
+          await cut;
+          applySceneAudio(obs, cfgRef.current, "Replay", "after").catch(() => {});
+          if (hold) {
+            await shrinkPip(obs, pip).catch(() => {});
+            await obs.obs.call("TriggerMediaInputAction", { inputName: REPLAY_PLAYER, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY" }).catch(() => {});
           }
         }
         // Wait for the clip to end (or Stop); a cap in case OBS never reports the end.
@@ -229,8 +261,31 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
       stopRef.current = null;
       setPlaying(null);
       setLooping(null);
-      if (!leftByHand) obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
+      const shown = pipShown.current;
+      pipShown.current = false;
+      hub.patch({ replay: { ...hub.state.replay, pip: false } });
+      if (!leftByHand) {
+        // the live game grows back to full screen, then the cut back looks like one move
+        if (shown && pip) await growPip(obs, pip, back).catch(() => {});
+        await applySceneAudio(obs, cfgRef.current, sceneLabel(back), "before").catch(() => {});
+        await obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
+        setTimeout(() => applySceneAudio(obs, cfgRef.current, sceneLabel(back), "after").catch(() => {}), 700);
+      }
     }
+  };
+
+  /** "Live game in the corner" on/off (shared; undoable). While a replay plays it moves at once. */
+  const setPip = async (on: boolean, undoable = true) => {
+    const prev = cfgRef.current.replayPip !== false;
+    setConfig({ ...cfgRef.current, replayPip: on });
+    pipRef.current = on;
+    if (playing && obs.status === "connected") {
+      await togglePipNow(obs, on).catch(() => false);
+      pipShown.current = on;
+      hub.patch({ replay: { ...hub.state.replay, pip: on } });
+    }
+    if (undoable && prev !== on) offerUndo(`Live game in the corner ${on ? "on" : "off"}`, () => setPip(prev, false));
+    return `Live game in the corner is ${on ? "on" : "off"}${playing ? " (changed on the replay playing now)" : ""}.`;
   };
 
   const stop = () => stopRef.current?.();
@@ -278,7 +333,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
     return `Playing the clip of the day: “${h.label || "Highlight"}” (${w.votes} of ${w.total} votes).`;
   };
 
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls };
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -365,6 +420,10 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
                 onClick={() => { try { setNote(hl.playClipWinner()); } catch (e) { setNote((e as Error).message); } }}><Play size={16} /> Play the clip of the day</button>
             </>
           )}
+          <label className="hl-pip" title="While a replay or a loop plays, the live game stays on in the top-right corner (it shrinks there after the cut and grows back before cutting back)">
+            <input type="checkbox" checked={hl.pipOn} onChange={(e) => hl.setPip(e.target.checked)} />
+            <PictureInPicture2 size={15} /> Live game in the corner
+          </label>
         </div>
         <p className="muted xs">Saves exactly what was on stream, tagged with the game that’s running. Click right after the moment; <span className="kbd">H</span> clips the length you used last. <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
         {note && <p className="muted small">{note}</p>}

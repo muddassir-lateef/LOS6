@@ -84,7 +84,7 @@ export function CrewGuide() {
             ["sync", "Top bar says Overlays synced (not offline or read-only)."],
             ["rb", "Highlights: the replay buffer says it’s on. If it’s off, click Start."],
             ["cams", "Cameras: every camera shows a picture. Phones on chargers, Wi-Fi on."],
-            ["mics", "Mixer: talk into each caster mic and watch it move. Team comms on the Team A/B scenes."],
+            ["mics", "Mixer: talk into each caster mic and watch it move. Team comms on the Team A/B scenes. LOS6 Game Sound moves on the Game scene; Desktop Audio stays muted."],
             ["clock", "The small Pakistan-time clock shows in a corner of every scene and isn’t covering anything important (Graphics → Clock to move it or turn it off)."],
             ["score", "Live → Match: the right series is on air (Put on scoreboard), score 0 – 0, and the game log for it is empty."],
             ["auto", "Automations tab: only the ones you want today are On (the pill says how many). Press Test on any you haven’t seen run."],
@@ -108,9 +108,9 @@ export function CrewGuide() {
           <dt>Event-day mode</dt>
           <dd>The switch at the bottom of the sidebar. On: Setup, Sign-ups, Teams, Venue plan and Event info hide on your dashboard, so only what you need on the day is left. It’s per dashboard; switch it off to get them back.</dd>
           <dt>Live → On air</dt>
-          <dd>Everything OBS: <b>Monitors</b> (what’s on air; glance after every switch), <b>Scenes</b> (one click puts a scene on air; with <b>Mics follow scenes</b> on, each scene sets the right mics), <b>Instant replay</b> (last 10/20/30 s, then cuts back), <b>Highlights</b> (save a clip, star the good ones for the reel; clips are grouped by game and <b>Loop</b> plays a game’s clips over and over until <b>Stop</b>), <b>Cameras</b> and the <b>Mixer</b>. Without OBS connected it shows how to connect.</dd>
+          <dd>Everything OBS: <b>Monitors</b> (what’s on air; glance after every switch), <b>Scenes</b> (one click puts a scene on air; with <b>Mics follow scenes</b> on, each scene sets the right mics), <b>Instant replay</b> (last 10/20/30 s, then cuts back), <b>Highlights</b> (save a clip, star the good ones for the reel; clips are grouped by game and <b>Loop</b> plays a game’s clips over and over until <b>Stop</b>; <b>Live game in the corner</b> keeps the live game in the top-right corner while a replay plays), <b>Cameras</b> and the <b>Mixer</b>. Without OBS connected it shows how to connect.</dd>
           <dt>Live → Match</dt>
-          <dd>The result and everything around it. <b>Series</b>: put a set on the scoreboard, <b>Start game N</b> / <b>End game N</b>, <b>Record game N</b>, <b>Finish series</b>. <b>Drafts</b>: where the set’s map and civ drafts stand, and a link to /draft. <b>Polls &amp; predictions</b>. <b>MVP votes</b> (after each series) and <b>YouTube chapters</b> (copy them into each day’s VOD description). The <b>Game log</b>: one row per game, the only place a score comes from. Works on a phone without OBS.</dd>
+          <dd>The result and everything around it. <b>Series</b>: put a set on the scoreboard, <b>Start game N</b> / <b>End game N</b>, <b>Record game N</b>, <b>End series</b> / <b>Finish series</b>. <b>Drafts</b>: where the set’s map and civ drafts stand, and a link to /draft. <b>Polls &amp; predictions</b>. <b>MVP votes</b> (after each series) and <b>YouTube chapters</b> (copy them into each day’s VOD description). The <b>Game log</b>: one row per game, the only place a score comes from. Works on a phone without OBS.</dd>
           <dt>Live → Graphics</dt>
           <dd>What’s drawn on screen: <b>Scoreboard</b> look (names, colours, title; the score itself comes from the game log), <b>Lower third</b>, <b>Casters</b>, <b>Countdown</b>, <b>Venue TV</b>, plus the <b>Versus</b> intro, the <b>Standings</b> screen (table, race to the final, 3D towers, Indie Coins, <b>Civ &amp; map stats</b>), the <b>Champions</b> reveal, the <b>Clock</b>, <b>Caster cues</b> (big one-line messages on the casters’ tablet) and <b>Crowd photos</b> (approve spectators’ photos for the TVs and the break screen). Things that come and go have a time box with a safe range; 0 means “until I hide it”.</dd>
           <dt>Automations</dt>
@@ -147,9 +147,9 @@ export function CrewGuide() {
         </ol>
         <h4>During a game</h4>
         <ol>
-          <li>As the game starts: <b>Start game N</b> (Match → Series, or On air → Highlights). Clips saved from now on belong to this game.</li>
+          <li>As the game starts: <b>Start game N</b> (Match → Series, or On air → Highlights). Clips saved from now on belong to this game. From game 2 on, <b>Start game N</b> only appears once the game before it is recorded: until then the timer shows <b>Record game N first</b>.</li>
           <li><b>Game</b> scene. Use <b>Game + PiP</b>, <b>Team A</b> / <b>Team B</b> (their comms), <b>Room Cam</b> for moments.</li>
-          <li>Big fight? <span className="kbd">H</span> right after it, or <span className="kbd">R</span> to replay it straight away.</li>
+          <li>Big fight? <span className="kbd">H</span> right after it, or <span className="kbd">R</span> to replay it straight away. The clip fills the screen and the live game shrinks into the top-right corner (tagged LIVE), then grows back before cutting back. Don’t want it? Untick <b>Live game in the corner</b> in Highlights (it changes at once, even mid-replay).</li>
         </ol>
         <h4>After each game</h4>
         <ol>
@@ -160,7 +160,7 @@ export function CrewGuide() {
         </ol>
         <h4>After the set</h4>
         <ol>
-          <li><b>Match → Series:</b> click <b>Finish series</b> (it lights up once a team has won).</li>
+          <li><b>Match → Series:</b> click <b>Finish series</b> (it lights up once a team has won). Or <b>End series</b> on the timer: it’s always there once the set has started (a 2–0 in a Bo3, a forfeit), ends a running game too, and finishes the series if a team has won. If nobody has won it asks first and only stops the timer.</li>
           <li><b>Match → MVP votes → Open MVP vote</b> for that series (or let the “Series finished → MVP vote” automation do it). The winner shows on the break screen.</li>
           <li><b>Standings</b> scene (Table), then switch the standings to <b>Indie Coins</b> or <b>Civ &amp; map stats</b>.</li>
           <li><b>Break</b> or <b>BRB</b> until the next set. Set the countdown for it.</li>
@@ -175,7 +175,7 @@ export function CrewGuide() {
           <li><b>Poll</b> (e.g. MVP, best moment): voting earns {VOTE_REWARD} coins. No right answer needed.</li>
           <li><b>Prediction</b> (e.g. who wins): viewers stake coins. When it’s settled, the people who called it split the whole pot by stake (at least {MIN_ODDS}× back). A “who wins” prediction between the two teams is paid out when you save the game’s result; others you settle by clicking the right option.</li>
           <li>Clicked the wrong option? Click it again to undo, then click the right one: payouts are redone. <b>Reopen</b> takes the payouts back and lets people vote again.</li>
-          <li><b>Show on stream</b> puts a poll in the corner of the Game and Casters scenes, and it jumps onto the venue TVs. Hide it when you’re done.</li>
+          <li><b>Show on stream</b> puts a poll in the corner of <b>whatever scene is on air</b> (it stays when you switch scenes), and it jumps onto the venue TVs. Hide it when you’re done. The lower third works the same way: on every scene.</li>
           <li><b>Lock votes</b> before the outcome is obvious (at the start of a game, not halfway through).</li>
         </ul>
       </Section>
@@ -265,7 +265,8 @@ export function CrewGuide() {
           <tbody>
             <tr><th>OBS says disconnected</th><td>Check the LOS6 Connector window on the streaming PC is still open. Then Live → <b>Connect</b> next to the OBS PC.</td></tr>
             <tr><th>Overlays say offline</th><td>The laptop lost internet. Reconnect Wi-Fi; it catches up by itself. The stream keeps running meanwhile.</td></tr>
-            <tr><th>A scene is silent / mics wrong</th><td>Click the scene again (it re-applies the mics). Still wrong: unmute in the <b>Mixer</b> and tell the organiser.</td></tr>
+            <tr><th>A scene is silent / mics wrong</th><td>Click the scene again (it re-applies the mics). Still wrong: unmute in the <b>Mixer</b> and tell the organiser. No game sound: <b>LOS6 Game Sound</b> needs CaptureAge open (OBS → its Properties to pick it). Discord or Windows sounds on stream: mute <b>Desktop Audio</b>.</td></tr>
+            <tr><th>No “Start game N” button</th><td>The game before it isn’t recorded yet: <b>Record game N first</b> (who won, map, civs, players). The button appears as soon as it’s saved.</td></tr>
             <tr><th>Replay buttons greyed out</th><td>The replay buffer is off: <b>Highlights → Start</b>. Replays only cover what happened after it started.</td></tr>
             <tr><th>A camera is black</th><td>The phone went to sleep or lost Wi-Fi. Wake it, reopen its camera link (Setup → Camera links).</td></tr>
             <tr><th>Wrong score on screen</th><td>The score is counted from the game log: open the wrong game in <b>Match → Game log</b> and fix the winner, or <b>Take back the result</b>. The scoreboard and standings follow.</td></tr>

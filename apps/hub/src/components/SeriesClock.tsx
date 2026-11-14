@@ -1,29 +1,32 @@
-// The series on air's timer: Start series → Start game N / End game N → Finish series.
+// The series on air's timer: Start series → Start game N / End game N → End series.
+// Game N+1 only starts once game N is recorded in the game log (Record game N first).
 // Shown on Live → Match (Series card) and Live → On air (Highlights), so whoever is at
 // the desk can mark games. Clips are tagged with the game that's running. Every button
 // can be undone (the bar at the bottom, or Ctrl+Z); Resume / Cancel fix a game later.
 
-import { Flag, Play, RotateCcw, Square, Undo2, X } from "lucide-react";
+import { Flag, Play, RotateCcw, ScrollText, Square, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cancelGame, clockState, elapsed, endGame, resumeGame, startGame, startSeriesClock, useSeriesClock } from "../lib/seriesClock";
+import { cancelGame, clockState, elapsed, endGame, endSeries, recordedGames, resumeGame, startGame, startSeriesClock, useSeriesClock } from "../lib/seriesClock";
+import { useSeriesGames } from "../lib/seriesGames";
 import type { Series } from "../lib/series";
 
 export function SeriesClock({ live, tc, onEnded, compact }: {
   live: Series | null;
   /** Where we are in the stream right now (OBS), stored with a start. */
   tc?: () => Promise<string | null>;
-  /** Called after a game is ended (e.g. open "Record game N"). */
+  /** Called after a game is ended, or "Record game N first" is clicked (opens the record form). */
   onEnded?: (seriesId: string, game: number) => void;
   compact?: boolean;
 }) {
   const rows = useSeriesClock(live?.id ?? null);
+  const games = useSeriesGames(live?.id ?? null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   if (!live) return <p className="muted xs sc-none">Put a series on the scoreboard (Live → Match) to time its games.</p>;
-  const st = clockState(rows, live);
+  const st = clockState(rows, live, recordedGames(games, live.id));
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setErr(null);
     try { await fn(); } catch (e) { setErr((e as Error).message); }
@@ -57,6 +60,12 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
           <button className="btn btn-sm btn-ghost" disabled={busy} title="Started by mistake: remove this game's start"
             onClick={() => run(() => cancelGame(live, st.running!.game))}><X size={13} /> Cancel</button>
         </> : <>
+          {st.needsRecord !== null && !st.over && !st.decided && (
+            onEnded
+              ? <button className="btn btn-sm btn-primary" onClick={() => onEnded(live.id, st.needsRecord!)}
+                  title={`Game ${st.next} can start once game ${st.needsRecord} is in the game log`}><ScrollText size={14} /> Record game {st.needsRecord} first</button>
+              : <span className="muted xs sc-wait"><ScrollText size={12} /> Record game {st.needsRecord} (Game log), then Start game {st.next} appears</span>
+          )}
           {st.canStart && (
             <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(async () => startGame(live, st.next, await where()))}>
               <Play size={14} /> Start game {st.next}
@@ -67,6 +76,12 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
               onClick={() => run(() => resumeGame(live, st.last!.game))}><Undo2 size={13} /> Resume game {st.last.game}</button>
           )}
         </>}
+        {st.series && !st.over && (
+          <button className={`btn btn-sm ${st.decided && !st.running ? "btn-primary" : "btn-ghost"}`} disabled={busy}
+            title={st.decided ? "Ends the timer and finishes the series" : "Ends the timer (any running game too). Nobody has won yet, so the series stays unfinished."}
+            onClick={() => (st.decided || confirm(`${live.code} is ${live.score_a}–${live.score_b} and nobody has won yet. End its timer anyway? (The score stays as recorded; Finish series is separate.)`))
+              && run(() => endSeries(live))}><Flag size={13} /> End series</button>
+        )}
       </div>
       {err && <p className="error-text small" role="alert">{err}</p>}
     </div>

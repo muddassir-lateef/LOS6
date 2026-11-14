@@ -960,7 +960,7 @@ export function PollOverlay() {
     <Stage>
       <AnimatePresence>
         {p && (
-          <motion.div key={p.id} className={`bc-poll${settled ? " is-settled" : ""}`} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 80 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
+          <motion.div key={p.id} className={`bc-poll${settled ? " is-settled" : ""}${state.replay.pip || new URLSearchParams(location.search).has("pip") ? " is-low" : ""}`} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 80 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}>
             <div className="bc-poll-kind">{predict ? "Prediction" : "Poll"} · {settled ? "Result" : open ? (predict ? "Stake your coins" : "Vote now") : "Locked in"}{open && left !== null && <span className="bc-poll-left mono"> · closes in {mmss(left * 1000)}</span>}</div>
             <div className="bc-poll-q">{p.question}</div>
             {p.options.map((o, i) => {

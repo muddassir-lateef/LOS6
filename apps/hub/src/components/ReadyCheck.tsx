@@ -6,6 +6,7 @@ import { CheckCircle2, CircleAlert, ClipboardCheck, RefreshCw, X, XCircle } from
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/auth";
 import { camInputName, type HubConfig } from "../lib/cameras";
+import { roleOf } from "../lib/sceneProfiles";
 import type { Obs } from "../lib/obs";
 import { useSeries } from "../lib/series";
 import type { useHubState } from "../lib/state";
@@ -40,8 +41,16 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
   const next = series?.find((s) => s.status === "upcoming") ?? null;
   const cams = config.cameras ?? [];
   const missingCams = extra.inputs ? cams.filter((c) => !extra.inputs!.includes(camInputName(c))) : [];
-  const mics = i.audio.filter((a) => /mic|input|caster|dji|wasapi_input|coreaudio_input|pulse_input/i.test(`${a.name} ${a.kind}`));
-  const mutedMics = mics.filter((a) => a.muted);
+  // audio by role (Live → scene presets): caster mics and the game's sound must exist;
+  // Desktop Audio stays muted (it would put Discord and Windows sounds on stream)
+  const mics = i.audio.filter((a) => roleOf(config, a) === "casters");
+  const gameSound = i.audio.filter((a) => roleOf(config, a) === "game");
+  const desktopOn = i.audio.filter((a) => /wasapi_output_capture|pulse_output_capture|coreaudio_output_capture/.test(a.kind) && !a.muted);
+  const audioProblems = [
+    !mics.length && `No caster mic: ${config.casterMic?.source === "vdo" ? "Setup → Rebuild (VDO.Ninja caster mic)" : "add the desk mic in OBS (or use the VDO.Ninja caster mic, Setup)"}.`,
+    !gameSound.length && "No game sound: Setup → Rebuild adds LOS6 Game Sound (CaptureAge only).",
+    desktopOn.length && `${desktopOn.map((a) => a.name).join(", ")} is on: mute it (Discord and Windows sounds would go on stream).`,
+  ].filter(Boolean) as string[];
   const disk = extra.diskMb;
 
   const checks: Check[] = [
@@ -53,8 +62,8 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
     { key: "overlays", label: "Overlays synced", level: hub.canEdit ? "ok" : hub.connected ? "warn" : "bad", note: hub.canEdit ? "Overlays follow the dashboard." : hub.connected ? "Read-only: sign in again." : "No connection to the overlay sync: check the internet." },
     { key: "cams", label: "Camera sources in OBS", level: !on || !extra.inputs ? "warn" : !cams.length ? "warn" : missingCams.length ? "bad" : "ok",
       note: !on ? "Needs OBS." : !cams.length ? "No cameras set up (Setup → Cameras)." : missingCams.length ? `Not in OBS: ${missingCams.map((c) => c.name).join(", ")}. Setup → Rebuild.` : `All ${cams.length} cameras are in OBS (check the Monitors show a picture).` },
-    { key: "mics", label: "Mics", level: !on ? "warn" : !mics.length ? "warn" : mutedMics.length ? "warn" : "ok",
-      note: !on ? "Needs OBS." : !mics.length ? "No mic inputs found in OBS." : mutedMics.length ? `Muted: ${mutedMics.map((m) => m.name).join(", ")} (fine if a scene unmutes them).` : `${mics.length} mic input${mics.length === 1 ? "" : "s"}, none muted.` },
+    { key: "mics", label: "Audio", level: !on ? "warn" : !mics.length ? "bad" : audioProblems.length ? "warn" : "ok",
+      note: !on ? "Needs OBS." : audioProblems.length ? audioProblems.join(" ") : `Caster mic${mics.length === 1 ? "" : "s"} (${mics.map((m) => m.name).join(", ")}) and game sound found; Desktop Audio muted. Scenes switch them on and off.` },
     { key: "teams", label: "Teams published", level: extra.published === null ? "warn" : extra.published ? "ok" : "bad", note: extra.published ? "Players and overlays see the teams." : "Teams → Publish." },
     { key: "series", label: "Next series set", level: live ? "ok" : next ? "warn" : "bad",
       note: live ? `${live.label} is on the scoreboard.` : next ? `${next.label} is next: Live → Match → Put on scoreboard.` : "No series left to play." },

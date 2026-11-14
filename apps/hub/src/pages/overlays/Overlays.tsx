@@ -277,13 +277,25 @@ export function FrameOverlay() {
 }
 
 
-/** Badge over a highlight clip playing on the Replay scene. */
+/**
+ * Badge over a highlight clip playing on the Replay scene. With the live game in the top-right
+ * corner (state.replay.pip, lib/replayPip.ts) the badge moves left and the corner gets a LIVE tag,
+ * once OBS has shrunk the game there.
+ */
 export function ReplayOverlay() {
   const { state } = useHubState();
   const r = state.replay;
+  const pip = !!r.pip || new URLSearchParams(location.search).has("pip");
   return (
     <Stage>
-      <div className="rp">
+      <AnimatePresence>
+        {pip && (
+          <motion.div key="pip" className="rp-pip" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.75, duration: 0.3 } }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
+            <span className="rp-pip-tag"><span className="rp-pip-dot" />Live</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className={`rp${pip ? " is-left" : ""}`}>
         <div className="rp-bug"><span className="rp-dot" />Replay</div>
         {(r.label || r.sub) && (
           <div className="rp-info">

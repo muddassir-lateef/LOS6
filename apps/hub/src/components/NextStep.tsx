@@ -2,6 +2,7 @@
 // and up to two extras. Each runs the same action Copilot and Ctrl+K use, so it asks first
 // where that action does, and the undo bar can take it back.
 
+import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { ArrowRight, Footprints } from "lucide-react";
 import { useState } from "react";
@@ -30,7 +31,7 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
   if (!series) return null;
   const on = obs.status === "connected";
   const n = nextStep({
-    series, clock, games, polls, clips: hl.items ?? [],
+    series, clock, games, polls, clips: hl.items ?? [], mvp: featureOn(hub.state, "mvp"),
     program: on ? sceneLabel(obs.info.program) : null,
     scenes: on ? obs.info.scenes.filter((s) => s.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined,
   });
@@ -46,7 +47,7 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
       ...showActions({ hub, series, teams, polls }),
       ...gameActions({ hub, series, teams, games, polls, clock }),
     ];
-    const a = catalog.find((x) => x.id === st.id);
+    const a = catalog.filter((x) => toolOn(hub.state, x.id)).find((x) => x.id === st.id);
     if (!a) return setMsg(st.obs ? "Connect OBS for that." : "That isn't available here.");
     if (a.risk === "sensitive" && !(await ask(`${a.preview?.(st.args ?? {}) ?? a.label}\n\nGo ahead?`))) return;
     setBusy(true);

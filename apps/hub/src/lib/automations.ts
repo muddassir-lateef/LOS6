@@ -17,6 +17,7 @@
 //     the dashboard running it; no answer in 2 minutes = skipped
 //   - Stop all switches everything off and cancels whatever is running, on every dashboard
 
+import { toolOn } from "./features";
 import { useSeriesClock } from "./seriesClock";
 import { asSource } from "./undo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -345,7 +346,7 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const catalog = useMemo(() => [
     ...broadcastActions({ obs, hub, config, replay: hl }),
     ...showActions({ hub, series: series ?? [], teams, polls: polls ?? [] }),
-  ], [obs, hub, config, hl, series, teams, polls]);
+  ].filter((a) => toolOn(hub.state, a.id)), [obs, hub, config, hl, series, teams, polls]);
 
   // The runner outlives renders: it reads the latest of everything from here.
   const live = useRef({ rows: rows ?? [], catalog, hub, series: series ?? [], teams, polls: polls ?? [], obs, connected });

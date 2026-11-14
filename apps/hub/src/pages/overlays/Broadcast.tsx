@@ -22,7 +22,8 @@ import {
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
 import { findMap, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../../lib/maps";
-import { useHubState } from "../../lib/state";
+import { useHubState, type HubState } from "../../lib/state";
+import { featureOn } from "../../lib/features";
 import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollWinners, type LeaderRow } from "../../lib/coins";
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, Stage } from "./Overlays";
@@ -636,7 +637,7 @@ export function BreakOverlay() {
         <div className="bc-cam-tag"><span className="bc-live-dot" /> Live from {`GG Gaming Zone`}</div>
 
         <section className="bc-panel bc-mini">
-          <BreakCorner series={series} teams={teams} />
+          <BreakCorner series={series} teams={teams} features={state} />
         </section>
 
         <DonorTicker names={donors} />
@@ -649,12 +650,12 @@ export function BreakOverlay() {
  * The break screen's corner: the standings, and (when there are some) a crowd photo and the
  * last series' MVP, taking turns every 12 seconds.
  */
-function BreakCorner({ series, teams }: { series: Series[]; teams: PublishedTeam[] }) {
+function BreakCorner({ series, teams, features }: { series: Series[]; teams: PublishedTeam[]; features: Pick<HubState, "features"> }) {
   const photos = usePhotos("approved", 24) ?? [];
   const polls = usePolls() ?? [];
   const mvp = mvpTally(polls, series).perSeries.filter((m) => m.series.status === "done").sort((a, b) => b.series.position - a.series.position)[0];
   const top = useDayPredictors(eventDay(), 1).rows?.[0] ?? null;
-  const views = ["standings", ...(photos.length ? ["photo"] : []), ...(mvp ? ["mvp"] : []), ...(top ? ["predictor"] : [])];
+  const views = ["standings", ...(photos.length && featureOn(features, "photos") ? ["photo"] : []), ...(mvp && featureOn(features, "mvp") ? ["mvp"] : []), ...(top && featureOn(features, "predictor") ? ["predictor"] : [])];
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 12_000); return () => clearInterval(t); }, []);
   const view = views[tick % views.length];

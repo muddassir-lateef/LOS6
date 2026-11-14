@@ -44,6 +44,7 @@ export function ShortcutSheet() {
           ))}
         </ul>
         <p className="muted xs">The scene and replay keys work on Live → On air while OBS is connected, and never while you’re typing in a box.</p>
+        <button className="btn btn-sm" onClick={() => { setOpen(false); dispatchEvent(new Event("los6:tour")); }}>Take the dashboard tour</button>
       </div>
     </div>
   );

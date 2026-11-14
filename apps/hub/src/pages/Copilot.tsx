@@ -6,6 +6,7 @@
 //   anything destructive isn't an action at all, so it can't be asked for
 // Every action and its outcome goes to assistant_log.
 
+import { featureOn, toolOn } from "../lib/features";
 import { useReadyChecks } from "../components/ReadyCheck";
 import { photoActions, type Photo } from "../lib/photos";
 import { healthNow, healthText } from "../lib/streamHealth";
@@ -62,6 +63,18 @@ const SUGGESTIONS = [
  * food & stay, users…) and can add or edit records, each only after an Allow click.
  * Crew get the broadcast part only. Neither can delete anything.
  */
+/** One awards tool instead of two: series MVPs (mvp.read) + predictor of the day (predictor.read). */
+function mergeAwards(list: BroadcastAction[]): BroadcastAction[] {
+  const m = list.find((a) => a.id === "mvp.read"), p = list.find((a) => a.id === "predictor.read");
+  if (!m && !p) return list;
+  return [...list.filter((a) => a !== m && a !== p), {
+    id: "awards.read", label: "Awards: MVPs and predictor of the day", risk: "safe",
+    description: (m ? "Read-only: each series' MVP (from its vote) and the tournament MVP race" : "Read-only") + (p ? "; a day's best predictors (right calls, coins won, streaks) and who's crowned predictor of the day" : "") + ".",
+    params: p ? [{ name: "day", type: "string", description: "For the predictor of the day: YYYY-MM-DD (Pakistan). Empty = today", optional: true }] : undefined,
+    run: async (a) => [m && "MVPS\n" + (await m.run({})), p && "PREDICTOR OF THE DAY\n" + (await p.run(a ?? {}))].filter(Boolean).join("\n\n"),
+  }];
+}
+
 export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto }: { obs: Obs; hub: Hub; config: HubConfig; hl: ReplayControls; open: boolean; onClose: () => void; admin: boolean; meId: string | null; auto: AutomationEngine }) {
   const mode = admin ? "admin" : "crew";
   const series = useSeries() ?? [];
@@ -81,13 +94,13 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const history = useRef<ChatMsg[]>([]);
   const end = useRef<HTMLDivElement>(null);
   const connected = obs.status === "connected";
-  // "Ready for show?" (the same checks as the top bar), for ready.read
+  // "Ready for show?" (the same checks as the top bar), for status.read
   const ready = useReadyChecks(obs, hub, config, 60_000);
   const readyRef = useRef(ready.checks);
   readyRef.current = ready.checks;
 
   // The latest actions and context, read when a tool call arrives (the loop outlives renders).
-  const actions = useMemo(() => [
+  const actions = useMemo(() => mergeAwards([
     ...(connected ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
     ...gameActions({ hub, series, teams, games, polls, clock }),
@@ -96,13 +109,6 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...photoActions(meId),
     ...predictorActions(hub),
     ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
-    { id: "data.check", label: "Data check", risk: "safe",
-      description: "Checks what would look wrong on stream: teams (name, colour, crest, 3 players, a player in two teams), series (teams, best-of, codes), game-log civs and maps the app doesn't know, and whether every civ, map and crest picture loads. Read-only.",
-      run: async () => issuesText([...checkData({ teams: published, series, games }), ...(await checkImages(published ?? []))]) } as BroadcastAction,
-    { id: "next.read", label: "What to do next", risk: "safe",
-      description: "The obvious next step for the show right now (the dashboard's Next step bar): from the series on air, its timer, the game log, the scene on air and the clips. Read-only; then do it with the action it names.",
-      run: async () => nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
-        scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined })) } as BroadcastAction,
     { id: "recap.read", label: "A day's recap", risk: "safe",
       description: "A day's recap as WhatsApp-ready text (results, MVPs, longest game, clip and predictor of the day) with the public link to the recap page (/recap). Read-only.",
       params: [{ name: "day", type: "string", description: "YYYY-MM-DD, \"day 2\", or \"all\" for the whole event (champions, table, MVP, each day's picks). Empty = today's event day", optional: true }],
@@ -132,13 +138,27 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
         const dn = EVENT.days.indexOf(day) + 1;
         return recapText(r, `LOS6 ${dn ? `Day ${dn}` : day} recap`, `${location.origin}/recap?day=${day}`) + (r.photos.length ? `\n(${r.photos.length} crowd photos on the page)` : "");
       } } as BroadcastAction,
-    ...(connected ? [{ id: "stream.health", label: "Stream health and mic levels", risk: "safe",
-      description: "Is the stream OK? Reads OBS twice, 2 s apart: PC keeping up (skipped frames), encoder, CPU, network (dropped frames, bitrate, reconnecting), disk; plus each audio input's level and any mic that should be heard on the scene on air but is muted or silent. Read-only.",
-      run: async () => `${healthText(await healthNow(obs))}\n\nAudio:\n${levelsText(obs, config)}` } as BroadcastAction] : []),
-    { id: "ready.read", label: "Ready for show?", risk: "safe", description: "The pre-show checklist from the top bar: OBS connected, LOS6 scenes built, replay buffer, disk space for clips, overlays synced, camera sources, mics, teams published, next series. Each ok / warning / problem with what to do. Read-only.",
-      run: async () => readyRef.current.map((c) => `${c.label}: ${c.level === "ok" ? "OK" : c.level === "warn" ? "worth a look" : "NOT OK (fix this)"}. ${c.note}`).join("\n") } as BroadcastAction,
+    { id: "status.read", label: "Status: next step, ready, stream, audio, data", risk: "safe",
+      description: "How things stand, in one read-only tool. what = next (the obvious next step, like the dashboard's Next step bar; then do it with the action it names), "
+        + "ready (the Ready for show list: OBS, scenes, replay buffer, disk, overlays, cameras, audio, teams, data, next series), "
+        + "stream (stream health: PC, encoder, CPU, network, disk; needs OBS), audio (each input's level and any mic that should be heard but is muted or silent; needs OBS), "
+        + "data (what would look wrong on stream: teams, players, series, game-log civs and maps, missing pictures), or all (next + ready + stream + audio). "
+        + "Use it for: what now?, are we ready?, is the stream OK?, are the mics working?, check the data.",
+      params: [{ name: "what", type: "string", description: "next | ready | stream | audio | data | all (default all)", optional: true, enum: ["next", "ready", "stream", "audio", "data", "all"] }],
+      run: async (a) => {
+        const what = String(a?.what ?? "all").toLowerCase();
+        const parts: string[] = [];
+        const want = (k: string) => what === k || (what === "all" && k !== "data");
+        if (want("next")) parts.push("NEXT STEP\n" + nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
+          scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined, mvp: featureOn(hub.state, "mvp") })));
+        if (want("ready")) parts.push("READY FOR SHOW\n" + readyRef.current.map((c) => `${c.label}: ${c.level === "ok" ? "OK" : c.level === "warn" ? "worth a look" : "NOT OK (fix this)"}. ${c.note}`).join("\n"));
+        if (want("stream")) parts.push("STREAM HEALTH\n" + (connected ? healthText(await healthNow(obs)) : "OBS isn't connected on this dashboard."));
+        if (want("audio")) parts.push("AUDIO\n" + (connected ? levelsText(obs, config) : "OBS isn't connected on this dashboard."));
+        if (what === "data") parts.push("DATA CHECK\n" + issuesText([...checkData({ teams: published, series, games }), ...(await checkImages(published ?? []))]));
+        return parts.join("\n\n") || "Say what: next, ready, stream, audio, data or all.";
+      } } as BroadcastAction,
     ...(admin ? adminActions({ id: meId }) : []),
-  ], [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto]);
+  ].filter((a) => toolOn(hub.state, a.id))), [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto]);
   const live = useRef({ actions, context: () => ({}) as unknown });
   live.current.actions = actions;
   live.current.context = () => {

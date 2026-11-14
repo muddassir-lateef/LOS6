@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ALL_ON, type Features } from "./features";
 import { supabase } from "./auth";
 import { clampTiming, DEFAULT_TIMING, type Timing, type TimingKey } from "./limits";
 
@@ -72,6 +73,8 @@ export type HubState = {
   timing: Timing;
   /** A one-line cue from the producer to the casters' tablet page (/casters). at = when it was sent. */
   cue: Cue;
+  /** Which optional features this event uses (lib/features.ts). */
+  features: Features;
 };
 
 export type Cue = { text: string; at: number | null };
@@ -96,6 +99,7 @@ export const DEFAULT_STATE: HubState = {
   show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl" },
   timing: DEFAULT_TIMING,
   cue: { text: "", at: null },
+  features: ALL_ON,
 };
 
 type Patch = { [K in keyof HubState]?: Partial<HubState[K]> };
@@ -110,6 +114,7 @@ function withDefaults(s: Partial<HubState>): HubState {
     tv: { ...DEFAULT_STATE.tv, ...s.tv },
     show: { ...DEFAULT_STATE.show, ...s.show },
     cue: { ...DEFAULT_STATE.cue, ...s.cue },
+    features: { ...ALL_ON, ...s.features },
     // whatever is stored, read it back in range
     timing: Object.fromEntries((Object.keys(DEFAULT_TIMING) as TimingKey[]).map((k) => [k, clampTiming(k, { ...DEFAULT_TIMING, ...s.timing }[k])])) as Timing,
   };

@@ -113,7 +113,9 @@ export function CrewGuide() {
           <dt>Command box (Ctrl K)</dt>
           <dd>Press <span className="kbd">Ctrl</span>+<span className="kbd">K</span> anywhere and type: “start game”, “end game”, “clip 30”, “loop 2”, “undo”, “scoreboard M3”, a tab name, or words from a checklist or schedule item. Enter runs it (no AI, instant); anything big asks first, and it can be undone like a button. Arrow keys pick another line.</dd>
           <dt>Settings</dt>
-          <dd><b>Settings</b> at the bottom of the sidebar has every switch in one place. <b>This dashboard</b>: Event-day mode (hides Setup, Sign-ups, Teams, Venue plan and Event info), ½ speed replays, the look. <b>Everyone</b>: Mics follow scenes, Live game in the corner, the clock on stream, where the caster mic comes from. All can be undone.</dd>
+          <dd><b>Settings</b> at the bottom of the sidebar has every switch in one place. <b>This dashboard</b>: Event-day mode (hides Setup, Sign-ups, Teams, Venue plan and Event info), ½ speed replays, the look. <b>Everyone</b>: Mics follow scenes, Live game in the corner, the clock on stream, where the caster mic comes from, and <b>Features</b>: switch off what this event doesn’t use (clip of the day, MVP votes, crowd photos, predictor of the day, the phone remote) and its cards, buttons, reminders, Copilot tools and screens disappear everywhere, the app and TVs included. Nothing is deleted. All can be undone.</dd>
+          <dt>The tour</dt>
+          <dd>New on the dashboard? A short tour points out the status pill, Waiting for you, Next step, Replays, the series timer, Undo, Settings and the shortcuts. It shows once; start it again from Settings or the <b>?</b> sheet.</dd>
           <dt>Are you sure?</dt>
           <dd>Big or permanent things ask first in a box that says plainly what will happen; the red button names the action (“Delete”, “End stream”). <span className="kbd">Esc</span> or Cancel backs out.</dd>
           <dt>Live → On air</dt>

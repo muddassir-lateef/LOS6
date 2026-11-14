@@ -15,6 +15,8 @@ export type NextInput = {
   /** scene on air (short label, e.g. "Game"), null when OBS isn't connected */
   program: string | null;
   clips: { series_id: string | null; game: number | null }[];
+  /** MVP votes switched on (Settings → Features); default on */
+  mvp?: boolean;
   /** scenes in OBS (short labels); a scene step is only offered if it exists */
   scenes?: string[];
 };
@@ -32,7 +34,7 @@ export function nextStep(x: NextInput): Next {
 
   if (!live) {
     const done = [...x.series].filter((s) => s.status === "done").sort((a, b) => b.position - a.position)[0] ?? null;
-    const mvpOpened = !!done && x.polls.some((p) => p.purpose === "mvp" && p.series_id === done.id);
+    const mvpOpened = x.mvp === false || (!!done && x.polls.some((p) => p.purpose === "mvp" && p.series_id === done.id));
     const next = nextSeries(x.series);
     if (done && !mvpOpened) {
       if (next) extra.push({ label: `Put ${next.code} on the scoreboard`, id: "series.scoreboard", args: { code: next.code } });

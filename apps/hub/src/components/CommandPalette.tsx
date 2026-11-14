@@ -3,6 +3,7 @@
 // call. Words after the command fill its first setting: "clip 30", "loop 2", "scoreboard M3",
 // "start game". Sensitive actions ask first, like everywhere else; changes can be undone.
 
+import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { CornerDownLeft, Search, ShieldQuestion } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -90,7 +91,7 @@ function Palette({ onClose, obs, hub, config, hl, tabs }: { onClose: () => void;
     ...predictorActions(hub),
     ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
     ...undoActions(),
-  ].filter((a) => !/\.read$|^undo\.list$/.test(a.id)), [obs, hub, config, hl, series, teams, polls, games, clock]);
+  ].filter((a) => !/\.read$|^undo\.list$/.test(a.id) && toolOn(hub.state, a.id)), [obs, hub, config, hl, series, teams, polls, games, clock]);
 
   const items = useMemo<Item[]>(() => {
     const query = norm(q);

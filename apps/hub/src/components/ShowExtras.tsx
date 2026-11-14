@@ -140,7 +140,7 @@ export function ChaptersCard() {
 }
 
 /** Graphics: today's best predictors, crown the predictor of the day (bonus + lower third), and the day's recap link. */
-export function PredictorCard({ hub }: { hub: Hub }) {
+export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: boolean }) {
   const day = eventDay();
   const { rows, reload } = useDayPredictors(day, 5);
   const [bonus, setBonus] = useState(DEFAULT_BONUS);
@@ -156,7 +156,8 @@ export function PredictorCard({ hub }: { hub: Hub }) {
   const recapUrl = `${location.origin}/recap?day=${day}`;
   return (
     <div className="ov-card">
-      <header><Trophy size={16} /> Predictor of the day</header>
+      <header><Trophy size={16} /> {crowning ? "Predictor of the day" : "Day recap"}</header>
+      {crowning && <>
       <p className="muted xs">Most right calls on today’s predictions, then most coins won. Crowning pays a bonus and shows a lower third on stream; undo takes both back.</p>
       {rows === null ? <p className="muted small">Loading…</p> : rows.length === 0 ? <p className="muted small">Nobody has called a prediction right today yet.</p> : (
         <ol className="mvp-race">
@@ -173,6 +174,7 @@ export function PredictorCard({ hub }: { hub: Hub }) {
       </div>
       {msg && <p className="muted small">{msg}</p>}
       {err && <p className="error-text small" role="alert">{err}</p>}
+      </>}
       <div className="row" style={{ marginTop: 6 }}>
         <span className="small"><b>Day recap</b> (results, MVPs, clip and predictor of the day, crowd photos): </span>
         <a className="btn btn-sm btn-ghost" href={recapUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open</a>

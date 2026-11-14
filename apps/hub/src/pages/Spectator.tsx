@@ -1,4 +1,5 @@
 import { UtensilsCrossed } from "lucide-react";
+import { featureOn, toolOn } from "../lib/features";
 import { SharePhotoCard } from "../components/SharePhoto";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
@@ -89,7 +90,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
             <img className="sp-coin-hero" src="/brand/coin-96.webp" alt="" width={84} height={84} aria-hidden="true" />
-            {wallet && <WalletCard wallet={wallet} onRanks={() => go("ranks")} me={auth.profile?.id} />}
+            {wallet && <WalletCard wallet={wallet} onRanks={() => go("ranks")} me={auth.profile?.id} predictor={featureOn(hub.state, "predictor")} />}
             {predicts.length ? <PollList polls={predicts} my={my} coins={coins} /> : (
               <Empty icon={Coins} title="No predictions open">
                 Before each game the casters open predictions: who wins, game length and more. Stake Indie Coins and win more if you’re right.
@@ -113,7 +114,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
               <img src="/brand/medal-gold.webp" alt="" width={92} height={92} />
               <img src="/brand/medal-bronze.webp" alt="" width={72} height={72} />
             </div>
-            <Ranks wallet={wallet} onPredict={() => go("predict")} me={auth.profile?.id} />
+            <Ranks wallet={wallet} onPredict={() => go("predict")} me={auth.profile?.id} predictor={featureOn(hub.state, "predictor")} />
           </Page>
         )}
         {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} go={go} />}
@@ -219,7 +220,7 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
         )}
       </section>
 
-      <SharePhotoCard />
+      {featureOn(hub.state, "photos") && <SharePhotoCard />}
 
       <section className="sp-section">
         <SectionHead icon={Coins} title="How Indie Coin works" img="/brand/coin-96.webp" />
@@ -345,7 +346,7 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
   );
 }
 
-function WalletCard({ wallet, onRanks, me }: { wallet: Wallet; onRanks?: () => void; me?: string }) {
+function WalletCard({ wallet, onRanks, me, predictor = true }: { wallet: Wallet; onRanks?: () => void; me?: string; predictor?: boolean }) {
   // refreshes when the balance changes (a prediction paid out)
   const st = useMyStreak(me, wallet.coins);
   return (
@@ -357,7 +358,7 @@ function WalletCard({ wallet, onRanks, me }: { wallet: Wallet; onRanks?: () => v
           {wallet.staked > 0 && <>{coinFmt(wallet.staked)} riding on open predictions · </>}
           {wallet.rank ? <>#{wallet.rank} of {wallet.players}</> : "Vote or predict to get on the board"}
         </div>
-        {st && (st.streak >= 2 || st.crowned.length > 0) && (
+        {predictor && st && (st.streak >= 2 || st.crowned.length > 0) && (
           <div className="sp-badges">
             {st.streak >= 2 && <span className="sp-badge"><Flame size={13} /> {st.streak} right in a row</span>}
             {st.crowned.length > 0 && <span className="sp-badge gold"><Crown size={13} /> Predictor of the day{st.crowned.length > 1 ? ` ×${st.crowned.length}` : ""}</span>}
@@ -387,12 +388,12 @@ function TodayPredictors() {
   );
 }
 
-function Ranks({ wallet, onPredict, me }: { wallet: Wallet | null; onPredict: () => void; me?: string }) {
+function Ranks({ wallet, onPredict, me, predictor = true }: { wallet: Wallet | null; onPredict: () => void; me?: string; predictor?: boolean }) {
   const rows = useLeaderboard(50);
   return (
     <>
-      {wallet && <WalletCard wallet={wallet} me={me} />}
-      <TodayPredictors />
+      {wallet && <WalletCard wallet={wallet} me={me} predictor={predictor} />}
+      {predictor && <TodayPredictors />}
       {rows && rows.length ? (
         <ol className="card sp-board">
           {rows.map((r, i) => (

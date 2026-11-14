@@ -9,6 +9,7 @@ import type { HubConfig } from "../lib/cameras";
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import type { ThemeMode } from "../lib/theme";
 import { offerUndo } from "../lib/undo";
+import { FEATURES, featureOn } from "../lib/features";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -76,6 +77,14 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
           <span><b>Caster mic</b><small>{mic}</small></span>
           <button className="btn btn-sm" onClick={() => { onClose(); goSetup(); }}><ExternalLink size={14} /> Change in Setup</button>
         </div>
+
+        <h3>Features</h3>
+        <p className="muted xs">What this event uses. Switched off, a feature’s cards, buttons, reminders, Copilot tools and screens go away everywhere (dashboard, app, TVs, break screen). Nothing is deleted: switch it back on any time.</p>
+        {FEATURES.map((f) => (
+          <Row key={f.key} label={f.label} hint={f.hint} on={featureOn(hub.state, f.key)}
+            onChange={() => { const was = hub.state.features; const on = featureOn(hub.state, f.key); hub.patch({ features: { [f.key]: !on } }); offerUndo(`${f.label} ${on ? "off" : "on"}`, () => hub.patch({ features: was })); }} />
+        ))}
+        <p className="muted xs" style={{ marginTop: 14 }}><button className="btn btn-sm btn-ghost" onClick={() => { onClose(); dispatchEvent(new Event("los6:tour")); }}>Take the dashboard tour again</button></p>
       </aside>
     </div>
   );

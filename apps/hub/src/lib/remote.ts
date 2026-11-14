@@ -28,8 +28,8 @@ export const STALE_MS = 20_000;
 export const PRESENCE = "remote-exec";
 
 /** Mounted on every dashboard: while OBS is connected, it listens, claims and runs phone commands. */
-export function useRemoteRunner(obs: Obs, runner: RemoteRunner, me: { id: string | null; name: string }) {
-  const on = obs.status === "connected" && !!me.id;
+export function useRemoteRunner(obs: Obs, runner: RemoteRunner, me: { id: string | null; name: string }, enabled = true) {
+  const on = enabled && obs.status === "connected" && !!me.id;
   const latest = useRef(runner);
   latest.current = runner;
   useEffect(() => {

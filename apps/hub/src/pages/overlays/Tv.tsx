@@ -20,6 +20,7 @@
 // crossfade · ?panels=live,join,... only these · ?join=<url for the QR code>
 // · ?at=2026-12-17T15:00 pretend it's that time (to preview a match day)
 
+import { featureOn } from "../../lib/features";
 import { photoUrl, usePhotos, type Photo } from "../../lib/photos";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
@@ -130,7 +131,7 @@ export function TvScreen() {
     poll: !!onAirPoll,
     food: !!meal,
     next: countdownLive,
-    photos: photos.length > 0,
+    photos: photos.length > 0 && featureOn(state, "photos"),
     join: true,
   };
   const off = new Set(state.tv.off ?? []);

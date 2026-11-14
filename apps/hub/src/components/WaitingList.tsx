@@ -14,13 +14,15 @@ import { ROLE_LABEL } from "../lib/sceneProfiles";
 import { usePolls, useSeries } from "../lib/series";
 import { clockState, recordedGames, useSeriesClock } from "../lib/seriesClock";
 import { useSeriesGames } from "../lib/seriesGames";
+import { featureOn } from "../lib/features";
+import type { HubState } from "../lib/state";
 
 export type Go = (where: "air" | "match" | "graphics", record?: { series: string; game: number }) => void;
 type Item = { key: string; text: string; act: string; run: () => void; urgent?: boolean };
 
 const LOCKED_TOO_LONG = 10 * 60_000;
 
-export function WaitingList({ obs, config, go }: { obs: Obs; config: HubConfig; go: Go }) {
+export function WaitingList({ obs, config, go, features }: { obs: Obs; config: HubConfig; go: Go; features: Pick<HubState, "features"> }) {
   const [open, setOpen] = useState(false);
   useTick(5000);
   const photos = usePhotos("all", 200) ?? [];
@@ -41,9 +43,9 @@ export function WaitingList({ obs, config, go }: { obs: Obs; config: HubConfig; 
     if (st.needsRecord !== null) items.push({ key: "rec", urgent: true, text: `${live.code} game ${st.needsRecord} isn't recorded yet`, act: `Record game ${st.needsRecord}`, run: () => go("match", { series: live.id, game: st.needsRecord! }) });
   }
   const pending = photos.filter((p) => p.status === "pending").length;
-  if (pending) items.push({ key: "photos", text: `${pending} crowd photo${pending === 1 ? "" : "s"} waiting for approval`, act: "Review", run: () => go("graphics") });
+  if (pending && featureOn(features, "photos")) items.push({ key: "photos", text: `${pending} crowd photo${pending === 1 ? "" : "s"} waiting for approval`, act: "Review", run: () => go("graphics") });
   const lastDone = [...series].filter((x) => x.status === "done").sort((a, b) => b.position - a.position)[0];
-  if (lastDone && !polls.some((p) => p.purpose === "mvp" && p.series_id === lastDone.id) && !live) {
+  if (featureOn(features, "mvp") && lastDone && !polls.some((p) => p.purpose === "mvp" && p.series_id === lastDone.id) && !live) {
     items.push({ key: "mvp", text: `${lastDone.code} is finished: its MVP vote isn't open`, act: "MVP votes", run: () => go("match") });
   }
   for (const p of polls) {
@@ -52,7 +54,7 @@ export function WaitingList({ obs, config, go }: { obs: Obs; config: HubConfig; 
     if (now - since > LOCKED_TOO_LONG && now - since < 6 * 3600_000) items.push({ key: "pay-" + p.id, text: `“${p.question}” is locked but not paid out`, act: "Polls", run: () => go("match") });
   }
   const hour = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", hour12: false }));
-  if (preds?.length && !preds[0].crowned && !live && (hour >= 21 || hour < 4)) {
+  if (featureOn(features, "predictor") && preds?.length && !preds[0].crowned && !live && (hour >= 21 || hour < 4)) {
     items.push({ key: "crown", text: `Predictor of the day not crowned yet (${preds[0].name} leads)`, act: "Crown", run: () => go("graphics") });
   }
 

@@ -3,6 +3,7 @@
 // overlays through hub_state, series and polls. The score comes only from the game
 // log (components/GameLog.tsx; the database recounts it, migration 0040).
 
+import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { Tv, Users } from "lucide-react";
 import { BarChart3, Check, Clock, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
@@ -37,7 +38,7 @@ export function MatchPanel({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: s
         </div>
         <PollsCard hub={hub} />
         <div className="ov-grid match-grid">
-          <MvpCard hub={hub} />
+          {featureOn(hub.state, "mvp") && <MvpCard hub={hub} />}
           <ChaptersCard />
         </div>
       </div>
@@ -69,7 +70,8 @@ function Group({ id, icon, title, hint, badge, children, shut, toggle }: {
  *   Venue & casters  the venue TVs, caster cues (cue showing)
  */
 export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: string | null; overlays: React.ReactNode; venue: React.ReactNode }) {
-  const waiting = (usePhotos("all", 200) ?? []).filter((p) => p.status === "pending").length;
+  const photosOn = featureOn(hub.state, "photos"), predictorOn = featureOn(hub.state, "predictor");
+  const waiting = photosOn ? (usePhotos("all", 200) ?? []).filter((p) => p.status === "pending").length : 0;
   const cue = hub.state.cue.text;
   const [shut, setShut] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("los6.gfxShut") ?? "[]"); } catch { return []; } });
   const toggle = (id: string, open: boolean) => setShut((l) => {
@@ -87,10 +89,10 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
         <ChampionsCard hub={hub} />
         <ClockCard hub={hub} />
       </Group>
-      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint="Crowd photos, predictor of the day, the day's recap"
+      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint={[photosOn && "Crowd photos", predictorOn && "predictor of the day", "the day's recap"].filter(Boolean).join(", ")}
         badge={waiting ? <span className="pill pill-warn">{waiting} photo{waiting === 1 ? "" : "s"} waiting</span> : undefined}>
-        <PhotosCard me={me} />
-        <PredictorCard hub={hub} />
+        {photosOn && <PhotosCard me={me} />}
+        <PredictorCard hub={hub} crowning={predictorOn} />
       </Group>
       <Group {...g} id="venue" icon={<Tv size={16} />} title="Venue & casters" hint="The venue TVs and the casters' tablet"
         badge={cue ? <span className="pill pill-accent">cue showing</span> : undefined}>

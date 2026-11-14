@@ -9,6 +9,8 @@ import { displayName, isStaff, supabase, useAuth } from "../lib/auth";
 import { PRESENCE, STALE_MS, type RemoteCmd, type RemoteRow } from "../lib/remote";
 import "../styles/theme.css";
 import "./remote.css";
+import { useHubState } from "../lib/state";
+import { featureOn } from "../lib/features";
 
 type Clip = { id: string; label: string | null; created_at: string; starred: boolean; game: number | null };
 type Done = { text: string; ok: boolean | null; undo?: () => Promise<void> };
@@ -23,6 +25,7 @@ export function RemotePage() {
   const [clips, setClips] = useState<Clip[]>([]);
   const signedIn = !!auth.session;
   const crew = isStaff(auth.profile);
+  const { state } = useHubState();
 
   useEffect(() => { document.title = "LOS6 · Replay remote"; }, []);
 
@@ -103,6 +106,14 @@ export function RemotePage() {
     );
   }
 
+  if (!featureOn(state, "remote")) {
+    return (
+      <main className="rmt rmt-gate">
+        <h1><Film size={22} /> Replay remote</h1>
+        <p className="rmt-note">The phone remote is switched off for this event (Settings → Features on the dashboard).</p>
+      </main>
+    );
+  }
   const busy = sending !== null;
   const online = listeners.length > 0;
   return (

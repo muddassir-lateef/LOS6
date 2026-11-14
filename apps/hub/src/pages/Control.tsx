@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight, CalendarCheck, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
+import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
@@ -42,6 +43,7 @@ import { LevelBar, MicWarning } from "../components/LiveHealth";
 import { StatusHub } from "../components/StatusHub";
 import { SettingsSheet } from "../components/SettingsSheet";
 import { ShortcutSheet } from "../components/ShortcutSheet";
+import { Tour } from "../components/Tour";
 import "../lib/confirm.css";
 import { WaitingList, type Go } from "../components/WaitingList";
 import { NextStep } from "../components/NextStep";
@@ -120,7 +122,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     },
     playLast: hl.playLast,
     stop: hl.stop,
-  }, { id: auth.profile?.id ?? null, name: displayName(auth.profile) });
+  }, { id: auth.profile?.id ?? null, name: displayName(auth.profile) }, featureOn(hub.state, "remote"));
   const [copilot, setCopilot] = useState(() => { try { return localStorage.getItem("los6.copilot") === "1"; } catch { return false; } });
   // Automations run from here (every tab), so they keep going whatever tab is open.
   // Finished drafts of the series on air are saved, so the Draft scene keeps them.
@@ -214,6 +216,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       <CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
         tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} />
       <ShortcutSheet />
+      <Tour uid={auth.profile?.id ?? null} go={(part) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part } })), 0); }} />
       <SettingsSheet open={settings} onClose={() => setSettings(false)} hub={hub} config={config} setConfig={setConfig}
         eventDay={eventDay} setEventDay={setEventDay} slow={hl.slow} setSlow={hl.setSlow} pipOn={hl.pipOn} setPip={(v) => { void hl.setPip(v); }}
         theme={theme} setTheme={setTheme} goSetup={() => setTab("setup")} />
@@ -263,7 +266,7 @@ function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActiv
         {info.recording && <span className="pill pill-live"><Circle size={10} fill="currentColor" /> Rec</span>}
         <StatusHub obs={obs} hub={hub} config={config} />
         {status === "connected" && <MicWarning obs={obs} config={config} />}
-        <WaitingList obs={obs} config={config} go={go} />
+        <WaitingList obs={obs} config={config} go={go} features={hub.state} />
       </div>
       <button className="btn btn-sm btn-ghost" onClick={onPalette} title="Command box (Ctrl+K): type a command or search"><Command size={14} /> <span className="kbd">Ctrl K</span></button>
       <button className="btn btn-sm btn-ghost btn-icon" onClick={() => dispatchEvent(new Event("los6:shortcuts"))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><span className="kbd">?</span></button>

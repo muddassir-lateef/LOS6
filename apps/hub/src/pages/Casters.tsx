@@ -3,6 +3,7 @@
 // games so far, and big cues from the producer ("30 s to break"), sent from Live → Graphics
 // → Caster cues or by Copilot. Keep it open on a tablet on the casters' desk.
 
+import { featureOn, toolOn } from "../lib/features";
 import { BellRing, Clock, Crown, Swords, Timer, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { civEmblem } from "../lib/cmPresets";
@@ -123,7 +124,7 @@ export function CastersPage() {
             {!stats?.games && <li className="muted">No games recorded yet.</li>}
           </ol>
           {stats?.length && <p className="cst-len">Average game <b>{minutes(stats.length.avg)}</b> · longest <b>{minutes(stats.length.longest.secs)}</b>{stats.length.longest.map ? ` (${stats.length.longest.map})` : ""}</p>}
-          {mvps.perSeries.length > 0 && <p className="cst-len">Series MVPs: {mvps.perSeries.slice(-4).map((m) => `${m.series.code} ${m.player}`).join(" · ")}</p>}
+          {featureOn(state, "mvp") && mvps.perSeries.length > 0 && <p className="cst-len">Series MVPs: {mvps.perSeries.slice(-4).map((m) => `${m.series.code} ${m.player}`).join(" · ")}</p>}
         </section>
       </main>
       <PlayerCardDialog card={card ? playerCard(card, { stats, teams: published ?? [], polls, series }) : null} onClose={() => setCard(null)} />

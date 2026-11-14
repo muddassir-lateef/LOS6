@@ -1,10 +1,10 @@
 import {
-  ArrowLeftRight, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, CalendarCheck, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
-import { isFullAdmin, type Auth } from "../lib/auth";
+import { displayName, isFullAdmin, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camInputName, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
@@ -36,7 +36,9 @@ import { AutomationsPanel, AutomationStrip } from "../components/Automations";
 import { GameLog } from "../components/GameLog";
 import { useKeepDraftResults } from "../lib/seriesGames";
 import { useAutomationEngine } from "../lib/automations";
-import { UndoBar } from "../lib/undo";
+import { ActivityFeed, setActivityUser, UndoBar } from "../lib/undo";
+import { ReadyCheck } from "../components/ReadyCheck";
+import { CommandPalette } from "../components/CommandPalette";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
@@ -45,19 +47,20 @@ type Hub = ReturnType<typeof useHubState>;
 type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
 
 // adminOnly: hidden from the broadcast crew (and the database refuses them too).
-const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true }[] = [
+// setupOnly: hidden in event-day mode (the sidebar switch), so the crew sees what they need on the day.
+const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true; setupOnly?: true }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "automations", label: "Automations", icon: Workflow },
   { id: "crew", label: "Crew guide", icon: HardHat },
-  { id: "setup", label: "Setup", icon: Wrench },
-  { id: "signups", label: "Sign-ups", icon: ClipboardList },
-  { id: "teams", label: "Teams", icon: Flag },
+  { id: "setup", label: "Setup", icon: Wrench, setupOnly: true },
+  { id: "signups", label: "Sign-ups", icon: ClipboardList, setupOnly: true },
+  { id: "teams", label: "Teams", icon: Flag, setupOnly: true },
   { id: "schedule", label: "Schedule", icon: Hourglass },
   { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed, adminOnly: true },
-  { id: "venue", label: "Venue plan", icon: MapIcon },
+  { id: "venue", label: "Venue plan", icon: MapIcon, setupOnly: true },
   { id: "donations", label: "Event fund", icon: HandCoins, adminOnly: true },
   { id: "checklist", label: "Checklist", icon: ListChecks },
-  { id: "info", label: "Event info", icon: BookOpen },
+  { id: "info", label: "Event info", icon: BookOpen, setupOnly: true },
   { id: "users", label: "Users", icon: UsersIcon, adminOnly: true },
 ];
 
@@ -76,8 +79,21 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   }, [obs.status, camKey]);
   // Tab lives in the URL hash so a reload keeps your place.
   const admin = isFullAdmin(auth.profile);
-  const nav = NAV.filter((n) => admin || !n.adminOnly);
+  // event-day mode: this dashboard hides the tabs only needed while setting up
+  const [eventDay, setEventDayState] = useState(() => { try { return localStorage.getItem("los6.eventDay") === "1"; } catch { return false; } });
+  const setEventDay = (v: boolean) => { setEventDayState(v); try { localStorage.setItem("los6.eventDay", v ? "1" : "0"); } catch {} };
+  const nav = NAV.filter((n) => (admin || !n.adminOnly) && !(eventDay && n.setupOnly));
+  useEffect(() => { setActivityUser(auth.profile?.id ?? null, displayName(auth.profile)); }, [auth.profile]);
+  const [activity, setActivity] = useState(false);
+  const [palette, setPalette] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); } };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
   const [tab, setTabState] = useState<Tab>(() => (nav.find((n) => "#" + n.id === location.hash)?.id ?? "live"));
+  // a tab hidden by event-day mode: back to Live
+  useEffect(() => { if (!nav.some((n) => n.id === tab)) setTab("live"); }); // eslint-disable-line react-hooks/exhaustive-deps
   const setTab = (t: Tab) => {
     history.replaceState(null, "", t === "live" ? location.pathname : "#" + t);
     setTabState(t);
@@ -131,13 +147,18 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           </button>
         </nav>
         <div className="dash-side-foot">
+          <label className="dash-eventday" title="Hide Setup, Sign-ups, Teams, Venue plan and Event info on this dashboard during the event">
+            <input type="checkbox" checked={eventDay} onChange={(e) => setEventDay(e.target.checked)} />
+            <CalendarCheck size={15} /> Event-day mode
+          </label>
           <ThemeSwitch theme={theme} setTheme={setTheme} />
           <UserMenu auth={auth} />
         </div>
       </aside>
 
       <div className="dash-main">
-        <TopBar obs={obs} hub={hub} title={nav.find((n) => n.id === tab)!.label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)} />
+        <TopBar obs={obs} hub={hub} config={config} title={(nav.find((n) => n.id === tab) ?? NAV[0]).label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)}
+          activity={activity} onActivity={() => setActivity((a) => !a)} onPalette={() => setPalette(true)} />
         <AutomationStrip engine={auto} />
         <div className="dash-content">
           {reg === null && (
@@ -152,7 +173,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           )}
           <TabPanel id={tab} className="dash-tab stagger">
             {tab === "setup" && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
+            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl}  me={auth.profile?.id ?? null} />}
             {tab === "automations" && <AutomationsPanel engine={auto} />}
             {tab === "crew" && <CrewGuide />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
@@ -169,6 +190,9 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
         </div>
       </div>
       <UndoBar />
+      {activity && <ActivityFeed onClose={() => setActivity(false)} />}
+      <CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
+        tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} />
       <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} auto={auto} />
     </div>
   );
@@ -191,7 +215,9 @@ function ThemeSwitch({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: Them
   );
 }
 
-function TopBar({ obs, hub, title, copilot, onCopilot }: { obs: Obs; hub: Hub; title: string; copilot: boolean; onCopilot: () => void }) {
+function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActivity, onPalette }: {
+  obs: Obs; hub: Hub; config: HubConfig; title: string; copilot: boolean; onCopilot: () => void; activity: boolean; onActivity: () => void; onPalette: () => void;
+}) {
   const { info, status } = obs;
   const call = obs.obs.call.bind(obs.obs);
   const [err, setErr] = useState<string | null>(null);
@@ -217,7 +243,10 @@ function TopBar({ obs, hub, title, copilot, onCopilot }: { obs: Obs; hub: Hub; t
         <span className={`pill ${hubPill}`} title="Overlay sync server">
           <span className="dot" /> Overlays {!hub.connected ? "offline" : hub.canEdit ? "synced" : hub.checking ? "checking…" : "read-only"}
         </span>
+        <ReadyCheck obs={obs} hub={hub} config={config} />
       </div>
+      <button className="btn btn-sm btn-ghost" onClick={onPalette} title="Command box (Ctrl+K): type a command or search"><Command size={14} /> <span className="kbd">Ctrl K</span></button>
+      <button className={`btn btn-sm ${activity ? "btn-on" : "btn-ghost"}`} onClick={onActivity} aria-pressed={activity} title="Activity: who changed what, on every dashboard"><History size={14} /> Activity</button>
       <button className={`btn btn-sm ${copilot ? "btn-on" : ""}`} onClick={onCopilot} aria-pressed={copilot} title="Copilot: tell it what to do">
         <Sparkles size={14} /> Copilot
       </button>
@@ -334,7 +363,7 @@ const LIVE_PARTS: { id: LivePart; label: string; icon: typeof Radio; hint: strin
 ];
 
 /** Live: On air (OBS), Match (the result and everything around it), Graphics (what's drawn on screen). */
-function Live({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights> }) {
+function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights>; me?: string | null }) {
   const { info } = obs;
   const call = obs.obs.call.bind(obs.obs);
   const on = obs.status === "connected";
@@ -389,7 +418,7 @@ function Live({ obs, hub, config, setConfig, hl }: { obs: Obs; hub: Hub; config:
       </>}
       {part === "graphics" && <>
         <OverlayControls hub={hub} />
-        <ShowGraphics hub={hub} />
+        <ShowGraphics hub={hub} me={me} />
       </>}
     </div>
   );

@@ -377,3 +377,12 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .ov-clock-hm { font-size: 19px; font-weight: 600; letter-spacing: .02em; }
 .ov-clock-s { font-size: 13px; font-weight: 500; opacity: .6; margin-left: -2px; }
 .ov-clock-z { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; color: rgba(232, 196, 120, .7); }
+
+/* TV: crowd photos (approved in Live → Graphics → Crowd photos) */
+.tv-photos { display: flex; flex-direction: column; align-items: center; gap: 26px; width: 100%; height: 100%; }
+.tv-photo-grid { flex: 1; width: 100%; display: grid; gap: 22px; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; min-height: 0; }
+.tv-photo-grid.n1 { grid-template-columns: 1fr; }
+.tv-photo-grid.n2, .tv-photo-grid.n4 { grid-template-columns: repeat(2, 1fr); }
+.tv-photo-grid figure { margin: 0; position: relative; overflow: hidden; border-radius: 14px; background: #120c08; min-height: 0; }
+.tv-photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-photo-grid figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 18px 12px; font-size: 24px; font-weight: 700; color: #f6ecd8; background: linear-gradient(transparent, rgba(0,0,0,.75)); }

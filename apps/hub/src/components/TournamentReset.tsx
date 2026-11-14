@@ -2,6 +2,7 @@
 // puts everything back to "before Match 1 starts" in one database transaction
 // (supabase/migrations/0036_tournament_reset.sql: reset_tournament).
 
+import { logActivity } from "../lib/undo";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "../lib/auth";
@@ -18,6 +19,7 @@ export function TournamentReset() {
     setBusy(true);
     setMsg(null);
     const { data, error } = await supabase.rpc("reset_tournament", { p_confirm: typed, p_clips: clips });
+    if (!error) logActivity(`Reset the tournament${clips ? " (clips too)" : ""}`);
     setBusy(false);
     setTyped("");
     if (error) return setMsg({ ok: false, text: error.message });

@@ -6,6 +6,9 @@
 //   anything destructive isn't an action at all, so it can't be asked for
 // Every action and its outcome goes to assistant_log.
 
+import { useReadyChecks } from "../components/ReadyCheck";
+import { photoActions } from "../lib/photos";
+import { asSource } from "../lib/undo";
 import { Check, CircleAlert, Loader2, Lock, Send, ShieldQuestion, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChatText } from "../components/ChatText";
@@ -64,6 +67,10 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const history = useRef<ChatMsg[]>([]);
   const end = useRef<HTMLDivElement>(null);
   const connected = obs.status === "connected";
+  // "Ready for show?" (the same checks as the top bar), for ready.read
+  const ready = useReadyChecks(obs, hub, config, 60_000);
+  const readyRef = useRef(ready.checks);
+  readyRef.current = ready.checks;
 
   // The latest actions and context, read when a tool call arrives (the loop outlives renders).
   const actions = useMemo(() => [
@@ -72,6 +79,9 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...gameActions({ hub, series, teams, games, polls, clock }),
     ...automationActions(auto),
     ...undoActions(),
+    ...photoActions(meId),
+    { id: "ready.read", label: "Ready for show?", risk: "safe", description: "The pre-show checklist from the top bar: OBS connected, LOS6 scenes built, replay buffer, disk space for clips, overlays synced, camera sources, mics, teams published, next series. Each ok / warning / problem with what to do. Read-only.",
+      run: async () => readyRef.current.map((c) => `${c.label}: ${c.level === "ok" ? "OK" : c.level === "warn" ? "worth a look" : "NOT OK (fix this)"}. ${c.note}`).join("\n") } as BroadcastAction,
     ...(admin ? adminActions({ id: meId }) : []),
   ], [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto]);
   const live = useRef({ actions, context: () => ({}) as unknown });
@@ -98,6 +108,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
       standingsView: s.show.standingsView, venueTv: s.tv, drafts: { maps: onAirDrafts.maps ? (onAirDrafts.maps.done ? "done" : `turn ${onAirDrafts.maps.next + 1} of ${onAirDrafts.maps.turns.length}`) : "not started",
         civs: onAirDrafts.civs ? (onAirDrafts.civs.done ? "done" : `turn ${onAirDrafts.civs.next + 1} of ${onAirDrafts.civs.turns.length}`) : "not started" },
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
+      casterCue: s.cue.text ? { text: s.cue.text, sentMinutesAgo: s.cue.at ? Math.round((Date.now() - s.cue.at) / 60000) : null } : "none",
       gameLog: (() => {
         const on = series.find((x) => x.status === "live");
         if (!on) return "No series on air.";
@@ -167,7 +178,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
             } else {
               try {
                 updateStep(st.id, { state: "running" });
-                result = (await a.run(st.args)) || "Done.";
+                result = (await asSource("copilot", () => a.run(st.args))) || "Done.";
                 updateStep(st.id, { state: "done" });
                 logAction({ mode, action: a.id, args: st.args, risk: a.risk, outcome: "done" });
               } catch (e) {

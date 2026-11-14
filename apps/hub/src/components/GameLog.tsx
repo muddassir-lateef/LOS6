@@ -89,6 +89,8 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
                 </button>
                 {isOpen && (
                   <GameEditor key={`${sel.id}-${n}`} s={sel} n={n} g={g} names={names} roster={roster}
+                    prev={[...mine].filter((x) => x.game < n && x.civs.length).sort((x, y) => y.game - x.game)[0] ?? null}
+                    playedCivs={new Set(mine.filter((x) => x.game < n && x.winner).flatMap((x) => x.civs.map((c) => c.civ)))}
                     maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
                     polls={polls} onDone={() => setOpen(null)} />
                 )}
@@ -101,11 +103,27 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
   );
 }
 
-function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone }: {
+function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, prev, playedCivs }: {
   s: Series; n: number; g: SeriesGame | null; names: Record<Side, string>; roster: (side: Side) => string[];
   maps: string[]; civPicks: Record<Side, string[]>; polls: Poll[]; onDone: () => void;
+  /** The last earlier game with civs: its players and positions are copied in (all still editable). */
+  prev?: SeriesGame | null; playedCivs?: Set<string>;
 }) {
-  const blank = (side: Side): GameCiv[] => Array.from({ length: PER_TEAM }, (_, i) => ({ side, civ: civPicks[side][i] ?? "", player: null, position: null }));
+  // A new game starts filled in: each slot keeps last game's player and flank/pocket (teams
+  // rarely change seats), and gets a drafted civ that hasn't been played yet. Every field
+  // stays a normal menu, so anything that changed is one click to fix.
+  const fresh = (side: Side) => civPicks[side].filter((c) => !playedCivs?.has(c));
+  const blank = (side: Side): GameCiv[] => {
+    const before = prev?.civs.filter((c) => c.side === side) ?? [];
+    const civsLeft = fresh(side);
+    return Array.from({ length: PER_TEAM }, (_, i) => ({ side, civ: civsLeft[i] ?? "", player: before[i]?.player ?? null, position: before[i]?.position ?? null }));
+  };
+  const prefilled = !g?.civs.length && !!prev;
+  const [showPrefill, setShowPrefill] = useState(prefilled);
+  const clearPrefill = () => {
+    setCivs({ a: civs.a.map((c) => ({ ...c, player: null, position: null })), b: civs.b.map((c) => ({ ...c, player: null, position: null })) });
+    setShowPrefill(false);
+  };
   const fromSaved = (side: Side): GameCiv[] => {
     const have = g?.civs.filter((c) => c.side === side) ?? [];
     return have.length ? [...have, ...blank(side).map((c) => ({ ...c, civ: "" }))].slice(0, PER_TEAM) : blank(side);
@@ -188,6 +206,12 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone }: {
         </div>
       </div>
 
+      {showPrefill && prev && (
+        <p className="gl-prefill small">
+          Filled in from <b>game {prev.game}</b>: who played each slot and flank/pocket{fresh("a").length || fresh("b").length ? ", plus drafted civs not played yet" : ""}.
+          Change anything that’s different, it’s all editable. <button type="button" className="btn btn-ghost btn-sm" onClick={clearPrefill}>Clear players &amp; positions</button>
+        </p>
+      )}
       <div className="gl-teams">
         {(["a", "b"] as const).map((side) => (
           <fieldset key={side} className="gl-team">

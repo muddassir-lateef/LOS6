@@ -2,6 +2,7 @@
 // the finished drafts (series_drafts.result). Shown on the Standings scene ("Civ & map
 // stats"), a venue TV panel and the spectator app.
 
+import { useSeriesClock, type ClockRow } from "./seriesClock";
 import { useMemo } from "react";
 import type { LiveDraft } from "./draft";
 import { useSeriesDrafts } from "./seriesDrafts";
@@ -10,9 +11,37 @@ import { useSeriesGames, type SeriesGame } from "./seriesGames";
 export type CivStat = { civ: string; played: number; wins: number; picks: number; bans: number };
 export type MapStat = { map: string; played: number };
 export type PlayerStat = { player: string; games: number; wins: number; civs: { civ: string; games: number; wins: number }[]; pocket: number; flank: number };
-export type Stats = { games: number; civs: CivStat[]; maps: MapStat[]; players: PlayerStat[] };
+export type Stats = { games: number; civs: CivStat[]; maps: MapStat[]; players: PlayerStat[]; length: LengthStats | null };
+/** Game lengths from the series timer (Start game → End game), finished games only. Seconds. */
+export type GameLen = { secs: number; map: string | null; series_id: string; game: number };
+export type LengthStats = { timed: number; avg: number; longest: GameLen; shortest: GameLen; perMap: { map: string; avg: number; longest: number; games: number }[] };
 
-export function computeStats(games: SeriesGame[], drafts: LiveDraft[]): Stats {
+export function lengthStats(games: SeriesGame[], clock: ClockRow[]): LengthStats | null {
+  const lens: GameLen[] = [];
+  for (const r of clock) {
+    if (r.game < 1 || !r.ended_at) continue;
+    const g = games.find((x) => x.series_id === r.series_id && x.game === r.game);
+    if (!g?.winner) continue; // only games that were played out
+    const secs = Math.round((Date.parse(r.ended_at) - Date.parse(r.started_at)) / 1000);
+    if (secs < 60) continue; // a mis-click, not a game
+    lens.push({ secs, map: g.map, series_id: r.series_id, game: r.game });
+  }
+  if (!lens.length) return null;
+  const sorted = [...lens].sort((a, b) => b.secs - a.secs);
+  const per = new Map<string, number[]>();
+  for (const l of lens) if (l.map) (per.get(l.map) ?? per.set(l.map, []).get(l.map)!).push(l.secs);
+  return {
+    timed: lens.length,
+    avg: Math.round(lens.reduce((a, l) => a + l.secs, 0) / lens.length),
+    longest: sorted[0], shortest: sorted[sorted.length - 1],
+    perMap: [...per.entries()].map(([map, xs]) => ({ map, avg: Math.round(xs.reduce((a, b) => a + b, 0) / xs.length), longest: Math.max(...xs), games: xs.length })).sort((a, b) => b.longest - a.longest),
+  };
+}
+
+/** 34 min, 1 h 05 */
+export const minutes = (secs: number) => { const m = Math.round(secs / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`; };
+
+export function computeStats(games: SeriesGame[], drafts: LiveDraft[], clock: ClockRow[] = []): Stats {
   const done = games.filter((g) => g.winner);
   const civ = new Map<string, CivStat>();
   const getCiv = (name: string) => civ.get(name) ?? civ.set(name, { civ: name, played: 0, wins: 0, picks: 0, bans: 0 }).get(name)!;
@@ -45,6 +74,7 @@ export function computeStats(games: SeriesGame[], drafts: LiveDraft[]): Stats {
     civs: [...civ.values()].sort((a, b) => b.played - a.played || b.wins - a.wins || b.picks - a.picks),
     maps: [...map.values()].sort((a, b) => b.played - a.played),
     players: [...player.values()].sort((a, b) => b.wins - a.wins || b.games - a.games),
+    length: lengthStats(games, clock),
   };
 }
 
@@ -52,11 +82,12 @@ export function computeStats(games: SeriesGame[], drafts: LiveDraft[]): Stats {
 export function useStats(): Stats | null {
   const games = useSeriesGames();
   const rows = useSeriesDrafts();
+  const clock = useSeriesClock();
   return useMemo(() => {
     if (!games || !rows) return null;
     const drafts = rows.filter((r) => !r.practice && !r.voided_at && r.result).map((r) => r.result as LiveDraft);
-    return computeStats(games, drafts);
-  }, [games, rows]);
+    return computeStats(games, drafts, clock ?? []);
+  }, [games, rows, clock]);
 }
 
 export const winRate = (wins: number, played: number) => (played ? Math.round((wins / played) * 100) : 0);

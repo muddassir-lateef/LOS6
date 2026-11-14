@@ -1,4 +1,6 @@
-import { Film, ListVideo, Play, Repeat, Square, Star, Timer, Trash2, Zap } from "lucide-react";
+import { Film, ListVideo, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
+import { clipWinner, openClipVote } from "../lib/votes";
+import { usePolls } from "../lib/series";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
@@ -49,6 +51,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
   const [looping, setLooping] = useState<string | null>(null);
   const series = useSeries();
   const clock = useSeriesClock();
+  const polls = usePolls();
   const live = series?.find((x) => x.status === "live") ?? null;
   const stopRef = useRef<(() => void) | null>(null);
 
@@ -252,7 +255,30 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth) {
     return `Looping ${list.length} clip${list.length === 1 ? "" : "s"} of ${loopName(s, game)} until stopped.`;
   };
 
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, lastLen, update, remove, playList, stop, reload: load, series, clock, live };
+  /** Plays the latest clip of a game (or of the series) once, then cuts back. */
+  const playLast = (seriesRef?: string | null, game?: number | null) => {
+    const q = String(seriesRef ?? "").trim().toLowerCase();
+    const s = q ? series?.find((x) => x.code.toLowerCase() === q || x.id === seriesRef) : live;
+    const pool = s ? clipsOf(items, s, game ?? "all") : [...items].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const h = pool[pool.length - 1];
+    if (!h) throw new Error(`No clips${s ? ` for ${loopName(s, game ?? "all")}` : ""} yet.`);
+    playList([h]);
+    return `Playing “${h.label || "Highlight"}” on the Replay scene, then cutting back.`;
+  };
+  /** Opens the clip of the day vote from today's starred clips. */
+  const clipVote = () => openClipVote(hub, items);
+  /** Plays the clip that's winning (or won) the latest clip of the day vote. */
+  const playClipWinner = () => {
+    const w = clipWinner(polls ?? []);
+    if (!w) throw new Error("There's no clip of the day vote yet.");
+    if (!w.clipId) throw new Error("Nobody has voted in the clip of the day vote yet.");
+    const h = items.find((x) => x.id === w.clipId);
+    if (!h) throw new Error("The winning clip was removed from the list.");
+    playList([{ ...h, label: `Clip of the day: ${h.label || "Highlight"}` }]);
+    return `Playing the clip of the day: “${h.label || "Highlight"}” (${w.votes} of ${w.total} votes).`;
+  };
+
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -264,6 +290,7 @@ const loopName = (s: Series, game: number | null | "all") => `${s.code} ${game =
 
 export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }) {
   const [filter, setFilter] = useState<"match" | "starred" | "all">("match");
+  const [note, setNote] = useState<string | null>(null);
   const rb = obs.info.replayBuffer;
   const s = hub.state.scoreboard;
   const current = `${s.teamA} vs ${s.teamB}`;
@@ -328,12 +355,19 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
               <button className="btn btn-danger" onClick={hl.stop}><Square size={14} fill="currentColor" /> Stop {hl.looping ? "loop" : "replay"}</button>
             </div>
           ) : (
-            <button className="btn" disabled={!starred.length} onClick={() => hl.playList(starred)}>
-              <ListVideo size={16} /> Play reel ({starred.length} starred)
-            </button>
+            <>
+              <button className="btn" disabled={!starred.length} onClick={() => hl.playList(starred)}>
+                <ListVideo size={16} /> Play reel ({starred.length} starred)
+              </button>
+              <button className="btn" title="Today's starred clips (up to 6) become a spectator poll on stream; voters earn Indie Coins"
+                onClick={() => hl.clipVote().then((m) => setNote(m), (e) => setNote((e as Error).message))}><Trophy size={16} /> Clip of the day vote</button>
+              <button className="btn" title="Play the clip with the most votes in the latest clip of the day vote"
+                onClick={() => { try { setNote(hl.playClipWinner()); } catch (e) { setNote((e as Error).message); } }}><Play size={16} /> Play the clip of the day</button>
+            </>
           )}
         </div>
         <p className="muted xs">Saves exactly what was on stream, tagged with the game that’s running. Click right after the moment; <span className="kbd">H</span> clips the length you used last. <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
+        {note && <p className="muted small">{note}</p>}
         {hl.error && <p className="error-text small" role="alert">{hl.error}</p>}
 
         <div className="row">

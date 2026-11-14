@@ -7,6 +7,7 @@
 // Destructive operations (rebuilding or removing OBS scenes, deleting data) are not
 // actions on purpose: they stay manual in the Setup tab.
 
+import { mvpTally, openMvpVote } from "./votes";
 import { offerUndo } from "./undo";
 import { restoreClock } from "./seriesClock";
 import { supabase } from "./auth";
@@ -40,6 +41,11 @@ export type ReplayControls = {
   clip: (seconds?: number) => Promise<unknown>;
   instant: (seconds?: number) => Promise<void>;
   playStarred: () => Promise<void>;
+  /** Plays the latest clip of a game (or the series) once. */
+  playLast: (series?: string | null, game?: number | null) => string;
+  /** Opens the clip of the day vote; plays the winner. */
+  clipVote: () => Promise<string>;
+  playClipWinner: () => string;
   /** Loops a game's clips until stopped (game null = draft / between games, "all" = whole series). */
   loop: (series?: string | null, game?: number | null | "all") => string;
   stop: () => void;
@@ -108,6 +114,22 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
         await applySceneAudio(obs, config, "Replay", "before");
         return replay.loop(a?.series ? String(a.series) : null, game);
       } },
+    { id: "replay.last", label: "Play the last clip of a game", risk: "safe",
+      description: "Play the most recent saved clip of a game (or of the series) once on the Replay scene, then cut back. For automations: when a game ends, show its last big moment.",
+      params: [
+        { name: "series", type: "string", description: "Series code, e.g. M3. Empty = the one on air", optional: true },
+        { name: "game", type: "number", description: "Game number. Empty = the latest clip of the series", optional: true, min: 1, max: 7 },
+      ],
+      run: async (a) => {
+        await applySceneAudio(obs, config, "Replay", "before");
+        return replay.playLast(a?.series ? String(a.series) : null, a?.game === undefined || a?.game === "" ? null : Number(a.game));
+      } },
+    { id: "clips.vote", label: "Open the clip of the day vote", risk: "safe",
+      description: "Turn today's starred clips (up to 6) into a spectator poll and put it on stream. Voting earns Indie Coins. Can be undone.",
+      run: async () => replay.clipVote() },
+    { id: "clips.winner", label: "Play the clip of the day", risk: "safe",
+      description: "Play the clip with the most votes in the latest clip of the day vote on the Replay scene, then cut back.",
+      run: async () => { await applySceneAudio(obs, config, "Replay", "before"); return replay.playClipWinner(); } },
     { id: "replay.stop", label: "Stop the replay", risk: "safe", description: "Stop a playing replay and cut back.", run: async () => replay.stop() },
     {
       id: "lowerthird.show", label: "Show a lower third", risk: "safe",
@@ -248,6 +270,31 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const show = clampTiming("pollSecs", a?.seconds ?? hub.state.timing.pollSecs);
         hub.patch({ show: { poll: p.id, pollUntil: untilFrom(show) } });
         return `"${p.question}" is on stream and the venue TVs: ${describeTiming("pollSecs", show)}.`;
+      } },
+    { id: "mvp.open", label: "Open a series MVP vote", risk: "safe",
+      description: "Spectators pick the MVP of a series from its six players (a poll on stream; voting earns Indie Coins). One per series. Can be undone.",
+      params: [{ name: "series", type: "string", description: "Series code, e.g. M3. Empty = the one on air, else the last finished one", optional: true }],
+      run: async (a) => {
+        const s = a?.series ? findSeries(a.series) : live() ?? [...series].filter((x) => x.status === "done").sort((x, y) => y.position - x.position)[0];
+        if (!s) throw new Error("Say which series (e.g. M3).");
+        return openMvpVote(hub, s, series, teams);
+      } },
+    { id: "mvp.read", label: "Series and tournament MVPs", risk: "safe",
+      description: "Each series' MVP from the spectator votes, and the tournament MVP ranking (most series MVP titles, then most votes). Read-only.",
+      run: async () => {
+        const t = mvpTally(polls, series);
+        if (!t.perSeries.length) return "No MVP votes yet.";
+        return `Series MVPs: ${t.perSeries.map((x) => `${x.series.code} ${x.player} (${x.votes}/${x.total} votes)`).join("; ")}.\nTournament MVP race: ${t.ranking.slice(0, 6).map((r, i) => `${i + 1}. ${r.player}: ${r.titles} title${r.titles === 1 ? "" : "s"}, ${r.votes} votes`).join("; ")}.`;
+      } },
+    { id: "casters.cue", label: "Send the casters a cue", risk: "safe",
+      description: "Show a short message on the casters' tablet page (/casters), e.g. \"30 seconds to break\", \"Go to replay\", \"Wrap up\". Empty text clears it. Can be undone.",
+      params: [{ name: "text", type: "string", description: "Up to 80 characters; empty = clear", optional: true }],
+      run: async (a) => {
+        const text = fit(a?.text, 80);
+        const was = { ...hub.state.cue };
+        hub.patch({ cue: { text, at: text ? Date.now() : null } });
+        offerUndo(text ? `Caster cue “${text}”` : "Caster cue cleared", () => hub.patch({ cue: was }));
+        return text ? `The casters see: “${text}”.` : "Caster cue cleared.";
       } },
     { id: "poll.hide", label: "Hide the poll", risk: "safe", description: "Take the poll off the stream.", run: async () => { hub.patch({ show: { poll: null, pollUntil: null } }); return "No poll on stream now."; } },
     { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, the Indie Coin leaderboard (results screen), or civ & map stats from the game log.",

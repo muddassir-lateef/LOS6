@@ -1,0 +1,95 @@
+// "Ready for show?": one look at everything that has to be right before going live.
+// A pill in the top bar ("Ready 7/9") opens the list; each line is green, amber or red
+// with what to do about it. Checks again every 30 s while open (and once a minute shut).
+
+import { CheckCircle2, CircleAlert, ClipboardCheck, RefreshCw, X, XCircle } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "../lib/auth";
+import { camInputName, type HubConfig } from "../lib/cameras";
+import type { Obs } from "../lib/obs";
+import { useSeries } from "../lib/series";
+import type { useHubState } from "../lib/state";
+
+type Hub = ReturnType<typeof useHubState>;
+type Level = "ok" | "warn" | "bad";
+export type Check = { key: string; label: string; level: Level; note: string };
+
+const GB = 1024; // OBS reports disk space in MB
+
+export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: number) {
+  const series = useSeries();
+  const [extra, setExtra] = useState<{ diskMb: number | null; inputs: string[] | null; published: boolean | null }>({ diskMb: null, inputs: null, published: null });
+  const on = obs.status === "connected";
+  const refresh = useCallback(async () => {
+    const pub = await supabase.from("published_teams").select("published_at").eq("id", 1).maybeSingle();
+    let diskMb: number | null = null, inputs: string[] | null = null;
+    if (on) {
+      diskMb = await obs.obs.call("GetStats").then((s) => Number((s as { availableDiskSpace?: number }).availableDiskSpace ?? NaN)).catch(() => null);
+      inputs = await obs.obs.call("GetInputList").then((r) => (r.inputs as { inputName: string }[]).map((i) => i.inputName)).catch(() => null);
+    }
+    setExtra({ diskMb: diskMb !== null && Number.isFinite(diskMb) ? diskMb : null, inputs, published: pub.data ? !!pub.data.published_at : null });
+  }, [obs.obs, on]);
+  useEffect(() => {
+    refresh();
+    const t = setInterval(refresh, every);
+    return () => clearInterval(t);
+  }, [refresh, every]);
+
+  const i = obs.info;
+  const live = series?.find((s) => s.status === "live") ?? null;
+  const next = series?.find((s) => s.status === "upcoming") ?? null;
+  const cams = config.cameras ?? [];
+  const missingCams = extra.inputs ? cams.filter((c) => !extra.inputs!.includes(camInputName(c))) : [];
+  const mics = i.audio.filter((a) => /mic|input|caster|dji|wasapi_input|coreaudio_input|pulse_input/i.test(`${a.name} ${a.kind}`));
+  const mutedMics = mics.filter((a) => a.muted);
+  const disk = extra.diskMb;
+
+  const checks: Check[] = [
+    { key: "obs", label: "OBS connected", level: on ? "ok" : "bad", note: on ? "This dashboard controls OBS." : "Live → On air → connect to the OBS PC." },
+    { key: "scenes", label: "LOS6 scenes built", level: !on ? "warn" : i.slots.length ? "ok" : "bad", note: !on ? "Needs OBS." : i.slots.length ? `${i.scenes.length} scenes in OBS.` : "Setup → Build the LOS6 scenes." },
+    { key: "buffer", label: "Replay buffer running", level: !on ? "warn" : i.replayBuffer ? "ok" : "bad", note: !on ? "Needs OBS." : i.replayBuffer ? "Clips and instant replays work." : i.replayBuffer === null ? "Enable it in OBS: Settings → Output → Replay Buffer." : "Live → On air → Highlights → Start." },
+    { key: "disk", label: "Disk space for clips", level: disk === null ? "warn" : disk >= 30 * GB ? "ok" : disk >= 10 * GB ? "warn" : "bad",
+      note: disk === null ? (on ? "OBS didn’t say." : "Needs OBS.") : `${(disk / GB).toFixed(0)} GB free on the OBS PC${disk < 30 * GB ? ": keep 30 GB free (each clip can be ~50–90 MB)" : "."}` },
+    { key: "overlays", label: "Overlays synced", level: hub.canEdit ? "ok" : hub.connected ? "warn" : "bad", note: hub.canEdit ? "Overlays follow the dashboard." : hub.connected ? "Read-only: sign in again." : "No connection to the overlay sync: check the internet." },
+    { key: "cams", label: "Camera sources in OBS", level: !on || !extra.inputs ? "warn" : !cams.length ? "warn" : missingCams.length ? "bad" : "ok",
+      note: !on ? "Needs OBS." : !cams.length ? "No cameras set up (Setup → Cameras)." : missingCams.length ? `Not in OBS: ${missingCams.map((c) => c.name).join(", ")}. Setup → Rebuild.` : `All ${cams.length} cameras are in OBS (check the Monitors show a picture).` },
+    { key: "mics", label: "Mics", level: !on ? "warn" : !mics.length ? "warn" : mutedMics.length ? "warn" : "ok",
+      note: !on ? "Needs OBS." : !mics.length ? "No mic inputs found in OBS." : mutedMics.length ? `Muted: ${mutedMics.map((m) => m.name).join(", ")} (fine if a scene unmutes them).` : `${mics.length} mic input${mics.length === 1 ? "" : "s"}, none muted.` },
+    { key: "teams", label: "Teams published", level: extra.published === null ? "warn" : extra.published ? "ok" : "bad", note: extra.published ? "Players and overlays see the teams." : "Teams → Publish." },
+    { key: "series", label: "Next series set", level: live ? "ok" : next ? "warn" : "bad",
+      note: live ? `${live.label} is on the scoreboard.` : next ? `${next.label} is next: Live → Match → Put on scoreboard.` : "No series left to play." },
+  ];
+  return { checks, refresh };
+}
+
+export function ReadyCheck({ obs, hub, config }: { obs: Obs; hub: Hub; config: HubConfig }) {
+  const [open, setOpen] = useState(false);
+  const { checks, refresh } = useReadyChecks(obs, hub, config, open ? 30_000 : 60_000);
+  const good = checks.filter((c) => c.level === "ok").length;
+  const bad = checks.some((c) => c.level === "bad");
+  return (
+    <div className="ready">
+      <button className={`pill ready-pill ${bad ? "pill-live" : good === checks.length ? "pill-ok" : "pill-warn"}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Ready for show? Everything that has to be right before going live">
+        <ClipboardCheck size={13} /> Ready {good}/{checks.length}
+      </button>
+      {open && (
+        <div className="ready-pop" role="dialog" aria-label="Ready for show?">
+          <div className="ready-head">
+            <b>Ready for show?</b>
+            <span className="spacer" />
+            <button className="btn btn-ghost btn-icon btn-sm" aria-label="Check again" onClick={refresh}><RefreshCw size={14} /></button>
+            <button className="btn btn-ghost btn-icon btn-sm" aria-label="Close" onClick={() => setOpen(false)}><X size={14} /></button>
+          </div>
+          <ul className="ready-list">
+            {checks.map((c) => (
+              <li key={c.key} className={`is-${c.level}`}>
+                {c.level === "ok" ? <CheckCircle2 size={16} /> : c.level === "warn" ? <CircleAlert size={16} /> : <XCircle size={16} />}
+                <span><b>{c.label}</b><small>{c.note}</small></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

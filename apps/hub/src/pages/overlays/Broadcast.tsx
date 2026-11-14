@@ -2,12 +2,14 @@
 // standings/bracket, live poll, champions reveal and the 3D backdrop.
 // The three.js parts load lazily from ./three so the plain overlays stay light.
 
+import { mvpTally } from "../../lib/votes";
+import { photoUrl, usePhotos } from "../../lib/photos";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Crown } from "lucide-react";
 import { draftId, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
-import { useStats, winRate, type Stats } from "../../lib/stats";
+import { useStats, winRate, type Stats, minutes } from "../../lib/stats";
 import { played, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type PlayedCiv, type PlayedMap, type SeriesGame } from "../../lib/seriesGames";
 import { ADMIN_MAP, CIVS, civEmblem, civPortrait, cmPreset } from "../../lib/cmPresets";
 import {
@@ -547,12 +549,47 @@ export function BreakOverlay() {
         <div className="bc-cam-tag"><span className="bc-live-dot" /> Live from {`GG Gaming Zone`}</div>
 
         <section className="bc-panel bc-mini">
-          <MiniStandings rows={standings(series, teams.length)} teams={teams} />
+          <BreakCorner series={series} teams={teams} />
         </section>
 
         <DonorTicker names={donors} />
       </div>
     </Stage>
+  );
+}
+
+/**
+ * The break screen's corner: the standings, and (when there are some) a crowd photo and the
+ * last series' MVP, taking turns every 12 seconds.
+ */
+function BreakCorner({ series, teams }: { series: Series[]; teams: PublishedTeam[] }) {
+  const photos = usePhotos("approved", 24) ?? [];
+  const polls = usePolls() ?? [];
+  const mvp = mvpTally(polls, series).perSeries.filter((m) => m.series.status === "done").sort((a, b) => b.series.position - a.series.position)[0];
+  const views = ["standings", ...(photos.length ? ["photo"] : []), ...(mvp ? ["mvp"] : [])];
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 12_000); return () => clearInterval(t); }, []);
+  const view = views[tick % views.length];
+  const photo = photos.length ? photos[Math.floor(tick / views.length) % photos.length] : null;
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div key={view + (view === "photo" ? photo?.id : "")} className="bc-corner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
+        {view === "standings" && <MiniStandings rows={standings(series, teams.length)} teams={teams} />}
+        {view === "photo" && photo && (
+          <div className="bc-crowd">
+            <img src={photoUrl(photo.path)} alt="" />
+            <div><Kicker>From the crowd</Kicker><p>{photo.caption || "Share yours in the LOS6 app"}</p></div>
+          </div>
+        )}
+        {view === "mvp" && mvp && (
+          <div className="bc-mvp">
+            <Kicker>{mvp.series.label} MVP</Kicker>
+            <b>{mvp.player}</b>
+            <span>{Math.round((mvp.votes / mvp.total) * 100)}% of {mvp.total} votes</span>
+          </div>
+        )}
+      </motion.div>
+    </AnimatePresence>
   );
 }
 
@@ -723,11 +760,22 @@ function StatsGrid({ stats, compact }: { stats: Stats; compact?: boolean }) {
           {banned.length ? banned.map((c) => <li key={c.civ}><img className="ban" src={civEmblem(c.civ)} alt="" /><span>{c.civ}</span><b className="mono">{c.bans}×</b></li>)
             : <li className="muted">No finished drafts yet</li>}
         </ol>
+        {stats.length && (
+          <>
+            <h3 className="bc-ds-h">Game length <b className="mono">{stats.length.timed} timed</b></h3>
+            <ol className="bc-stats-list bc-stats-len">
+              <li><span>Average</span><b className="mono">{minutes(stats.length.avg)}</b></li>
+              <li><span>Longest{stats.length.longest.map ? ` · ${stats.length.longest.map}` : ""}</span><b className="mono">{minutes(stats.length.longest.secs)}</b></li>
+              {!compact && <li><span>Shortest{stats.length.shortest.map ? ` · ${stats.length.shortest.map}` : ""}</span><b className="mono">{minutes(stats.length.shortest.secs)}</b></li>}
+            </ol>
+          </>
+        )}
         <h3 className="bc-ds-h">Maps</h3>
         <ol className="bc-stats-list">
           {stats.maps.slice(0, compact ? 3 : 5).map((m) => {
             const fm = findMap(m.map);
-            return <li key={m.map}>{fm ? <img src={mapIcon(fm.slug)} alt="" /> : <i />}<span>{m.map}</span><b className="mono">{m.played}×</b></li>;
+            const len = stats.length?.perMap.find((x) => x.map === m.map);
+            return <li key={m.map}>{fm ? <img src={mapIcon(fm.slug)} alt="" /> : <i />}<span>{m.map}{len && !compact ? <small>longest {minutes(len.longest)}</small> : null}</span><b className="mono">{m.played}×</b></li>;
           })}
         </ol>
       </section>

@@ -187,6 +187,10 @@ export type Poll = {
   /** Voting closes by itself at this time (null = until the crew locks it). */
   closes_at: string | null;
   created_at: string;
+  /** mvp: a series' MVP vote (ref = the players); clip: the clip of the day vote (ref = highlight ids, in option order). */
+  purpose?: "mvp" | "clip" | null;
+  series_id?: string | null;
+  ref?: string[] | null;
 };
 
 /** Live polls, newest first. */

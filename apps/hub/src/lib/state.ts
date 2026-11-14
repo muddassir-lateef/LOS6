@@ -25,11 +25,11 @@ export type Countdown = { title: string; subtitle: string; endsAt: number | null
 export type Replay = { label: string; sub: string };
 
 /** The venue TV's panels, in rotation order (see pages/overlays/Tv.tsx). */
-export const TV_PANELS = ["live", "draft", "today", "standings", "stats", "coins", "poll", "food", "next", "join"] as const;
+export const TV_PANELS = ["live", "draft", "today", "standings", "stats", "coins", "poll", "food", "next", "photos", "join"] as const;
 export type TvPanel = (typeof TV_PANELS)[number];
 export const TV_PANEL_LABEL: Record<TvPanel, string> = {
   live: "Score & up next", draft: "Draft (while one runs)", today: "Today’s matches", standings: "Standings", stats: "Civ & map stats", coins: "Indie Coin ranks",
-  poll: "Poll on stream", food: "Next meal", next: "Countdown", join: "Join QR code",
+  poll: "Poll on stream", food: "Next meal", next: "Countdown", photos: "Crowd photos", join: "Join QR code",
 };
 /**
  * Venue TV screens (/tv): message scrolls in the ticker; pin holds one panel on
@@ -69,7 +69,11 @@ export type HubState = {
   show: Show;
   /** The crew's timing settings (lib/limits.ts keeps them in range). */
   timing: Timing;
+  /** A one-line cue from the producer to the casters' tablet page (/casters). at = when it was sent. */
+  cue: Cue;
 };
+
+export type Cue = { text: string; at: number | null };
 
 export const DEFAULT_STATE: HubState = {
   scoreboard: {
@@ -90,6 +94,7 @@ export const DEFAULT_STATE: HubState = {
   tv: { message: "", pin: null, off: [] },
   show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl" },
   timing: DEFAULT_TIMING,
+  cue: { text: "", at: null },
 };
 
 type Patch = { [K in keyof HubState]?: Partial<HubState[K]> };
@@ -103,6 +108,7 @@ function withDefaults(s: Partial<HubState>): HubState {
     replay: { ...DEFAULT_STATE.replay, ...s.replay },
     tv: { ...DEFAULT_STATE.tv, ...s.tv },
     show: { ...DEFAULT_STATE.show, ...s.show },
+    cue: { ...DEFAULT_STATE.cue, ...s.cue },
     // whatever is stored, read it back in range
     timing: Object.fromEntries((Object.keys(DEFAULT_TIMING) as TimingKey[]).map((k) => [k, clampTiming(k, { ...DEFAULT_TIMING, ...s.timing }[k])])) as Timing,
   };

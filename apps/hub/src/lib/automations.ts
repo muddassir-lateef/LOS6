@@ -17,6 +17,8 @@
 //     the dashboard running it; no answer in 2 minutes = skipped
 //   - Stop all switches everything off and cancels whatever is running, on every dashboard
 
+import { useSeriesClock } from "./seriesClock";
+import { asSource } from "./undo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./auth";
 import { logAction, type Mode } from "./assistant";
@@ -35,6 +37,8 @@ export const AUTO = {
 } as const;
 
 export const TRIGGERS = {
+  "game.started": "a game starts (Start game)",
+  "game.ended": "a game ends (End game)",
   "game.won": "a game is won",
   "series.live": "a series goes on air",
   "series.done": "a series is finished",
@@ -47,6 +51,8 @@ export const TRIGGERS = {
 } as const;
 export type TriggerKind = keyof typeof TRIGGERS;
 const TRIGGER_HELP: Record<TriggerKind, string> = {
+  "game.started": "someone presses Start game N on the series timer (or Copilot starts it); {game} = that game's number",
+  "game.ended": "a game's timer ends (End game, or its winner is recorded); {game} = that game's number",
   "game.won": "a game's result is recorded in the game log; {winner}/{loser} = that game's teams",
   "series.live": "a series is put on the scoreboard",
   "series.done": "a series is marked finished; {winner}/{loser} = the series winner/loser",
@@ -91,7 +97,8 @@ export const VARS: Record<string, string> = {
 // What each action can cause, so an automation's own changes don't set off others.
 const CAUSES: Record<string, TriggerKind[]> = {
   "game.record": ["game.won", "poll.settled", "poll.closed"], "series.scoreboard": ["series.live"], "series.finish": ["series.done"],
-  "scene.go": ["scene.changed"], "replay.instant": ["scene.changed"], "replay.reel": ["scene.changed"], "replay.stop": ["scene.changed"], "replay.loop": ["scene.changed"],
+  "scene.go": ["scene.changed"], "replay.instant": ["scene.changed"], "replay.reel": ["scene.changed"], "replay.stop": ["scene.changed"], "replay.loop": ["scene.changed"], "replay.last": ["scene.changed"], "clips.winner": ["scene.changed"],
+  "clips.vote": ["poll.opened"], "mvp.open": ["poll.opened"],
   "poll.open": ["poll.opened"], "poll.lock": ["poll.closed"], "poll.settle": ["poll.settled", "poll.closed"],
 };
 
@@ -195,6 +202,33 @@ export const TEMPLATES: Template[] = [
       { do: "scene.go", args: { scene: "Game" } },
       { do: "poll.open", args: { kind: "predict", question: "Who wins game {nextGame}?", options: "{teamA} | {teamB}", voteSeconds: 180 } },
     ],
+  },
+  {
+    key: "game-start", name: "Game started → lock votes, cut to Game",
+    why: "When you press Start game: voting on the poll on stream locks, the lower third goes away and it cuts to the Game scene.",
+    trigger: { on: "game.started" },
+    steps: [
+      { do: "poll.lock", args: { poll: "{poll}" } },
+      { do: "lowerthird.hide" },
+      { do: "scene.go", args: { scene: "Game" } },
+    ],
+    cooldown: 10,
+  },
+  {
+    key: "game-end", name: "Game ended → replay its last clip",
+    why: "When you press End game: after 3 seconds, the last clip saved in that game plays on the Replay scene, then it cuts back.",
+    trigger: { on: "game.ended" },
+    steps: [
+      { wait: 3 },
+      { do: "replay.last", args: { game: "{game}" } },
+    ],
+    cooldown: 10,
+  },
+  {
+    key: "series-mvp", name: "Series finished → MVP vote",
+    why: "When a series is finished: spectators get an MVP vote with its six players (on stream; voting earns Indie Coins).",
+    trigger: { on: "series.done" },
+    steps: [{ wait: 10 }, { do: "mvp.open", args: { series: "{seriesCode}" } }],
   },
   {
     key: "game-won", name: "Game won → celebrate",
@@ -324,6 +358,8 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const wantsDraft = !!rows?.some((r) => r.enabled && r.trigger.on === "draft.done");
   const onAir = series?.find((x) => x.status === "live") ?? null;
   const drafts = useSeriesDraftPair(wantsDraft ? onAir?.id ?? null : null);
+  const wantsClock = !!rows?.some((r) => r.enabled && (r.trigger.on === "game.started" || r.trigger.on === "game.ended"));
+  const clock = useSeriesClock(wantsClock ? onAir?.id ?? null : null);
 
   /** What {placeholders} mean right now. */
   const liveVars = useCallback((): Record<string, string> => {
@@ -380,7 +416,7 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
           setRow(a.id, { run_status: "running", run_note: label });
         }
         try {
-          await action.run(args);
+          await asSource("automation", () => action.run(args));
           logAction({ mode, action: action.id, args: logArgs, risk: action.risk, outcome: "done" });
         } catch (e) {
           const err = (e as Error).message ?? String(e);
@@ -449,6 +485,23 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
     if (!aWon && !bWon) return;
     emit({ kind: "game.won", key: `game:${sb.title}:${sb.scoreA}-${sb.scoreB}`, vars: { winner: aWon ? sb.teamA : sb.teamB, loser: aWon ? sb.teamB : sb.teamA } });
   }, [sb.title, sb.scoreA, sb.scoreB, sb.teamA, sb.teamB, emit]);
+
+  // a game starts / ends on the series timer (seen once first, so old games don't fire)
+  const prevClock = useRef<Map<string, { started: string; ended: string | null }> | null>(null);
+  useEffect(() => {
+    if (!clock || !onAir) { prevClock.current = null; return; }
+    const games = clock.filter((r) => r.series_id === onAir.id && r.game > 0);
+    const p = prevClock.current;
+    prevClock.current = new Map(games.map((r) => [`${r.series_id}:${r.game}`, { started: r.started_at, ended: r.ended_at }]));
+    if (!p) return;
+    const base = { seriesCode: onAir.code, stage: onAir.stage };
+    for (const r of games) {
+      const was = p.get(`${r.series_id}:${r.game}`);
+      const vars = { game: String(r.game), nextGame: String(r.game + 1), series: onAir.label, seriesCode: onAir.code };
+      if (!r.ended_at && (!was || was.started !== r.started_at || was.ended)) emit({ kind: "game.started", key: `gstart:${r.series_id}:${r.game}:${r.started_at}`, vars, ...base });
+      if (r.ended_at && was && !was.ended) emit({ kind: "game.ended", key: `gend:${r.series_id}:${r.game}:${r.ended_at}`, vars, ...base });
+    }
+  }, [clock, onAir, emit]);
 
   // a series goes live / finishes
   const prevSeries = useRef<Map<string, Series["status"]> | null>(null);

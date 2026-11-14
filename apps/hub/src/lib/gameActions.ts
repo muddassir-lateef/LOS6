@@ -4,6 +4,7 @@
 // sensitive: the person sees it all in plain words, with the prediction it pays out,
 // and presses Allow first. games.read lists results (for recaps). There's no delete.
 
+import { vodChapters } from "./chapters";
 import type { BroadcastAction } from "./actions";
 import { ADMIN_MAP, CIVS } from "./cmPresets";
 import { MAP_POOL } from "./maps";
@@ -190,6 +191,14 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const t = timerPlan(a ?? {});
         await t.run();
         return `${t.s.code}: ${t.text}. (It can be undone from the dashboard.)`;
+      },
+    },
+    {
+      id: "vod.chapters", label: "YouTube chapters for the stream", risk: "safe",
+      description: "Chapter lines for each day's stream VOD (from where each draft and game started in the stream), ready to paste into the YouTube description. Read-only.",
+      run: async () => {
+        const days = vodChapters(clock, series, teams);
+        return days.length ? days.map((d) => `${d.label} (${d.count} chapters):\n${d.text}`).join("\n\n") : "No chapters yet: they come from Start game / the official draft while the stream is live.";
       },
     },
     {

@@ -20,6 +20,7 @@
 // crossfade · ?panels=live,join,... only these · ?join=<url for the QR code>
 // · ?at=2026-12-17T15:00 pretend it's that time (to preview a match day)
 
+import { photoUrl, usePhotos, type Photo } from "../../lib/photos";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -112,6 +113,7 @@ export function TvScreen() {
   const liveSeries = series.find((s) => s.status === "live") ?? null;
   const drafts = useOnAirDrafts(liveSeries?.id ?? null);
   const anyGame = (useSeriesGames() ?? []).some((g) => g.winner);
+  const photos = usePhotos("approved", 24) ?? [];
 
   const today = eventDay(now);
   const todays = series.filter((s) => s.starts_at && eventDay(s.starts_at) === today);
@@ -128,6 +130,7 @@ export function TvScreen() {
     poll: !!onAirPoll,
     food: !!meal,
     next: countdownLive,
+    photos: photos.length > 0,
     join: true,
   };
   const off = new Set(state.tv.off ?? []);
@@ -182,6 +185,7 @@ export function TvScreen() {
             {panel === "poll" && onAirPoll && <PollPanel p={onAirPoll} url={joinUrl} />}
             {panel === "food" && meal && <FoodPanel meal={meal} now={now} />}
             {panel === "next" && <NextPanel state={state} now={now} />}
+            {panel === "photos" && <PhotosPanel photos={photos} url={joinUrl} />}
             {panel === "join" && <JoinPanel url={joinUrl} />}
           </motion.div>
         </AnimatePresence>
@@ -189,6 +193,25 @@ export function TvScreen() {
       <Ticker message={state.tv.message} />
       {t >= 0 && <StingerFrame t={t} />}
     </Stage>
+  );
+}
+
+/** Approved crowd photos: up to six, a different set each time the panel comes round. */
+function PhotosPanel({ photos, url }: { photos: Photo[]; url: string }) {
+  const [start] = useState(() => Math.floor(Math.random() * Math.max(1, photos.length)));
+  const shown = Array.from({ length: Math.min(6, photos.length) }, (_, i) => photos[(start + i) % photos.length]);
+  return (
+    <div className="tv-photos">
+      <Kicker>From the crowd · share yours in the app ({url.replace(/^https?:\/\//, "")})</Kicker>
+      <div className={`tv-photo-grid n${shown.length}`}>
+        {shown.map((p) => (
+          <figure key={p.id}>
+            <img src={photoUrl(p.path)} alt={p.caption ?? "Crowd photo"} />
+            {p.caption && <figcaption>{p.caption}</figcaption>}
+          </figure>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -15,8 +15,9 @@ import {
   mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
 } from "../lib/series";
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
-import { offerUndo } from "../lib/undo";
+import { logActivity, offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
+import { CasterCuesCard, ChaptersCard, MvpCard, PhotosCard } from "../components/ShowExtras";
 import { restoreClock } from "../lib/seriesClock";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -32,13 +33,17 @@ export function MatchPanel({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: s
           <DraftsCard />
         </div>
         <PollsCard hub={hub} />
+        <div className="ov-grid match-grid">
+          <MvpCard hub={hub} />
+          <ChaptersCard />
+        </div>
       </div>
     </section>
   );
 }
 
 /** Live → Graphics: the show moments (versus intro, standings view, champions). */
-export function ShowGraphics({ hub }: { hub: Hub }) {
+export function ShowGraphics({ hub, me }: { hub: Hub; me?: string | null }) {
   return (
     <section className="card">
       <div className="card-head"><h2 className="card-title"><Swords size={16} /> Show</h2></div>
@@ -48,6 +53,8 @@ export function ShowGraphics({ hub }: { hub: Hub }) {
           <StandingsCard hub={hub} />
           <ChampionsCard hub={hub} />
           <ClockCard hub={hub} />
+          <CasterCuesCard hub={hub} />
+          <PhotosCard me={me ?? null} />
         </div>
       </div>
     </section>
@@ -289,6 +296,7 @@ function PollsCard({ hub }: { hub: Hub }) {
     if (onAir === p.id) showPoll(null);
     const { error } = await supabase.from("polls").delete().eq("id", p.id);
     if (error) setErr(error.message);
+    else logActivity(`Deleted the poll “${p.question}”`);
   };
 
   return (

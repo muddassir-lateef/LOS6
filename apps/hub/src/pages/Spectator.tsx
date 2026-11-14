@@ -1,4 +1,5 @@
 import { UtensilsCrossed } from "lucide-react";
+import { SharePhotoCard } from "../components/SharePhoto";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
 import { useOnAirDrafts } from "../lib/seriesGames";
@@ -206,6 +207,8 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
           </div>
         )}
       </section>
+
+      <SharePhotoCard />
 
       <section className="sp-section">
         <SectionHead icon={Coins} title="How Indie Coin works" img="/brand/coin-96.webp" />

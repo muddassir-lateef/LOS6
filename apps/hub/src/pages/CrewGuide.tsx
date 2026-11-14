@@ -76,7 +76,7 @@ export function CrewGuide() {
       </Section>
 
       <Section id="daily" icon={ListChecks} n={3} title="Every morning, before the first match">
-        <p className="muted small">Tick as you go. The ticks reset tomorrow.</p>
+        <p className="muted small">Tick as you go. The ticks reset tomorrow. Start with <b>Ready</b> in the top bar: it checks most of this for you (OBS, scenes, replay buffer, disk space, overlays, cameras, mics, teams, next series) and says what to fix.</p>
         <ul className="crew-check">
           {[
             ["pc", "Streaming PC on, game and OBS open, LOS6 Connector window open (don’t close it)."],
@@ -89,6 +89,8 @@ export function CrewGuide() {
             ["score", "Live → Match: the right series is on air (Put on scoreboard), score 0 – 0, and the game log for it is empty."],
             ["auto", "Automations tab: only the ones you want today are On (the pill says how many). Press Test on any you haven’t seen run."],
             ["tv", "Each venue TV shows /tv full screen (F11), and the clock on it is right."],
+            ["casters", "The casters’ tablet shows /casters (no sign-in) with the match on air."],
+            ["eventday", "On event days, tick Event-day mode at the bottom of the sidebar: the setup-only tabs hide."],
             ["stinger", "Cut between two scenes once to check the transition plays."],
             ["kit", "Camera batteries charged, memory cards empty, yesterday’s files backed up."],
           ].map(([k, text]) => (
@@ -100,13 +102,17 @@ export function CrewGuide() {
       <Section id="live" icon={Radio} n={4} title="The dashboard">
         <dl className="crew-dl">
           <dt>Top bar</dt>
-          <dd><b>On air</b> with a timer means you’re streaming. <b>OBS connected</b> and <b>Overlays synced</b> should both be green. <b>Go live</b> and <b>End stream</b> are here too: only press them when the organiser says so. <b>Copilot</b> opens the assistant.</dd>
+          <dd><b>On air</b> with a timer means you’re streaming. <b>OBS connected</b> and <b>Overlays synced</b> should both be green. <b>Go live</b> and <b>End stream</b> are here too: only press them when the organiser says so. <b>Ready 7/9</b> is the pre-show check: click it for the list (green fine, amber check it, red fix it). <b>Ctrl K</b> opens the command box. <b>Activity</b> shows who changed what on every dashboard, live (you can undo your own recent ones there). <b>Copilot</b> opens the assistant.</dd>
+          <dt>Command box (Ctrl K)</dt>
+          <dd>Press <span className="kbd">Ctrl</span>+<span className="kbd">K</span> anywhere and type: “start game”, “end game”, “clip 30”, “loop 2”, “undo”, “scoreboard M3”, a tab name, or words from a checklist or schedule item. Enter runs it (no AI, instant); anything big asks first, and it can be undone like a button. Arrow keys pick another line.</dd>
+          <dt>Event-day mode</dt>
+          <dd>The switch at the bottom of the sidebar. On: Setup, Sign-ups, Teams, Venue plan and Event info hide on your dashboard, so only what you need on the day is left. It’s per dashboard; switch it off to get them back.</dd>
           <dt>Live → On air</dt>
           <dd>Everything OBS: <b>Monitors</b> (what’s on air; glance after every switch), <b>Scenes</b> (one click puts a scene on air; with <b>Mics follow scenes</b> on, each scene sets the right mics), <b>Instant replay</b> (last 10/20/30 s, then cuts back), <b>Highlights</b> (save a clip, star the good ones for the reel; clips are grouped by game and <b>Loop</b> plays a game’s clips over and over until <b>Stop</b>), <b>Cameras</b> and the <b>Mixer</b>. Without OBS connected it shows how to connect.</dd>
           <dt>Live → Match</dt>
-          <dd>The result and everything around it. <b>Series</b>: put a set on the scoreboard, <b>Start game N</b> / <b>End game N</b>, <b>Record game N</b>, <b>Finish series</b>. <b>Drafts</b>: where the set’s map and civ drafts stand, and a link to /draft. <b>Polls &amp; predictions</b>. The <b>Game log</b>: one row per game, the only place a score comes from. Works on a phone without OBS.</dd>
+          <dd>The result and everything around it. <b>Series</b>: put a set on the scoreboard, <b>Start game N</b> / <b>End game N</b>, <b>Record game N</b>, <b>Finish series</b>. <b>Drafts</b>: where the set’s map and civ drafts stand, and a link to /draft. <b>Polls &amp; predictions</b>. <b>MVP votes</b> (after each series) and <b>YouTube chapters</b> (copy them into each day’s VOD description). The <b>Game log</b>: one row per game, the only place a score comes from. Works on a phone without OBS.</dd>
           <dt>Live → Graphics</dt>
-          <dd>What’s drawn on screen: <b>Scoreboard</b> look (names, colours, title; the score itself comes from the game log), <b>Lower third</b>, <b>Casters</b>, <b>Countdown</b>, <b>Venue TV</b>, plus the <b>Versus</b> intro, the <b>Standings</b> screen (table, race to the final, 3D towers, Indie Coins, <b>Civ &amp; map stats</b>), the <b>Champions</b> reveal and the <b>Clock</b>. Things that come and go have a time box with a safe range; 0 means “until I hide it”.</dd>
+          <dd>What’s drawn on screen: <b>Scoreboard</b> look (names, colours, title; the score itself comes from the game log), <b>Lower third</b>, <b>Casters</b>, <b>Countdown</b>, <b>Venue TV</b>, plus the <b>Versus</b> intro, the <b>Standings</b> screen (table, race to the final, 3D towers, Indie Coins, <b>Civ &amp; map stats</b>), the <b>Champions</b> reveal, the <b>Clock</b>, <b>Caster cues</b> (big one-line messages on the casters’ tablet) and <b>Crowd photos</b> (approve spectators’ photos for the TVs and the break screen). Things that come and go have a time box with a safe range; 0 means “until I hide it”.</dd>
           <dt>Automations</dt>
           <dd>Its own tab in the sidebar: “when this happens → do these steps”. While one runs, a strip under the top bar shows it on every tab, with <b>Cancel</b> and <b>Stop all automations</b>. See <Jump to="copilot">Copilot &amp; automations</Jump>.</dd>
           <dt>Undo</dt>
@@ -148,13 +154,14 @@ export function CrewGuide() {
         <h4>After each game</h4>
         <ol>
           <li><b>End game N</b> when it’s over (saving the winner also ends it). Ended it too early? <b>Resume game N</b>. Started it by mistake? <b>Cancel</b>. Clips from a minute after the end still count for that game; one in the wrong game can be moved with its <b>Game</b> menu.</li>
-          <li><b>Record game N</b> (Match → Series, or the row in the Game log). Pick who <b>won</b>. The score only changes with the whole game filled in: the <b>map</b>, and for both teams <b>three civs</b>, each with <b>who played it</b> and <b>flank or pocket</b> (one pocket, two flanks). Missing fields turn red and it won’t save.</li>
+          <li><b>Record game N</b> (Match → Series, or the row in the Game log). From game 2 on it’s <b>filled in from the last game</b>: who played each slot and flank/pocket, plus drafted civs not played yet. Check it and change whatever is different (every field is a normal menu; <b>Clear players &amp; positions</b> empties them). Pick who <b>won</b>. The score only changes with the whole game filled in: the <b>map</b>, and for both teams <b>three civs</b>, each with <b>who played it</b> and <b>flank or pocket</b> (one pocket, two flanks). Missing fields turn red and it won’t save.</li>
           <li>Leave <b>Also pay out “Who wins this game?”</b> ticked: the same save pays the prediction. The scoreboard, standings, the Draft scene’s “played” marks and the stats all follow.</li>
-          <li><b>Replay</b> of the best moment, then <b>Casters</b> or <b>Break</b>. In the break, <b>Highlights → Game N → Loop</b> plays that game’s clips on repeat until you press <b>Stop</b> or cut to another scene.</li>
+          <li><b>Replay</b> of the best moment, then <b>Casters</b> or <b>Break</b>. Need the casters to wrap up? <b>Graphics → Caster cues</b> (“30 seconds to break”). In the break, <b>Highlights → Game N → Loop</b> plays that game’s clips on repeat until you press <b>Stop</b> or cut to another scene.</li>
         </ol>
         <h4>After the set</h4>
         <ol>
           <li><b>Match → Series:</b> click <b>Finish series</b> (it lights up once a team has won).</li>
+          <li><b>Match → MVP votes → Open MVP vote</b> for that series (or let the “Series finished → MVP vote” automation do it). The winner shows on the break screen.</li>
           <li><b>Standings</b> scene (Table), then switch the standings to <b>Indie Coins</b> or <b>Civ &amp; map stats</b>.</li>
           <li><b>Break</b> or <b>BRB</b> until the next set. Set the countdown for it.</li>
         </ol>
@@ -183,6 +190,7 @@ export function CrewGuide() {
           <li><b>Game timer and highlights:</b> “game 2 started”, “game over” (it asks Allow, then offers to record the result), “resume game 2”, “loop game 1 highlights”, “loop the whole series”, “stop the replay”. “How long did game 1 take?” works too.</li>
           <li><b>Undo:</b> “undo that”, “I clicked the wrong thing”, “what can I undo?”. It lists the recent changes (yours, other buttons on this dashboard, and its own) and asks Allow before undoing one. Everything Copilot changes can be undone the same way, from the bar at the bottom or <span className="kbd">Ctrl</span>+<span className="kbd">Z</span>.</li>
           <li><b>Recording a game:</b> “game 2 was Lombardia, Lions won. Lions: Ali Huns pocket, Zain Mayans flank, Omar Byzantines flank. Falcons: …”. It needs every player’s civ and position and asks if something’s missing. The <b>Allow</b> card shows the whole result, the new score and the prediction it pays out. It can’t remove a game: use <b>Clear</b> in the Game log. “Write today’s results for WhatsApp” gives you a recap to copy.</li>
+          <li>More it can do: “are we ready?” (the Ready check), “tell the casters 30 seconds to break”, “open the MVP vote for M3”, “who’s the tournament MVP so far?”, “open the clip of the day vote”, “play the clip of the day”, “YouTube chapters for today”, “any crowd photos waiting?”, “what did the crew change in the last hour?”. It can approve or reject a crowd photo (asks first) but can’t see pictures, so look at it yourself first.</li>
           <li>Good requests: “start game 1”, “loop game 2 highlights”, “undo that”, “put M3 on the scoreboard and open a who-wins prediction”, “replay the last 20 seconds”, “keep polls on screen for 2 minutes”, “tell the TVs food is here”, “what’s on air?”.</li>
           <li>It knows what’s on the dashboard right now, not what’s happening in the game. If it gets something wrong, tell it.</li>
           <li>Scene, replay and stream requests only work while <b>OBS is connected</b> on your dashboard.</li>
@@ -198,7 +206,7 @@ export function CrewGuide() {
         <p>The <b>Automations</b> tab in the sidebar. An automation waits for something to happen, then does its steps in order, with waits in between. Each card shows its <b>When…</b> line, its numbered steps, and when it last ran.</p>
         <table className="crew-table">
           <tbody>
-            <tr><th>What can start one</th><td>A game is won (the score goes up by one), a series goes on air or is finished, a draft is finished, the scene changes to a given scene, a poll opens, voting closes, a prediction is paid out, or every few minutes (optionally only while a given scene is on air). Any of these can be limited to one match, e.g. only the Grand Final.</td></tr>
+            <tr><th>What can start one</th><td>A game starts or ends (Start game / End game on the series timer), a game is won (the score goes up by one), a series goes on air or is finished, a draft is finished, the scene changes to a given scene, a poll opens, voting closes, a prediction is paid out, or every few minutes (optionally only while a given scene is on air). Any of these can be limited to one match, e.g. only the Grand Final.</td></tr>
             <tr><th>What it can do</th><td>Anything Copilot can do on the broadcast, step by step. Text can fill in names as it runs: <code>{"{winner}"}</code>, <code>{"{loser}"}</code>, <code>{"{teamA}"}</code>, <code>{"{score}"}</code>, <code>{"{game}"}</code>, <code>{"{series}"}</code>. A step that needs something that isn’t there right now (e.g. pay out the poll when no poll is on stream) is skipped.</td></tr>
             <tr><th>Steps that need an OK</th><td>Paying out, going live, finishing a series: the automation pauses and an <b>Automation needs your OK</b> card pops up under the top bar on the dashboard running it. Press <b>Allow</b> or <b>Skip this step</b>. No answer in {AUTO.askSecs / 60} minutes = skipped.</td></tr>
           </tbody>
@@ -236,16 +244,19 @@ export function CrewGuide() {
           <li><b>Grand Final:</b> everything. Trophy, prize hand-over, the team photo, the crowd.</li>
           <li><b>Video:</b> short clips (10–30 s), steady, landscape. Reactions are gold.</li>
           <li>Ask before photographing someone up close. If someone says no, delete it.</li>
+          <li><b>Crowd photos:</b> spectators can share photos from the app (Home → Share a photo). Nothing shows until someone approves it in <b>Live → Graphics → Crowd photos</b>: only approve photos of the event that are fine for a big screen. <b>Take off the wall</b> removes one at once (and can be undone).</li>
+          <li><b>Clip of the day:</b> star the best clips during the day, then <b>Highlights → Clip of the day vote</b> (today’s starred clips, up to 6, become a poll on stream; voters earn Indie Coins). When voting is done, <b>Play the clip of the day</b>.</li>
           <li>End of each day: copy everything off the cards into the shared folder the organiser gives you, in a folder per day (<code>Day 1</code>, <code>Day 2</code>…), then check the copy before you wipe a card.</li>
         </ul>
       </Section>
 
       <Section id="tv" icon={Tv} n={9} title="Venue TVs">
-        <p>Each TV opens <b>{location.host}/tv</b> full screen (F11). It rotates by itself: the live score and what’s next, today’s matches, standings, the Indie Coin leaderboard, the poll on stream, the next meal, the countdown and a QR code to join.</p>
+        <p>Each TV opens <b>{location.host}/tv</b> full screen (F11). It rotates by itself: the live score and what’s next, today’s matches, standings, the Indie Coin leaderboard, the poll on stream, the next meal, the countdown, <b>crowd photos</b> (approved ones) and a QR code to join.</p>
         <ul>
           <li><b>Live → Graphics → Venue TV:</b> type an <b>announcement</b> to scroll it along the bottom of every TV (“Food is here!”). Clear it after.</li>
           <li>Untick a panel to take it out of the rotation. <b>Pin</b> holds one panel on every TV (e.g. the score during the final).</li>
-          <li><b>Draft</b> shows the map or civ draft while one runs; <b>Civ &amp; map stats</b> appears once a game is recorded.</li>
+          <li><b>Draft</b> shows the map or civ draft while one runs; <b>Civ &amp; map stats</b> appears once a game is recorded (with game lengths once games are timed with Start game / End game).</li>
+          <li>The <b>break screen</b> takes turns in its corner: the standings, a crowd photo and the last series’ MVP.</li>
         </ul>
       </Section>
 

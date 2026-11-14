@@ -2,6 +2,7 @@
 // sponsor, or everyone themselves), accommodation options (the Airbnb) with who
 // sleeps where, and one contacts book for the venue, caterers and hosts.
 
+import { ask } from "../lib/confirm";
 import { BedDouble, ExternalLink, MessageCircle, Pencil, Phone, Plus, Trash2, Users, UtensilsCrossed, X, BookUser } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { displayName, supabase } from "../lib/auth";
@@ -172,7 +173,7 @@ function FoodView({ budget, onBudget }: { budget?: BudgetLine; onBudget: (n: num
     setError(null); setEditing(null); load();
   };
   const remove = async (m: Meal) => {
-    if (!confirm(`Delete “${m.title}”?`)) return;
+    if (!(await ask(`Delete “${m.title}”?`))) return;
     const { error } = await supabase.from("meals").delete().eq("id", m.id);
     if (error) setError(error.message); else load();
   };
@@ -319,7 +320,7 @@ function StayView({ regs, budget, onBudget }: { regs: RegistrationRow[]; budget?
     setError(null); setEditing(null); load();
   };
   const remove = async (s: Stay) => {
-    if (!confirm(`Delete “${s.name}”? Anyone assigned to it becomes unassigned.`)) return;
+    if (!(await ask(`Delete “${s.name}”? Anyone assigned to it becomes unassigned.`))) return;
     const { error } = await supabase.from("stays").delete().eq("id", s.id);
     if (error) setError(error.message); else load();
   };
@@ -526,7 +527,7 @@ function ContactsView() {
     setError(null); setEditing(null); load();
   };
   const remove = async (c: Contact) => {
-    if (!confirm(`Delete ${c.name ?? c.organisation}?`)) return;
+    if (!(await ask(`Delete ${c.name ?? c.organisation}?`))) return;
     const { error } = await supabase.from("contacts").delete().eq("id", c.id);
     if (error) setError(error.message); else load();
   };

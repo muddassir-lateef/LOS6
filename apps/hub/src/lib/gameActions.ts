@@ -126,8 +126,8 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         return { s, text: `resume game ${n} (clear its end)`, run: () => resumeGame(s, n) };
       }
       case "finish": {
-        if (!st.series || st.over) throw new Error(st.over ? `${s.code}'s timer has already ended.` : `${s.code}'s timer hasn't started.`);
-        return { s, text: st.decided ? `end the series timer and finish ${s.code} ${s.score_a}-${s.score_b}` : `end the series timer (nobody has won: the score ${s.score_a}-${s.score_b} stays, not finished)`, run: () => endSeries(s) };
+        if (s.status === "done") throw new Error(`${s.code} is already finished.`);
+        return { s, text: st.decided ? `end ${s.code} and finish it ${s.score_a}-${s.score_b}` : `end ${s.code} now at ${s.score_a}-${s.score_b} although nobody has won (a forfeit or early end): it's finished at that score`, run: () => endSeries(s) };
       }
       case "cancel": {
         const n = given ?? st.running?.game;
@@ -184,8 +184,8 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     {
       id: "game.timer", label: "Start or end a game (timer)", risk: "sensitive",
       description: "The series timer, which tags clips with their game: start (a game), end (a game), resume (a game ended by mistake), cancel (a game started by mistake), "
-        + "series (start the series' own timer; it also starts by itself with the official draft), or finish (end the whole series' timer, e.g. after a 2-0 or a forfeit; "
-        + "if a team has won it also finishes the series). Game N+1 can only start once game N is recorded with game.record. Only times: the score still comes only from game.record. "
+        + "series (start the series' own timer; it also starts by itself with the official draft), or finish (End series: the set is over, e.g. after a 2-0 or a forfeit; "
+        + "ends the timer and finishes the series, standings move). Game N+1 can only start once game N is recorded with game.record. Only times: the score still comes only from game.record. "
         + "Recording a winner ends that game by itself. Every change can be undone from the dashboard's undo bar. Current state: LIVE CONTEXT gameLog.timer.",
       params: [
         { name: "do", type: "string", description: "start | end | resume | cancel | series | finish" },

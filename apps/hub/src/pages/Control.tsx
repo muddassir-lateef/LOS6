@@ -1,6 +1,7 @@
 import {
-  ArrowLeftRight, CalendarCheck, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, CalendarCheck, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
+import { ask } from "../lib/confirm";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
@@ -28,7 +29,7 @@ import { Schedule } from "./Schedule";
 import { FoodStay } from "./FoodStay";
 import { Venue } from "./Venue";
 import { Users } from "./Users";
-import { MatchPanel, ShowGraphics } from "./BroadcastControls";
+import { GraphicsGroups, MatchPanel } from "./BroadcastControls";
 import { SceneDeck } from "./SceneDeck";
 import { Copilot } from "./Copilot";
 import { CrewGuide } from "./CrewGuide";
@@ -37,8 +38,12 @@ import { GameLog } from "../components/GameLog";
 import { useKeepDraftResults } from "../lib/seriesGames";
 import { useAutomationEngine } from "../lib/automations";
 import { ActivityFeed, setActivityUser, UndoBar } from "../lib/undo";
-import { ReadyCheck } from "../components/ReadyCheck";
-import { LevelBar, MicWarning, StreamHealthPill } from "../components/LiveHealth";
+import { LevelBar, MicWarning } from "../components/LiveHealth";
+import { StatusHub } from "../components/StatusHub";
+import { SettingsSheet } from "../components/SettingsSheet";
+import { ShortcutSheet } from "../components/ShortcutSheet";
+import "../lib/confirm.css";
+import { WaitingList, type Go } from "../components/WaitingList";
 import { NextStep } from "../components/NextStep";
 import { useRemoteRunner } from "../lib/remote";
 import { CommandPalette } from "../components/CommandPalette";
@@ -102,6 +107,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     setTabState(t);
   };
   const [theme, setTheme] = useTheme("dark");
+  const [settings, setSettings] = useState(false);
   // Replays live here (not in the Live tab) so Copilot can use them from any tab.
   const hl = useHighlights(obs, hub, auth, config, setConfig);
   // the phone replay remote (/remote): this dashboard runs its commands while it has OBS
@@ -161,10 +167,9 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
           </button>
         </nav>
         <div className="dash-side-foot">
-          <label className="dash-eventday" title="Hide Setup, Sign-ups, Teams, Venue plan and Event info on this dashboard during the event">
-            <input type="checkbox" checked={eventDay} onChange={(e) => setEventDay(e.target.checked)} />
-            <CalendarCheck size={15} /> Event-day mode
-          </label>
+          <button className="dash-eventday dash-settings-btn" onClick={() => setSettings(true)} title="Settings: event-day mode, ½ speed, the look, mics follow scenes, the corner, the clock">
+            <Settings size={15} /> Settings {eventDay && <span className="pill pill-ok" title="Event-day mode is on: setup-only tabs are hidden"><CalendarCheck size={11} /> Event day</span>}
+          </button>
           <ThemeSwitch theme={theme} setTheme={setTheme} />
           <UserMenu auth={auth} />
         </div>
@@ -172,7 +177,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
 
       <div className="dash-main">
         <TopBar obs={obs} hub={hub} config={config} title={(nav.find((n) => n.id === tab) ?? NAV[0]).label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)}
-          activity={activity} onActivity={() => setActivity((a) => !a)} onPalette={() => setPalette(true)} />
+          activity={activity} onActivity={() => setActivity((a) => !a)} onPalette={() => setPalette(true)}
+          go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} />
         <AutomationStrip engine={auto} />
         <div className="dash-content">
           {reg === null && (
@@ -207,6 +213,10 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       {activity && <ActivityFeed onClose={() => setActivity(false)} />}
       <CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
         tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} />
+      <ShortcutSheet />
+      <SettingsSheet open={settings} onClose={() => setSettings(false)} hub={hub} config={config} setConfig={setConfig}
+        eventDay={eventDay} setEventDay={setEventDay} slow={hl.slow} setSlow={hl.setSlow} pipOn={hl.pipOn} setPip={(v) => { void hl.setPip(v); }}
+        theme={theme} setTheme={setTheme} goSetup={() => setTab("setup")} />
       <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} auto={auto} />
     </div>
   );
@@ -229,22 +239,20 @@ function ThemeSwitch({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: Them
   );
 }
 
-function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActivity, onPalette }: {
-  obs: Obs; hub: Hub; config: HubConfig; title: string; copilot: boolean; onCopilot: () => void; activity: boolean; onActivity: () => void; onPalette: () => void;
+function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActivity, onPalette, go }: {
+  obs: Obs; hub: Hub; config: HubConfig; title: string; copilot: boolean; onCopilot: () => void; activity: boolean; onActivity: () => void; onPalette: () => void; go: Go;
 }) {
   const { info, status } = obs;
   const call = obs.obs.call.bind(obs.obs);
   const [err, setErr] = useState<string | null>(null);
   const toggleStream = async () => {
-    if (!confirm(info.streaming ? "End the stream? Viewers will be cut off." : "Go live? Viewers will see the scene that’s on air now.")) return;
+    if (!(await ask(info.streaming ? "End the stream? Viewers will be cut off." : "Go live? Viewers will see the scene that’s on air now."))) return;
     await call(info.streaming ? "StopStream" : "StartStream").then(() => setErr(null), (e) => setErr(`OBS couldn’t ${info.streaming ? "end" : "start"} the stream: ${e.message}`));
   };
   const toggleRecord = async () => {
-    if (info.recording && !confirm("Stop recording?")) return;
+    if (info.recording && !(await ask("Stop recording?"))) return;
     await call(info.recording ? "StopRecord" : "StartRecord").then(() => setErr(null), (e) => setErr(`OBS couldn’t ${info.recording ? "stop" : "start"} recording: ${e.message}`));
   };
-  const obsPill = status === "connected" ? "pill-ok" : status === "connecting" ? "pill-warn" : "pill-live";
-  const hubPill = !hub.connected ? "pill-live" : hub.canEdit ? "pill-ok" : "pill-warn";
   return (
     <header className="dash-top">
       <h1 className="dash-title display">{title}</h1>
@@ -253,15 +261,12 @@ function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActiv
           <span className="pill pill-live dash-onair"><span className="dot dot-pulse" /> On air {info.streamTime ?? ""}</span>
         )}
         {info.recording && <span className="pill pill-live"><Circle size={10} fill="currentColor" /> Rec</span>}
-        <span className={`pill ${obsPill}`}><span className="dot" /> OBS {status}</span>
-        <span className={`pill ${hubPill}`} title="Overlay sync server">
-          <span className="dot" /> Overlays {!hub.connected ? "offline" : hub.canEdit ? "synced" : hub.checking ? "checking…" : "read-only"}
-        </span>
-        <ReadyCheck obs={obs} hub={hub} config={config} />
-        {status === "connected" && <StreamHealthPill obs={obs} />}
+        <StatusHub obs={obs} hub={hub} config={config} />
         {status === "connected" && <MicWarning obs={obs} config={config} />}
+        <WaitingList obs={obs} config={config} go={go} />
       </div>
       <button className="btn btn-sm btn-ghost" onClick={onPalette} title="Command box (Ctrl+K): type a command or search"><Command size={14} /> <span className="kbd">Ctrl K</span></button>
+      <button className="btn btn-sm btn-ghost btn-icon" onClick={() => dispatchEvent(new Event("los6:shortcuts"))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><span className="kbd">?</span></button>
       <button className={`btn btn-sm ${activity ? "btn-on" : "btn-ghost"}`} onClick={onActivity} aria-pressed={activity} title="Activity: who changed what, on every dashboard"><History size={14} /> Activity</button>
       <button className={`btn btn-sm ${copilot ? "btn-on" : ""}`} onClick={onCopilot} aria-pressed={copilot} title="Copilot: tell it what to do">
         <Sparkles size={14} /> Copilot
@@ -329,7 +334,7 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
                   <button type="button" className="btn btn-sm btn-primary" disabled={!online || connecting} onClick={() => connectRemote(h)}>Connect</button>
                 )}
                 <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Forget ${h.name}`} title="Forget this PC"
-                  onClick={() => confirm(`Forget ${h.name}? It will need to be paired again.`) && remove(h.id)}>×</button>
+                  onClick={async () => (await ask(`Forget ${h.name}? It will need to be paired again.`)) && remove(h.id)}>×</button>
               </div>
             );
           })}
@@ -389,6 +394,17 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
   });
   const setPart = (p: LivePart) => { setPartState(p); try { localStorage.setItem("los6.livePart", p); } catch {} };
   const [record, setRecord] = useState<{ series: string; game: number; key: number } | null>(null);
+  // "Waiting for you" (top bar) jumps here: a part of Live, and maybe a game's record form
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ part: LivePart; record?: { series: string; game: number } }>).detail;
+      setPart(d.part);
+      if (d.record) setRecord({ ...d.record, key: Date.now() });
+    };
+    addEventListener("los6:go", on);
+    return () => removeEventListener("los6:go", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Clips need the buffer already rolling: start it if it's enabled but stopped when we
   // first connect. Only that first look counts: if it stops later, someone stopped it on
@@ -433,10 +449,7 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
         <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
         <GameLog open={record} />
       </>}
-      {part === "graphics" && <>
-        <OverlayControls hub={hub} />
-        <ShowGraphics hub={hub} me={me} />
-      </>}
+      {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<VenueTvCard hub={hub} />} />}
     </div>
   );
 }
@@ -630,15 +643,12 @@ function OverlayControls({ hub }: { hub: Hub }) {
   const left = cd.endsAt ? Math.max(0, cd.endsAt - now) : null;
 
   return (
-    <section className="card">
-      <div className="card-head"><h2 className="card-title"><SlidersHorizontal size={16} /> Overlays</h2></div>
-      <div className="card-body stack">
+      <>
         {hub.connected && !hub.canEdit && !hub.checking && (
-          <p className="error-text small" role="alert">
+          <p className="error-text small ov-grid-full" role="alert">
             The overlay server didn’t accept your sign-in, so changes here won’t reach the stream. Try signing out and back in.
           </p>
         )}
-        <div className="ov-grid">
           <div className="ov-card">
             <header><img className="ov-card-art" src="/brand/vs.webp" alt="" width={22} height={24} /> Scoreboard <Toggle on={s.visible} onClick={() => patch({ scoreboard: { visible: !s.visible } })} /></header>
             {teams && teams.length > 1 && (
@@ -722,34 +732,41 @@ function OverlayControls({ hub }: { hub: Hub }) {
             </div>
           </div>
 
+      </>
+  );
+}
+
+/** Graphics → Venue & casters: the venue TVs (announcement, panels, pin). */
+function VenueTvCard({ hub }: { hub: Hub }) {
+  const { state, patch } = hub;
+  const tm = state.timing;
+  const setTiming = (k: keyof typeof tm, v: number) => patch({ timing: { [k]: v } });
+  return (
           <div className="ov-card">
-            <header><Tv size={16} /> Venue TV</header>
-            <Field label={`Announcement (scrolls along the bottom of the TVs, up to ${TEXT.tvMessage} characters)`} value={state.tv.message} onCommit={(v) => patch({ tv: { message: fit(v, TEXT.tvMessage) } })} />
-            <TimingField k="tvRotateSecs" value={tm.tvRotateSecs} onCommit={(v) => setTiming("tvRotateSecs", v)} compact />
-            <div className="row">
-              <button className="btn btn-sm btn-ghost" disabled={!state.tv.message} onClick={() => patch({ tv: { message: "" } })}>Clear announcement</button>
-              <span className="spacer" />
-              <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(location.origin + "/tv")}>Copy TV link</button>
-              <a className="btn btn-sm btn-ghost" href="/tv" target="_blank" rel="noreferrer">Open</a>
-            </div>
-            <div className="tv-ctl" role="group" aria-label="TV panels">
-              {TV_PANELS.map((p) => {
-                const on = !state.tv.off.includes(p);
-                const pinned = state.tv.pin === p;
-                return (
-                  <div key={p} className={`tv-ctl-row${pinned ? " is-pinned" : ""}`}>
-                    <label className="row"><input type="checkbox" checked={on} onChange={() => patch({ tv: { off: on ? [...state.tv.off, p] : state.tv.off.filter((x) => x !== p), pin: on && pinned ? null : state.tv.pin } })} /> {TV_PANEL_LABEL[p]}</label>
-                    <button className={`btn btn-sm ${pinned ? "btn-on" : "btn-ghost"}`} disabled={!on} onClick={() => patch({ tv: { pin: pinned ? null : p } })}
-                      title={pinned ? "Go back to rotating" : "Hold this panel on every TV"}>{pinned ? "Pinned · unpin" : "Pin"}</button>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="muted xs">Open the link full screen on each venue TV (F11). It rotates the ticked panels and skips any with nothing to show (no poll on stream, no meal soon…). <b>Pin</b> holds one panel on every TV, e.g. the score during the Grand Final.</p>
-          </div>
+  <header><Tv size={16} /> Venue TV</header>
+  <Field label={`Announcement (scrolls along the bottom of the TVs, up to ${TEXT.tvMessage} characters)`} value={state.tv.message} onCommit={(v) => patch({ tv: { message: fit(v, TEXT.tvMessage) } })} />
+  <TimingField k="tvRotateSecs" value={tm.tvRotateSecs} onCommit={(v) => setTiming("tvRotateSecs", v)} compact />
+  <div className="row">
+    <button className="btn btn-sm btn-ghost" disabled={!state.tv.message} onClick={() => patch({ tv: { message: "" } })}>Clear announcement</button>
+    <span className="spacer" />
+    <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(location.origin + "/tv")}>Copy TV link</button>
+    <a className="btn btn-sm btn-ghost" href="/tv" target="_blank" rel="noreferrer">Open</a>
+  </div>
+  <div className="tv-ctl" role="group" aria-label="TV panels">
+    {TV_PANELS.map((p) => {
+      const on = !state.tv.off.includes(p);
+      const pinned = state.tv.pin === p;
+      return (
+        <div key={p} className={`tv-ctl-row${pinned ? " is-pinned" : ""}`}>
+          <label className="row"><input type="checkbox" checked={on} onChange={() => patch({ tv: { off: on ? [...state.tv.off, p] : state.tv.off.filter((x) => x !== p), pin: on && pinned ? null : state.tv.pin } })} /> {TV_PANEL_LABEL[p]}</label>
+          <button className={`btn btn-sm ${pinned ? "btn-on" : "btn-ghost"}`} disabled={!on} onClick={() => patch({ tv: { pin: pinned ? null : p } })}
+            title={pinned ? "Go back to rotating" : "Hold this panel on every TV"}>{pinned ? "Pinned · unpin" : "Pin"}</button>
         </div>
-      </div>
-    </section>
+      );
+    })}
+  </div>
+  <p className="muted xs">Open the link full screen on each venue TV (F11). It rotates the ticked panels and skips any with nothing to show (no poll on stream, no meal soon…). <b>Pin</b> holds one panel on every TV, e.g. the score during the Grand Final.</p>
+</div>
   );
 }
 

@@ -7,6 +7,9 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/auth";
 import { camInputName, type HubConfig } from "../lib/cameras";
 import { roleOf } from "../lib/sceneProfiles";
+import { checkData } from "../lib/dataCheck";
+import { usePublishedTeams } from "../lib/publishedTeams";
+import { useSeriesGames } from "../lib/seriesGames";
 import type { Obs } from "../lib/obs";
 import { useSeries } from "../lib/series";
 import type { useHubState } from "../lib/state";
@@ -19,6 +22,8 @@ const GB = 1024; // OBS reports disk space in MB
 
 export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: number) {
   const series = useSeries();
+  const published = usePublishedTeams();
+  const loggedGames = useSeriesGames();
   const [extra, setExtra] = useState<{ diskMb: number | null; inputs: string[] | null; published: boolean | null }>({ diskMb: null, inputs: null, published: null });
   const on = obs.status === "connected";
   const refresh = useCallback(async () => {
@@ -56,7 +61,7 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
   const checks: Check[] = [
     { key: "obs", label: "OBS connected", level: on ? "ok" : "bad", note: on ? "This dashboard controls OBS." : "Live → On air → connect to the OBS PC." },
     { key: "scenes", label: "LOS6 scenes built", level: !on ? "warn" : i.slots.length ? "ok" : "bad", note: !on ? "Needs OBS." : i.slots.length ? `${i.scenes.length} scenes in OBS.` : "Setup → Build the LOS6 scenes." },
-    { key: "buffer", label: "Replay buffer running", level: !on ? "warn" : i.replayBuffer ? "ok" : "bad", note: !on ? "Needs OBS." : i.replayBuffer ? "Clips and instant replays work." : i.replayBuffer === null ? "Enable it in OBS: Settings → Output → Replay Buffer." : "Live → On air → Highlights → Start." },
+    { key: "buffer", label: "Replay buffer running", level: !on ? "warn" : i.replayBuffer ? "ok" : "bad", note: !on ? "Needs OBS." : i.replayBuffer ? "Clips and instant replays work." : i.replayBuffer === null ? "Enable it in OBS: Settings → Output → Replay Buffer." : "Live → On air → Replays → Start." },
     { key: "disk", label: "Disk space for clips", level: disk === null ? "warn" : disk >= 30 * GB ? "ok" : disk >= 10 * GB ? "warn" : "bad",
       note: disk === null ? (on ? "OBS didn’t say." : "Needs OBS.") : `${(disk / GB).toFixed(0)} GB free on the OBS PC${disk < 30 * GB ? ": keep 30 GB free (each clip can be ~50–90 MB)" : "."}` },
     { key: "overlays", label: "Overlays synced", level: hub.canEdit ? "ok" : hub.connected ? "warn" : "bad", note: hub.canEdit ? "Overlays follow the dashboard." : hub.connected ? "Read-only: sign in again." : "No connection to the overlay sync: check the internet." },
@@ -65,6 +70,12 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
     { key: "mics", label: "Audio", level: !on ? "warn" : !mics.length ? "bad" : audioProblems.length ? "warn" : "ok",
       note: !on ? "Needs OBS." : audioProblems.length ? audioProblems.join(" ") : `Caster mic${mics.length === 1 ? "" : "s"} (${mics.map((m) => m.name).join(", ")}) and game sound found; Desktop Audio muted. Scenes switch them on and off.` },
     { key: "teams", label: "Teams published", level: extra.published === null ? "warn" : extra.published ? "ok" : "bad", note: extra.published ? "Players and overlays see the teams." : "Teams → Publish." },
+    (() => {
+      const issues = series ? checkData({ teams: published, series, games: loggedGames ?? [] }) : [];
+      const bad = issues.filter((x) => x.level === "bad");
+      return { key: "data", label: "Data check", level: (bad.length ? "bad" : issues.length ? "warn" : "ok") as Level,
+        note: issues.length ? `${issues.slice(0, 3).map((x) => x.text).join("; ")}${issues.length > 3 ? ` (+${issues.length - 3} more: Setup → Data check)` : ""}.` : "Teams, players, series and the game log look right." };
+    })(),
     { key: "series", label: "Next series set", level: live ? "ok" : next ? "warn" : "bad",
       note: live ? `${live.label} is on the scoreboard.` : next ? `${next.label} is next: Live → Match → Put on scoreboard.` : "No series left to play." },
   ];

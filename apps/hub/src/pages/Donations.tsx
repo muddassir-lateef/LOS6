@@ -1,4 +1,5 @@
 import { CircleCheck, Download, HandCoins, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ask } from "../lib/confirm";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
 import { CountUp } from "../components/Motion";
@@ -172,7 +173,7 @@ export function Donations({ auth }: { auth: Auth }) {
     else load();
   };
   const remove = async (d: Donation) => {
-    if (!confirm(`Delete ${d.donor_name}’s donation of ${money(d.amount, d.currency)}?`)) return;
+    if (!(await ask(`Delete ${d.donor_name}’s donation of ${money(d.amount, d.currency)}?`))) return;
     const { error } = await supabase.from("donations").delete().eq("id", d.id);
     if (error) setError(error.message);
     else load();

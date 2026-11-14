@@ -1,6 +1,7 @@
 // Organisers' checklist: categories of tasks with an owner, due date and notes.
 // Fully editable: add / rename / delete tasks and categories, tick them off.
 
+import { ask } from "../lib/confirm";
 import { Check, ChevronDown, ChevronRight, ListChecks, Plus, StickyNote, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
@@ -82,7 +83,7 @@ export function Checklist({ auth }: { auth: Auth }) {
     });
   };
   const deleteCategory = async (cat: string, n: number) => {
-    if (!confirm(`Delete the “${cat}” category and its ${n} task${n === 1 ? "" : "s"}? (You can undo it right after.)`)) return;
+    if (!(await ask(`Delete the “${cat}” category and its ${n} task${n === 1 ? "" : "s"}? (You can undo it right after.)`))) return;
     try {
       const rows = await fullRows({ category: cat });
       const { error } = await supabase.from("checklist_items").delete().eq("category", cat);

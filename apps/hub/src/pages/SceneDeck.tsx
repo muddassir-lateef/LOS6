@@ -51,7 +51,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
   latest.current = { order, run, hl };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === "h") latest.current.run("replay.clip");
       else if (k === "r") latest.current.run("replay.instant", { seconds: latest.current.hl.lastLen, ...(e.shiftKey ? { slow: true } : {}) });
@@ -81,22 +81,6 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
       </div>
       <div className="card-body stack">
         {!info.slots.length && <p className="muted small">No LOS6 scenes in OBS yet. <>Open <b>Setup</b> and click <b>Build LOS6 scenes in OBS</b>.</></p>}
-
-        <div className="deck-replay" role="group" aria-label="Instant replay">
-          <span className="deck-replay-l"><Zap size={16} /> Instant replay</span>
-          {hl.playing ? (
-            <button className="btn btn-danger" onClick={() => run("replay.stop")} aria-label="Stop the replay and cut back"><Square size={14} fill="currentColor" /> Stop replay</button>
-          ) : (
-            <>
-              {REPLAY_LENGTHS.map((n) => (
-                <button key={n} className="btn btn-primary deck-replay-btn" disabled={hl.busy || info.replayBuffer !== true} onClick={() => run("replay.instant", { seconds: n })}
-                  aria-label={`Replay the last ${n} seconds on air`}>Last {n}s</button>
-              ))}
-              <button className="btn" disabled={!hl.items.some((h) => h.starred)} onClick={() => run("replay.reel")} aria-label="Play every starred clip"><ListVideo size={15} /> Reel</button>
-            </>
-          )}
-          {info.replayBuffer !== true && <span className="muted xs">Replay buffer is off (see Highlights).</span>}
-        </div>
 
         {groups.map((g) => (
           <div key={g.title} className="deck-group">

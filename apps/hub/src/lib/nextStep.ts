@@ -63,11 +63,11 @@ export function nextStep(x: NextInput): Next {
     if (g) replayLast(live, g);
     scene("Casters", "Casters");
     return { primary: { label: "End series", id: "game.timer", args: { do: "finish", series: live.code } }, extra,
-      why: `${live.code} is decided (${live.score_a}–${live.score_b}): end the series (it finishes it and moves the standings).` };
+      why: `${live.code} is decided (${live.score_a}–${live.score_b}): End series finishes it and moves the standings.` };
   }
   if (st.over) {
-    return { primary: { label: "Finish series", id: "series.finish" }, extra,
-      why: `${live.code}'s timer has ended but nobody has won (${live.score_a}–${live.score_b}). Finish it if the set is really over.` };
+    return { primary: { label: "End series", id: "game.timer", args: { do: "finish", series: live.code } }, extra,
+      why: `${live.code}'s timer has ended but it isn't finished (${live.score_a}–${live.score_b}). End it if the set is really over.` };
   }
   if (st.canStart) {
     const g = st.next;

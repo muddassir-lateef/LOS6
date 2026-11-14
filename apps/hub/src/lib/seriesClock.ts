@@ -1,6 +1,6 @@
 // When each series and game actually ran (table series_clock, migration 0044), so clips
 // can be grouped by game and looped. Game 0 is the series itself (from the official draft
-// to Finish series); games 1..7 run from Start game to End game. Only times: the score
+// to End series); games 1..7 run from Start game to End game. Only times: the score
 // still comes from the game log alone.
 //
 // Every change here offers an undo (lib/undo.tsx): the series' clock rows are snapshotted
@@ -68,7 +68,7 @@ const firstUnrecorded = (n: number, recorded: number[]) => {
 export const recordedGames = (games: { series_id: string; game: number; winner: string | null }[] | null | undefined, seriesId?: string | null) =>
   (games ?? []).filter((g) => g.series_id === seriesId && g.winner).map((g) => g.game);
 
-const decided = (s: Series) => { const w = Math.ceil(s.best_of / 2); return s.score_a >= w || s.score_b >= w; };
+export const decided = (s: Series) => { const w = Math.ceil(s.best_of / 2); return s.score_a >= w || s.score_b >= w; };
 
 /** Which game a clip saved right now belongs to: the running game, or one that ended a moment ago. */
 export function clipGame(rows: ClockRow[] | null | undefined, s: Series | null, now = Date.now()): number | null {
@@ -146,14 +146,14 @@ export const cancelGame = (s: Series, n: number) =>
   change(s, `game ${n} start cancelled`, () => supabase.from("series_clock").delete().eq("series_id", s.id).eq("game", n));
 
 /**
- * Ends the whole series on the timer, whatever the score (a 2-0 in a Bo3, a forfeit).
- * A running game ends too. If a team has won, the series is also finished (standings,
- * the "series finished" automations); if not, only the timer stops and the score stays
- * as recorded. Undo puts the timer and the series back.
+ * End series: the one way a set is over. Ends a running game and the series timer, and finishes
+ * the series (standings move, the "series finished" automations run), whatever the score: a 2-0
+ * in a Bo3, or a forfeit at 1-0 (the buttons ask first when nobody has won). The score stays as
+ * the game log has it. Undo puts the timer and the series back.
  */
 export async function endSeries(s: Series) {
   const snap = await snapshot(s.id);
-  const finish = decided(s) && s.status !== "done";
+  const finish = s.status !== "done";
   const at = stamp();
   const r1 = await supabase.from("series_clock").update({ ended_at: at, updated_at: at }).eq("series_id", s.id).gt("game", 0).is("ended_at", null);
   if (r1.error) throw new Error(r1.error.message);
@@ -162,7 +162,7 @@ export async function endSeries(s: Series) {
     : await supabase.from("series_clock").insert({ series_id: s.id, game: 0, started_at: at, ended_at: at, updated_at: at });
   if (r2.error) throw new Error(r2.error.message);
   if (finish) await updateSeries(s.id, { status: "done" });
-  const text = finish ? `series ended and finished ${s.score_a}-${s.score_b}` : `series timer ended (score ${s.score_a}-${s.score_b} not final)`;
+  const text = `series ended ${s.score_a}-${s.score_b}${decided(s) ? "" : " (nobody had won)"}`;
   offerUndo(`${s.code}: ${text}`, async () => {
     if (finish) await updateSeries(s.id, { status: s.status });
     await restoreClock(s.id, snap);

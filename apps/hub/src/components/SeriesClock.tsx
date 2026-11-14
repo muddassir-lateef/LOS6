@@ -4,6 +4,7 @@
 // the desk can mark games. Clips are tagged with the game that's running. Every button
 // can be undone (the bar at the bottom, or Ctrl+Z); Resume / Cancel fix a game later.
 
+import { ask } from "../lib/confirm";
 import { Flag, Play, RotateCcw, ScrollText, Square, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cancelGame, clockState, elapsed, endGame, endSeries, recordedGames, resumeGame, startGame, startSeriesClock, useSeriesClock } from "../lib/seriesClock";
@@ -52,11 +53,12 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
           </button>
         )}
         {st.running ? <>
-          <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(async () => { const n = st.running!.game; await endGame(live, n); onEnded?.(live.id, n); })}>
+          <button className="btn btn-sm btn-primary" disabled={busy} title="The game is over: stops its timer and opens its record form" onClick={() => run(async () => { const n = st.running!.game; await endGame(live, n); onEnded?.(live.id, n); })}>
             <Square size={13} fill="currentColor" /> End game {st.running.game}
           </button>
+          {onEnded && <button className="btn btn-sm btn-ghost" disabled={busy} title="Record who won straight away (that ends the game's timer too)" onClick={() => onEnded(live.id, st.running!.game)}><ScrollText size={13} /> Record game {st.running.game}</button>}
           <button className="btn btn-sm btn-ghost" disabled={busy} title="The game was restarted: time it from now (its clips stay)"
-            onClick={() => confirm(`Restart game ${st.running!.game}'s timer from now?`) && run(async () => startGame(live, st.running!.game, await where()))}><RotateCcw size={13} /> Restart</button>
+            onClick={async () => (await ask(`Restart game ${st.running!.game}'s timer from now?`)) && run(async () => startGame(live, st.running!.game, await where()))}><RotateCcw size={13} /> Restart</button>
           <button className="btn btn-sm btn-ghost" disabled={busy} title="Started by mistake: remove this game's start"
             onClick={() => run(() => cancelGame(live, st.running!.game))}><X size={13} /> Cancel</button>
         </> : <>
@@ -76,10 +78,10 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
               onClick={() => run(() => resumeGame(live, st.last!.game))}><Undo2 size={13} /> Resume game {st.last.game}</button>
           )}
         </>}
-        {st.series && !st.over && (
+        {(st.series || st.decided) && live.status !== "done" && !st.over && (
           <button className={`btn btn-sm ${st.decided && !st.running ? "btn-primary" : "btn-ghost"}`} disabled={busy}
-            title={st.decided ? "Ends the timer and finishes the series" : "Ends the timer (any running game too). Nobody has won yet, so the series stays unfinished."}
-            onClick={() => (st.decided || confirm(`${live.code} is ${live.score_a}–${live.score_b} and nobody has won yet. End its timer anyway? (The score stays as recorded; Finish series is separate.)`))
+            title={st.decided ? "Ends the timer and finishes the series: the standings move" : "Ends the set now (a forfeit, or it's over early): any running game ends and the series is finished at the score it has"}
+            onClick={async () => (st.decided || (await ask(`End ${live.code} now at ${live.score_a}–${live.score_b}? Nobody has won yet.\n\nUse this for a forfeit or a set that ends early: any running game ends and the series is finished at this score, so the standings count it. Undo can take it back.`, { ok: "End series", danger: true })))
               && run(() => endSeries(live))}><Flag size={13} /> End series</button>
         )}
       </div>

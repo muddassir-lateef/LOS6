@@ -67,3 +67,45 @@ export function recapText(r: Recap, title: string, url?: string) {
   if (url) lines.push("", url);
   return lines.join("\n");
 }
+
+// ---------------------------------------------------------------- the whole event
+
+export type EventRecap = {
+  champion: { team: string; final: RecapSeries } | null;
+  table: { team: string; points: number; wins: number; losses: number; gw: number; gl: number }[];
+  mvp: { player: string; titles: number; votes: number; series: string[] } | null;
+  coins: { name: string; coins: number; right_calls: number }[];
+  days: { day: string; recap: Recap }[];
+  dayPredictors: { day: string; name: string; right_calls: number }[];
+  clips: { day: string; label: string }[];
+  photos: Photo[];
+};
+
+/** The tournament as a whole: champions, final table, MVP, Indie Coins, every day's results and picks. */
+export function buildEventRecap(days: string[], d: Parameters<typeof buildRecap>[1] & { coins: { name: string; coins: number; right_calls: number }[]; perDay: Record<string, DayPredictor[]> }, tally: { player: string; titles: number; votes: number; series: string[] }[], table: { team: number; points: number; wins: number; losses: number; gw: number; gl: number }[]): EventRecap {
+  const byDay = days.map((day) => ({ day, recap: buildRecap(day, { ...d, predictors: d.perDay[day] ?? [] }) })).filter((x) => x.recap.series.length || x.recap.clip || x.recap.predictor);
+  const finals = byDay.flatMap((x) => x.recap.series).filter((r) => r.s.stage === "final" && r.winner);
+  const final = finals[finals.length - 1] ?? null;
+  return {
+    champion: final ? { team: final.winner!, final } : null,
+    table: table.map((r) => ({ ...r, team: d.teams[r.team]?.name ?? `Team ${r.team + 1}` })),
+    mvp: tally[0] ?? null,
+    coins: d.coins.slice(0, 5),
+    days: byDay,
+    dayPredictors: byDay.filter((x) => x.recap.predictor?.crowned).map((x) => ({ day: x.day, name: x.recap.predictor!.name, right_calls: x.recap.predictor!.right_calls })),
+    clips: byDay.filter((x) => x.recap.clip).map((x) => ({ day: x.day, label: x.recap.clip!.label })),
+    photos: d.photos.slice(0, 36),
+  };
+}
+
+export function eventRecapText(r: EventRecap, title: string, dayName: (d: string) => string, url?: string) {
+  const L = [`*${title}*`];
+  if (r.champion) L.push(`🏆 Champions: ${r.champion.team} (${r.champion.final.a} ${r.champion.final.s.score_a}–${r.champion.final.s.score_b} ${r.champion.final.b})`);
+  if (r.table.length) L.push(`Group stage: ${r.table.slice(0, 6).map((t, i) => `${i + 1}. ${t.team} ${t.points} pts`).join(" · ")}`);
+  if (r.mvp) L.push(`Tournament MVP: ${r.mvp.player} (${r.mvp.titles} series MVP${r.mvp.titles === 1 ? "" : "s"})`);
+  if (r.coins[0]) L.push(`Indie Coin champion: ${r.coins[0].name} (${r.coins[0].coins.toLocaleString("en-US")} coins)`);
+  for (const p of r.dayPredictors) L.push(`${dayName(p.day)} predictor of the day: ${p.name}`);
+  for (const c of r.clips) L.push(`${dayName(c.day)} clip of the day: ${c.label}`);
+  if (url) L.push("", url);
+  return L.join("\n");
+}

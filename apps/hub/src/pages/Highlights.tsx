@@ -1,4 +1,5 @@
 import { Film, ListVideo, PictureInPicture2, Snail, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
+import { ask } from "../lib/confirm";
 import { applySceneAudio, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { growPip, preparePip, shrinkPip, togglePipNow, transitionDone } from "../lib/replayPip";
@@ -382,7 +383,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
   return (
     <section className="card">
       <div className="card-head">
-        <h2 className="card-title"><Film size={16} /> Highlights</h2>
+        <h2 className="card-title"><Film size={16} /> Replays</h2>
         <span className={`pill ${rb ? "pill-ok" : rb === false ? "pill-warn" : "pill-live"}`}>
           <span className={`dot ${rb ? "dot-pulse" : ""}`} /> Replay buffer {rb ? "recording" : rb === false ? "stopped" : "not enabled"}
         </span>
@@ -396,10 +397,25 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
           </p>
         )}
 
-        <SeriesClock live={live} tc={tc} compact />
-        {rb !== null && <BufferLength obs={obs} />}
-        <div className="hl-clips" role="group" aria-label="Clip the last N seconds">
-          <span className="hl-length-label"><Zap size={15} /> Clip the last</span>
+        <div className="hl-clips" role="group" aria-label="Instant replay">
+          <span className="hl-length-label"><Play size={15} /> Instant replay</span>
+          {hl.playing ? (
+            <button className="btn btn-danger" onClick={hl.stop} title="Stop and cut back"><Square size={14} fill="currentColor" /> Stop {hl.looping ? "loop" : "replay"}</button>
+          ) : [10, 20, 30].map((n) => (
+            <button key={n} className="btn btn-primary hl-clip-btn" disabled={!rb || hl.busy} onClick={() => hl.instant(n)}
+              title={`Save the last ${n} seconds and play them on air now, then cut back${n === hl.lastLen ? " (also the R key; Shift+R for slow motion)" : ""}`}>Last {n}s</button>
+          ))}
+          <label className="hl-pip" title="Instant replays and Play on air from this dashboard run at half speed (OBS media speed). Loops and reels stay normal. Shift+R is always a slow replay.">
+            <input type="checkbox" checked={hl.slow} onChange={(e) => hl.setSlow(e.target.checked)} />
+            <Snail size={15} /> ½ speed
+          </label>
+          <label className="hl-pip" style={{ marginLeft: 0 }} title="While a replay or a loop plays, the live game stays on in the top-right corner (it shrinks there after the cut and grows back before cutting back). Same setting for everyone.">
+            <input type="checkbox" checked={hl.pipOn} onChange={(e) => hl.setPip(e.target.checked)} />
+            <PictureInPicture2 size={15} /> Live game in the corner
+          </label>
+        </div>
+        <div className="hl-clips" role="group" aria-label="Save a clip of the last N seconds">
+          <span className="hl-length-label"><Zap size={15} /> Save a clip</span>
           {CLIP_LENGTHS.map((n) => (
             <button key={n} className={`btn ${n === hl.lastLen ? "btn-primary" : ""} hl-clip-btn`} disabled={!rb || hl.busy} onClick={() => hl.clip(n)}
               title={n === hl.lastLen ? "Also on the H key" : undefined}>
@@ -412,7 +428,6 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
           {hl.playing ? (
             <div className="hl-playing">
               <span className="pill pill-live"><span className="dot dot-pulse" /> {hl.looping ? <>Looping {hl.looping}: {hl.playing.label || "Highlight"}</> : <>On air: {hl.playing.label || "Highlight"}</>}</span>
-              <button className="btn btn-danger" onClick={hl.stop}><Square size={14} fill="currentColor" /> Stop {hl.looping ? "loop" : "replay"}</button>
             </div>
           ) : (
             <>
@@ -425,16 +440,10 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
                 onClick={() => { try { setNote(hl.playClipWinner()); } catch (e) { setNote((e as Error).message); } }}><Play size={16} /> Play the clip of the day</button>
             </>
           )}
-          <label className="hl-pip" title="While a replay or a loop plays, the live game stays on in the top-right corner (it shrinks there after the cut and grows back before cutting back)">
-            <input type="checkbox" checked={hl.pipOn} onChange={(e) => hl.setPip(e.target.checked)} />
-            <PictureInPicture2 size={15} /> Live game in the corner
-          </label>
-          <label className="hl-pip" style={{ marginLeft: 0 }} title="Instant replays and Play on air from this dashboard run at half speed (OBS media speed). Loops and reels stay normal. Shift+R is always a slow replay.">
-            <input type="checkbox" checked={hl.slow} onChange={(e) => hl.setSlow(e.target.checked)} />
-            <Snail size={15} /> ½ speed
-          </label>
         </div>
-        <p className="muted xs">Saves exactly what was on stream, tagged with the game that’s running. Click right after the moment; <span className="kbd">H</span> clips the length you used last. <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
+        <p className="muted xs">Clips are exactly what was on stream, tagged with the game that’s running: click right after the moment. <span className="kbd">R</span> instant replay, <span className="kbd">H</span> save a clip (the length you used last). <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
+        <SeriesClock live={live} tc={tc} compact />
+        {rb !== null && <BufferLength obs={obs} />}
         {note && <p className="muted small">{note}</p>}
         {hl.error && <p className="error-text small" role="alert">{hl.error}</p>}
 
@@ -546,7 +555,7 @@ function BufferLength({ obs }: { obs: Obs }) {
   const apply = async (next: number) => {
     if (next === secs) return;
     const running = obs.info.replayBuffer === true;
-    if (running && !confirm(`Keep the last ${next} s in the buffer? It restarts, so what it recorded so far is dropped.`)) return;
+    if (running && !(await ask(`Keep the last ${next} s in the buffer? It restarts, so what it recorded so far is dropped.`))) return;
     setBusy(true);
     setMsg(null);
     try {

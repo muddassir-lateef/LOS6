@@ -6,6 +6,7 @@
 // Captain and watch links are public: captains open them on any PC at the venue, no
 // sign-in. Starting, practice drafts and resets are for admins (lib/seriesDrafts.ts).
 
+import { ask } from "../lib/confirm";
 import QRCode from "qrcode";
 import { Check, ChevronLeft, Copy, Crown, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -91,7 +92,7 @@ function Lobby() {
   }
   async function reset() {
     if (!sel?.a || !sel.b || !official) return;
-    if (!confirm(`Reset the ${sel.s.code} ${draftLabel(kind)}?\n\nThe current draft stops counting and a fresh one replaces it. Captains still on the old links are sent to the new one, and the stream switches to it.`)) return;
+    if (!(await ask(`Reset the ${sel.s.code} ${draftLabel(kind)}?\n\nThe current draft stops counting and a fresh one replaces it. Captains still on the old links are sent to the new one, and the stream switches to it.`))) return;
     setBusy(true); setErr(null);
     try {
       const row = await redraft(official, { seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });

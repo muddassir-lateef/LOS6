@@ -223,18 +223,6 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       },
     },
     {
-      id: "series.finish", label: "Finish the series on air", risk: "sensitive",
-      description: "Record the series on air as finished. Its score is the game log's (record the games first with game.record). Standings change.",
-      run: async () => {
-        const s = live();
-        if (!s) throw new Error("No series is on air.");
-        const { data: clock } = await supabase.from("series_clock").select("*").eq("series_id", s.id);
-        await updateSeries(s.id, { status: "done" });
-        offerUndo(`${s.label} finished`, async () => { await updateSeries(s.id, { status: "live" }); await restoreClock(s.id, clock ?? []); });
-        return `${s.label} finished ${s.score_a}-${s.score_b} (from the game log). Standings updated.`;
-      },
-    },
-    {
       id: "poll.open", label: "Open a poll or prediction", risk: "safe",
       description: "Create a poll (voters earn coins) or a prediction (voters stake coins) and put it on stream.",
       params: [

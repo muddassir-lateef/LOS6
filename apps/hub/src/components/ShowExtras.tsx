@@ -6,6 +6,7 @@
 //   PredictorCard   (Graphics) crown the predictor of the day; the day's recap link
 // Every change here can be undone (bottom bar / Ctrl+Z).
 
+import { ask } from "../lib/confirm";
 import { BellRing, Check, Clapperboard, Copy, Crown, ExternalLink, Image as ImageIcon, Trash2, Trophy, Undo2, X } from "lucide-react";
 import { eventDay } from "../lib/event";
 import { crownPredictor, DEFAULT_BONUS, predictorLine, useDayPredictors } from "../lib/predictors";
@@ -149,7 +150,7 @@ export function PredictorCard({ hub }: { hub: Hub }) {
   const crowned = rows?.find((r) => r.crowned);
   const crown = async () => {
     if (!rows?.length) return;
-    if (!confirm(`Crown ${rows[0].name} predictor of the day, pay ${bonus} bonus Indie Coins and show it on stream?${crowned ? `\n\n${crowned.name} was crowned earlier: that crown and its bonus are replaced.` : ""}`)) return;
+    if (!(await ask(`Crown ${rows[0].name} predictor of the day, pay ${bonus} bonus Indie Coins and show it on stream?${crowned ? `\n\n${crowned.name} was crowned earlier: that crown and its bonus are replaced.` : ""}`))) return;
     try { setMsg(await crownPredictor(hub, day, bonus)); setErr(null); reload(); } catch (e) { setErr((e as Error).message); }
   };
   const recapUrl = `${location.origin}/recap?day=${day}`;

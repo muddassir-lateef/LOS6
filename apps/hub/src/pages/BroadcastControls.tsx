@@ -3,6 +3,8 @@
 // overlays through hub_state, series and polls. The score comes only from the game
 // log (components/GameLog.tsx; the database recounts it, migration 0040).
 
+import { ask } from "../lib/confirm";
+import { Tv, Users } from "lucide-react";
 import { BarChart3, Check, Clock, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/auth";
@@ -18,6 +20,7 @@ import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import { logActivity, offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
 import { CasterCuesCard, ChaptersCard, MvpCard, PhotosCard, PredictorCard } from "../components/ShowExtras";
+import { usePhotos } from "../lib/photos";
 import { restoreClock } from "../lib/seriesClock";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -42,23 +45,59 @@ export function MatchPanel({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: s
   );
 }
 
-/** Live → Graphics: the show moments (versus intro, standings view, champions). */
-export function ShowGraphics({ hub, me }: { hub: Hub; me?: string | null }) {
+/** One Graphics group (outside GraphicsGroups so its cards keep their state between renders). */
+function Group({ id, icon, title, hint, badge, children, shut, toggle }: {
+  id: string; icon: React.ReactNode; title: string; hint: string; badge?: React.ReactNode; children: React.ReactNode; shut: string[]; toggle: (id: string, open: boolean) => void;
+}) {
   return (
-    <section className="card">
-      <div className="card-head"><h2 className="card-title"><Swords size={16} /> Show</h2></div>
-      <div className="card-body">
-        <div className="ov-grid">
-          <IntroCard hub={hub} />
-          <StandingsCard hub={hub} />
-          <ChampionsCard hub={hub} />
-          <ClockCard hub={hub} />
-          <CasterCuesCard hub={hub} />
-          <PhotosCard me={me ?? null} />
-          <PredictorCard hub={hub} />
-        </div>
-      </div>
-    </section>
+    <details className="card gfx-group" open={!shut.includes(id)} onToggle={(e) => toggle(id, (e.target as HTMLDetailsElement).open)}>
+      <summary className="card-head">
+        <h2 className="card-title">{icon} {title}</h2>
+        <span className="muted xs gfx-hint">{hint}</span>
+        {badge}
+      </summary>
+      <div className="card-body"><div className="ov-grid">{children}</div></div>
+    </details>
+  );
+}
+
+/**
+ * Live → Graphics, in three groups that open and close (remembered on this dashboard), each
+ * saying in its header if something needs a look:
+ *   On stream        scoreboard, lower third, caster names, countdown, versus intro, standings, champions, clock
+ *   Audience         crowd photos (N waiting), predictor of the day and the day's recap
+ *   Venue & casters  the venue TVs, caster cues (cue showing)
+ */
+export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: string | null; overlays: React.ReactNode; venue: React.ReactNode }) {
+  const waiting = (usePhotos("all", 200) ?? []).filter((p) => p.status === "pending").length;
+  const cue = hub.state.cue.text;
+  const [shut, setShut] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("los6.gfxShut") ?? "[]"); } catch { return []; } });
+  const toggle = (id: string, open: boolean) => setShut((l) => {
+    const n = open ? l.filter((x) => x !== id) : [...new Set([...l, id])];
+    try { localStorage.setItem("los6.gfxShut", JSON.stringify(n)); } catch {}
+    return n;
+  });
+  const g = { shut, toggle };
+  return (
+    <>
+      <Group {...g} id="stream" icon={<Swords size={16} />} title="On stream" hint="What viewers see">
+        {overlays}
+        <IntroCard hub={hub} />
+        <StandingsCard hub={hub} />
+        <ChampionsCard hub={hub} />
+        <ClockCard hub={hub} />
+      </Group>
+      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint="Crowd photos, predictor of the day, the day's recap"
+        badge={waiting ? <span className="pill pill-warn">{waiting} photo{waiting === 1 ? "" : "s"} waiting</span> : undefined}>
+        <PhotosCard me={me} />
+        <PredictorCard hub={hub} />
+      </Group>
+      <Group {...g} id="venue" icon={<Tv size={16} />} title="Venue & casters" hint="The venue TVs and the casters' tablet"
+        badge={cue ? <span className="pill pill-accent">cue showing</span> : undefined}>
+        {venue}
+        <CasterCuesCard hub={hub} />
+      </Group>
+    </>
   );
 }
 
@@ -81,7 +120,7 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
   };
 
   const goLive = async (s: Series) => {
-    if (live && live.id !== s.id && !confirm(`${live.label} is on the scoreboard (${live.score_a}–${live.score_b}). Take it off and put ${s.label} on instead? ${live.label} keeps its score and stays unfinished.`)) return;
+    if (live && live.id !== s.id && !(await ask(`${live.label} is on the scoreboard (${live.score_a}–${live.score_b}). Take it off and put ${s.label} on instead? ${live.label} keeps its score and stays unfinished.`))) return;
     const before = { status: s.status, team_a: s.team_a, team_b: s.team_b }, prevLive = live && live.id !== s.id ? live : null, prevSb = { ...sb };
     await putOnScoreboard(s, all, teams, patch, sb);
     offerUndo(`${s.label} put on the scoreboard`, async () => {
@@ -90,22 +129,10 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
       patch({ scoreboard: prevSb });
     });
   };
-  // finishing also ends the series' timer (and a running game); undo puts both back
-  const finish = async (s: Series) => {
-    const { data: clock } = await supabase.from("series_clock").select("*").eq("series_id", s.id);
-    await updateSeries(s.id, { status: "done" });
-    offerUndo(`${s.label} finished`, async () => {
-      await updateSeries(s.id, { status: "live" });
-      await restoreClock(s.id, clock ?? []);
-    });
-  };
   const reopen = async (s: Series) => {
     await updateSeries(s.id, { status: "upcoming" });
     offerUndo(`${s.label} reopened`, () => updateSeries(s.id, { status: "done" }));
   };
-  const wins = live ? Math.ceil(live.best_of / 2) : 0;
-  const decided = !!live && (live.score_a >= wins || live.score_b >= wins);
-  const nextGame = live ? Math.min(live.best_of, live.score_a + live.score_b + 1) : 1;
 
   return (
     <div className="ov-card">
@@ -113,11 +140,7 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
       {live && (
         <div className="series-live">
           <span className="series-live-score">{nameOf(live, "a")} <b className="mono">{live.score_a} – {live.score_b}</b> {nameOf(live, "b")}</span>
-          <div className="row">
-            {!decided && <button className="btn btn-sm btn-primary" onClick={() => onRecord(live.id, nextGame)}><ScrollText size={14} /> Record game {nextGame}</button>}
-            <button className={`btn btn-sm ${decided ? "btn-primary" : ""}`}
-              onClick={() => (decided || confirm(`The score is ${live.score_a}–${live.score_b} and nobody has won yet. Finish ${live.label} anyway?`)) && run(finish(live))}><Check size={14} /> Finish series</button>
-          </div>
+          {/* one set of controls: Start game N → End game N → Record game N → … → End series (the Next step bar says which) */}
           <SeriesClock live={live} onEnded={onRecord} />
         </div>
       )}
@@ -136,7 +159,7 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
               {s.status === "live"
                 ? <span className="pill pill-accent">Live</span>
                 : <button className="btn btn-sm btn-ghost" onClick={() => run(goLive(s))} title="Put this series on the scoreboard (doesn’t start the stream)">{s.status === "done" ? "Show again" : "Put on scoreboard"}</button>}
-              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Mark it unfinished again (its games stay; fix them in the game log)" onClick={() => confirm(`Reopen ${s.label}? It goes back to unfinished; its ${s.score_a}–${s.score_b} from the game log stays until you change the games.`) && run(reopen(s))}><RotateCcw size={13} /> Reopen</button>}
+              {s.status === "done" && <button className="btn btn-sm btn-ghost" title="Mark it unfinished again (its games stay; fix them in the game log)" onClick={async () => (await ask(`Reopen ${s.label}? It goes back to unfinished; its ${s.score_a}–${s.score_b} from the game log stays until you change the games.`)) && run(reopen(s))}><RotateCcw size={13} /> Reopen</button>}
             </div>
           );
         })}
@@ -293,7 +316,7 @@ function PollsCard({ hub }: { hub: Hub }) {
     });
   };
   const remove = async (p: Poll) => {
-    if (!confirm(`Delete the poll “${p.question}” and its votes?\n\nThis one can’t be undone: the votes go with it. To just take it off stream, use Hide or Lock votes.`)) return;
+    if (!(await ask(`Delete the poll “${p.question}” and its votes?\n\nThis one can’t be undone: the votes go with it. To just take it off stream, use Hide or Lock votes.`))) return;
     if (onAir === p.id) showPoll(null);
     const { error } = await supabase.from("polls").delete().eq("id", p.id);
     if (error) setErr(error.message);
@@ -338,9 +361,9 @@ function PollsCard({ hub }: { hub: Hub }) {
           const left = pollLeft(p, now);
           const air = onAir === p.id && (!until || now < until);
           const coins = predict ? pot(p) : null;
-          const settle = (i: number) => {
+          const settle = async (i: number) => {
             if (p.answer === i) return set(p, { answer: null }, `Answer cleared on “${p.question}”`);
-            if (predict && !confirm(`Pay out: “${p.options[i]}” was right?\n\n${coinFmt(coins!.total)} Indie Coins go to the people who called it. You can change it later and the payouts are redone.`)) return;
+            if (predict && !(await ask(`Pay out: “${p.options[i]}” was right?\n\n${coinFmt(coins!.total)} Indie Coins go to the people who called it. You can change it later and the payouts are redone.`))) return;
             set(p, { answer: i, status: "closed" }, `“${p.options[i]}” marked right on “${p.question}”${predict ? " (paid out)" : ""}`);
           };
           return (
@@ -364,7 +387,7 @@ function PollsCard({ hub }: { hub: Hub }) {
                 </button>
                 {open
                   ? <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "locked" }, `Votes locked on “${p.question}”`)}><Lock size={14} /> Lock votes</button>
-                  : <button className="btn btn-sm btn-ghost" onClick={() => (p.answer === null || confirm("Reopen it? The payouts are taken back until you pick the answer again.")) && set(p, { status: "open", answer: null, closes_at: tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null }, `“${p.question}” reopened`)}><Unlock size={14} /> Reopen</button>}
+                  : <button className="btn btn-sm btn-ghost" onClick={async () => (p.answer === null || (await ask("Reopen it? The payouts are taken back until you pick the answer again."))) && set(p, { status: "open", answer: null, closes_at: tm.voteSecs > 0 ? new Date(Date.now() + tm.voteSecs * 1000).toISOString() : null }, `“${p.question}” reopened`)}><Unlock size={14} /> Reopen</button>}
                 <span className="spacer" />
                 <button className="btn btn-icon btn-sm btn-ghost" aria-label="Delete poll" onClick={() => remove(p)}><Trash2 size={14} /></button>
               </div>

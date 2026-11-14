@@ -39,3 +39,21 @@ html, body { background: var(--bg); }
 .rc-foot { color: var(--muted); font-size: 13px; text-align: center; }
 .rc-foot a { color: var(--brand-text); }
 @media (max-width: 480px) { .rc-team { font-size: 15px; } .rc-crest { width: 24px; height: 24px; } .rc-num { font-size: 22px; } }
+
+/* whole event */
+.rc-champ { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: var(--r); background: linear-gradient(120deg, var(--surface-2), var(--surface)); border: 1px solid var(--line-strong); }
+.rc-champ > svg { color: var(--gold-text); flex: none; }
+.rc-champ > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rc-champ small { color: var(--muted); text-transform: uppercase; letter-spacing: .1em; font-size: 12px; }
+.rc-champ b { font-family: var(--font-display); font-size: clamp(22px, 5vw, 30px); color: var(--brand-text); }
+.rc-champ span { color: var(--muted); font-size: 14px; }
+.rc-champ-crest { width: 64px; height: 64px; flex: none; }
+.rc-table { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rc-table li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rc-pos { width: 22px; color: var(--muted); font-weight: 700; }
+.rc-tname { flex: 1; font-weight: 600; }
+.rc-picks { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.rc-day { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rc-daylink { border: 0; background: transparent; color: var(--brand-text); font: inherit; font-weight: 700; padding: 0; cursor: pointer; margin-bottom: 4px; }
+.rc-line { margin: 2px 0; font-size: 15px; }
+.rc-dim { color: var(--muted); font-weight: 500; }

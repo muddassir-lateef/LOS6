@@ -4,6 +4,7 @@
 // winner. A game can also be set up before it starts (map and civs, no winner) for the
 // Versus matchup. Saving can pay out the "who wins" prediction in the same step.
 
+import { ask } from "../lib/confirm";
 import { Coins, Crown, Eraser, Save, ScrollText, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
@@ -163,7 +164,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
     setBusy(false);
   };
   const undoWinner = async () => {
-    if (!g || !confirm(`Take back game ${n}’s result? The score drops by one; the map and civs stay.`)) return;
+    if (!g || !(await ask(`Take back game ${n}’s result? The score drops by one; the map and civs stay.`))) return;
     setBusy(true);
     try {
       const was = { ...g };
@@ -174,7 +175,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
     setBusy(false);
   };
   const clear = async () => {
-    if (!confirm(`Clear everything recorded for game ${n}?${g?.winner ? " The score drops by one." : ""}`)) return;
+    if (!(await ask(`Clear everything recorded for game ${n}?${g?.winner ? " The score drops by one." : ""}`))) return;
     setBusy(true);
     try {
       const was = g ? { ...g } : null;

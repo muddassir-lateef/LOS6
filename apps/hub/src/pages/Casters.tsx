@@ -15,6 +15,9 @@ import { TeamCrest } from "../lib/teamLogos";
 import { mvpTally } from "../lib/votes";
 import "../styles/theme.css";
 import "./casters.css";
+import { PlayerCardDialog } from "../components/PlayerCard";
+import { playerCard } from "../lib/players";
+import { usePublishedTeams } from "../lib/publishedTeams";
 
 const FRESH_MS = 15_000;   // a new cue flashes this long
 const OLD_MS = 180_000;    // and fades after this
@@ -23,6 +26,7 @@ export function CastersPage() {
   const { state, connected } = useHubState();
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
+  const published = usePublishedTeams();
   const live = series.find((s) => s.status === "live") ?? null;
   const next = nextSeries(series);
   const clock = useSeriesClock(live?.id ?? null);
@@ -41,6 +45,7 @@ export function CastersPage() {
   const h2h = ta !== null && tb !== null ? headToHead(series.filter((s) => s.id !== live?.id), ta, tb, teams.length) : null;
   const side = (i: number | null, fallback: string, color: string) => (i !== null ? teams[i] : { name: fallback, color, players: [] });
   const A = side(ta, sb.teamA, sb.colorA), B = side(tb, sb.teamB, sb.colorB);
+  const [card, setCard] = useState<string | null>(null);
   const playerStat = (name: string) => stats?.players.find((p) => p.player.toLowerCase() === name.toLowerCase());
   const mvps = mvpTally(polls, series);
 
@@ -99,7 +104,7 @@ export function CastersPage() {
                 const best = s ? [...s.civs].sort((a, b) => b.wins - a.wins || b.games - a.games)[0] : null;
                 return (
                   <li key={p.name}>
-                    <b>{p.name}</b>
+                    <button className="pc-open" onClick={() => setCard(p.name)} title={`${p.name}'s card`}><b>{p.name}</b></button>
                     <span className="mono">{s ? `${s.wins}–${s.games - s.wins}` : "—"}</span>
                     <small>{s ? [best && `best ${best.civ}`, s.pocket > s.flank ? "pocket" : s.flank ? "flank" : ""].filter(Boolean).join(" · ") : "no games yet"}</small>
                   </li>
@@ -121,6 +126,7 @@ export function CastersPage() {
           {mvps.perSeries.length > 0 && <p className="cst-len">Series MVPs: {mvps.perSeries.slice(-4).map((m) => `${m.series.code} ${m.player}`).join(" · ")}</p>}
         </section>
       </main>
+      <PlayerCardDialog card={card ? playerCard(card, { stats, teams: published ?? [], polls, series }) : null} onClose={() => setCard(null)} />
     </div>
   );
 }

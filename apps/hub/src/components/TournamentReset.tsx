@@ -2,6 +2,7 @@
 // puts everything back to "before Match 1 starts" in one database transaction
 // (supabase/migrations/0036_tournament_reset.sql: reset_tournament).
 
+import { ask } from "../lib/confirm";
 import { logActivity } from "../lib/undo";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +16,7 @@ export function TournamentReset() {
 
   const reset = async () => {
     if (typed !== "RESET") return;
-    if (!confirm("Reset the whole tournament to before Match 1? Results, polls, predictions, Indie Coins and drafts are wiped for everyone. This can’t be undone.")) return;
+    if (!(await ask("Reset the whole tournament to before Match 1? Results, polls, predictions, Indie Coins and drafts are wiped for everyone. This can’t be undone."))) return;
     setBusy(true);
     setMsg(null);
     const { data, error } = await supabase.rpc("reset_tournament", { p_confirm: typed, p_clips: clips });

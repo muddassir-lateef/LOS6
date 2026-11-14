@@ -1,0 +1,17 @@
+/* lib/confirm.tsx: the app's own confirm dialog */
+.cfm-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(10, 6, 4, .55); backdrop-filter: blur(2px); animation: cfm-in .12s ease-out; }
+.cfm { width: min(460px, 100%); display: flex; gap: 14px; padding: 18px 20px; border-radius: var(--r, 10px); background: var(--surface, #1c1511); color: var(--text, #f3e9d8); border: 1px solid var(--line-strong, #4d3c2d); box-shadow: 0 24px 60px rgba(0,0,0,.45); animation: cfm-pop .14s ease-out; }
+.cfm-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2, #241b15); color: var(--accent, #c8443b); }
+.cfm.is-danger .cfm-icon { color: var(--danger, #d64545); }
+.cfm-body { flex: 1; min-width: 0; }
+.cfm h2 { margin: 4px 0 6px; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.cfm p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--muted, #a28c72); white-space: pre-line; }
+.cfm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+@keyframes cfm-in { from { opacity: 0; } }
+@keyframes cfm-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .cfm-back, .cfm { animation: none; } }
+.cfm-btn { min-height: 36px; padding: 0 16px; border-radius: var(--r, 8px); border: 1px solid var(--line-strong, #4d3c2d); background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cfm-btn:hover { background: var(--surface-2, #241b15); }
+.cfm-btn.is-ok { background: var(--accent, #c8443b); border-color: transparent; color: var(--on-accent, #fff6ec); }
+.cfm-btn.is-danger { background: var(--danger, #d64545); border-color: transparent; color: #fff; }
+.cfm-btn:focus-visible { outline: 2px solid var(--accent, #c8443b); outline-offset: 2px; }

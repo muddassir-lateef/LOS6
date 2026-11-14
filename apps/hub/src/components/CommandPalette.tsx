@@ -3,6 +3,7 @@
 // call. Words after the command fill its first setting: "clip 30", "loop 2", "scoreboard M3",
 // "start game". Sensitive actions ask first, like everywhere else; changes can be undone.
 
+import { ask } from "../lib/confirm";
 import { CornerDownLeft, Search, ShieldQuestion } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { broadcastActions, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
@@ -16,6 +17,9 @@ import { useSeriesGames } from "../lib/seriesGames";
 import type { useHubState } from "../lib/state";
 import { undoActions } from "../lib/undo";
 import { predictorActions } from "../lib/predictors";
+import { playerActions } from "../lib/players";
+import { usePublishedTeams } from "../lib/publishedTeams";
+import { useStats } from "../lib/stats";
 
 type Hub = ReturnType<typeof useHubState>;
 type Item =
@@ -34,7 +38,7 @@ const ALIAS: Record<string, string> = {
 const PRESETS: { label: string; words: string; id: string; args: Record<string, unknown>; num?: string }[] = [
   { label: "Start the next game (timer)", words: "start game next", id: "game.timer", args: { do: "start" }, num: "game" },
   { label: "End the running game (timer)", words: "end game over", id: "game.timer", args: { do: "end" }, num: "game" },
-  { label: "End the series (timer; finishes it if a team has won)", words: "end series finish set over", id: "game.timer", args: { do: "finish" } },
+  { label: "End series (the set is over: finishes it)", words: "end series finish set over forfeit", id: "game.timer", args: { do: "finish" } },
   { label: "Resume the last game (ended by mistake)", words: "resume game", id: "game.timer", args: { do: "resume" }, num: "game" },
   { label: "Start the series timer", words: "start series timer", id: "game.timer", args: { do: "series" } },
   { label: "Loop a game's highlights", words: "loop highlights game", id: "replay.loop", args: {}, num: "game" },
@@ -68,6 +72,8 @@ function Palette({ onClose, obs, hub, config, hl, tabs }: { onClose: () => void;
   const polls = usePolls() ?? [];
   const games = useSeriesGames() ?? [];
   const clock = useSeriesClock() ?? [];
+  const published = usePublishedTeams();
+  const stats = useStats();
   useEffect(() => { input.current?.focus(); }, []);
   // checklist and schedule titles, to jump to them
   useEffect(() => {
@@ -82,6 +88,7 @@ function Palette({ onClose, obs, hub, config, hl, tabs }: { onClose: () => void;
     ...showActions({ hub, series, teams, polls }),
     ...gameActions({ hub, series, teams, games, polls, clock }),
     ...predictorActions(hub),
+    ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
     ...undoActions(),
   ].filter((a) => !/\.read$|^undo\.list$/.test(a.id)), [obs, hub, config, hl, series, teams, polls, games, clock]);
 
@@ -135,7 +142,7 @@ function Palette({ onClose, obs, hub, config, hl, tabs }: { onClose: () => void;
     const p = it.action.params?.[0];
     const args: Record<string, unknown> = { ...(it.preset ?? {}) };
     if (p && it.arg !== null && !it.preset) args[p.name] = p.type === "number" && /^-?\d+(\.\d+)?$/.test(it.arg) ? Number(it.arg) : it.arg;
-    if (it.action.risk === "sensitive" && !confirm(`${it.action.preview?.(args) ?? it.action.label}\n\nGo ahead?`)) return;
+    if (it.action.risk === "sensitive" && !(await ask(`${it.action.preview?.(args) ?? it.action.label}\n\nGo ahead?`))) return;
     try {
       const r = await it.action.run(args);
       setNote(typeof r === "string" ? r : `Done: ${it.action.label}.`);

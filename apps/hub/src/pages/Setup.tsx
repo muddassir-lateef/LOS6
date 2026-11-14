@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { ask } from "../lib/confirm";
 import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, Mic, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { camInputName, casterMicPushUrl, commsPushUrl, monitorPushUrl, DEFAULT_CASTER_MIC, DEFAULT_COMMS, GAME_SOUND_INPUT, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
@@ -7,6 +8,11 @@ import { TournamentReset } from "../components/TournamentReset";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
 import type { Obs } from "../lib/obs";
 import { OVERLAY_URLS, removeLos6, setupObs, syncCameraSources } from "../lib/setup";
+import { checkData, checkImages, type Issue } from "../lib/dataCheck";
+import { usePublishedTeams } from "../lib/publishedTeams";
+import { useSeries } from "../lib/series";
+import { useSeriesGames } from "../lib/seriesGames";
+import { ListChecks } from "lucide-react";
 import { STINGER_CUT_MS } from "./overlays/Stinger";
 
 const STINGER_NAME = "LOS6 Stinger";
@@ -52,9 +58,9 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
   };
 
   const build = async (opts: { skipConfirm?: boolean; useSaved?: boolean } = {}) => {
-    if (hasBuild && !opts.skipConfirm && !confirm(obs.info.streaming
+    if (hasBuild && !opts.skipConfirm && !(await ask(obs.info.streaming
       ? "You are LIVE. Rebuilding blanks the cameras and overlays on stream for a few seconds. Rebuild anyway?"
-      : "Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect.")) return;
+      : "Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect."))) return;
     if (badBase) { setLog([`✖ The overlay address “${config.overlayBase}” isn’t a full web address. Use e.g. http://localhost:5173 or https://los-6.vercel.app`]); return; }
     setBusy(true);
     setLog([]);
@@ -72,7 +78,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
   };
 
   const wipe = async () => {
-    if (!confirm("Delete every LOS6 scene and source from OBS? Your own scenes and sources stay. You can rebuild afterwards.")) return;
+    if (!(await ask("Delete every LOS6 scene and source from OBS? Your own scenes and sources stay. You can rebuild afterwards."))) return;
     setBusy(true);
     setLog([]);
     try {
@@ -108,8 +114,8 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
   const setComms = (team: Comms["team"], p: Partial<Comms>) =>
     setConfig({ ...config, comms: comms.map((c) => (c.team === team ? { ...c, ...p } : c)) });
 
-  const loadKit = () => {
-    if (!confirm("Replace the camera list with the LOS6 kit (main + side camera per team, Casters 4K, Crowd GoPro) as VDO.Ninja feeds?")) return;
+  const loadKit = async () => {
+    if (!(await ask("Replace the camera list with the LOS6 kit (main + side camera per team, Casters 4K, Crowd GoPro) as VDO.Ninja feeds?"))) return;
     change("Camera list replaced with the LOS6 kit", { ...config, cameras: LOS6_CAMERAS, comms: DEFAULT_COMMS });
   };
 
@@ -157,10 +163,10 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             <label className="field" style={{ minWidth: 260, flex: 1, maxWidth: 380 }}>
               VDO.Ninja password
               <input key={config.vdoPassword} className="input mono" defaultValue={config.vdoPassword} placeholder="Keeps your cameras private"
-                onBlur={(e) => {
+                onBlur={async (e) => {
                   const v = e.target.value.trim();
                   if (v === config.vdoPassword) return;
-                  if (confirm("Change the camera password? Every camera drops off until its link is opened again.")) change("Camera password changed", { ...config, vdoPassword: v });
+                  if ((await ask("Change the camera password? Every camera drops off until its link is opened again."))) change("Camera password changed", { ...config, vdoPassword: v });
                   else e.target.value = config.vdoPassword;
                 }} />
               <span className="muted xs">Unique to this hub, so your cameras never mix with anyone else’s. The camera links below include it; if you change it, re-open them on the cameras.</span>
@@ -304,7 +310,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
               try { await applyLayout(obs.obs, saved!.data, say); } catch (e: any) { say(`✖ ${e?.message ?? e}`); } finally { setBusy(false); }
             }}><Undo2 size={15} /> Restore saved layout</button>
             <button className="btn btn-danger" disabled={busy || !saved} onClick={async () => {
-              if (!confirm(connected ? "Forget the saved layout and rebuild all LOS6 scenes with the default positions?" : "Forget the saved layout? (Connect to OBS and rebuild to apply the defaults.)")) return;
+              if (!(await ask(connected ? "Forget the saved layout and rebuild all LOS6 scenes with the default positions?" : "Forget the saved layout? (Connect to OBS and rebuild to apply the defaults.)"))) return;
               try {
                 const prev = saved!;
                 await clearLayout();
@@ -325,12 +331,16 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
 
       <CameraLinks config={config} />
 
+      <DataCheckCard />
+
       <StingerCard obs={obs} />
 
       <section className="card">
         <div className="card-head">
           <h2 className="card-title"><Link2 size={16} /> Overlay URLs</h2>
           <span className="muted xs">OBS browser sources at 1920×1080, or open on a TV</span>
+          <span className="spacer" />
+          <a className="btn btn-sm" href="/overlays" target="_blank" rel="noreferrer" title="Every overlay with a live preview, to check the look without OBS"><ExternalLink size={14} /> Overlay gallery</a>
         </div>
         <div className="card-body">
           {[...OVERLAY_URLS, ...EXTRA_URLS].map((o) => (
@@ -349,6 +359,38 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
 }
 
 /** The falcon-wing stinger: OBS can't create transitions over the websocket, so this walks through the one-time setup. */
+/** Setup → Data check: what would look wrong on stream (teams, players, series, game log, pictures). */
+function DataCheckCard() {
+  const teams = usePublishedTeams();
+  const series = useSeries();
+  const games = useSeriesGames();
+  const [imgs, setImgs] = useState<Issue[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const quick = series ? checkData({ teams, series, games: games ?? [] }) : [];
+  const all = [...quick, ...(imgs ?? [])];
+  const run = async () => { setBusy(true); setImgs(await checkImages(teams ?? [])); setBusy(false); };
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2 className="card-title"><ListChecks size={16} /> Data check</h2>
+        <span className={`pill ${all.some((x) => x.level === "bad") ? "pill-live" : all.length ? "pill-warn" : "pill-ok"}`}>{all.length ? `${all.length} to fix` : "All good"}</span>
+      </div>
+      <div className="card-body stack">
+        <p className="muted small">What would look wrong on stream: teams without a name, colour, crest or three players, a player in two teams, series without teams or with an odd best-of, game-log civs or maps the app doesn’t know. <b>Check pictures</b> also loads every civ, map and crest picture.</p>
+        {all.length ? (
+          <ul className="ready-list">
+            {all.map((x, i) => <li key={i} className={`is-${x.level}`}><span><b>{x.text}</b><small>{x.fix}</small></span></li>)}
+          </ul>
+        ) : <p className="small">Everything checked looks right{imgs ? ", pictures included" : ""}.</p>}
+        <div className="row">
+          <button className="btn btn-sm" disabled={busy} onClick={run}><RefreshCw size={14} /> {busy ? "Checking pictures…" : imgs ? "Check pictures again" : "Check pictures"}</button>
+          {imgs && !imgs.length && <span className="muted xs">All {""}pictures load.</span>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function StingerCard({ obs }: { obs: Obs }) {
   const has = obs.info.transitions.includes(STINGER_NAME);
   const active = obs.info.transition === STINGER_NAME;

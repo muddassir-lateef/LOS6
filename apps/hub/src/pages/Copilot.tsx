@@ -11,7 +11,12 @@ import { photoActions, type Photo } from "../lib/photos";
 import { healthNow, healthText } from "../lib/streamHealth";
 import { levelsText } from "../lib/meters";
 import { nextStep, nextText } from "../lib/nextStep";
-import { buildRecap, recapText } from "../lib/recap";
+import { buildEventRecap, buildRecap, eventRecapText, recapText } from "../lib/recap";
+import { playerActions } from "../lib/players";
+import { checkData, checkImages, issuesText } from "../lib/dataCheck";
+import { usePublishedTeams } from "../lib/publishedTeams";
+import { useStats } from "../lib/stats";
+import { mvpTally } from "../lib/votes";
 import { dayPredictors, predictorActions } from "../lib/predictors";
 import { EVENT, eventDay } from "../lib/event";
 import { supabase } from "../lib/auth";
@@ -31,7 +36,7 @@ import type { HubConfig } from "../lib/cameras";
 import { pot } from "../lib/coins";
 import { describeTiming, rangeText, TIMING, type TimingKey } from "../lib/limits";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
-import { lahoreTime, pollTotal, sideName, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
+import { lahoreTime, pollTotal, sideName, standings, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import type { useHubState } from "../lib/state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -64,6 +69,8 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const polls = usePolls() ?? [];
   const games = useSeriesGames() ?? [];
   const clock = useSeriesClock() ?? [];
+  const published = usePublishedTeams();
+  const stats = useStats();
   const hlItems = hl.items ?? [];
   const onAirDrafts = useOnAirDrafts(series.find((x) => x.status === "live")?.id ?? null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -88,15 +95,31 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...undoActions(),
     ...photoActions(meId),
     ...predictorActions(hub),
+    ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
+    { id: "data.check", label: "Data check", risk: "safe",
+      description: "Checks what would look wrong on stream: teams (name, colour, crest, 3 players, a player in two teams), series (teams, best-of, codes), game-log civs and maps the app doesn't know, and whether every civ, map and crest picture loads. Read-only.",
+      run: async () => issuesText([...checkData({ teams: published, series, games }), ...(await checkImages(published ?? []))]) } as BroadcastAction,
     { id: "next.read", label: "What to do next", risk: "safe",
       description: "The obvious next step for the show right now (the dashboard's Next step bar): from the series on air, its timer, the game log, the scene on air and the clips. Read-only; then do it with the action it names.",
       run: async () => nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
         scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined })) } as BroadcastAction,
     { id: "recap.read", label: "A day's recap", risk: "safe",
       description: "A day's recap as WhatsApp-ready text (results, MVPs, longest game, clip and predictor of the day) with the public link to the recap page (/recap). Read-only.",
-      params: [{ name: "day", type: "string", description: "YYYY-MM-DD or \"day 2\". Empty = today's event day", optional: true }],
+      params: [{ name: "day", type: "string", description: "YYYY-MM-DD, \"day 2\", or \"all\" for the whole event (champions, table, MVP, each day's picks). Empty = today's event day", optional: true }],
       run: async (a) => {
         const q = String(a?.day ?? "").trim().toLowerCase();
+        if (/^(all|event|whole|tournament)/.test(q)) {
+          const [{ data: ph }, { data: pl }, { data: lb }, perDay] = await Promise.all([
+            supabase.from("crowd_photos").select("*").eq("status", "approved").limit(300),
+            supabase.from("polls").select("*").not("purpose", "is", null),
+            supabase.rpc("coin_leaderboard", { n: 5 }),
+            Promise.all(EVENT.days.map((d) => dayPredictors(d, 3).then((r) => [d, r] as const, () => [d, []] as const))).then((l) => Object.fromEntries(l)),
+          ]);
+          const allPolls = (pl ?? []) as typeof polls;
+          const ev = buildEventRecap(EVENT.days, { series, teams, games, clock, polls: allPolls, photos: (ph ?? []) as Photo[], predictors: [], coins: (lb ?? []) as { name: string; coins: number; right_calls: number }[], perDay },
+            mvpTally(allPolls, series).ranking, series.some((s) => s.stage === "group" && s.status === "done") ? standings(series, teams.length) : []);
+          return eventRecapText(ev, "LOS6: the whole event", (d) => `Day ${EVENT.days.indexOf(d) + 1}`, `${location.origin}/recap?day=all`);
+        }
         const n = q.match(/^day\s*(\d)$/);
         const day = n ? EVENT.days[Number(n[1]) - 1] : /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : eventDay();
         if (!day) throw new Error(`The event has ${EVENT.days.length} days.`);

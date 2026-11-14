@@ -9,6 +9,7 @@
 //     apart (one deal often has several payments), so paid / left are always added up, never typed.
 // The admin Copilot can read all of this and add / edit after Allow (lib/adminActions.ts).
 
+import { ask } from "../lib/confirm";
 import { AlertTriangle, ChevronRight, CircleCheck, Download, Plus, Receipt, Trash2 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { displayName, supabase, type Auth } from "../lib/auth";
@@ -81,8 +82,8 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
     if (col === "spent_on" && !value.trim()) return;
     must(await supabase.from("expenses").update({ ...cleanExpense({ [col]: value }, true), updated_at: new Date().toISOString() }).eq("id", e.id));
   });
-  const removePayment = (e: Expense) => {
-    if (!confirm(`Delete the payment “${e.item}” (${pkr(e.amount)})?`)) return;
+  const removePayment = async (e: Expense) => {
+    if (!(await ask(`Delete the payment “${e.item}” (${pkr(e.amount)})?`))) return;
     run(async () => must(await supabase.from("expenses").delete().eq("id", e.id)));
   };
   const saveBooking = (b: Booking, field: "title" | "who" | "agreed" | "notes" | "category", value: string) => run(async () => {
@@ -99,8 +100,8 @@ export function Expenses({ auth, moneyIn, pledged }: { auth: Auth; moneyIn: Mone
     else f = { notes: v || null };
     must(await supabase.from(TABLE[b.kind]).update({ ...f, updated_at: new Date().toISOString() }).eq("id", b.id));
   });
-  const removeDeal = (b: Booking) => {
-    if (!confirm(`Delete the deal “${b.title}”?${b.payments ? ` Its ${b.payments} payment${b.payments === 1 ? "" : "s"} stay, as one-off purchases.` : ""}`)) return;
+  const removeDeal = async (b: Booking) => {
+    if (!(await ask(`Delete the deal “${b.title}”?${b.payments ? ` Its ${b.payments} payment${b.payments === 1 ? "" : "s"} stay, as one-off purchases.` : ""}`))) return;
     run(async () => must(await supabase.from("deals").delete().eq("id", b.id)));
   };
 

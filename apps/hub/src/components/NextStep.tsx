@@ -2,6 +2,7 @@
 // and up to two extras. Each runs the same action Copilot and Ctrl+K use, so it asks first
 // where that action does, and the undo bar can take it back.
 
+import { ask } from "../lib/confirm";
 import { ArrowRight, Footprints } from "lucide-react";
 import { useState } from "react";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
@@ -47,7 +48,7 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
     ];
     const a = catalog.find((x) => x.id === st.id);
     if (!a) return setMsg(st.obs ? "Connect OBS for that." : "That isn't available here.");
-    if (a.risk === "sensitive" && !confirm(`${a.preview?.(st.args ?? {}) ?? a.label}\n\nGo ahead?`)) return;
+    if (a.risk === "sensitive" && !(await ask(`${a.preview?.(st.args ?? {}) ?? a.label}\n\nGo ahead?`))) return;
     setBusy(true);
     try {
       const r = await a.run(st.args ?? {});

@@ -40,6 +40,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/draft": lazy(() => import("./pages/Draft").then((m) => ({ default: m.DraftPage }))),
   "/casters": lazy(() => import("./pages/Casters").then((m) => ({ default: m.CastersPage }))),
   "/remote": lazy(() => import("./pages/Remote").then((m) => ({ default: m.RemotePage }))),
+  "/overlays": lazy(() => import("./pages/OverlayGallery").then((m) => ({ default: m.OverlayGallery }))),
   "/recap": lazy(() => import("./pages/Recap").then((m) => ({ default: m.RecapPage }))),
   "/posters": lazy(() => import("./pages/Posters").then((m) => ({ default: m.PostersPage }))),
 };

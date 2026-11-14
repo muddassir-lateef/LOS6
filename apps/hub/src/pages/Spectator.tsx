@@ -3,6 +3,9 @@ import { SharePhotoCard } from "../components/SharePhoto";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
 import { Crown, Flame } from "lucide-react";
+import { PlayerCardDialog } from "../components/PlayerCard";
+import { playerCard } from "../lib/players";
+import { useStats } from "../lib/stats";
 import { predictorLine, useDayPredictors, useMyStreak } from "../lib/predictors";
 import { eventDay } from "../lib/event";
 import { useOnAirDrafts } from "../lib/seriesGames";
@@ -145,6 +148,10 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
 /** The published teams, with the viewer's own team first and highlighted. */
 function TeamsSection({ me }: { me?: string }) {
   const teams = usePublishedTeams();
+  const stats = useStats();
+  const polls = usePolls() ?? [];
+  const series = useSeries() ?? [];
+  const [card, setCard] = useState<string | null>(null);
   if (!teams?.length) return null;
   const mine = teams.findIndex((t) => t.players.some((p) => p.user_id === me));
   const order = mine >= 0 ? [teams[mine], ...teams.filter((_, i) => i !== mine)] : teams;
@@ -155,10 +162,11 @@ function TeamsSection({ me }: { me?: string }) {
         {order.map((t, i) => (
           <div key={t.name + i} className={`card sp-teamcard${mine >= 0 && i === 0 ? " is-mine" : ""}`} style={{ ["--c" as any]: t.color }}>
             <div className="sp-teamcard-head"><TeamCrest name={t.name} className="sp-teamcard-crest" /><span className="sp-teamcard-bar" /><b>{t.name}</b>{mine >= 0 && i === 0 && <span className="pill pill-accent">Your team</span>}</div>
-            <ul>{t.players.map((p) => <li key={p.user_id}><Avatar url={p.avatar} name={p.name} size={24} /> {p.name}</li>)}</ul>
+            <ul>{t.players.map((p) => <li key={p.user_id}><button className="pc-open" onClick={() => setCard(p.name)} title={`${p.name}'s card: record, civs, MVPs`}><Avatar url={p.avatar} name={p.name} size={24} /> {p.name}</button></li>)}</ul>
           </div>
         ))}
       </div>
+      <PlayerCardDialog card={card ? playerCard(card, { stats, teams, polls, series }) : null} onClose={() => setCard(null)} />
     </section>
   );
 }

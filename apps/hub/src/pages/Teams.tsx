@@ -4,6 +4,7 @@
 // can be saved and published; only the published snapshot (names, no tiers) is
 // visible to players.
 
+import { ask } from "../lib/confirm";
 import { GripVertical, Lock, LockOpen, Plus, Save, Send, Trash2, Users, Wand2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "./Portal";
@@ -176,7 +177,7 @@ export function Teams({ auth }: { auth: Auth }) {
   };
   const publish = async () => {
     const empty = stats.filter((s) => s.size === 0).length;
-    if (!confirm(`Publish these ${draft.teams.length} teams? Players will see them in the app${empty ? ` (${empty} team${empty === 1 ? " is" : "s are"} still empty)` : ""}.`)) return;
+    if (!(await ask(`Publish these ${draft.teams.length} teams? Players will see them in the app${empty ? ` (${empty} team${empty === 1 ? " is" : "s are"} still empty)` : ""}.`))) return;
     // names and avatars only, in alphabetical order: tiers, strengths and the ranking order stay admin-only
     const data = {
       teams: draft.teams.map((t, i) => ({
@@ -199,7 +200,7 @@ export function Teams({ auth }: { auth: Auth }) {
     });
   };
   const unpublish = async () => {
-    if (!confirm("Hide the published teams from players?")) return;
+    if (!(await ask("Hide the published teams from players?"))) return;
     const before = { data: published?.data ?? null, published_at: published?.published_at ?? null };
     const { error } = await supabase.from("published_teams").update({ data: null, published_at: null }).eq("id", 1);
     if (error) return setError(error.message);
@@ -211,9 +212,9 @@ export function Teams({ auth }: { auth: Auth }) {
     });
   };
   /** Everyone back on the bench. Only the working copy changes: published teams stay until you publish again. */
-  const clearTeams = () => {
+  const clearTeams = async () => {
     const note = published?.published_at ? "\n\nThe teams players can see right now stay published until you press Publish again (or Unpublish)." : "";
-    if (!confirm(`Move everyone back to the bench and remove the pins? Team names and colours stay.${note}`)) return;
+    if (!(await ask(`Move everyone back to the bench and remove the pins? Team names and colours stay.${note}`))) return;
     edit("Teams cleared (everyone on the bench)", (d) => ({ ...d, members: {}, locks: [] }));
     setCurrent(null);
     setMsg("Teams cleared.");
@@ -222,11 +223,11 @@ export function Teams({ auth }: { auth: Auth }) {
   // ---- official lock: shared by all admins, enforced in the database ----
   const locked = !!published?.locked_at;
   const lock = async () => {
-    if (!confirm("Lock the teams as official?\n\nNobody (admins and crew included) can change, republish or unpublish them until someone presses Unlock.")) return;
+    if (!(await ask("Lock the teams as official?\n\nNobody (admins and crew included) can change, republish or unpublish them until someone presses Unlock."))) return;
     try { await lockTeams(auth.profile?.id ?? null); setMsg("Teams locked. They're official now."); load(); offerUndo("Teams locked as official", async () => { await unlockTeams(); load(); }); } catch (e: any) { setError(e.message); }
   };
   const unlock = async () => {
-    if (!confirm("Unlock the official teams?\n\nOnly do this to correct a mistake. Players keep seeing the published teams until you publish again.")) return;
+    if (!(await ask("Unlock the official teams?\n\nOnly do this to correct a mistake. Players keep seeing the published teams until you publish again."))) return;
     try { await unlockTeams(); setMsg("Teams unlocked. Lock them again once you're done."); load(); offerUndo("Teams unlocked", async () => { await lockTeams(auth.profile?.id ?? null); load(); }); } catch (e: any) { setError(e.message); }
   };
 

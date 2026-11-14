@@ -956,3 +956,48 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .next-step-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft, rgba(220,60,60,.15)); color: var(--accent); flex: none; }
 .next-step-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
 .next-step-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+
+/* top bar status pill (components/StatusHub.tsx) */
+.status-pop { max-height: min(78vh, 720px); overflow: auto; }
+.status-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.ready-head + .status-sec { border-top: 0; padding-top: 0; margin-top: 4px; }
+.status-kbps { opacity: .8; font-weight: 500; }
+
+/* Settings sheet (components/SettingsSheet.tsx) */
+.dash-settings-btn { border: 0; background: transparent; font: inherit; width: 100%; text-align: left; }
+.dash-settings-btn .pill { margin-left: auto; font-size: 11px; padding: 1px 6px; }
+.set-back { position: fixed; inset: 0; z-index: 80; background: rgba(10,6,4,.4); display: flex; justify-content: flex-end; }
+.set-sheet { width: min(440px, 100vw); height: 100%; overflow: auto; background: var(--surface); border-left: 1px solid var(--line-strong); padding: 16px 18px 28px; box-shadow: -16px 0 40px rgba(0,0,0,.3); animation: set-in .16s ease-out; }
+@keyframes set-in { from { transform: translateX(24px); opacity: 0; } }
+.set-head { display: flex; align-items: center; justify-content: space-between; }
+.set-head h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.set-sheet h3 { margin: 20px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.set-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.set-row small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.set-row input[type="checkbox"] { width: 40px; height: 22px; accent-color: var(--accent); flex: none; }
+
+/* Live → Graphics groups (BroadcastControls GraphicsGroups) */
+.gfx-group > summary { cursor: pointer; list-style: none; }
+.gfx-group > summary::-webkit-details-marker { display: none; }
+.gfx-group > summary::after { content: "▾"; margin-left: 8px; color: var(--muted); transition: transform .15s; }
+.gfx-group:not([open]) > summary::after { transform: rotate(-90deg); }
+.gfx-hint { margin-left: 4px; }
+.gfx-group > summary .pill { margin-left: auto; }
+.ov-grid-full { grid-column: 1 / -1; }
+
+/* top bar "Waiting for you" (components/WaitingList.tsx) */
+.wait-pop { width: min(420px, calc(100vw - 32px)); left: auto; right: 0; }
+.wait-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wait-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.wait-list li > span { flex: 1; min-width: 0; }
+.wait-list li.is-urgent > span { color: var(--danger, #d64545); font-weight: 600; }
+
+/* ? keyboard shortcuts (components/ShortcutSheet.tsx); backdrop shared with lib/confirm.css */
+.kb-sheet { width: min(520px, 100%); padding: 16px 20px 18px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.kb-head { display: flex; align-items: center; justify-content: space-between; }
+.kb-head h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.kb-sheet ul { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; }
+.kb-sheet li { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.kb-keys { display: inline-flex; align-items: center; gap: 4px; min-width: 120px; }
+.kb-sheet small { color: var(--muted); }

@@ -1,0 +1,21 @@
+/* /overlays: the overlay gallery */
+html, body { background: var(--bg); }
+.gl { max-width: 1320px; margin: 0 auto; padding: 20px 16px 40px; color: var(--text); }
+.gl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+.gl-head h1 { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); color: var(--brand-text); font-size: 26px; }
+.gl-head p { flex: 1 1 420px; margin: 0; color: var(--muted); font-size: 14px; }
+.gl-all, .gl-actions button, .gl-actions a, .gl-load { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.gl-all { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.gl-all:disabled { opacity: .5; }
+.gl-sub { margin: 28px 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold-text); }
+.gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(384px, 100%), 1fr)); gap: 16px; }
+.gl-card { border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+/* 16:9, iframe at 1920×1080 scaled down; checkerboard behind transparent overlays */
+.gl-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+  background: repeating-conic-gradient(#3a3a3a 0% 25%, #2a2a2a 0% 50%) 50% / 20px 20px; }
+.gl-frame iframe { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; }
+.gl-load { position: absolute; inset: 0; margin: auto; width: max-content; height: 40px; background: rgba(0,0,0,.5); color: #fff; }
+.gl-meta { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; }
+.gl-meta code { font-size: 12.5px; color: var(--muted); }
+.gl-meta small { font-size: 12.5px; color: var(--muted); }
+.gl-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }

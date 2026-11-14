@@ -2,6 +2,7 @@
 // stations with their roles, TVs, cameras with their view, sockets and cable runs
 // (with lengths and what to buy). Drag things around; everyone sees the same plan.
 
+import { ask } from "../lib/confirm";
 import {
   Cable as CableIcon, Copy, Download, Eye, EyeOff, Grid3x3, Lock, Maximize, MousePointer2, Plus, Printer,
   Redo2, RotateCcw, RotateCw, Ruler, Trash2, Undo2, Unlock, X,
@@ -86,11 +87,11 @@ export function Venue() {
   const patchRoom = (id: string, p: Partial<Room>, record = true) => layout && apply({ ...layout, rooms: layout.rooms.map((r) => (r.id === id ? { ...r, ...p } : r)) }, record);
   const patchCable = (id: string, p: Partial<Cable>, record = true) => layout && apply({ ...layout, cables: layout.cables.map((c) => (c.id === id ? { ...c, ...p } : c)) }, record);
 
-  const remove = useCallback(() => {
+  const remove = useCallback(async () => {
     if (!layout || !sel) return;
     if (sel.kind === "item") apply({ ...layout, items: layout.items.filter((i) => i.id !== sel.id) });
     if (sel.kind === "cable") apply({ ...layout, cables: layout.cables.filter((c) => c.id !== sel.id) });
-    if (sel.kind === "room") { if (!confirm("Delete this room?")) return; apply({ ...layout, rooms: layout.rooms.filter((r) => r.id !== sel.id) }); }
+    if (sel.kind === "room") { if (!(await ask("Delete this room?"))) return; apply({ ...layout, rooms: layout.rooms.filter((r) => r.id !== sel.id) }); }
     setSel(null);
   }, [layout, sel, apply]);
   const duplicate = useCallback(() => {
@@ -374,7 +375,7 @@ export function Venue() {
         </div>
 
         <aside className="card vn-side no-print">
-          {!current && <Summary layout={layout} onReset={() => { if (confirm("Replace the whole plan with the original sketch?")) { apply(sketchLayout()); setSel(null); } }} svgRef={svgRef} />}
+          {!current && <Summary layout={layout} onReset={async () => { if ((await ask("Replace the whole plan with the original sketch?"))) { apply(sketchLayout()); setSel(null); } }} svgRef={svgRef} />}
           {current && sel?.kind === "item" && <ItemPanel it={current as Item} onChange={(p) => patchItem((current as Item).id, p)} onDelete={remove} onDuplicate={duplicate} onClose={() => setSel(null)} />}
           {current && sel?.kind === "room" && <RoomPanel r={current as Room} onChange={(p) => patchRoom((current as Room).id, p)} onDelete={remove} onClose={() => setSel(null)} />}
           {current && sel?.kind === "cable" && <CablePanel c={current as Cable} onChange={(p) => patchCable((current as Cable).id, p)} onDelete={remove} onClose={() => setSel(null)} />}

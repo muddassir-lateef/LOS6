@@ -1,4 +1,5 @@
 import { RefreshCw, Search, Users as UsersIcon } from "lucide-react";
+import { ask } from "../lib/confirm";
 import { useCallback, useEffect, useState } from "react";
 import { displayName, supabase, type Auth, type Profile, type Role } from "../lib/auth";
 import { Avatar } from "./Portal";
@@ -22,7 +23,7 @@ export function Users({ auth }: { auth: Auth }) {
 
   const setRole = async (p: Profile, role: Role) => {
     if (role === p.role) return;
-    if (role === "admin" && !confirm(`Make ${displayName(p)} an admin? They'll get the full dashboard: teams, sign-ups, the event fund and users.`)) return;
+    if (role === "admin" && !(await ask(`Make ${displayName(p)} an admin? They'll get the full dashboard: teams, sign-ups, the event fund and users.`))) return;
     const { error } = await supabase.from("profiles").update({ role }).eq("id", p.id);
     if (error) setError(error.message);
     else load();

@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CalendarCheck, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -56,6 +56,8 @@ import { CommandPalette } from "../components/CommandPalette";
 import "../styles/theme.css";
 import "./portal.css";
 import "./control.css";
+import { HelpLink } from "../components/HelpDrawer";
+import { HelpDrawer } from "../components/HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
 type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
@@ -180,6 +182,9 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
               <Icon size={18} /> <span>{label}</span>
             </button>
           ))}
+          <a className="dash-nav-item" href="/help" target="_blank" rel="noreferrer">
+            <CircleHelp size={18} /> <span>Help &amp; wiki</span>
+          </a>
           <a className="dash-nav-item" href="/spectator">
             <Eye size={18} /> <span>Spectator view</span>
           </a>
@@ -241,6 +246,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       <CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
         tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} />
       <ShortcutSheet />
+      <HelpDrawer />
       <Tour uid={auth.profile?.id ?? null} go={(part) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part } })), 0); }} />
       <SettingsSheet open={settings} onClose={() => setSettings(false)} hub={hub} config={config} setConfig={setConfig}
         eventDay={eventDay} setEventDay={setEventDay} slow={hl.slow} setSlow={hl.setSlow} pipOn={hl.pipOn} setPip={(v) => { void hl.setPip(v); }}
@@ -595,6 +601,7 @@ function Cameras({ obs, config }: { obs: Obs; config: HubConfig }) {
     <section className="card">
       <div className="card-head">
         <h2 className="card-title"><Camera size={16} /> Cameras</h2>
+        <HelpLink slug="on-air" label="Cameras" />
         <span className="muted xs">Pick what fills each spot. It changes in every scene using that slot.</span>
       </div>
       <div className="card-body stack">
@@ -817,6 +824,7 @@ function Mixer({ obs }: { obs: Obs }) {
     <section className="card">
       <div className="card-head">
         <h2 className="card-title"><Volume2 size={16} /> Audio</h2>
+        <HelpLink slug="on-air" label="Audio" />
         <span className="spacer" />
         {hidden > 0 && (
           <button className="btn btn-ghost btn-sm" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>

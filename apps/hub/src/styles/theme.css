@@ -311,3 +311,13 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .poll-nudge > span { flex: 1 1 180px; min-width: 0; }
 .poll-nudge .btn-primary { background: #fff; color: var(--accent); border-color: transparent; min-height: 36px; }
 .poll-nudge .btn-ghost { color: inherit; }
+
+/* phones: inline links and small map controls big enough for a thumb (padding, not a layout change) */
+@media (pointer: coarse) {
+  .pub-foot-links a, .rc-foot a, .pub-link, .help-article a, .md a, .sp-note a { display: inline-block; padding: 9px 2px; }
+  .maplibregl-ctrl-group button { width: 40px !important; height: 40px !important; }
+  .maplibregl-ctrl-attrib a { padding: 6px 2px; }
+  .maplibregl-popup-content a { display: inline-block; padding: 8px 0; }
+  .fg-legend-item, .fg-n, .fg-day { min-height: 40px; min-width: 40px; }
+  .rc-days button { min-height: 40px; }
+}

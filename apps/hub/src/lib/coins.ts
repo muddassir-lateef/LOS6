@@ -6,11 +6,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "./auth";
 import type { Poll } from "./series";
 
-export const START_COINS = 1000;
-export const MIN_STAKE = 10;
-export const VOTE_REWARD = 10;
-/** Right callers always get at least this multiple of their stake back. */
-export const MIN_ODDS = 1.5;
+import { MIN_ODDS, MIN_STAKE, START_COINS, VOTE_REWARD } from "./coinRules";
+export { MIN_ODDS, MIN_STAKE, START_COINS, VOTE_REWARD };
 
 export type Wallet = { coins: number; staked: number; rank: number | null; players: number };
 export type LeaderRow = { rank: number; name: string; avatar_url: string | null; coins: number; right_calls: number; is_me: boolean };

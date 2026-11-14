@@ -21,6 +21,7 @@ import {
 import { supabase } from "../lib/auth";
 import { restoreClock, type ClockRow } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
+import { HelpLink } from "./HelpDrawer";
 
 const PER_TEAM = 3;
 
@@ -79,6 +80,7 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
     <section className="card" aria-labelledby="gl-title">
       <div className="card-head">
         <h2 className="card-title" id="gl-title"><ScrollText size={16} /> Game log</h2>
+        <HelpLink slug="match" label="Recording games" />
         <label className="sr-only" htmlFor="gl-series">Series</label>
         <select id="gl-series" className="select gl-series" value={sel.id} onChange={(e) => setPick(e.target.value)}>
           {series.map((s) => <option key={s.id} value={s.id}>{s.label}: {sideName(s, "a", series, teams)} vs {sideName(s, "b", series, teams)}{s.status === "live" ? " (on air)" : s.status === "done" ? " (finished)" : ""}</option>)}

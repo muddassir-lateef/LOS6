@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { displayName } from "../lib/auth";
 import { clearPhoto, setAlias, setPhoto } from "../lib/people";
 import { loadAllRegistrations, type RegistrationRow } from "../lib/registration";
+import { HelpLink } from "./HelpDrawer";
 
 export const CUTOUT_PROMPT = `Remove the background from this photo and place the same person on a flat, pure green (#00FF00) background. Keep them exactly as they are: face, hair, skin tone, clothing and proportions; no beautifying, no added accessories, no text. Head-and-shoulders crop, from just above the hair to mid-chest, person centred and facing the camera, square 1024×1024. Even, soft lighting on the person; crisp edges around the hair; no green tint on the person, no shadow on the background.`;
 
@@ -36,6 +37,7 @@ export function PeopleCard() {
     <section className="card ppl">
       <div className="card-head">
         <h2 className="card-title"><UserRound size={16} /> People: names and photos</h2>
+        <HelpLink slug="people" />
         <span className="pill" title="Players with a cut-out photo">{photos} of {players} photos</span>
         <span className="spacer" />
         <button className={`btn btn-sm ${howTo ? "btn-on" : "btn-ghost"}`} aria-pressed={howTo} onClick={() => setHowTo(!howTo)}>How to make a photo</button>

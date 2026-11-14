@@ -10,6 +10,7 @@ import { useSeriesClock } from "../lib/seriesClock";
 import { lateText, ON_TIME_MIN, pkTime, readPlan, shiftPlan, usePlan } from "../lib/runOfShow";
 import { useTick } from "../lib/meters";
 import { ask } from "../lib/confirm";
+import { HelpLink } from "./HelpDrawer";
 
 const AHEAD_MS = 4 * 3600_000;
 
@@ -37,7 +38,7 @@ export function RunOfShow() {
 
   return (
     <section className={`ros is-${tone}`} aria-label="Run of show">
-      <span className="ros-head"><CalendarClock size={15} /> <b>Run of show</b></span>
+      <span className="ros-head"><CalendarClock size={15} /> <b>Run of show</b><HelpLink slug="dashboard" label="Run of show" /></span>
       {p.late !== null && <span className={`pill ros-late ${tone === "ok" ? "pill-ok" : tone === "bad" ? "pill-live" : "pill-warn"}`} title={p.basis}>{lateText(p.late)}</span>}
       {p.now && <span className="ros-item"><span className="muted">Now</span> {p.now.item.title}{p.now.end && <span className="muted"> · until {pkTime(p.now.end)}</span>}</span>}
       {p.next && <span className="ros-item"><span className="muted">Next</span> {p.next.item.title} <span className="muted">· {pkTime(p.next.start)}{nextAt && nextAt - p.next.start >= ON_TIME_MIN * 60_000 ? `, now ~${pkTime(nextAt)}` : ""}</span></span>}

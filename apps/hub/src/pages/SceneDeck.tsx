@@ -15,6 +15,7 @@ import { COMMS_SCENES } from "../lib/setup";
 import { guessRole, ROLE_LABEL, roleOf, ROLES, SCENE_GROUPS, sceneAudio, type AudioRole } from "../lib/sceneProfiles";
 import type { useHubState } from "../lib/state";
 import { bindings, shortcutFor } from "../lib/shortcuts";
+import { HelpLink } from "../components/HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
 type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: { starred: boolean; series_id: string | null; game: number | null }[] };
@@ -80,6 +81,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
     <section className="card live-scenes deck">
       <div className="card-head">
         <h2 className="card-title"><Clapperboard size={16} /> Scenes</h2>
+        <HelpLink slug="on-air" label="Scenes and replays" />
         <span className="spacer" />
         <button className={`btn btn-sm toggle ${auto ? "btn-on" : ""}`} aria-pressed={auto} onClick={() => setConfig({ ...config, autoAudio: !auto })}
           title="When on, switching a scene also mutes and unmutes the mics for that scene">

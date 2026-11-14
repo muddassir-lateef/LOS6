@@ -1,0 +1,296 @@
+// Help pages for the broadcast crew (also the dashboard's Crew guide tab, in this order).
+// Keep labels the same as on screen.
+import { MIN_ODDS, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
+import { EVENT } from "../lib/event.js";
+import type { HelpPage } from "./types.js";
+
+export const CREW: HelpPage[] = [
+  {
+    slug: "crew-job", audience: "crew", title: "Your job and first sign-in",
+    summary: "What the crew does, who can do what, and signing in for the first time.",
+    keywords: "role observer stream operator photographer crew admin sign in first time badge",
+    body: `
+You run what the world sees of League of Shaheens VI: the stream, the replays, the screens at the venue, and the photos and videos. ${EVENT.days.length} days at ${EVENT.venue.name}, ${EVENT.city}.
+
+## Your job
+There are two of you, and you both do everything. Swap every few hours so nobody burns out.
+- **Observer:** moving the in-game camera so viewers see the action.
+- **Stream operator:** switching scenes, running replays, keeping the scoreboard right, opening polls.
+- **Photos & video:** capturing the event for the stream and the after-movie.
+
+Usually one of you sits at the streaming PC (observer + scenes) while the other runs the dashboard from a laptop and shoots photos between games.
+
+**You can** run the whole broadcast: scenes, replays, overlays, scores, drafts, polls, the venue TVs, OBS setup, teams, names and photos, schedule, sign-ups and the checklist. **Admins only:** Users (roles), the Event fund and prizes, Food & stay, and the tournament reset.
+
+## First sign-in (once, before the event)
+1. Open **{site}** on your laptop and sign in with **Discord**.
+2. Fill in the short sign-up form if it asks (pick *Spectator*), so you're counted for food and seats. Not attending? Skip it; **Not attending, hide this** removes the reminder.
+3. Send your Discord name to the organiser. They set your role to **Broadcast crew**.
+4. Reload. You land on the dashboard with a green **Broadcast crew** badge, and a short **tour** shows you around (start it again from Settings or **?**).
+
+Use a laptop or PC. The dashboard works on a phone (Match and Graphics especially), but it's cramped.
+`,
+  },
+  {
+    slug: "crew-morning", audience: "crew", title: "Every morning, before the first match",
+    summary: "The daily checklist. Ticks reset tomorrow.",
+    keywords: "checklist morning daily ready check before show",
+    body: `
+Start with the **status pill** in the top bar ("All good" / "2 to check"): click it and it checks most of this for you (OBS, overlay sync, stream health, scenes, replay buffer, disk space, cameras, audio, teams, the data check, next series) and says what to fix. Tick as you go; the ticks reset tomorrow.
+
+- [ ] Streaming PC on, game and OBS open, LOS6 Connector window open (don't close it).
+- [ ] Live tab: the top bar says OBS connected. If not, click Connect next to the OBS PC.
+- [ ] Overlays synced (the status pill doesn't say Overlays offline).
+- [ ] Replays: the replay buffer is on. If it's off, click Start.
+- [ ] Cameras: every camera shows a picture. Phones on chargers, Wi-Fi on.
+- [ ] Mixer: talk into each caster mic and watch it move. Team comms on the Team A/B scenes. LOS6 Game Sound moves on the Game scene; Desktop Audio stays muted.
+- [ ] The small Pakistan-time clock shows in a corner of every scene and isn't covering anything (Graphics → Clock).
+- [ ] Schedule tab: today's times are right. The Run of show bar on Live reads them.
+- [ ] Live → Match: the right series is on air (Put on scoreboard), score 0 – 0, and its game log is empty.
+- [ ] Automations: only the ones you want today are On. Press Test on any you haven't seen run.
+- [ ] Each venue TV shows /tv full screen (F11), with the right time.
+- [ ] The casters' tablet shows /casters (no sign-in) with the match on air or up next.
+- [ ] Settings → Event-day mode on (hides the setup-only tabs).
+- [ ] Teams → People: every player has the name we call them by, and a photo if they sent one.
+- [ ] Setup → Data check says All good.
+- [ ] Using a Stream Deck or macro pad? Press each button once and check it does the right thing (? → Change keys).
+- [ ] Cut between two scenes once to check the transition plays.
+- [ ] Camera batteries charged, memory cards empty, yesterday's files backed up.
+`,
+  },
+  {
+    slug: "dashboard", audience: "crew", title: "The dashboard",
+    summary: "Top bar, status pill, Waiting for you, Run of show, Next step, Settings, Undo, Offline and Resume.",
+    keywords: "top bar status pill bell waiting next step run of show settings undo recent activity offline resume reload command box ctrl k features event day",
+    body: `
+## Top bar
+- **On air** with a timer = you're streaming. **Go live** / **End stream** are only for when the organiser says so.
+- The **status pill**: **All good**, **2 to check** or **1 problem**. Click it for the connections (OBS, overlays), stream health (PC, encoder, network, disk) and the Ready for show list. Real problems get a red pill of their own: Overlays offline, a struggling stream, or a blinking **Caster mics silent / muted** (check it straight away).
+- The **bell** (Waiting for you): a game to record, crowd photos to approve, an MVP vote to open, a prediction to pay out, a set that's late, the predictor of the day to crown. Each has a button that takes you there.
+- **Ctrl K** is the command box: type "start game", "clip 30", "export", a tab or a schedule item, and Enter.
+- **?** lists every keyboard shortcut (and lets you change them). **Recent** lists the changes you can still undo. **Activity** shows who changed what on every dashboard. **Copilot** opens the assistant.
+
+## Run of show
+The bar at the top of Live reads the **Schedule** tab: **On time** or **12 min behind**, what's on now and next, and a heads-up before a break runs over. **Push back 12 min** moves that set and the rest of today on the Schedule (asks first; Undo works; nothing changes on stream).
+
+## Next step
+Says what to press next ("Start game 2", "Record game 1", "End series", "Open the MVP vote for M3") and why, with up to two handy extras. The buttons are the normal ones: big things ask first, Undo works. You can give it a key (? → Change keys → Do the next step).
+
+## Undo
+Every button that changes something shows **Undo** at the bottom for a few seconds; \`Ctrl\`+\`Z\` (when you're not typing) undoes the latest. **Recent** in the top bar keeps the last 8. Only two things can't be undone: deleting a poll and the tournament reset. Undo lives on the dashboard you're using.
+
+## Settings
+Bottom of the sidebar. **This dashboard**: Event-day mode, ½ speed replays, the look, keyboard shortcuts. **Everyone**: Mics follow scenes, Live game in the corner, the clock, the caster mic, and **Features** (switch off what this event doesn't use; it disappears everywhere, nothing is deleted). **Event data**: Export everything, Results card.
+
+## Offline and reloads
+- A red **Offline** bar: the internet dropped. Keep working; changes are **held** and sent when it's back (green "Back online: 2 held changes sent"). OBS and the stream keep running. A change held over 3 minutes gives up with a message.
+- Page reloaded mid-replay? A bar offers **Back to Game**. Half-filled Record form? **Continue** reopens it.
+
+## Help
+Every card has a **?** that opens its help page here. The whole wiki is at **{site}/help**.
+`,
+  },
+  {
+    slug: "on-air", audience: "crew", title: "Live → On air: scenes, replays, audio",
+    summary: "Scenes, instant replays (½ speed, the corner), clips and loops, cameras, the mixer, the phone remote.",
+    keywords: "scene obs replay instant clip highlight loop slow motion corner pip mixer audio mic cameras phone remote keys",
+    body: `
+Everything OBS. Without OBS connected it shows how to connect.
+
+## Scenes
+One click puts a scene on air. With **Mics follow scenes** on, each scene sets the right mics. Keys \`1\`–\`9\` are the first nine scenes. Look at the **Monitors** after every switch.
+
+## Replays
+- **Instant replay** 10 / 20 / 30 s (\`R\`): saves the last seconds and plays them on the Replay scene, then cuts back. \`Shift\`+\`R\` = slow motion.
+- **½ speed**: replays run in slow motion. **Live game in the corner**: the live game shrinks into the top-right corner (tagged LIVE) while the clip plays, then grows back.
+- **Save a clip** (\`H\`): keeps the moment without playing it. Clips are grouped by game; star the best ones.
+- **Loop** plays a game's clips over and over until **Stop** or someone cuts away. Clips follow each other without black frames.
+- The replay buffer must be on (Replays → Start). Replays only cover what happened after it started.
+
+## Cameras and audio
+**Cameras** shows each camera's picture. The **Mixer** has a level bar per channel: talk and watch it move. Discord or Windows sounds on stream? Mute **Desktop Audio**.
+
+## The phone remote
+Open **{site}/remote** on your phone (crew sign-in): big buttons for instant replay, save a clip, replay the last clip, Stop. The phone doesn't need OBS; the dashboard on the stream PC does the work, so keep it open.
+`,
+  },
+  {
+    slug: "match", audience: "crew", title: "Running a match",
+    summary: "Before game 1, each game, after the set and end of day: the order of buttons.",
+    keywords: "series match scoreboard draft start game end game record game log result civs players flank pocket end series mvp recap",
+    body: `
+A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. The map and civ drafts happen **once per set**, before game 1. Arabia is always game 1.
+
+## Before game 1
+1. **Live → Match → Series → Put on scoreboard** next to the set (fills teams, colours, best-of; doesn't start the stream).
+2. **Starting Soon** scene + a **Countdown** (Graphics).
+3. **Versus** scene: the intro plays when you cut to it.
+4. **Match → Drafts → Open /draft**: start the **Map draft**, send each captain **their own** link or QR code, then the **Civ draft** the same way (see the [captain's guide](/help/captains)). Cut to the **Draft** scene. Starting the official draft starts the series timer.
+5. **Polls & predictions → Who wins the series?**
+6. **Casters** scene for the build-up.
+
+## Before each game
+1. **Record game N**: fill in the map and each player's civ and flank/pocket, winner left on **Not played yet**, and save. The Versus and **Line-up** scenes then show the matchup (show the Line-up for 15–20 s).
+2. **Who wins this game?** prediction (it pops up on everyone's phone).
+
+## During a game
+1. **Start game N** as it starts (clips now belong to it). From game 2, it only appears once the game before is recorded.
+2. **Game** scene; **Game + PiP**, **Team A/B** (their comms) and **Room Cam** for moments.
+3. Big fight? \`H\` to keep it, \`R\` to replay it now.
+
+## After each game
+1. **End game N** (saving the winner also ends it). Ended too early? **Resume game N**.
+2. **Record game N**: from game 2 it's filled in from the last game; fix what changed and pick who **won**. A result needs the map and, for both teams, three civs, each with who played it and flank or pocket (one pocket, two flanks).
+3. Leave **Also pay out "Who wins this game?"** ticked: the same save pays the prediction.
+4. **Replay** the best moment, then **Casters** or **Break**. In the break, **Loop** that game's clips.
+
+## After the set
+1. **End series** (Next step shows it as soon as a team has won). Ending early (a forfeit) works too; it asks first. Undo takes it back.
+2. **MVP votes → Open MVP vote** for that series.
+3. **Standings** scene, then Indie Coins or Civ & map stats.
+4. **Card** on the series row makes a picture of the result to post.
+5. **Break** or **BRB** until the next set, with a countdown.
+
+## End of the day
+1. **Graphics → Predictor of the day**: check the list and **Crown** the top one (${PREDICTOR_BONUS} bonus coins and a lower third; Undo takes it back).
+2. **Day recap**: **Copy link** and post it in the WhatsApp groups ({site}/recap).
+
+With automations on, some steps happen by themselves; watch the strip under the top bar and don't do a step by hand that an automation is about to do.
+`,
+  },
+  {
+    slug: "polls-crew", audience: "crew", title: "Polls, predictions and Indie Coin (crew)",
+    summary: "Opening, locking, settling and fixing polls and predictions.",
+    keywords: "poll prediction open lock settle pay out reopen answer show on stream coins popup",
+    body: `
+- Everyone starts with **${START_COINS.toLocaleString()}** Indie Coins. Just for fun, never real money.
+- **Poll** (MVP, best moment): voting earns ${VOTE_REWARD} coins. No right answer needed.
+- **Prediction** (who wins): viewers stake coins; when settled, the people who called it split the whole pot by stake (at least ${MIN_ODDS}× back). A "who wins" between the two teams is paid out when you save the game's result; others you settle by clicking the right option.
+- When you open one it **pops up on everyone's phone and PC** with the countdown. The window ("closes after 2 min") runs on the server's clock, so it's the same everywhere.
+- **Lock votes** before the outcome is obvious (at the start of a game).
+- Clicked the wrong answer? Click it again to undo, then the right one: payouts are redone. **Reopen** takes the payouts back and lets people vote again.
+- **Show on stream** puts a poll in the corner of whatever scene is on air, and on the venue TVs. Hide it when you're done.
+- Deleting a prediction gives everyone their stake back (and can't be undone).
+
+Viewers' side: [Predictions & Indie Coins](/help/predictions).
+`,
+  },
+  {
+    slug: "graphics", audience: "crew", title: "Live → Graphics and the venue TVs",
+    summary: "Scoreboard, lower third, countdown, standings, crowd photos, predictor of the day, venue TVs, caster cues.",
+    keywords: "graphics overlay scoreboard lower third countdown versus standings champions clock crowd photos approve tv announcement pin caster cue",
+    body: `
+Three groups that open and close (your dashboard remembers which), each saying in its header if something waits.
+
+## On stream
+The **Scoreboard** look (the score itself comes from the game log), **Lower third**, **Caster names**, **Countdown**, the **Versus** intro, the **Standings** screen, the **Champions** reveal and the **Clock**. Things that come and go have a time box; 0 means "until I hide it".
+
+## Audience
+- **Crowd photos** ("3 photos waiting"): spectators share photos from the app. Approve only event photos that are fine on a big screen; **Take off the wall** removes one (Undo works).
+- **Predictor of the day**, with the day's recap link.
+
+## Venue & casters
+- **Venue TV**: each TV shows **{site}/tv** full screen (F11) and rotates: the score and what's next, today's matches, standings, Indie Coins, the poll on stream, the next meal, the countdown, crowd photos and a join QR code. Type an **announcement** to scroll along the bottom of every TV; untick a panel to drop it; **Pin** holds one panel.
+- **Caster cues**: a one-line message to the casters' tablet ("30 seconds to break").
+
+## The casters' tablet
+**{site}/casters** (no sign-in): the match on air (or up next), the series so far, both rosters with records (tap a name for their card), civ stats and cues.
+`,
+  },
+  {
+    slug: "copilot", audience: "crew", title: "Copilot and automations",
+    summary: "Tell Copilot what to do in plain words; automations do steps by themselves when something happens.",
+    keywords: "copilot ai assistant allow deny automation when then template test stop all",
+    body: `
+## Copilot
+The **Copilot** button opens it on the right, on any tab. Write in plain words, one request at a time. It uses the same buttons you do and lists every step it took.
+- **Straight away:** scenes, replays, the scoreboard, lower thirds, countdowns, polls, standings, the venue TVs.
+- **Asks first (Allow / Deny):** going live, ending the stream, paying out, finishing a series, recording a game, the game timer, undoing, automations, pushing the schedule back. Read the card before you press Allow.
+- **Never:** deleting anything, or teams, users, the fund, food & stay.
+- Try: "what now?", "are we on time?", "is the stream OK?", "are the mics working?", "start game 2", "loop game 1 highlights", "undo that", "show Ali's card", "make a results card for M3", "export everything", "today's recap for WhatsApp".
+- Scene, replay and stream requests need **OBS connected on your dashboard**.
+
+## Automations: "when this happens → do these steps"
+The **Automations** tab. Something can start one (a game starts or ends, a game is won, a series goes on air or finishes, a draft finishes, a scene change, a poll opens or closes, a payout, or every few minutes) and it does its steps in order.
+- Ready-made ones (added **Off**): civ draft done → game setup; game started → lock votes, cut to Game; game ended → replay its last clip; series finished → MVP vote; game won → celebrate; and more.
+- **Test** runs it once for real; watch Program. Happy? Switch it **On**.
+- Ask Copilot for new ones: "when we cut to Break, start a 5 minute countdown".
+- Going wrong? **Stop all automations** (strip under the top bar, or tell Copilot).
+- They only run while a dashboard is open; with several open, each still fires once (the one with OBS gets it first).
+`,
+  },
+  {
+    slug: "people", audience: "crew", title: "Names and photos",
+    summary: "Known as names and cut-out photos: change once, shown everywhere.",
+    keywords: "known as nickname alias name photo cutout green screen gemini people teams",
+    body: `
+**Teams → People** lists everyone.
+
+## Known as
+The name we all use for someone (their Discord name can be anything). Change it there and it changes **everywhere at once**: overlays, Versus, Line-up, player cards, the game log, MVP votes, casters, TVs, the app, recap and export, even while the teams are locked. Undo puts the old name back. Copilot can do it too ("call Ali's account Shaheen").
+
+## Photos
+A cut-out of their head and shoulders stands on the Versus and Line-up scenes, player cards and MVP votes. Without one, their Discord picture or first letter shows.
+1. Get a clear photo of their face.
+2. Open it in **Gemini** with the prompt under **How to make a photo** (Copy button); it puts them on a flat green background.
+3. Save the result and press **Photo** next to them. The green comes off by itself (a transparent PNG works too). A normal photo is refused with a message.
+`,
+  },
+  {
+    slug: "media", audience: "crew", title: "Photos and video",
+    summary: "What to shoot, when, and how to keep the files safe.",
+    keywords: "camera photography video footage memory card backup after movie",
+    body: `
+Shoot between games and during breaks, never while you're the only one at the stream.
+- **Every set:** both teams at their PCs, the handshake, the winning team's reaction, the casters.
+- **Every day:** the venue filling up, the crowd watching, food time, the TVs, the setup.
+- **Grand Final:** everything. Trophy, the hand-over, the team photo, the crowd.
+- **Video:** short clips (10–30 s), steady, landscape. Reactions are gold.
+- Ask before photographing someone up close. If someone says no, delete it.
+- End of each day: copy everything off the cards into the shared folder (a folder per day), check the copy, then wipe the card.
+`,
+  },
+  {
+    slug: "trouble", audience: "crew", title: "When it goes wrong",
+    summary: "The one-page card for the stream desk: symptom → what to do. Printable.",
+    keywords: "problem fix broken disconnected offline black silent wrong score stuck troubleshooting emergency",
+    body: `
+> When unsure: cut to **BRB**, breathe, then fix it or call the organiser. A calm BRB beats a broken scene.
+
+| What you see | What to do |
+|---|---|
+| OBS says disconnected | Is the LOS6 Connector window still open on the stream PC? Then Live → **Connect**. |
+| Red **Offline** bar | The internet dropped. Keep going: changes are held and sent when it's back. Check the Wi-Fi or use a phone hotspot. The stream doesn't need it. |
+| Overlays offline | That PC lost internet. Reconnect; it catches up by itself. |
+| Silent scene / wrong mics | Click the scene again. Still wrong: unmute in the Mixer. No game sound: **LOS6 Game Sound** needs the game/CaptureAge open. |
+| "Caster mics silent" blinking | Check the mic is on and unmuted, now. |
+| No "Start game N" | Record the game before it first. |
+| Replay buttons greyed out | Replays → **Start** the replay buffer. |
+| Stuck on the Replay scene after a reload | **Back to Game** in the bar at the top, or click the Game scene. |
+| A camera is black | The phone slept or lost Wi-Fi. Wake it; reopen its camera link (Setup → Camera links). |
+| Wrong score | Fix the game in **Match → Game log** (or Take back the result). Everything follows. |
+| Finished a series by mistake | **Reopen** on that row, then Put on scoreboard again. |
+| "It won't save the game" | A result needs the map and, for both teams, three civs with player and flank/pocket (one pocket). The red fields say what's missing. |
+| A captain isn't drafting | Nothing to do: after 30 s it picks at random for them. |
+| Running late | **Push back** on the Run of show bar; tell the organiser. |
+| An automation misbehaves | **Stop all automations**, fix the screen by hand, tell the organiser which one. |
+| A key does the wrong thing | **?** shows the keys; Change keys → **Usual keys**. |
+| Copilot can't do it | Scene/replay requests need OBS connected on your dashboard. Use the buttons meanwhile. |
+| A venue TV froze | Press F5 on it. |
+`,
+  },
+  {
+    slug: "rules", audience: "crew", title: "Golden rules",
+    summary: "Seven rules for a calm show.",
+    keywords: "rules dont never always",
+    body: `
+1. Look at Program after every switch.
+2. Never press **End stream**, **Reset draft**, **Delete all LOS6 scenes** or **Rebuild** during a show without the organiser's OK.
+3. Don't change things in **Setup** mid-show. Setup is for before the doors open.
+4. Spoilers: don't show a team's screen to the other team's area; keep team comms to short moments.
+5. Test an automation before you switch it on, and never switch a new one on mid-match.
+6. Read every **Allow** card before you press it.
+7. When unsure: **BRB**, then ask. If automations might be the problem, **Stop all automations** first.
+`,
+  },
+];

@@ -12,6 +12,7 @@ import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import type { ThemeMode } from "../lib/theme";
 import { offerUndo } from "../lib/undo";
 import { FEATURES, featureOn } from "../lib/features";
+import { HelpLink } from "./HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -54,7 +55,7 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
     <div className="set-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside className="set-sheet" role="dialog" aria-label="Settings">
         <div className="set-head">
-          <h2><Settings size={18} /> Settings</h2>
+          <h2><Settings size={18} /> Settings <HelpLink slug="dashboard" label="Settings" /></h2>
           <button className="btn btn-ghost btn-icon btn-sm" aria-label="Close" onClick={onClose}><X size={16} /></button>
         </div>
 

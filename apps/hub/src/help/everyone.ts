@@ -1,0 +1,195 @@
+// Help pages for spectators and players. Keep the words plain: most people read this on a phone.
+import { MIN_ODDS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
+import { EVENT } from "../lib/event.js";
+import type { HelpPage } from "./types.js";
+
+const days = `${EVENT.days.length} days`;
+
+export const EVERYONE: HelpPage[] = [
+  {
+    slug: "start", audience: "everyone", title: "Getting started",
+    summary: "Sign in, sign up once, and find your way around the app.",
+    keywords: "login sign in discord register sign-up account install home screen",
+    body: `
+League of Shaheens VI is ${days} of Age of Empires II in ${EVENT.city} (${EVENT.venue.name}). The LOS6 app at **{site}** follows every match live, and you can predict results with Indie Coins, vote in polls and share photos.
+
+## 1. Sign in
+Open **{site}** and press **Continue with Discord**. We only use your Discord name and picture.
+
+## 2. Sign up (once)
+The first time, a short form asks how you're coming:
+- **Player** or **Spectator**.
+- **Which days you'll be there.** Tap the outlined days (17–20). Not sure? Pick your best guess: you can change it any time from **Me → Your sign-up → Edit**.
+- Optional: casting, a ride, a bed, your WhatsApp number.
+
+Press **Complete sign-up**. If something's missing, the form takes you to it.
+
+## 3. The app
+The bar at the bottom:
+| Tab | What's there |
+|---|---|
+| **Home** | The match on now (or next), the next meal, the teams, open predictions and polls |
+| **Predict** | Stake Indie Coins on results. See [Predictions & Indie Coins](/help/predictions) |
+| **Polls** | Vote and earn ${VOTE_REWARD} coins. See [Polls](/help/polls) |
+| **Ranks** | The Indie Coin leaderboard and today's best predictors |
+| **Food** | Every meal, where and when |
+| **Me** | Your sign-up, the look (light or dark), event info, sign out |
+
+Your coins are always in the top right. **Ask** (bottom right) is Shaheen, an AI guide: ask anything about the event in English or Urdu.
+
+## Tip: put it on your home screen
+On Android (Chrome): ⋮ → **Add to Home screen**. On iPhone (Safari): Share → **Add to Home Screen**. It then opens like an app.
+`,
+  },
+  {
+    slug: "predictions", audience: "everyone", title: "Predictions & Indie Coins",
+    summary: `How Indie Coins work: start with ${START_COINS.toLocaleString()}, stake on results, win a share of the pot.`,
+    keywords: "coins bet stake odds pot payout leaderboard wallet predictor of the day bonus win lose",
+    body: `
+Indie Coins are just for fun: they can't be bought or cashed out.
+
+## The rules
+- Everyone starts with **${START_COINS.toLocaleString()}** coins.
+- Voting in a **poll** earns **${VOTE_REWARD}** coins (once per poll).
+- A **prediction** takes a stake of at least **${MIN_STAKE}** coins. You can't stake more than you have.
+- When the result is in, everyone who called it **splits the whole pot**, in proportion to what they staked, and always gets at least **${MIN_ODDS}×** their stake back.
+- Called it wrong? Your stake is gone.
+
+## How to predict
+1. A prediction opens before a game (it also **pops up** on your screen).
+2. Pick an amount: 50, 100, 250, 500 or **All in**.
+3. Tap your call. "pays 2.0×" next to each option shows what each coin pays back if it's right, as things stand.
+4. Until it **locks** you can change your call or your stake. Raising takes more coins, lowering gives them back.
+5. Once the crew lock it (usually as the game starts) nothing can change. When they mark the result, winners are paid at once.
+
+## Examples
+- 500 coins in the pot, 400 of them on the winner: that's 1.25×, so the ${MIN_ODDS}× minimum applies. Your 100 comes back as 150.
+- 1,000 in the pot, 400 on the winner: 2.5×. Your 100 comes back as 250.
+- Nobody called it: nobody is paid; the stakes are gone.
+
+## Mistakes and changes
+If the crew mark the wrong answer, they fix it and the payouts are redone automatically. If they reopen a prediction, payouts are taken back until it's settled again; your stake stays on it.
+
+## Leaderboard and predictor of the day
+**Ranks** shows everyone by coins (ties share a place). Each day the person with the most right calls (then the most coins won) can be crowned **predictor of the day**: a bonus of ${PREDICTOR_BONUS} coins and a shout-out on stream. The app shows your streak of right calls.
+
+## Your wallet
+The coin count in the top bar is what you can spend. Coins riding on open predictions aren't in it; they come back (or more) when the result is in.
+`,
+  },
+  {
+    slug: "polls", audience: "everyone", title: "Polls and the vote popup",
+    summary: "Polls pop up on your screen when they open: vote there, or later in the Polls tab.",
+    keywords: "vote popup mvp clip of the day locked closed countdown not now",
+    body: `
+During the show the crew open **polls** (MVP of the series, best moment, clip of the day…) and **predictions** (who wins, game length…).
+
+## The popup
+When one opens, it **pops up** on your phone or computer if you have the app open: vote right there. **Not now** puts it away; you can still vote in **Polls** or **Predict** until it locks. If you open the app later while it's still open, it pops up then. It never asks twice.
+
+## Votes
+- A poll vote earns **${VOTE_REWARD} coins** (once per poll); you can change your vote until it locks.
+- "Open · 1:45" is the time left. When it hits zero, or the crew press **Lock**, voting stops.
+- After you vote you see how everyone else voted.
+
+## MVP votes
+After each series, its six players are on a poll: pick the one who played best. The series MVP is the most-voted player; the tournament MVP is whoever was series MVP most often.
+
+## Not signed in?
+The schedule and recap pages show a bar when a poll is open: **Vote in the app** signs you in and takes you there.
+`,
+  },
+  {
+    slug: "photos", audience: "everyone", title: "Sharing a photo",
+    summary: "Send your best shots to the venue TVs and the stream's break screen.",
+    keywords: "camera picture upload gallery approve crowd photo",
+    body: `
+Your best shot of the day can go on the venue TVs and the stream's break screen.
+
+1. **Home → Share a photo → Take or choose a photo** (camera or gallery).
+2. Add a caption if you like, then **Send photo**.
+3. The crew check every photo before it shows anywhere. You'll see yours as *waiting* until then, and you can **Take back** a photo that's still waiting.
+
+Please only send photos of the event that are fine on a big screen, and ask people before you photograph them up close.
+`,
+  },
+  {
+    slug: "captains", audience: "everyone", title: "Captain's guide: the draft",
+    summary: "How the map and civ drafts work, your link, the turn timer, and what if you're slow.",
+    keywords: "captain draft map civ pick ban link turn timer aoe2cm",
+    body: `
+Each series (a best of 3, or the best of 5 Grand Final) starts with two drafts, done **once per series**, before game 1: a **map draft** and a **civ draft**. Each team's **captain** does them.
+
+## Before it starts
+- The crew send each captain **their own link** (or show a QR code). Open it on your phone or laptop. Don't share it: it lets whoever has it pick for your team.
+- **Arabia** is always game 1 (the admin pick). The other maps come from the draft.
+
+## How it goes
+1. Open your link. It says whose turn it is and how long is left.
+2. On your turn, tap a map (or civ) and confirm **Pick** or **Ban**, as the draft says.
+3. The other captain does the same. The draft shows live on stream and on the venue TVs.
+4. After the map draft comes the civ draft, the same way.
+
+## The timer
+Each turn has about **30 seconds**. If a captain doesn't choose in time, the draft **picks at random for them** and carries on, so don't leave your team to chance.
+
+## After the draft
+Games are played on the drafted maps with the drafted civs. Before each game the crew record who plays which civ and flank or pocket; the stream's **Line-up** shows it.
+
+## Something wrong?
+Tell the crew straight away. Only the organiser can reset a draft: that makes a new draft and the old links stop working.
+
+See also: [For players](/help/players) and the [rules](/guide).
+`,
+  },
+  {
+    slug: "players", audience: "everyone", title: "For players",
+    summary: "Your team, your player card, your name and photo on stream, and where to be when.",
+    keywords: "team player card known as nickname photo schedule match time flank pocket",
+    body: `
+## Your team and matches
+**Home → Teams** lists every team (yours first). **Schedule & results** has every match with its time; your team plays every other team once (best of 3), and the top two play the best-of-5 **Grand Final**. All times are Lahore time.
+
+## Your player card
+Tap any player's name (in Teams, or on the casters' screen) for their card: games and wins, the civs they've played, flank or pocket, and MVP titles. It fills itself in from the recorded games.
+
+## Your name and photo on stream
+The stream and the app use the name everyone knows you by (**Known as**), not necessarily your Discord name. To change it, ask the organiser.
+
+Your **photo** appears on the Versus and Line-up scenes and your player card. Send the organiser a clear photo of your face (phone selfie is fine, facing the camera, good light); they'll turn it into a cut-out.
+
+## Captains
+See the [captain's guide](/help/captains) for the drafts.
+
+## Before you come
+[Event info](/guide) has what to bring, the rules and the venue.
+`,
+  },
+  {
+    slug: "faq", audience: "everyone", title: "FAQ",
+    summary: "Can't vote? Coins missing? Wrong name? Quick answers.",
+    keywords: "problem help question cant vote coins missing wrong name sign in logout",
+    body: `
+### I can't vote
+The poll may be **locked** (the crew lock it as the game starts) or its time is up ("Open · 0:00"). Predictions also need at least ${MIN_STAKE} free coins.
+
+### Where did my coins go?
+Coins you've staked on open predictions aren't counted in your total until the result is in. If you called it wrong, the stake is gone; if right, you get a share of the pot (at least ${MIN_ODDS}× back). See [Predictions & Indie Coins](/help/predictions).
+
+### The popup keeps… / doesn't pop up
+It pops up once per poll while the app is open. After **Not now** or voting it won't ask again. It doesn't pop up on the tab where that poll already is.
+
+### My name is wrong on stream
+Ask the organiser to set your **Known as** name; it changes everywhere at once.
+
+### I can't sign in
+Use the Discord account you signed up with. On a shared phone, sign out from **Me → Sign out** first.
+
+### The app looks stuck
+Pull down to refresh, or close and reopen it. If a red **Offline** bar shows, your internet dropped; it catches up by itself.
+
+### Who do I ask?
+**Ask** (bottom right) answers most questions. For anything else, the crew at the stream desk or the organiser.
+`,
+  },
+];

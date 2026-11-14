@@ -232,7 +232,7 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
           <li><span>2</span><div><b>Predict</b><p>Stake at least {MIN_STAKE} on a prediction before it locks. Right callers split the whole pot by stake, and always get at least {MIN_ODDS}× back.</p></div></li>
           <li><span>3</span><div><b>Climb</b><p>The leaderboard is on stream and on the venue TVs. Top holders get crowned at the end.</p></div></li>
         </ol>
-        <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out.</p>
+        <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out. <a href="/help/predictions">Full rules and examples</a></p>
       </section>
     </>
   );
@@ -581,6 +581,10 @@ function MeTab({ auth, theme, setTheme, reg, onEdit, go }: { auth: Auth; theme: 
           <span className="row"><BookOpen size={18} /> Event info</span>
           <span aria-hidden="true">›</span>
         </button>
+        <a className="sp-list-row sp-link" href="/help">
+          <span className="row"><BookOpen size={18} /> Help &amp; FAQ</span>
+          <span aria-hidden="true">›</span>
+        </a>
         {isStaff(auth.profile) && (
           <a className="sp-list-row sp-link" href="/">
             <span className="row"><LayoutDashboard size={18} /> Broadcast dashboard</span>

@@ -17,6 +17,7 @@ import { clipGame, useSeriesClock } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
 import { notePlayback } from "../lib/resume";
+import { HelpLink } from "../components/HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -428,6 +429,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
     <section className="card">
       <div className="card-head">
         <h2 className="card-title"><Film size={16} /> Replays</h2>
+        <HelpLink slug="on-air" label="Replays" />
         <span className={`pill ${rb ? "pill-ok" : rb === false ? "pill-warn" : "pill-live"}`}>
           <span className={`dot ${rb ? "dot-pulse" : ""}`} /> Replay buffer {rb ? "recording" : rb === false ? "stopped" : "not enabled"}
         </span>

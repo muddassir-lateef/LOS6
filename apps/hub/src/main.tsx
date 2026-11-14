@@ -45,7 +45,10 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/posters": lazy(() => import("./pages/Posters").then((m) => ({ default: m.PostersPage }))),
 };
 
-const Page = PUBLIC[location.pathname.replace(/\/$/, "")] ?? App;
+// the help wiki: /help and /help/<page>
+const HelpPageRoute = lazy(() => import("./pages/Help").then((m) => ({ default: m.HelpPageRoute })));
+const path = location.pathname.replace(/\/$/, "");
+const Page = PUBLIC[path] ?? (path === "/help" || path.startsWith("/help/") ? HelpPageRoute : App);
 
 createRoot(document.getElementById("root")!).render(
   <Suspense fallback={null}>

@@ -45,7 +45,7 @@ function TopBar({ children }: { children?: React.ReactNode }) {
   return (
     <header className="cm-top">
       <a href="/draft" className="cm-brand"><img src="/brand/logo-icon-96.webp" alt="" /><span><b>Captains' draft</b><em>League of Shaheens VI</em></span></a>
-      <div className="cm-top-right">{children}</div>
+      <div className="cm-top-right"><a className="cm-help" href="/help/captains" target="_blank" rel="noreferrer">How the draft works</a>{children}</div>
     </header>
   );
 }

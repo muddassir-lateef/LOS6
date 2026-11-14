@@ -19,3 +19,6 @@ brand-raw/
 
 # local player analysis (spreadsheets + caches), never committed
 services/replays/analysis/
+
+# test output (screenshots, downloads, the throwaway OBS): apps/hub/tests/run.mjs
+apps/hub/tests/.out/

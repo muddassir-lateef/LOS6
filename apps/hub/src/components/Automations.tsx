@@ -11,6 +11,7 @@ import {
   type Automation, type AutomationEngine,
 } from "../lib/automations";
 import { lahoreTime } from "../lib/series";
+import { HelpLink } from "./HelpDrawer";
 
 const isRunning = (a: Automation) =>
   (a.run_status === "running" || a.run_status === "asking") && !!a.run_started_at && Date.now() - Date.parse(a.run_started_at) < 6 * 60000;
@@ -38,6 +39,7 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
     <section className="card auto-card" aria-labelledby="auto-title">
       <div className="card-head">
         <h2 className="card-title" id="auto-title"><Workflow size={16} /> Automations</h2>
+        <HelpLink slug="copilot" label="Automations" />
         <span className={`pill ${on ? "pill-ok" : ""}`}>{on} on</span>
         <div className="auto-head-actions">
           <label className="sr-only" htmlFor="auto-add">Add a ready-made automation</label>

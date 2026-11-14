@@ -1,0 +1,168 @@
+// LOS6 test suite "feat2": More Copilot tools: status.read, awards, recap, players, MAX_TOOLS.
+// Run with: npm run test:ui -- feat2   (see tests/README.md). Never touches the real OBS; test rows are named FN… and removed.
+// Next step, stream health, recap, silence warning (pure, made-up data); predictor of the day,
+// streaks and the remote-command claim against the real DB on throwaway FN rows; Copilot tools.
+const { createServer } = await import("file:///" + process.env.LOS6_ROOT + "/node_modules/vite/dist/node/index.js");
+const [email, pw] = process.argv.slice(2);
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
+const load = (p) => vite.ssrLoadModule(p);
+const { supabase } = await load("/src/lib/auth.ts");
+const U = await load("/src/lib/undo.tsx");
+const N = await load("/src/lib/nextStep.ts");
+const H = await load("/src/lib/streamHealth.ts");
+const RC = await load("/src/lib/recap.ts");
+const M = await load("/src/lib/meters.ts");
+const P = await load("/src/lib/predictors.ts");
+const E = await load("/src/lib/event.ts");
+const { DEFAULT_STATE } = await load("/src/lib/state.ts");
+const { toolDefs, MAX_TOOLS } = await load("/src/lib/assistant.ts");
+const A = await load("/src/lib/actions.ts");
+const { gameActions } = await load("/src/lib/gameActions.ts");
+const { adminActions } = await load("/src/lib/adminActions.ts");
+const { photoActions } = await load("/src/lib/photos.ts");
+const AU = await load("/src/lib/automations.ts");
+const { data: sess } = await supabase.auth.signInWithPassword({ email, password: pw });
+const me = sess.user.id;
+U.setActivityUser(me, "FN Admin");
+let pass = 0, fail = 0;
+const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : "FAIL"}  ${n}${x ? "  — " + String(x).slice(0, 300) : ""}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------- next step (pure)
+const S = (o) => ({ id: o.code, code: o.code, label: o.code, stage: "group", team_a: 0, team_b: 1, seed_a: null, seed_b: null, best_of: 3, score_a: 0, score_b: 0, status: "upcoming", starts_at: null, position: 1, ...o });
+const now = new Date().toISOString();
+const base = { clock: [], games: [], polls: [], clips: [], program: "Casters", scenes: ["Game", "Casters", "Versus", "Line-up", "Standings"] };
+let n = N.nextStep({ ...base, series: [S({ code: "M1", position: 1 }), S({ code: "M2", position: 2 })] });
+ok("nothing on air → put the next series on the scoreboard", n.primary?.id === "series.scoreboard" && n.primary.args.code === "M1", JSON.stringify(n.primary));
+n = N.nextStep({ ...base, series: [S({ code: "M1", status: "live" })] });
+ok("on air, nothing started → Start game 1 (+ Versus / Line-up / Cut to Game)", n.primary?.label === "Start game 1" && n.extra.length <= 2, `${n.primary?.label} | ${n.extra.map((e) => e.label).join(", ")}`);
+n = N.nextStep({ ...base, series: [S({ code: "M1", status: "live" })], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: null }], clips: [{ series_id: "M1", game: 1 }] });
+ok("game running → End game 1, extra: replay its last clip", n.primary?.label === "End game 1" && n.extra.some((e) => e.id === "replay.last"), `${n.primary?.label} | ${n.extra.map((e) => e.label).join(", ")}`);
+n = N.nextStep({ ...base, series: [S({ code: "M1", status: "live" })], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: now }] });
+ok("game ended, not recorded → Record game 1 (opens the form)", n.primary?.id === "record" && n.primary.args.game === 1, n.why);
+const g1 = { series_id: "M1", game: 1, map: "Arabia", winner: "a", civs: [], updated_at: now }, g2 = { ...g1, game: 2 };
+n = N.nextStep({ ...base, series: [S({ code: "M1", status: "live", score_a: 1 })], games: [g1], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: now }] });
+ok("game 1 recorded → Start game 2", n.primary?.label === "Start game 2", n.primary?.label);
+n = N.nextStep({ ...base, series: [S({ code: "M1", status: "live", score_a: 2 })], games: [g1, g2], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }] });
+ok("2-0 → End series", n.primary?.label === "End series" && n.primary.args.do === "finish", n.why);
+n = N.nextStep({ ...base, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "M2", position: 2 })] });
+ok("finished, no MVP vote yet → open the MVP vote (extra: next series)", n.primary?.id === "mvp.open" && n.extra.some((e) => e.id === "series.scoreboard"), `${n.primary?.label} | ${n.extra.map((e) => e.label).join(", ")}`);
+n = N.nextStep({ ...base, program: null, series: [S({ code: "M1", status: "live" })] });
+ok("without OBS: no scene extras", n.extra.every((e) => !e.obs));
+ok("nextText reads well", /Next: Start game 1/.test(N.nextText(n)), N.nextText(n));
+
+// ---------------- stream health (pure)
+const smp = (o) => ({ at: 0, cpu: 20, fps: 30, diskMb: 200 * 1024, render: [0, 0], encode: [0, 0], stream: null, ...o });
+let h = H.judge(smp({ at: 4000, render: [0, 120], encode: [0, 120], stream: { active: true, bytes: 3_000_000, skipped: 0, total: 120, congestion: 0, reconnecting: false } }),
+  smp({ at: 0, render: [0, 0], encode: [0, 0], stream: { active: true, bytes: 0, skipped: 0, total: 0, congestion: 0, reconnecting: false } }));
+ok("healthy stream → OK with the bitrate", h.level === "ok" && h.kbps === 6000, `${h.level} ${h.kbps} kbps`);
+h = H.judge(smp({ at: 4000, render: [0, 120], encode: [0, 120], stream: { active: true, bytes: 1_000_000, skipped: 12, total: 120, congestion: 0.6, reconnecting: false } }),
+  smp({ at: 0, stream: { active: true, bytes: 0, skipped: 0, total: 0, congestion: 0, reconnecting: false } }));
+ok("10% dropped on the network → Network PROBLEM with what to do", h.level === "bad" && /lower the bitrate/.test(h.lines.find((l) => l.key === "net").note), h.lines.find((l) => l.key === "net").note);
+h = H.judge(smp({ at: 4000, render: [5, 120], encode: [0, 120], cpu: 95, diskMb: 8 * 1024 }), smp({}));
+ok("skipped render frames, CPU 95%, 8 GB disk → each flagged", h.lines.find((l) => l.key === "pc").level !== "ok" && h.lines.find((l) => l.key === "cpu").level === "bad" && h.lines.find((l) => l.key === "disk").level === "bad");
+
+// ---------------- silence warning (fake OBS emitter)
+const handlers = {};
+const fakeObs = { status: "connected", obs: { on: (e, f) => { handlers[e] = f; }, off() {} }, info: { program: "LOS6 · Casters", audio: [{ name: "Desk Mic", kind: "wasapi_input_capture", muted: false, volumeDb: 0 }, { name: "LOS6 Game Sound", kind: "wasapi_process_output_capture", muted: false, volumeDb: 0 }] } };
+const cfg = { cameras: [], comms: [], vdoPassword: "", overlayBase: "", obs: { host: "", port: 0, password: "" } };
+M.attachMeters(fakeObs);
+const t0 = Date.now();
+handlers.InputVolumeMeters({ inputs: [{ inputName: "Desk Mic", inputLevelsMul: [[0.001, 0.0005, 0]] }] }); // ≈ -66 dB: silent
+ok("a mic that just went quiet isn't flagged yet", M.silentInputs(fakeObs, cfg, t0 + 1000).length === 0);
+// pretend it's been quiet for 31 s (keep the meter fresh)
+M.levelsOf(fakeObs).get("Desk Mic").loudAt = t0 - 31_000;
+let sil = M.silentInputs(fakeObs, cfg, t0 + 100);
+ok("caster mic quiet for 31 s on Casters → flagged", sil.length === 1 && sil[0].name === "Desk Mic" && sil[0].secs >= 31, JSON.stringify(sil));
+handlers.InputVolumeMeters({ inputs: [{ inputName: "Desk Mic", inputLevelsMul: [[0.2, 0.3, 0]] }] }); // talking
+ok("…and clears as soon as someone talks", M.silentInputs(fakeObs, cfg).length === 0);
+fakeObs.info.audio[0].muted = true;
+sil = M.silentInputs(fakeObs, cfg);
+ok("muted on a scene that wants it live → flagged as muted", sil.length === 1 && sil[0].muted, JSON.stringify(sil));
+fakeObs.info.audio[0].muted = false;
+ok("game sound isn't wanted on Casters → never flagged there", !M.silentInputs(fakeObs, cfg).some((s) => s.role === "game"));
+ok("event day: 1 am counts for the day before", E.eventDay("2026-12-17T20:00:00Z") === "2026-12-17" && E.eventDay("2026-12-17T21:30:00Z") === "2026-12-17", `${E.eventDay("2026-12-17T20:00:00Z")} ${E.eventDay("2026-12-17T21:30:00Z")}`);
+
+// ---------------- recap (pure)
+const day = "2026-12-17";
+const sA = S({ code: "M1", status: "done", score_a: 2, score_b: 1 }), sB = S({ code: "M2", status: "upcoming", position: 2 });
+const clock = [1, 2, 3].map((g) => ({ series_id: "M1", game: g, started_at: `2026-12-17T1${g}:00:00Z`, ended_at: `2026-12-17T1${g}:${30 + g}:00Z` }));
+const games = [1, 2, 3].map((g) => ({ series_id: "M1", game: g, map: ["Arabia", "Arena", "Nomad"][g - 1], winner: g === 2 ? "b" : "a", civs: [], updated_at: "2026-12-17T14:00:00Z" }));
+const polls = [{ id: "p1", purpose: "mvp", series_id: "M1", options: ["Ali", "Bilal"], counts: { 0: 3, 1: 9 }, created_at: "2026-12-17T14:10:00Z" },
+  { id: "p2", purpose: "clip", options: ["Castle drop", "Huge fight"], counts: { 0: 2, 1: 5 }, created_at: "2026-12-17T18:00:00Z" }];
+const teams = [{ name: "Lahore Samurai", color: "#f00", players: [] }, { name: "Karachi Berserkers", color: "#00f", players: [] }];
+const r = RC.buildRecap(day, { series: [sA, sB], teams, games, clock, polls, photos: [], predictors: [{ rank: 1, name: "Zara", right_calls: 4, calls: 5, won: 900, streak: 3, crowned: true, bonus: 250 }] });
+ok("recap: M1 with 3 games, winner, MVP Bilal (75%); M2 not played", r.series.length === 1 && r.series[0].winner === "Lahore Samurai" && r.series[0].games.length === 3 && r.series[0].mvp?.player === "Bilal" && r.series[0].mvp.pct === 75, JSON.stringify(r.series[0].mvp));
+ok("recap: longest game (game 3, 33 min), clip of the day, predictor", r.longest?.secs === 33 * 60 && r.clip?.label === "Huge fight" && r.predictor?.name === "Zara", JSON.stringify({ l: r.longest, c: r.clip }));
+const txt = RC.recapText(r, "LOS6 Day 1 recap", "https://x/recap?day=2026-12-17");
+ok("recap text for WhatsApp", /\*LOS6 Day 1 recap\*/.test(txt) && /M1: Lahore Samurai 2–1 Karachi Berserkers \(Lahore Samurai win\) · MVP Bilal/.test(txt) && /Predictor of the day: Zara/.test(txt), txt.replace(/\n/g, " | "));
+ok("a different day shows nothing", RC.buildRecap("2026-12-18", { series: [sA], teams, games, clock, polls, photos: [], predictors: [] }).series.length === 0);
+
+// ---------------- predictor of the day (DB, FN rows)
+const today = E.eventDay();
+const before = await P.dayPredictors(today, 50);
+const { data: poll, error: pe } = await supabase.from("polls").insert({ kind: "predict", question: "FN who wins?", options: ["FN A", "FN B"], status: "open" }).select().single();
+ok("FN prediction opened", !pe, pe?.message);
+const { error: ve } = await supabase.from("poll_votes").insert({ poll_id: poll.id, choice: 0, stake: 100 });
+ok("FN Admin stakes 100 on the right answer", !ve, ve?.message);
+await supabase.from("polls").update({ status: "locked" }).eq("id", poll.id);
+const { error: se } = await supabase.from("polls").update({ answer: 0 }).eq("id", poll.id);
+ok("prediction paid out", !se, se?.message);
+await sleep(800);
+const after = await P.dayPredictors(today, 50);
+const mine = after.find((x) => x.is_me);
+ok("day_predictors: FN Admin listed with 1 right call, coins won, streak 1", mine && mine.right_calls === 1 && mine.calls === 1 && mine.won > 0 && mine.streak === 1, JSON.stringify(mine));
+const { data: streak } = await supabase.rpc("my_streak");
+ok("my_streak = 1", streak?.streak === 1, JSON.stringify(streak));
+// crowning is only tested when FN Admin is the clear top (never crown or pay a real person in a test)
+const top = after[0];
+if (top?.is_me && (after[1]?.right_calls ?? 0) < top.right_calls && !after.some((x) => x.crowned)) {
+  const hub = { state: { ...DEFAULT_STATE }, patch: (p) => { Object.assign(hub.state, p); } };
+  const bal0 = (await supabase.from("coin_ledger").select("delta").eq("user_id", me)).data.reduce((a, b) => a + b.delta, 0);
+  const msg = await P.crownPredictor(hub, today, 300);
+  const bal1 = (await supabase.from("coin_ledger").select("delta").eq("user_id", me)).data.reduce((a, b) => a + b.delta, 0);
+  ok("crown: +300 bonus, lower third on", bal1 - bal0 === 300 && hub.state.lowerThird.visible && /Predictor of the day: FN Admin/.test(hub.state.lowerThird.title), msg);
+  const c2 = (await P.dayPredictors(today, 5)).find((x) => x.is_me);
+  ok("…shows as crowned with its bonus", c2?.crowned && c2.bonus === 300);
+  await U.undoLatest(); await sleep(800);
+  const bal2 = (await supabase.from("coin_ledger").select("delta").eq("user_id", me)).data.reduce((a, b) => a + b.delta, 0);
+  const c3 = (await P.dayPredictors(today, 5)).find((x) => x.is_me);
+  ok("undo: crown and bonus taken back, lower third hidden", bal2 === bal0 && !c3?.crowned && !hub.state.lowerThird.visible, `${bal0} → ${bal2}`);
+} else {
+  console.log("SKIP  crown test: someone real is ahead today or already crowned:", JSON.stringify(after.slice(0, 2)));
+}
+// staff-only crown
+const anon = (await import("file:///" + process.env.LOS6_ROOT + "/node_modules/@supabase/supabase-js/dist/index.mjs")).createClient(supabase.supabaseUrl, supabase.supabaseKey);
+const { error: anonCrown } = await anon.rpc("crown_predictor", { p_day: today, p_bonus: 1 });
+ok("crown_predictor refused for someone signed out", !!anonCrown, anonCrown?.message);
+const { data: anonRead, error: anonErr } = await anon.rpc("day_predictors", { p_day: today, n: 3 });
+ok("day_predictors readable signed out (recap page), names only", !anonErr && Array.isArray(anonRead) && (!anonRead[0] || !("user_id" in anonRead[0])), anonErr?.message);
+
+// ---------------- remote commands: only one dashboard wins the claim
+const { data: cmd, error: ce } = await supabase.from("remote_commands").insert({ cmd: "clip", args: { seconds: 10 } }).select().single();
+ok("phone command written", !ce, ce?.message);
+const claim = () => supabase.from("remote_commands").update({ claimed_by: me, claimed_at: new Date().toISOString() }).eq("id", cmd.id).is("claimed_at", null).select("id").maybeSingle();
+const [c1, c2] = await Promise.all([claim(), claim()]);
+ok("two dashboards claim at once: exactly one wins", [c1.data, c2.data].filter(Boolean).length === 1, JSON.stringify([c1.data, c2.data, c1.error?.message, c2.error?.message]));
+const { error: badCmd } = await supabase.from("remote_commands").insert({ cmd: "stream.stop" });
+ok("only replay commands are allowed", !!badCmd);
+const { data: anonCmd } = await anon.from("remote_commands").select("id");
+ok("signed out can't see commands", !anonCmd?.length);
+await supabase.from("remote_commands").delete().eq("created_by", me);
+
+// ---------------- Copilot tools
+const hub = { state: DEFAULT_STATE, patch: () => {} };
+const fakeO = { status: "connected", obs: { call: async () => ({}), on() {}, off() {} }, info: { program: "LOS6 · Game", scenes: [], audio: [], canvas: { width: 1920, height: 1080 } } };
+const replay = { clip: async () => null, instant: async () => {}, playStarred: async () => {}, playLast: () => "", clipVote: async () => "", playClipWinner: () => "", loop: () => "", stop: () => {}, items: [] };
+const all = [...A.broadcastActions({ obs: fakeO, hub, config: cfg, replay }), ...A.showActions({ hub, series: [], teams: [], polls: [] }), ...gameActions({ hub, series: [], teams: [], games: [], polls: [], clock: [] }),
+  ...AU.automationActions({ rows: [], catalog: [], asking: null, localRuns: [], stopAll: async () => 0, cancel: async () => {}, test: async () => "", connected: true }), ...U.undoActions(), ...photoActions(me), ...P.predictorActions(hub),
+  { id: "status.read" }, { id: "recap.read" }, ...adminActions({ id: me })].filter((a) => a.id !== "mvp.read" && a.id !== "predictor.read").concat([{ id: "awards.read" }]);
+ok(`admin Copilot tools stay under MAX_TOOLS (${all.length} of ${MAX_TOOLS})`, all.length <= MAX_TOOLS);
+const ri = all.find((a) => a.id === "replay.instant");
+ok("replay.instant takes slow", ri.params.some((p) => p.name === "slow"));
+const pr = await P.predictorActions(hub)[0].run({});
+ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+await vite.close();
+process.exit(fail ? 1 : 0);

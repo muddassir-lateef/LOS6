@@ -16,6 +16,7 @@ import { usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import { useSeriesClock } from "../lib/seriesClock";
 import { useSeriesGames } from "../lib/seriesGames";
 import type { useHubState } from "../lib/state";
+import { HelpLink } from "./HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -75,7 +76,7 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
     <section className="next-step" aria-label="Next step">
       <span className="next-step-icon"><Footprints size={16} /></span>
       <div className="next-step-text">
-        <b>Next step</b>
+        <b>Next step <HelpLink slug="dashboard" label="Next step" /></b>
         <span className="muted small">{n.why}</span>
         {msg && <span className="muted xs">{msg}</span>}
       </div>

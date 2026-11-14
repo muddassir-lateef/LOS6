@@ -18,6 +18,7 @@ import { ADMIN_MAP, DRAFT_MAPS } from "../src/lib/cmPresets.js";
 import { EVENT } from "../src/lib/event.js";
 import { MAP_POOL } from "../src/lib/maps.js";
 import { PRIZES } from "../src/lib/prizes.js";
+import { helpForAI, type Audience } from "../src/help/index.js";
 
 export const MODEL = "accounts/fireworks/models/deepseek-v4p1-flash";
 const FIREWORKS = "https://api.fireworks.ai/inference/v1/chat/completions";
@@ -171,6 +172,12 @@ export async function handleAssistant(req: Request, env: Env): Promise<Response>
     ? body.tools.slice(0, MAX_TOOLS).filter((t) => t?.type === "function" && /^[\w-]{1,64}$/.test(t.function?.name ?? ""))
     : [];
   const context = JSON.stringify(body.context ?? {}).slice(0, 24_000);
+  // The help wiki (/help, src/help): the pages that best match the question, from the sections this
+  // person may read, so answers agree with the guide and can link to it.
+  const audiences: Audience[] = mode === "admin" ? ["crew", "organisers", "everyone"] : mode === "crew" ? ["crew", "everyone"] : ["everyone"];
+  const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const help = helpForAI(String(lastQuestion), audiences);
+  const helpBlock = `HELP WIKI (the LOS6 help pages at /help. Answer from these when they cover the question; you can point people to a page, e.g. "see /help/predictions").\nAll pages:\n${help.index}${help.pages ? `\n\nThe pages that match this question:\n${help.pages}` : ""}`;
 
   const system = [
     mode === "admin" ? `${CREW}
@@ -193,6 +200,7 @@ ${ADMIN}` : mode === "crew" ? CREW : SPECTATOR,
       messages: [
         { role: "system", content: system },
         { role: "system", content: `LIVE CONTEXT (now: ${lahoreNow()}, Pakistan time):\n${context}` },
+        { role: "system", content: helpBlock },
         ...messages,
       ],
       ...(tools.length ? { tools, tool_choice: "auto" } : {}),

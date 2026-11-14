@@ -24,6 +24,7 @@ import { SeriesClock } from "../components/SeriesClock";
 import { CasterCuesCard, ChaptersCard, MvpCard, PhotosCard, PredictorCard } from "../components/ShowExtras";
 import { usePhotos } from "../lib/photos";
 import { restoreClock } from "../lib/seriesClock";
+import { HelpLink } from "../components/HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -31,7 +32,7 @@ type Hub = ReturnType<typeof useHubState>;
 export function MatchPanel({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, game: number) => void }) {
   return (
     <section className="card">
-      <div className="card-head"><h2 className="card-title"><Swords size={16} /> Match</h2></div>
+      <div className="card-head"><h2 className="card-title"><Swords size={16} /> Match</h2><HelpLink slug="match" label="Running a match" /></div>
       <div className="card-body stack">
         <div className="ov-grid match-grid">
           <SeriesCard hub={hub} onRecord={onRecord} />
@@ -55,6 +56,7 @@ function Group({ id, icon, title, hint, badge, children, shut, toggle }: {
     <details className="card gfx-group" open={!shut.includes(id)} onToggle={(e) => toggle(id, (e.target as HTMLDetailsElement).open)}>
       <summary className="card-head">
         <h2 className="card-title">{icon} {title}</h2>
+        <HelpLink slug="graphics" label={title} />
         <span className="muted xs gfx-hint">{hint}</span>
         {badge}
       </summary>
@@ -329,7 +331,7 @@ function PollsCard({ hub }: { hub: Hub }) {
 
   return (
     <div className="ov-card">
-      <header><Vote size={16} /> Polls & predictions</header>
+      <header><Vote size={16} /> Polls & predictions <HelpLink slug="polls-crew" label="Polls and predictions" /></header>
       <div className="row bcx-quick">
         <span className="muted xs">Quick:</span>
         {noTeams && <span className="muted xs">put a series on the scoreboard first</span>}

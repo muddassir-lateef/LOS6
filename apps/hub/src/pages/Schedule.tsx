@@ -7,6 +7,7 @@ import { offerUndo } from "../lib/undo";
 import { supabase } from "../lib/auth";
 import { EVENT } from "../lib/event";
 import { shiftPlan } from "../lib/runOfShow";
+import { HelpLink } from "../components/HelpDrawer";
 
 type Kind = "arrival" | "match" | "showmatch" | "meal" | "break" | "ceremony" | "broadcast" | "logistics" | "other";
 type Item = {
@@ -180,6 +181,7 @@ export function Schedule() {
       <section className="card sc-head no-print">
         <div className="card-head">
           <h2 className="card-title"><AlarmClock size={16} /> Event schedule</h2>
+          <HelpLink slug="org-before" label="Planning the event" />
           <span className="spacer" />
           <button className="btn btn-sm btn-primary" onClick={() => setEditing(blank(day === "all" ? EVENT.days[0] : day))}><Plus size={14} /> Add item</button>
           <button className="btn btn-sm" onClick={exportCsv}><Download size={14} /> CSV</button>

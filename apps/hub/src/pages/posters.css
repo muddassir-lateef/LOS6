@@ -125,7 +125,7 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-one-name { margin: 6px 0 22px; font-family: var(--font-display); font-weight: 800; font-size: 78px; line-height: 1; text-shadow: 0 6px 20px rgba(0,0,0,.6); }
 .ps-one-players { display: flex; justify-content: center; gap: 40px; }
 .ps-one-players div { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 230px; }
-.ps-one-players img { width: 130px; height: 130px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 5px var(--c), 0 0 0 9px #f6ecd8, 0 12px 30px rgba(0,0,0,.6); }
+.ps-one-players img { width: 170px; height: 170px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 5px var(--c), 0 0 0 9px #f6ecd8, 0 12px 30px rgba(0,0,0,.6); }
 .ps-one-players b { font-size: 32px; overflow-wrap: anywhere; }
 .ps-one-games { display: none; }
 .ps-story .ps-one-badge { height: 640px; }
@@ -249,3 +249,109 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-story .ps-prize-stage img { height: 220px; }
 .ps-story .ps-prize b { font-size: 27px; }
 .ps-story .ps-prize span { font-size: 22px; }
+
+/* all teams with their players: 2 x 3 cards, players as standing cut-outs (round Discord avatar if no photo) */
+.ps-roster { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ps-ros { position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 12px 10px 10px; border-radius: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, rgba(14,8,6,.6)), rgba(14,8,6,.55));
+  box-shadow: inset 0 4px 0 var(--c), inset 0 0 0 1px rgba(240,212,143,.25); }
+.ps-ros-head { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 62px; }
+.ps-ros-head b { font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 1.04; text-align: left; overflow-wrap: break-word; text-shadow: 0 3px 10px rgba(0,0,0,.6); }
+.ps-ros-players { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
+.ps-ros-players > div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.ps-ros-fig { display: flex; align-items: flex-end; justify-content: center; height: 150px; width: 100%; }
+.ps-ros-fig img { width: 108px; height: 108px; margin-bottom: 14px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--c), 0 0 0 6px #f6ecd8, 0 8px 20px rgba(0,0,0,.6); }
+.ps-ros-players .has-photo .ps-ros-fig img { width: auto; height: 100%; max-width: 100%; margin: 0; border-radius: 0; object-fit: contain; object-position: bottom; box-shadow: none;
+  filter: drop-shadow(0 8px 14px rgba(0,0,0,.6));
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+.ps-ros-players i { font-style: normal; font-weight: 800; font-size: 21px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; margin-top: 2px; }
+/* story: one team per row, crest and name on the left, the three players across */
+.ps-story .ps-roster { grid-template-columns: 1fr; gap: 12px; }
+.ps-story .ps-ros { flex-direction: row; align-items: center; gap: 6px; padding: 10px 12px 8px 14px; box-shadow: inset 6px 0 0 var(--c), inset 0 0 0 1px rgba(240,212,143,.25);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 34%, rgba(14,8,6,.6)), rgba(14,8,6,.5)); }
+.ps-story .ps-ros-head { flex: none; width: 230px; flex-direction: column; justify-content: center; gap: 6px; }
+.ps-story .ps-ros-head .ps-crest { width: 92px !important; height: 92px !important; }
+.ps-story .ps-ros-head b { font-size: 28px; text-align: center; }
+.ps-story .ps-ros-players { flex: 1; margin-top: 0; }
+.ps-story .ps-ros-fig { height: 176px; }
+.ps-story .ps-ros-players i { font-size: 22px; }
+
+/* ------------------------------------------------------------ landscape 16:9 (1920 x 1080) */
+.ps-wide { padding: 70px 110px 112px; }
+.ps-wide .ps-brand { font-size: 22px; }
+.ps-wide .ps-brand img { width: 44px; height: 44px; }
+.ps-wide .ps-body { padding: 12px 0 6px; }
+.ps-wide .ps-head { margin-bottom: 16px; }
+.ps-wide .ps-head h1 { font-size: 76px; }
+.ps-wide .ps-head h1.small { font-size: 64px; }
+.ps-wide .ps-orn { width: 260px; margin-top: 4px; }
+.ps-wide .ps-city { width: 115%; bottom: -14%; }
+.ps-wide .ps-fort { width: 100%; bottom: 8%; }
+.ps-wide .ps-mosque { width: 50%; left: 2%; bottom: 25%; }
+/* event: logo on the left, the details on the right */
+.ps-wide .ps-hero { display: grid; grid-template-columns: 560px auto; grid-template-rows: 1fr repeat(4, auto) 1fr; column-gap: 50px; justify-content: center; justify-items: start; margin-top: -30px; text-align: left; }
+.ps-wide .ps-hero > * { grid-column: 2; }
+.ps-wide .ps-hero > :nth-child(1) { grid-row: 1 / 7; grid-column: 1; align-self: center; }
+.ps-wide .ps-hero > :nth-child(2) { grid-row: 2; }
+.ps-wide .ps-hero > :nth-child(3) { grid-row: 3; }
+.ps-wide .ps-hero > :nth-child(4) { grid-row: 4; }
+.ps-wide .ps-hero > :nth-child(5) { grid-row: 5; }
+.ps-wide .ps-hero-logo { width: 560px; }
+.ps-wide .ps-hero-date { font-size: 76px; }
+.ps-wide .ps-hero .ps-chips { justify-content: flex-start; margin-top: 26px; }
+/* schedule: each day in one row */
+.ps-wide .ps-week { gap: 12px; }
+.ps-wide .ps-week-day { padding: 10px 18px; }
+.ps-wide .ps-week-list { grid-template-columns: repeat(4, 1fr); }
+.ps-wide .ps-week-date { width: 110px; padding: 6px 0; }
+.ps-wide .ps-day { gap: 10px; }
+.ps-wide .ps-fx { padding: 8px 22px; }
+/* teams */
+.ps-wide .ps-teams { grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.ps-wide .ps-team-badge { height: 170px; }
+.ps-wide .ps-team { padding: 18px 14px 20px; }
+.ps-wide .ps-roster { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.ps-wide .ps-ros-fig { height: 210px; }
+.ps-wide .ps-ros-fig img { width: 130px; height: 130px; }
+/* one team: badge on the left, name and players on the right */
+.ps-wide .ps-one { display: grid; grid-template-columns: 600px 1fr; grid-template-rows: 1fr auto auto auto 1fr; column-gap: 40px; height: 100%; }
+.ps-wide .ps-one > * { grid-column: 2; }
+.ps-wide .ps-one .ps-kicker { grid-row: 2; }
+.ps-wide .ps-one-badge { grid-column: 1; grid-row: 1 / 6; align-self: center; height: 640px; }
+.ps-wide .ps-one-name { grid-row: 3; font-size: 92px; margin: 10px 0 34px; }
+.ps-wide .ps-one-players { grid-row: 4; }
+.ps-wide .ps-one-players img { width: 200px; height: 200px; }
+.ps-wide .ps-one::before { left: 300px; top: 50%; translate: -50% -50%; }
+/* standings */
+.ps-wide .ps-table { gap: 8px; width: 1300px; margin: 0 auto; }
+.ps-wide .ps-tr { padding: 8px 22px; }
+.ps-wide .ps-gf { margin-top: -40px; }
+.ps-wide .ps-gf-title { font-size: 110px; margin-bottom: 10px; }
+/* prizes */
+.ps-wide .ps-prize-total { margin: -6px auto 18px; padding: 8px 40px; }
+.ps-wide .ps-prize-total b { font-size: 60px; }
+.ps-wide .ps-prizes { grid-template-columns: repeat(6, 1fr); gap: 14px; }
+.ps-wide .ps-prize-stage { height: 260px; }
+.ps-wide .ps-prize b { font-size: 22px; }
+.ps-wide .ps-plist { grid-template-columns: repeat(3, 1fr); gap: 10px 12px; }
+.ps-wide .ps-pl-img { width: 96px; height: 64px; }
+.ps-wide .ps-donors { margin-top: 14px; }
+/* food: 2 x 2 */
+.ps-wide .ps-food { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+/* maps: the admin pick beside the eight drafted maps */
+.ps-wide .ps-maps-hero { padding: 10px 30px; margin-bottom: 14px; }
+.ps-wide .ps-maps-hero img { width: 180px; }
+.ps-wide .ps-maps-hero b { font-size: 60px; }
+.ps-wide .ps-maps { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.ps-wide .ps-map { padding: 6px 8px 10px; }
+.ps-wide .ps-map img { width: 120px; }
+.ps-wide .ps-note { margin-top: 14px; }
+/* a match day: the timeline in two columns, read down then across */
+.ps-wide .ps-day { display: block; columns: 2; column-gap: 24px; }
+.ps-wide .ps-day > * { break-inside: avoid; margin-bottom: 10px; }
+.ps-wide .ps-fx { grid-template-columns: 150px 1fr 110px 1fr; padding: 8px 16px; }
+.ps-wide .ps-fx-team b { font-size: 30px; }
+.ps-wide .ps-fx-score { white-space: nowrap; }
+.ps-wide .ps-hero .ps-kicker, .ps-wide .ps-hero-venue { text-shadow: 0 2px 6px #000, 0 0 18px #000, 0 0 30px rgba(0,0,0,.9); }
+.ps-wide .ps-fx { grid-template-columns: 196px 1fr 110px 1fr; }
+.ps-wide .ps-fx-time b { font-size: 34px; white-space: nowrap; }

@@ -204,7 +204,7 @@ export function VersusOverlay() {
                   return (
                     <motion.div key={p.user_id} className={`bc-vs-player${c ? " has-civ" : ""}`} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5 + i * 0.2 + j * 0.08 }}>
                       <span className="bc-vs-ava">
-                        <Avatar url={p.avatar} photo={p.photo} name={p.name} size={72} />
+                        <Avatar url={p.avatar} photo={p.photo} name={p.name} size={118} />
                         {c && <img className="bc-vs-civ" src={civEmblem(c.civ)} alt="" />}
                       </span>
                       <span>{p.name}</span>
@@ -217,8 +217,8 @@ export function VersusOverlay() {
           </motion.div>
         ))}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4, duration: 0.8 }}>
-          <Torch n={3} style={{ left: 735, top: 405, height: 220 }} />
-          <Torch n={3} flip style={{ left: 1105, top: 405, height: 220 }} />
+          <Torch n={3} style={{ left: 640, top: 420, height: 210 }} />
+          <Torch n={3} flip style={{ left: 1205, top: 420, height: 210 }} />
         </motion.div>
         <motion.img className="bc-vs-mark" src="/brand/vs.webp" alt="VS"
           initial={{ opacity: 0, scale: 3, rotate: -20 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ delay: 1.2, type: "spring", stiffness: 260, damping: 14 }} />

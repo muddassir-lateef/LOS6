@@ -17,15 +17,17 @@ import { usePublicMeals, type PublicMeal } from "./FoodGuide";
 import "../styles/theme.css";
 import "./posters.css";
 
-type Size = "post" | "story";
+type Size = "post" | "story" | "wide";
 const SIZES: Record<Size, { w: number; h: number; label: string }> = {
   post: { w: 1080, h: 1350, label: "Post 4:5" },
   story: { w: 1080, h: 1920, label: "Story 9:16" },
+  wide: { w: 1920, h: 1080, label: "Landscape 16:9" },
 };
 type Item = { id: string; day: string; starts: string; ends: string | null; kind: string; title: string; place: string | null };
 type Teams = ReturnType<typeof useTeamsOrPlaceholders>;
 type Data = { series: Series[]; teams: Teams; items: Item[]; meals: PublicMeal[] };
-type Poster = { id: string; name: string; group: string; scene?: "full" | "dim"; render: (d: Data, size: Size) => React.ReactNode };
+// hiRes: downloaded at 2x (2160 px wide) so faces stay sharp when shared on WhatsApp and zoomed in
+type Poster = { id: string; name: string; group: string; scene?: "full" | "dim"; hiRes?: boolean; render: (d: Data, size: Size) => React.ReactNode };
 
 const ampm = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`; };
 const lateKey = (t: string) => ((h) => (h < 6 ? h + 24 : h))(Number(t.slice(0, 2))) * 60 + Number(t.slice(3, 5));
@@ -141,6 +143,34 @@ const POSTERS: Poster[] = [
               {teamLogo(t.name, "badge") && <img className="ps-team-badge" src={teamLogo(t.name, "badge")!} alt="" />}
               <b>{t.name}</b>
               <span>{t.players.map((p) => p.name).join(" · ")}</span>
+            </div>
+          ))}
+        </div>
+      </>
+    ),
+  },
+  {
+    id: "roster", name: "All teams with players", group: "Teams", hiRes: true,
+    render: (d) => (
+      <>
+        <Head kicker="Six teams · eighteen players" title="The Line-ups" small />
+        <div className="ps-roster">
+          {d.teams.map((t, i) => (
+            <div key={i} className="ps-ros" style={{ ["--c" as any]: t.color }}>
+              <div className="ps-ros-head">
+                <Crest name={t.name} size={62} />
+                <b>{t.name}</b>
+              </div>
+              <div className="ps-ros-players">
+                {t.players.map((p) => (
+                  <div key={p.user_id} className={p.photo ? "has-photo" : ""}>
+                    <span className="ps-ros-fig">
+                      <img src={p.photo ?? p.avatar ?? "/brand/logo-icon-96.webp"} alt="" crossOrigin="anonymous" />
+                    </span>
+                    <i>{p.name}</i>
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>
@@ -368,16 +398,18 @@ function useData(): Data | null {
 
 const named = (p: Poster, d: Data) => (p.id.startsWith("team-") ? d.teams[Number(p.id.slice(5)) - 1]?.name ?? p.name : p.name);
 let fontCss: Promise<string> | null = null;
-async function png(node: HTMLElement) {
+async function png(node: HTMLElement, pixelRatio = 1) {
   await document.fonts.ready;
+  // every photo fully loaded first, or a slow one comes out blank
+  await Promise.all([...node.querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
   fontCss ??= getFontEmbedCSS(node);
-  return toPng(node, { pixelRatio: 1, cacheBust: true, fontEmbedCSS: await fontCss, imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" });
+  return toPng(node, { pixelRatio, cacheBust: true, fontEmbedCSS: await fontCss, imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" });
 }
 
 export function PostersPage() {
   const d = useData();
   const q = new URLSearchParams(location.search);
-  const [size, setSize] = useState<Size>((q.get("size") as Size) === "story" ? "story" : "post");
+  const [size, setSize] = useState<Size>(() => { const s = q.get("size"); return s === "story" || s === "wide" ? s : "post"; });
   const [busy, setBusy] = useState<string | null>(null);
   const refs = useRef(new Map<string, HTMLDivElement>());
   useEffect(() => { document.title = "LOS6 Posters"; }, []);
@@ -394,10 +426,10 @@ export function PostersPage() {
     if (!node) return;
     setBusy(p.id);
     try {
-      const url = await png(node);
+      const url = await png(node, p.hiRes ? 2 : 1);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `LOS6-${named(p, d).replace(/[^A-Za-z0-9]+/g, "-")}-${size === "story" ? "story" : "post"}.png`;
+      a.download = `LOS6-${named(p, d).replace(/[^A-Za-z0-9]+/g, "-")}-${size}.png`;
       a.click();
     } catch (e) {
       alert(`Couldn't make that image: ${(e as Error).message ?? e}`);
@@ -407,7 +439,7 @@ export function PostersPage() {
   };
   const saveAll = async () => { for (const p of POSTERS) await save(p); };
   const groups = [...new Set(POSTERS.map((p) => p.group))];
-  const scale = 300 / SIZES[size].w;
+  const scale = (size === "wide" ? Math.min(480, window.innerWidth - 32) : 300) / SIZES[size].w;
 
   return (
     <div className="psp">
@@ -424,7 +456,7 @@ export function PostersPage() {
       {groups.map((g) => (
         <section key={g} className="psp-group">
           <h2>{g}</h2>
-          <div className="psp-grid">
+          <div className="psp-grid" style={{ gridTemplateColumns: `repeat(auto-fill, ${Math.round(SIZES[size].w * scale)}px)` }}>
             {POSTERS.filter((p) => p.group === g).map((p) => (
               <figure key={p.id} className="psp-card">
                 <div className="psp-frame" style={{ width: SIZES[size].w * scale, height: SIZES[size].h * scale }}>
@@ -453,7 +485,7 @@ function Single({ p, d, size, asPng }: { p: Poster; d: Data; size: Size; asPng: 
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!asPng || !ref.current) return;
-    const t = setTimeout(() => ref.current && png(ref.current).then(setSrc, (e) => setErr(String(e?.message ?? e))), 800);
+    const t = setTimeout(() => ref.current && png(ref.current, p.hiRes ? 2 : 1).then(setSrc, (e) => setErr(String(e?.message ?? e))), 800);
     return () => clearTimeout(t);
   }, [asPng]);
   if (asPng && src) return <img src={src} alt="" style={{ display: "block" }} />;

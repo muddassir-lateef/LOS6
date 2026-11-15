@@ -43,4 +43,7 @@
   .cst-num { font-size: 32px; }
   .cst-cue { font-size: 24px; }
 }
-.cst-players .pc-open { min-height: 40px; }
+.cst-players .pc-open { min-height: 40px; gap: 12px; }
+.cst-players .pc-open .avatar { flex: none; box-shadow: 0 0 0 1.5px var(--c); }
+.cst-players li { align-items: center; }
+.cst-players li:has(.avatar) > small { padding-left: 68px; }

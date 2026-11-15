@@ -40,9 +40,9 @@
 }
 .bc-vs-name::after { content: ""; display: block; height: 6px; margin: 12px auto 0; width: 60%; background: linear-gradient(90deg, transparent, var(--c), transparent); }
 .bc-vs-rec { margin-top: 10px; font-size: 24px; font-weight: 600; letter-spacing: .12em; color: var(--gold-hi); }
-.bc-vs-players { display: flex; gap: 22px; margin-top: 22px; }
-.bc-vs-player { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 120px; font-size: 20px; font-weight: 600; text-shadow: 0 2px 8px #000; }
-.bc-vs-player span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-vs-players { display: flex; gap: 26px; margin-top: 26px; }
+.bc-vs-player { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 175px; font-size: 22px; font-weight: 600; text-shadow: 0 2px 8px #000; }
+.bc-vs-player span { max-width: 172px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bc-vs-mark { position: absolute; left: 50%; top: 448px; width: 150px; margin-left: -75px; filter: drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
 .bc-vs-h2h { position: absolute; bottom: 60px; left: 0; right: 0; text-align: center; font-size: 26px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
 .bc-vs-h2h b { color: var(--ink); margin-left: 10px; }
@@ -387,8 +387,8 @@
 
 /* versus: each player's civ for the next game (set up in the game log) */
 .bc-vs-ava { position: relative; display: inline-block; }
-.bc-vs-civ { position: absolute; right: -10px; bottom: -6px; width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 4px #000); }
-.bc-vs-civname { display: flex; flex-direction: column; align-items: center; max-width: 128px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: rgba(246,236,216,.7); line-height: 1.25; }
+.bc-vs-civ { position: absolute; right: -14px; bottom: -6px; width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 2px 4px #000); }
+.bc-vs-civname { display: flex; flex-direction: column; align-items: center; max-width: 172px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: rgba(246,236,216,.7); line-height: 1.25; }
 .bc-vs-civname b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; letter-spacing: .02em; text-transform: none; color: var(--gold-hi); }
 
 /* champions: best predictor */
@@ -432,17 +432,31 @@
 .bc-lu-rec { font-size: 22px; color: #cdbb9b; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
 
 /* player cut-out photos (Teams → People): standing figures, no frame */
-.bc-cut { display: block; width: auto; max-width: 150px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+.bc-cut { display: block; width: auto; max-width: 230px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
 /* same footprint as a round picture, so names line up; the figure rises above it */
 .bc-vs-player .bc-vs-ava { overflow: visible; max-width: none; }
-.bc-vs-ava:has(.bc-cut) { width: 72px; height: 72px; }
+/* players with a photo: a tall standing figure that fades out at the bottom, with the name and civ
+   over the fade, so a team (name, record, players) fits above the VS badge */
+.bc-vs-team.a:has(.bc-cut) { top: 128px; }
+.bc-vs-team:has(.bc-cut) .bc-vs-players { margin-top: 14px; }
+.bc-vs-player:has(.bc-cut) { position: relative; height: 172px; justify-content: flex-end; gap: 0; }
+.bc-vs-player:has(.bc-cut) .bc-vs-ava { position: absolute; inset: 0; width: auto; height: auto; }
+.bc-vs-player:has(.bc-cut) .bc-cut { -webkit-mask-image: linear-gradient(to bottom, #000 58%, rgba(0,0,0,.35) 82%, transparent 100%); mask-image: linear-gradient(to bottom, #000 58%, rgba(0,0,0,.35) 82%, transparent 100%); }
+.bc-vs-player:has(.bc-cut) > span:not(.bc-vs-ava), .bc-vs-player:has(.bc-cut) .bc-vs-civname { position: relative; z-index: 2; text-shadow: 0 2px 4px #000, 0 0 14px #000, 0 0 24px rgba(0,0,0,.9); }
+.bc-vs-player:has(.bc-cut) .bc-vs-civ { top: 8px; bottom: auto; right: 10px; }
+.bc-vs-team:has(.bc-cut) ~ .bc-vs-mark { top: 470px; }
 .bc-vs-ava .bc-cut { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
 .bc-vs-ava:has(.bc-cut) .bc-vs-civ { z-index: 1; }
 .bc-lu-art { position: relative; flex: none; display: inline-block; }
-.bc-lu-face { position: absolute; bottom: -6px; right: -34px; height: 132px; width: auto; filter: drop-shadow(0 6px 12px rgba(0,0,0,.7)); }
-.bc-lu-team.b .bc-lu-face { right: auto; left: -34px; }
-.bc-lu-art:has(.bc-lu-face) + .bc-lu-info { margin-left: 28px; }
-.bc-lu-team.b .bc-lu-art:has(.bc-lu-face) + .bc-lu-info { margin-left: 0; margin-right: 28px; }
-.bc-mvp.has-face { position: relative; padding-left: 190px; }
-.bc-mvp-face { position: absolute; left: 0; bottom: 0; height: 100%; max-height: 260px; width: auto; filter: drop-shadow(0 8px 16px rgba(0,0,0,.6)); }
-.bc-poll-face { position: relative; height: 46px; width: auto; margin: 0 10px -4px -6px; align-self: flex-end; }
+.bc-lu-face { position: absolute; bottom: -8px; right: -62px; height: 185px; width: auto; filter: drop-shadow(0 6px 12px rgba(0,0,0,.7)); }
+.bc-lu-team.b .bc-lu-face { right: auto; left: -62px; }
+.bc-lu-art:has(.bc-lu-face) + .bc-lu-info { margin-left: 60px; }
+.bc-lu-team.b .bc-lu-art:has(.bc-lu-face) + .bc-lu-info { margin-left: 0; margin-right: 60px; }
+.bc-mvp.has-face { position: relative; padding-left: 270px; min-height: 300px; }
+.bc-mvp-face { position: absolute; left: 0; bottom: 0; height: 100%; max-height: 330px; width: 250px; object-fit: contain; object-position: bottom center; filter: drop-shadow(0 8px 16px rgba(0,0,0,.6)); }
+.bc-poll-face { position: relative; height: 74px; width: 84px; flex: none; object-fit: contain; object-position: bottom center; margin: 0 12px 0 -8px; align-self: flex-end; }
+.bc-poll-opt:has(.bc-poll-face) { height: 78px; }
+
+/* long team names wrap onto a second line instead of being cut with "…" (the scoreboard bar keeps one line) */
+.bc-next-name, .bc-ds-name, .bc-tw-name, .bc-bk-team span, .bc-race-name { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; line-height: 1.06; }
+.bc-tw-name { max-width: 320px; }

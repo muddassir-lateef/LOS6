@@ -369,3 +369,6 @@
 .dr-maps.n5 { --md-size: clamp(90px, 10vw, 140px); grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 980px) { .dr-maps.n5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cm-help { color: inherit; opacity: .8; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 8px 4px; white-space: nowrap; }
+
+/* long team names wrap instead of being cut */
+.cm-ser-team, .cm-ser-team > span, .dr-team-head b { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; }

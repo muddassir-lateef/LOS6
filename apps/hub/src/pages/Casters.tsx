@@ -19,6 +19,7 @@ import "./casters.css";
 import { PlayerCardDialog } from "../components/PlayerCard";
 import { playerCard } from "../lib/players";
 import { usePublishedTeams } from "../lib/publishedTeams";
+import { Avatar } from "./Portal";
 
 const FRESH_MS = 15_000;   // a new cue flashes this long
 const OLD_MS = 180_000;    // and fades after this
@@ -107,7 +108,7 @@ export function CastersPage() {
                 const best = s ? [...s.civs].sort((a, b) => b.wins - a.wins || b.games - a.games)[0] : null;
                 return (
                   <li key={p.name}>
-                    <button className="pc-open" onClick={() => setCard(p.name)} title={`${p.name}'s card`}><b>{p.name}</b></button>
+                    <button className="pc-open" onClick={() => setCard(p.name)} title={`${p.name}'s card`}><Avatar url={p.photo ?? p.avatar} name={p.name} size={56} /><b>{p.name}</b></button>
                     <span className="mono">{s ? `${s.wins}–${s.games - s.wins}` : "—"}</span>
                     <small>{s ? [best && `best ${best.civ}`, s.pocket > s.flank ? "pocket" : s.flank ? "flank" : ""].filter(Boolean).join(" · ") : "no games yet"}</small>
                   </li>

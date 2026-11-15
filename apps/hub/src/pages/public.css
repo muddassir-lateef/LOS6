@@ -16,7 +16,8 @@
 @keyframes pub-float { 50% { transform: translateY(-6px); } }
 .pub-sub b { color: #f0d48f; }
 .pub-falcon { position: absolute; top: 34%; left: 0; width: 120px; opacity: .55; z-index: 0; animation: pub-fly 26s linear infinite; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
-@keyframes pub-fly { 0% { transform: translateX(-160px) translateY(0); } 50% { transform: translateX(55vw) translateY(-40px); } 100% { transform: translateX(110vw) translateY(-10px); } }
+/* the falcon art faces left, so it flies right to left (head first), like on the sign-in page and the overlays */
+@keyframes pub-fly { 0% { transform: translateX(110vw) translateY(0); } 50% { transform: translateX(45vw) translateY(-40px); } 100% { transform: translateX(-160px) translateY(-10px); } }
 .pub-countdown, .pub-live {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 16px; border-radius: 999px; font: inherit; font-size: 14px; color: #f6ecd8;
   background: rgba(26, 17, 11, .6); border: 1px solid rgba(240, 212, 143, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);

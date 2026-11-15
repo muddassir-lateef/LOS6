@@ -1096,10 +1096,10 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .ppl-search .input { flex: 1; }
 .ppl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px 16px; }
 .ppl-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.ppl-face { flex: none; width: 52px; height: 52px; display: grid; place-items: end center; overflow: hidden; border-radius: var(--r-sm);
+.ppl-face { flex: none; width: 72px; height: 72px; display: grid; place-items: end center; overflow: hidden; border-radius: var(--r-sm);
   background: repeating-conic-gradient(var(--surface-2) 0 25%, var(--surface) 0 50%) 0 0 / 12px 12px; }
 .ppl-face img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.ppl-face img.is-round { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; align-self: center; }
+.ppl-face img.is-round { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; align-self: center; }
 .ppl-ini { align-self: center; font-weight: 800; color: var(--muted); }
 .ppl-names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ppl-names small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

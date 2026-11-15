@@ -118,7 +118,9 @@ if (Test-Path $pidFile) {
 function Start-Tunnel {
     $log = Join-Path $Dir 'tunnel.log'
     Remove-Item $log, (Join-Path $Dir 'tunnel.out') -ErrorAction SilentlyContinue
-    $proc = Start-Process -FilePath $cf -ArgumentList @('tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$port") `
+    # http2 = over the normal HTTPS port (TCP 443). The default (QUIC, UDP 7844) is often blocked on
+    # venue and ISP networks, which makes tunnels fail or drop.
+    $proc = Start-Process -FilePath $cf -ArgumentList @('tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', "http://127.0.0.1:$port") `
         -RedirectStandardError $log -RedirectStandardOutput (Join-Path $Dir 'tunnel.out') -NoNewWindow -PassThru
     Set-Content -Path $pidFile -Value $proc.Id
     for ($i = 0; $i -lt 90; $i++) {
@@ -153,6 +155,7 @@ else {
 $code = '{0:D6}' -f (Get-Random -Minimum 0 -Maximum 1000000)
 
 $tunnel = $null
+$fails = 0
 $approved = $false
 $hubOk = $true
 try {
@@ -161,14 +164,29 @@ try {
             Say '  Opening a secure tunnel to OBS...'
             $tunnel = Start-Tunnel
             if (-not $tunnel) {
+                $fails++
                 Say '  Could not open the tunnel.' 'Red'
                 if ($script:tunnelError) { Say ('  Cloudflare said: ' + $script:tunnelError) 'DarkGray' }
-                # 429 = Cloudflare is limiting quick tunnels from this network: wait longer before trying again
-                $wait = if ($script:tunnelError -match '429|Too Many') { 60 } else { 10 }
+                if ($fails -ge 3) {
+                    Say ''
+                    Say '  The tunnel lets OTHER computers (a crew laptop) control this OBS. Things to try:' 'Yellow'
+                    Say '   - Is the internet working on this PC? Open any website in a browser.'
+                    Say '   - Antivirus or firewall: allow cloudflared.exe (it is in this folder or Program Files).'
+                    Say '   - Try another connection (a phone hotspot) to see if this network blocks it.'
+                    Say '   - Cloudflare''s free quick tunnels are sometimes down for a while: www.cloudflarestatus.com'
+                    Say '  Meanwhile you can still run the show from THIS PC without the tunnel: open the hub in a' 'Yellow'
+                    Say '  browser here, then Setup > Connect to OBS > This computer (localhost, port 4455,' 'Yellow'
+                    Say '  password from OBS > Tools > WebSocket Server Settings). This window keeps retrying.' 'Yellow'
+                    Say ''
+                }
+                # 429 = Cloudflare is limiting quick tunnels from this network: wait longer before trying again.
+                # Otherwise back off a little each time (10, 20, 30... up to 60 s) instead of hammering it.
+                $wait = if ($script:tunnelError -match '429|Too Many') { 60 } else { [Math]::Min(60, 10 * $fails) }
                 Say ("  Retrying in $wait seconds... (the hub shows this PC as offline meanwhile)") 'Yellow'
                 Start-Sleep -Seconds $wait
                 continue
             }
+            $fails = 0
         }
         try {
             $r = Rpc 'obs_announce' @{ p_secret = $dev.secret; p_name = $dev.name; p_url = $tunnel.url; p_password = $obsPassword; p_code = $code }

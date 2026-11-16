@@ -355,3 +355,28 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-wide .ps-hero .ps-kicker, .ps-wide .ps-hero-venue { text-shadow: 0 2px 6px #000, 0 0 18px #000, 0 0 30px rgba(0,0,0,.9); }
 .ps-wide .ps-fx { grid-template-columns: 196px 1fr 110px 1fr; }
 .ps-wide .ps-fx-time b { font-size: 34px; white-space: nowrap; }
+
+/* ---------- one team's schedule (Schedule → <team> schedule) ---------- */
+.ps-tsched { position: relative; display: flex; flex-direction: column; gap: 30px; }
+.ps-tsched::before { content: ""; position: absolute; left: 0; top: -40px; width: 700px; height: 400px; z-index: -1; background: radial-gradient(color-mix(in srgb, var(--c) 45%, transparent), transparent 70%); }
+.ps-tsched-head { display: flex; align-items: center; gap: 30px; padding: 0 6px; }
+.ps-tsched-head h1 { margin: 8px 0 0; font-family: var(--font-display); font-weight: 800; font-size: 70px; line-height: 1; text-shadow: 0 6px 20px rgba(0,0,0,.6); }
+.ps-tsched .ps-fx { grid-template-columns: 230px 1fr; border-left: 8px solid var(--c); }
+.ps-tsched .ps-fx-time span { font-size: 17px; }
+.ps-tfx-opp { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.ps-tfx-opp i { font-style: normal; font-family: var(--font-display); font-size: 26px; color: var(--gold-hi); opacity: .85; }
+.ps-tfx-opp b { font-family: var(--font-display); font-size: 38px; white-space: nowrap; }
+.ps-tfx-opp em { margin-left: auto; font-style: normal; font-family: var(--font-display); font-size: 42px; font-weight: 800; color: var(--gold-hi); }
+.ps-tfx-opp span { margin-left: auto; font-size: 20px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-hi); }
+.ps-tfx-cup { width: 70px; height: 70px; }
+.ps-story .ps-tsched { gap: 44px; }
+.ps-story .ps-tsched-head { flex-direction: column; text-align: center; gap: 18px; }
+.ps-story .ps-tsched-head .ps-crest { width: 260px !important; height: 260px !important; }
+.ps-story .ps-tsched-head h1 { font-size: 84px; }
+.ps-story .ps-tsched .ps-day { gap: 22px; }
+.ps-story .ps-tsched .ps-fx { padding: 22px 22px; }
+.ps-wide .ps-tsched { gap: 18px; }
+.ps-wide .ps-tsched-head .ps-crest { width: 110px !important; height: 110px !important; }
+.ps-wide .ps-tsched-head h1 { font-size: 58px; }
+.ps-wide .ps-tsched .ps-fx { grid-template-columns: 210px 1fr; }
+.ps-wide .ps-tfx-opp b { font-size: 32px; }

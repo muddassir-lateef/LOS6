@@ -132,6 +132,44 @@ const POSTERS: Poster[] = [
       );
     },
   })),
+  // one schedule per team (for each team to share): their group matches in time order, then the Grand Final
+  ...Array.from({ length: 6 }, (_, ti): Poster => ({
+    id: `schedule-team-${ti + 1}`, name: `Team ${ti + 1} schedule`, group: "Schedule",
+    render: (d) => {
+      const t = d.teams[ti];
+      if (!t) return null;
+      const games = d.series.filter((s) => s.stage === "group" && (s.team_a === ti || s.team_b === ti) && s.starts_at)
+        .sort((x, y) => +new Date(x.starts_at!) - +new Date(y.starts_at!));
+      const gf = d.series.find((s) => s.stage === "final");
+      const when = (iso: string) => `${dayShort(evDay(iso))} ${Number(evDay(iso).slice(8))} Dec`;
+      return (
+        <div className="ps-tsched" style={{ ["--c" as any]: t.color }}>
+          <div className="ps-tsched-head">
+            <Crest name={t.name} size={150} />
+            <div><div className="ps-kicker">Match schedule · Lahore time</div><h1>{t.name}</h1></div>
+          </div>
+          <div className="ps-day">
+            {games.map((s) => {
+              const oi = s.team_a === ti ? s.team_b : s.team_a, opp = oi !== null ? d.teams[oi] : undefined;
+              const score = s.status === "done" || s.status === "live" ? (s.team_a === ti ? `${s.score_a}–${s.score_b}` : `${s.score_b}–${s.score_a}`) : null;
+              return (
+                <div key={s.id} className="ps-fx ps-tfx">
+                  <div className="ps-fx-time"><b>{clock(s.starts_at!)}</b><span>{when(s.starts_at!)} · Bo{s.best_of}</span></div>
+                  <div className="ps-tfx-opp"><i>vs</i>{opp && <Crest name={opp.name} size={92} />}<b>{opp?.name ?? "TBD"}</b>{score && <em>{score}</em>}</div>
+                </div>
+              );
+            })}
+            {gf?.starts_at && (
+              <div className="ps-fx ps-tfx is-final">
+                <div className="ps-fx-time"><b>{clock(gf.starts_at)}</b><span>{when(gf.starts_at)} · Bo{gf.best_of}</span></div>
+                <div className="ps-tfx-opp"><img className="ps-tfx-cup" src="/brand/trophy.svg" alt="" /><b>Grand Final</b><span>if in the top 2</span></div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    },
+  })),
   {
     id: "teams", name: "All six teams", group: "Teams",
     render: (d) => (
@@ -396,7 +434,11 @@ function useData(): Data | null {
   return useMemo(() => (series && items && meals ? { series, teams, items, meals } : null), [series, teams, items, meals]);
 }
 
-const named = (p: Poster, d: Data) => (p.id.startsWith("team-") ? d.teams[Number(p.id.slice(5)) - 1]?.name ?? p.name : p.name);
+const named = (p: Poster, d: Data) => {
+  if (p.id.startsWith("team-")) return d.teams[Number(p.id.slice(5)) - 1]?.name ?? p.name;
+  if (p.id.startsWith("schedule-team-")) { const t = d.teams[Number(p.id.slice(14)) - 1]; return t ? `${t.name} schedule` : p.name; }
+  return p.name;
+};
 let fontCss: Promise<string> | null = null;
 async function png(node: HTMLElement, pixelRatio = 1) {
   await document.fonts.ready;

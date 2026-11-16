@@ -49,11 +49,8 @@
 .cm-kind:hover { transform: translateY(-2px); }
 .cm-kind[aria-checked="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 16px 40px -18px rgba(226, 187, 103, .6); background: linear-gradient(160deg, rgba(142, 27, 27, .45), var(--panel)); }
 .cm-kind b { font-family: var(--font-display); font-size: 20px; color: var(--gold-2); }
-.cm-kind > span:not(.cm-kind-art) { color: var(--dim); font-size: 14px; line-height: 1.45; }
+.cm-kind > span { color: var(--dim); font-size: 14px; line-height: 1.45; }
 .cm-kind em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--gold); display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; }
-.cm-kind-art { display: flex; margin-bottom: 4px; }
-.cm-kind-art img { width: 64px; height: 64px; object-fit: contain; margin-right: -10px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
-.cm-kind-art.civs img { width: 48px; height: 48px; margin-right: 4px; }
 .cm-series { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
 .cm-ser { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; text-align: left; border-radius: 12px; background: var(--panel); border: 1px solid var(--edge); position: relative; }
 .cm-ser[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: rgba(142, 27, 27, .4); }
@@ -299,7 +296,6 @@
 .cm-kind[aria-checked="true"], .cm-ser[aria-pressed="true"], .cm-games button[aria-pressed="true"] { background: var(--panel-2); border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 12px 28px -18px #000; }
 .cm-kind.orn::before, .cm-kind.orn::after { opacity: 0; transition: opacity .2s; }
 .cm-kind[aria-checked="true"].orn::before, .cm-kind[aria-checked="true"].orn::after { opacity: 1; }
-.cm-kind-art .md { --md-size: 52px; width: auto; margin-right: 6px; }
 .cm-link, .dr-col { border-top: 1px solid var(--edge); }
 .cm-hero h1::after, .cm-share h1::after { content: ""; display: block; width: 220px; height: 30px; margin: 6px auto 0; background: #c9a14a;
   -webkit-mask: url(/brand/flourish-gold-2.svg) center / contain no-repeat; mask: url(/brand/flourish-gold-2.svg) center / contain no-repeat; }

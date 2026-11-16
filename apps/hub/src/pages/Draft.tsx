@@ -133,13 +133,11 @@ function Lobby() {
 
         <div className="cm-kinds" role="radiogroup" aria-label="Draft type">
           <button role="radio" aria-checked={kind === "maps"} className="cm-kind orn" onClick={() => setKind("maps")}>
-            <span className="cm-kind-art maps">{[ADMIN_MAP, ...DRAFT_MAPS.slice(0, 2)].map((m) => <img key={m} src={mapIcon(findMap(m)!.slug)} alt="" />)}</span>
             <b>Map draft</b>
             <span>Once per set. Arabia is game 1, then each team bans one map and picks one (two in the Bo5 Grand Final).</span>
             <em><Shield size={13} /> 1 ban · <Crown size={13} /> 1 pick each</em>
           </button>
           <button role="radio" aria-checked={kind === "civs"} className="cm-kind orn" onClick={() => setKind("civs")}>
-            <span className="cm-kind-art civs">{["Britons", "Mongols", "Franks"].map((c) => <Medal key={c} o={optOf(false, c)} isMaps={false} label={false} />)}</span>
             <b>Civ draft</b>
             <span>Once per set. Two bans each, then three picks each. No mirrors.</span>
             <em><Shield size={13} /> 2 bans · <Crown size={13} /> 3 picks each</em>

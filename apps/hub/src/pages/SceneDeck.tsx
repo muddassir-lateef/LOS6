@@ -21,7 +21,7 @@ type Hub = ReturnType<typeof useHubState>;
 type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: { starred: boolean; series_id: string | null; game: number | null }[] };
 
 const SCENE_ICON: Record<string, typeof Radio> = {
-  "Starting Soon": Hourglass, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2,
+  "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2,
   "Team A": Headphones, "Team B": Headphones, "Room Cam": Video, "Both Teams": Columns2, Replay: Film, BRB: Coffee, Ending: Flag,
   Versus: Swords, Draft: ListChecks, Break: Timer, Standings: ListOrdered, "Map Pool": MapIcon, Champions: Trophy,
 };

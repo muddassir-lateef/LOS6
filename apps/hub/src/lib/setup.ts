@@ -82,7 +82,12 @@ const OVERLAY_NAME: Record<Overlay, string> = {
 // wrapper scene, so the camera and its frame resize together in OBS.
 // pip: the live slot again, full size and hidden; the dashboard shrinks it into a corner during a replay.
 // mic: the VDO.Ninja caster mic (audio only).
-type Layer = { slot: string; box?: Box } | { overlay: Overlay } | { comms: "A" | "B" } | { media: "replay" } | { pip: string } | { mic: true };
+type Layer = { slot: string; box?: Box } | { overlay: Overlay } | { comms: "A" | "B" } | { media: "replay" } | { pip: string } | { mic: true } | { trailer: true };
+
+/** The LOS6 trailer: a media source playing the video from the hub (public/brand/los6-trailer.mp4), from the top
+ *  every time its scene goes live, holding the last frame at the end. Its sound is in the OBS mixer like any media. */
+export const TRAILER_PLAYER = "LOS6 Trailer";
+export const TRAILER_FILE = "/brand/los6-trailer.mp4";
 
 /** Media source the dashboard loads highlight clips into; lives only in the Replay scene. */
 export const REPLAY_PLAYER = "LOS6 Replay Player";
@@ -124,6 +129,7 @@ const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
 // Bottom layer first. PiP sits mid-left, clear of the AoE2 minimap and score panel.
 const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Starting Soon", layers: [{ overlay: "starting" }] },
+  { name: "Trailer", layers: [{ trailer: true }] }, // full screen, nothing on top (no pop-ups or clock)
   { name: "Casters", layers: [{ slot: "Desk" }, { overlay: "casters" }] },
   {
     name: "Casters + Teams",
@@ -422,13 +428,20 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     // On top of every scene: the poll, the lower third and the Pakistan-time clock (one shared
     // source each), and the VDO.Ninja caster mic when that's where the mic comes from
     // (an audio-only source has to be in a scene to be heard; the scene presets mute it).
-    const top: Layer[] = TOP_LAYERS.map((overlay) => ({ overlay }));
+    const bare = layout.layers.some((x) => "trailer" in x); // the trailer plays clean
+    const top: Layer[] = bare ? [] : TOP_LAYERS.map((overlay) => ({ overlay }));
     const mic: Layer[] = cfg.casterMic?.source === "vdo" ? [{ mic: true }] : [];
     for (const layer of [...layout.layers, ...top, ...mic]) {
       if ("mic" in layer) {
         await addSource(scene, CASTER_MIC_INPUT, {
           url: casterMicViewUrl(cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true,
         });
+      } else if ("trailer" in layer) {
+        const { sceneItemId } = await obs.call("CreateInput", {
+          sceneName: scene, inputName: TRAILER_PLAYER, inputKind: "ffmpeg_source", sceneItemEnabled: true,
+          inputSettings: { is_local_file: false, input: cfg.overlayBase + TRAILER_FILE, looping: false, restart_on_activate: true, close_when_inactive: true, clear_on_media_end: false },
+        });
+        await place(scene, sceneItemId as number, FULL);
       } else if ("pip" in layer) {
         // hidden until a replay plays with "Live game in the corner" on
         const id = await addSource(scene, SLOT_PREFIX + layer.pip, null, false);

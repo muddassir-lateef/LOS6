@@ -124,6 +124,7 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
 ## Before game 1
 1. **Live → Match → Series → Put on scoreboard** next to the set (fills teams, colours, best-of; doesn't start the stream).
 2. **Starting Soon** scene + a **Countdown** (Graphics).
+   On the opening day (and whenever the stream needs a hype moment), cut to the **Trailer** scene: the LOS6 trailer plays from the top with its own sound (about 3 minutes, ending on the credits), then cut back.
 3. **Versus** scene: the intro plays when you cut to it.
 4. **Match → Drafts → Open /draft**: start the **Map draft**, send each captain **their own** link or QR code, then the **Civ draft** the same way (see the [captain's guide](/help/captains)). Cut to the **Draft** scene. Starting the official draft starts the series timer.
 5. **Polls & predictions → Who wins the series?**

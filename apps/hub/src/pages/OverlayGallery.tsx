@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { OVERLAY_URLS } from "../lib/setup";
 import "../styles/theme.css";
 import "./gallery.css";
+import { SITE_URL } from "../lib/site";
 
 /** Overlays that can show made-up data (so the preview isn't empty before the event). */
 const DEMO = ["/overlay/poll", "/overlay/draft", "/overlay/lineup", "/overlay/mappool", "/overlay/standings"];
@@ -20,7 +21,7 @@ const PAGES = [
 function Card({ name, path, note, all }: { name: string; path: string; note?: string; all: boolean }) {
   const [show, setShow] = useState(false);
   const [copied, setCopied] = useState(false);
-  const url = location.origin + path;
+  const url = SITE_URL + path;
   const preview = path + (DEMO.includes(path.split("?")[0]) ? (path.includes("?") ? "&" : "?") + "demo=1" : "");
   const on = show || all;
   // the 1920×1080 page scaled to the card's width

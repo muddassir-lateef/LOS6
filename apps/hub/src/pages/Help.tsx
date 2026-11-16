@@ -8,8 +8,10 @@ import { HelpArticle } from "../components/HelpArticle";
 import { AUDIENCES, HELP, helpPage, plain, searchHelp, type HelpPage } from "../help";
 import "../styles/theme.css";
 import "./help.css";
+import { appPath } from "../lib/site";
+import { SITE_HOST } from "../lib/site";
 
-const slugOf = () => /^\/help\/([\w-]+)/.exec(location.pathname)?.[1] ?? null;
+const slugOf = () => /^\/help\/([\w-]+)/.exec(appPath())?.[1] ?? null;
 
 export function HelpPageRoute() {
   const [slug, setSlug] = useState(slugOf);
@@ -108,7 +110,7 @@ export function HelpPageRoute() {
 
 /** A line of the page around the first search word. */
 function snippet(p: HelpPage, q: string) {
-  const text = plain(p.body).replace(/\{site\}/g, location.host).replace(/\s+/g, " ");
+  const text = plain(p.body).replace(/\{site\}/g, SITE_HOST).replace(/\s+/g, " ");
   const w = q.trim().toLowerCase().split(/\s+/).find((x) => x.length > 1 && text.toLowerCase().includes(x));
   if (!w) return p.summary;
   const i = text.toLowerCase().indexOf(w);

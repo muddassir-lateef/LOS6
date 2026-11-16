@@ -41,6 +41,7 @@ import type { DraftEntry, LiveDraft } from "../../lib/draft";
 import { StatsBoard } from "./Broadcast";
 import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
+import { PUBLIC_SITE } from "../../lib/site";
 
 /** The event day a moment belongs to, in Lahore (play runs past midnight, so before 6 am counts as the day before). */
 function eventDay(t: Date | string) {
@@ -100,7 +101,7 @@ export function TvScreen() {
   const rotateParam = q.get("rotate");
   const useStinger = q.get("stinger") !== "0";
   const only = q.get("panels")?.split(",").filter((p): p is TvPanel => (TV_PANELS as readonly string[]).includes(p));
-  const joinUrl = q.get("join") ?? location.origin;
+  const joinUrl = q.get("join") ?? PUBLIC_SITE;
 
   const { state, connected } = useHubState();
   // ?rotate= wins (for one TV); otherwise the crew's setting in Live → Venue TV

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./auth";
+import { PUBLIC_SITE, SITE_URL } from "./site";
 
 export type Camera = {
   id: string;
@@ -91,9 +92,9 @@ export function newVdoPassword() {
 }
 
 /** The deployed hub. Overlays work from there on any OBS PC (their state is in Supabase). */
-export const PUBLIC_HUB = "https://los-6.vercel.app";
+export const PUBLIC_HUB = PUBLIC_SITE;
 const isLocal = (url: string) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
-const defaultOverlayBase = () => (isLocal(location.origin) ? PUBLIC_HUB : location.origin);
+const defaultOverlayBase = () => (isLocal(location.origin) ? PUBLIC_HUB : SITE_URL);
 
 /** JSON with sorted keys: Postgres jsonb reorders keys, so plain JSON.stringify of the
  * same config differs between what we sent and what comes back. */

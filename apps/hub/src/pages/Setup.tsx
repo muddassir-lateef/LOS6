@@ -61,7 +61,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
     if (hasBuild && !opts.skipConfirm && !(await ask(obs.info.streaming
       ? "You are LIVE. Rebuilding blanks the cameras and overlays on stream for a few seconds. Rebuild anyway?"
       : "Rebuild all LOS6 scenes in OBS? Your other scenes stay untouched; camera feeds reconnect."))) return;
-    if (badBase) { setLog([`✖ The overlay address “${config.overlayBase}” isn’t a full web address. Use e.g. http://localhost:5173 or https://los-6.vercel.app`]); return; }
+    if (badBase) { setLog([`✖ The overlay address “${config.overlayBase}” isn’t a full web address. Use e.g. http://localhost:5173 or https://aoepak.com/los6`]); return; }
     setBusy(true);
     setLog([]);
     try {
@@ -261,7 +261,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
           </label>
           {lanHint && (
             <p className="muted small">
-              <code>localhost</code> only works while the hub runs on the OBS computer itself. The online hub (<code>https://los-6.vercel.app</code>) works from any OBS PC.
+              <code>localhost</code> only works while the hub runs on the OBS computer itself. The online hub (<code>https://aoepak.com/los6</code>) works from any OBS PC.
             </p>
           )}
           <p className="muted small">

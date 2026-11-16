@@ -16,6 +16,7 @@ import { computeStats, minutes, winRate } from "./stats";
 import type { PublishedTeam } from "./publishedTeams";
 import type { Photo } from "./photos";
 import { mvpTally } from "./votes";
+import { SITE_URL } from "./site";
 
 // ------------------------------------------------------------------ CSV + zip
 
@@ -128,7 +129,7 @@ export async function exportFiles() {
 
   const ev = buildEventRecap(EVENT.days, { series, teams, games, clock, polls, photos: (ph.data ?? []) as Photo[], predictors: [], coins, perDay }, mvp.ranking,
     series.some((s) => s.stage === "group" && s.status === "done") ? table : []);
-  files.push({ name: "recap.txt", text: eventRecapText(ev, `${EVENT.name}: the whole event`, (d) => `Day ${EVENT.days.indexOf(d) + 1}`, `${location.origin}/recap?day=all`) });
+  files.push({ name: "recap.txt", text: eventRecapText(ev, `${EVENT.name}: the whole event`, (d) => `Day ${EVENT.days.indexOf(d) + 1}`, `${SITE_URL}/recap?day=all`) });
   files.push({ name: "README.txt", text: [
     `${EVENT.name} · exported ${pk(new Date().toISOString())} (Pakistan time)`, "",
     "results.csv      every series: teams, score, winner, when it ran, its MVP",

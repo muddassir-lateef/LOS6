@@ -42,6 +42,7 @@ import { describeTiming, rangeText, TIMING, type TimingKey } from "../lib/limits
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { lahoreTime, pollTotal, sideName, standings, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import type { useHubState } from "../lib/state";
+import { SITE_URL } from "../lib/site";
 
 type Hub = ReturnType<typeof useHubState>;
 type Step = { id: string; action: string; label: string; risk: string; args: Record<string, unknown>; state: "running" | "asking" | "done" | "failed" | "denied"; note?: string };
@@ -133,7 +134,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
           const allPolls = (pl ?? []) as typeof polls;
           const ev = buildEventRecap(EVENT.days, { series, teams, games, clock, polls: allPolls, photos: (ph ?? []) as Photo[], predictors: [], coins: (lb ?? []) as { name: string; coins: number; right_calls: number }[], perDay },
             mvpTally(allPolls, series).ranking, series.some((s) => s.stage === "group" && s.status === "done") ? standings(series, teams.length) : []);
-          return eventRecapText(ev, "LOS6: the whole event", (d) => `Day ${EVENT.days.indexOf(d) + 1}`, `${location.origin}/recap?day=all`);
+          return eventRecapText(ev, "LOS6: the whole event", (d) => `Day ${EVENT.days.indexOf(d) + 1}`, `${SITE_URL}/recap?day=all`);
         }
         const n = q.match(/^day\s*(\d)$/);
         const day = n ? EVENT.days[Number(n[1]) - 1] : /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : eventDay();
@@ -145,7 +146,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
         ]);
         const r = buildRecap(day, { series, teams, games, clock, polls: (pl ?? []) as typeof polls, photos: (ph ?? []) as Photo[], predictors: preds });
         const dn = EVENT.days.indexOf(day) + 1;
-        return recapText(r, `LOS6 ${dn ? `Day ${dn}` : day} recap`, `${location.origin}/recap?day=${day}`) + (r.photos.length ? `\n(${r.photos.length} crowd photos on the page)` : "");
+        return recapText(r, `LOS6 ${dn ? `Day ${dn}` : day} recap`, `${SITE_URL}/recap?day=${day}`) + (r.photos.length ? `\n(${r.photos.length} crowd photos on the page)` : "");
       } } as BroadcastAction,
     { id: "status.read", label: "Status: next step, schedule, ready, stream, audio, data", risk: "safe",
       description: "How things stand, in one read-only tool. what = next (the obvious next step, like the dashboard's Next step bar; then do it with the action it names), "

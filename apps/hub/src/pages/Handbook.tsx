@@ -17,8 +17,9 @@ import { usePublicMeals, type PublicMeal } from "./FoodGuide";
 import { loadPages, type SitePage } from "./InfoPages";
 import "../styles/theme.css";
 import "./handbook.css";
+import { PUBLIC_SITE } from "../lib/site";
 
-const SITE = "https://los-6.vercel.app";
+const SITE = PUBLIC_SITE;
 const V = EVENT.venue;
 const VENUE_DIR = `https://www.google.com/maps/dir/?api=1&destination=${V.lat},${V.lng}`;
 /** Google Maps directions for a meal: from the venue to the pin, or the place's own Maps link. */
@@ -180,7 +181,7 @@ function BackCover({ qr }: { qr: string }) {
         <img className="hb-cover-orn" src="/brand/header-2.svg" alt="" />
         <a className="hb-back-qr" href={`${SITE}/public`}><img src={qr} alt="" /></a>
         <p>Live scores, standings, the schedule and the food map:</p>
-        <p className="hb-back-url">los-6.vercel.app/public</p>
+        <p className="hb-back-url">aoepak.com/los6/public</p>
         <p className="hb-back-small">This handbook was made from the event hub. If anything changes, the page above has the latest.</p>
       </div>
     </section>
@@ -226,7 +227,7 @@ function Welcome({ teams, qr }: { teams: Teams; qr: string }) {
           <img src={qr} alt="" />
           <b>Follow it live</b>
           <span>Scores, standings and the schedule, updated as games finish</span>
-          <span className="hb-url">los-6.vercel.app/public</span>
+          <span className="hb-url">aoepak.com/los6/public</span>
         </a>
       </div>
     </>
@@ -424,7 +425,7 @@ function FoodPage({ meals, qr }: { meals: PublicMeal[]; qr: string }) {
         )}
         <a className="hb-qr-card small hb-qr-link" href={`${SITE}/food`}>
           <img src={qr} alt="" />
-          <div><b>Map and directions</b><span>Every spot on one map, with Google Maps links</span><span className="hb-url">los-6.vercel.app/food</span></div>
+          <div><b>Map and directions</b><span>Every spot on one map, with Google Maps links</span><span className="hb-url">aoepak.com/los6/food</span></div>
         </a>
       </div>
     </>

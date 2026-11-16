@@ -23,6 +23,7 @@ import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
 import "./recap.css";
 import { PollNudge } from "../components/PollNudge";
+import { SITE_URL } from "../lib/site";
 
 /** MVP and clip of the day polls (all of them: usePolls only keeps the latest 50). */
 function useRecapPolls() {
@@ -62,7 +63,7 @@ export function RecapPage() {
   const r = buildRecap(whole ? today : day, { series, teams, games, clock, polls, photos, predictors: predictors ?? [] });
   const ev: EventRecap | null = whole ? buildEventRecap([...new Set([...EVENT.days, today])].sort(), { series, teams, games, clock, polls, photos, predictors: [], coins, perDay },
     mvpTally(polls, series).ranking, series.some((s) => s.stage === "group" && s.status === "done") ? standings(series, teams.length) : []) : null;
-  const url = `${location.origin}/recap?day=${day}`;
+  const url = `${SITE_URL}/recap?day=${day}`;
 
   const pick = (d: string) => { setDay(d); history.replaceState(null, "", `/recap?day=${d}`); };
   const share = async () => {

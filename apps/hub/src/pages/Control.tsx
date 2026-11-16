@@ -58,6 +58,7 @@ import "./portal.css";
 import "./control.css";
 import { HelpLink } from "../components/HelpDrawer";
 import { HelpDrawer } from "../components/HelpDrawer";
+import { SITE_URL } from "../lib/site";
 
 type Hub = ReturnType<typeof useHubState>;
 type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
@@ -786,7 +787,7 @@ function VenueTvCard({ hub }: { hub: Hub }) {
   <div className="row">
     <button className="btn btn-sm btn-ghost" disabled={!state.tv.message} onClick={() => patch({ tv: { message: "" } })}>Clear announcement</button>
     <span className="spacer" />
-    <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(location.origin + "/tv")}>Copy TV link</button>
+    <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(SITE_URL + "/tv")}>Copy TV link</button>
     <a className="btn btn-sm btn-ghost" href="/tv" target="_blank" rel="noreferrer">Open</a>
   </div>
   <div className="tv-ctl" role="group" aria-label="TV panels">

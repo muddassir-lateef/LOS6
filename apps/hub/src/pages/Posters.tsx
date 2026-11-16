@@ -364,7 +364,7 @@ const POSTERS: Poster[] = [
               </div>
             ))}
           </div>
-          <p className="ps-note">Tea, water and snacks through the night<br />Map and directions: <b>los-6.vercel.app/food</b></p>
+          <p className="ps-note">Tea, water and snacks through the night<br />Map and directions: <b>aoepak.com/los6/food</b></p>
         </>
       );
     },
@@ -418,7 +418,7 @@ function PosterCard({ p, d, size, innerRef }: { p: Poster; d: Data; size: Size; 
       <img className="ps-corner br" src="/brand/corner-bottom-right.svg" alt="" />
       <header className="ps-brand"><img src="/brand/logo-icon-96.webp" alt="" /><span>League of Shaheens VI</span></header>
       <main className="ps-body">{p.render(d, size)}</main>
-      <footer className="ps-foot">17–20 Dec 2026 · {EVENT.venue.name}, Lahore · <b>los-6.vercel.app/public</b></footer>
+      <footer className="ps-foot">17–20 Dec 2026 · {EVENT.venue.name}, Lahore · <b>aoepak.com/los6/public</b></footer>
     </div>
   );
 }

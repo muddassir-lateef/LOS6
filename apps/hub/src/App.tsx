@@ -7,6 +7,7 @@ import { Control } from "./pages/Control";
 import { ConfigError, Loading, Login, NoAccess } from "./pages/Portal";
 import { Register } from "./pages/Register";
 import { Spectator } from "./pages/Spectator";
+import { appPath } from "./lib/site";
 
 /**
  * Signed out → login. Admin → broadcast dashboard. Crew → the same dashboard minus users, event fund and food & stay.
@@ -31,7 +32,7 @@ function AppInner() {
   if (!auth.session) return <Login auth={auth} />;
   if (!auth.profile) return <NoAccess auth={auth} />;
 
-  const wantsSpectator = location.pathname.startsWith("/spectator");
+  const wantsSpectator = appPath().startsWith("/spectator");
   // Crew are treated like admins here: straight to the dashboard, sign-up optional.
   const isAdmin = isStaff(auth.profile);
   if (isAdmin && !wantsSpectator && !editing) return <Control auth={auth} reg={my.reg} onEditRegistration={() => setEditing(true)} />;

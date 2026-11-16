@@ -3,16 +3,381 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4eee2" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#140e0a" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="League of Shaheens VI: Age of Empires II 4v4 LAN, Lahore, 17–20 December 2026" />
-    <link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png" />
-    <link rel="icon" href="/brand/favicon-64.png" sizes="64x64" type="image/png" />
-    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-    <title>LOS6 · League of Shaheens</title>
+    <meta name="theme-color" content="#06120c" />
+    <title>Age of Empires Pakistan</title>
+    <meta name="description" content="The biggest Age of Empires community in Pakistan: tournaments, casts and the League of Shaheens LAN in Lahore." />
+    <meta property="og:title" content="Age of Empires Pakistan" />
+    <meta property="og:description" content="The biggest Age of Empires community in Pakistan. League of Shaheens VI: 17–20 December 2026, Lahore." />
+    <meta property="og:image" content="https://www.aoepak.com/aoepak/los6-trailer-poster.webp" />
+    <meta property="og:url" content="https://www.aoepak.com/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/aoepak/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/aoepak/favicon-64.png" sizes="64x64" type="image/png" />
+    <link rel="apple-touch-icon" href="/aoepak/apple-touch-icon.png" />
+    <style>
+      :root {
+        --bg: #05110b; --bg2: #081a11; --text: #e9f3ed; --dim: #a6c2b2; --mute: #6f8f7d;
+        --green: #2fbf71; --green-hi: #74e8a8; --green-deep: #0f5a33; --gold: #f2c35c; --gold-hi: #ffe3a1;
+        --discord: #5865f2; --twitch: #9146ff; --youtube: #ff0033;
+        --cut: 14px;
+        --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0; color: var(--text); font-family: var(--font); line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden;
+        background:
+          radial-gradient(900px 600px at 85% 40%, rgba(47, 191, 113, .07), transparent 70%),
+          radial-gradient(800px 600px at 10% 75%, rgba(242, 195, 92, .05), transparent 70%),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='208' viewBox='0 0 240 208'%3E%3Cg fill='none' stroke='%2374e8a8' stroke-opacity='.045'%3E%3Cpath d='M0 0l60 104L120 0l60 104L240 0M0 208l60-104 60 104 60-104 60 104M0 0v208M60 104H0m240 0h-60'/%3E%3C/g%3E%3C/svg%3E"),
+          var(--bg);
+      }
+      a { color: inherit; }
+      img, video { display: block; max-width: 100%; }
+      .wrap { width: min(1160px, 100% - 32px); margin-inline: auto; position: relative; }
+
+      /* ---------- buttons: chamfered, like the diamond in the logo ---------- */
+      .btn {
+        --c1: rgba(255, 255, 255, .06); --c2: rgba(255, 255, 255, .02); --edge: rgba(116, 232, 168, .45);
+        position: relative; display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; isolation: isolate;
+        font-weight: 800; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--text);
+        clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+        background: var(--edge); transition: transform .15s, filter .15s;
+      }
+      .btn::before { /* the face, 1.5 px inside the edge colour = a border that follows the cut corners */
+        content: ""; position: absolute; inset: 1.5px; z-index: -1; background: linear-gradient(180deg, var(--c1), var(--c2)), var(--bg);
+        clip-path: polygon(calc(var(--cut) - 1px) 0, 100% 0, 100% calc(100% - var(--cut) + 1px), calc(100% - var(--cut) + 1px) 100%, 0 100%, 0 calc(var(--cut) - 1px));
+      }
+      .btn::after { /* sheen */
+        content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .16) 50%, transparent 65%); transform: translateX(-120%); transition: transform .6s;
+      }
+      .btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+      .btn:hover::after { transform: translateX(120%); }
+      .btn svg { width: 18px; height: 18px; flex: none; }
+      .btn-main { --c1: #7debb0; --c2: #22a862; --edge: #b5f5d2; color: #03190d; text-shadow: 0 1px 0 rgba(255, 255, 255, .3); }
+      .btn-gold { --c1: #ffe7a6; --c2: #d99b2b; --edge: #fff1c9; color: #2b1702; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+      .btn-discord { --c1: #7984ff; --c2: #4752d6; --edge: #b6bcff; }
+      .btn-sm { padding: 9px 16px; font-size: 12px; --cut: 10px; }
+      .live { width: 9px; height: 9px; border-radius: 50%; background: #ff4747; box-shadow: 0 0 10px #ff4747; animation: pulse 1.6s infinite; }
+      @keyframes pulse { 50% { opacity: .35; } }
+
+      /* ---------- nav ---------- */
+      .nav { position: fixed; inset: 0 0 auto; z-index: 20; background: rgba(4, 13, 8, .8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid rgba(116, 232, 168, .1); }
+      .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 70px; }
+      .nav-logo img { height: 38px; width: auto; }
+      .nav-links { display: flex; align-items: center; gap: 24px; font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+      .nav-links > a:not(.btn) { text-decoration: none; opacity: .8; }
+      .nav-links > a:not(.btn):hover { opacity: 1; color: var(--green-hi); }
+
+      /* ---------- hero ---------- */
+      .hero { position: relative; min-height: min(100svh, 900px); display: grid; place-items: center; text-align: center; overflow: hidden; padding: 120px 0 120px; }
+      .hero-bg { position: absolute; inset: -4%; background: url(/aoepak/hero.webp) center 60% / cover no-repeat; animation: drift 30s ease-in-out infinite alternate; }
+      @keyframes drift { to { transform: scale(1.06) translateY(-1%); } }
+      .hero::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(5, 17, 11, .15), rgba(5, 17, 11, .82) 78%), linear-gradient(180deg, rgba(5, 17, 11, .4), transparent 30%, transparent 70%, var(--bg)); }
+      .hero-in { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; }
+      .hero-glow { position: absolute; z-index: -1; top: -40px; width: 680px; height: 380px; max-width: 100%; background: radial-gradient(ellipse, rgba(47, 191, 113, .28), transparent 65%); filter: blur(10px); }
+      .hero-logo { width: min(600px, 90%); height: auto; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .75)); }
+      .hero h1 { margin: 28px 0 0; font-size: clamp(22px, 3.4vw, 40px); font-weight: 900; letter-spacing: .03em; text-transform: uppercase; line-height: 1.15; text-shadow: 0 4px 24px rgba(0, 0, 0, .85); }
+      .hero h1 em { font-style: normal; background: linear-gradient(180deg, #b9f7d5, var(--green)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .hero p { margin: 12px 0 0; max-width: 600px; font-size: clamp(15px, 1.7vw, 18px); color: var(--dim); }
+      .btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 32px; }
+      .scroll { position: absolute; z-index: 2; bottom: 34px; left: 50%; translate: -50% 0; width: 22px; height: 22px; border-right: 2px solid var(--green-hi); border-bottom: 2px solid var(--green-hi); transform: rotate(45deg); opacity: .6; animation: bob 1.8s ease-in-out infinite; }
+      @keyframes bob { 50% { translate: -50% 8px; } }
+
+      /* event ribbon under the hero */
+      .ribbon { position: relative; z-index: 3; margin-top: -48px; }
+      .ribbon .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+      .ribbon a { display: flex; align-items: center; gap: 14px; padding: 18px 22px; text-decoration: none; background: linear-gradient(135deg, rgba(14, 44, 29, .92), rgba(7, 22, 14, .92)); border: 1px solid rgba(116, 232, 168, .14); transition: background .2s; }
+      .ribbon a:first-child { clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%, 0 16px); }
+      .ribbon a:last-child { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
+      .ribbon a:hover { background: linear-gradient(135deg, rgba(20, 64, 41, .95), rgba(9, 30, 19, .95)); }
+      .ribbon img, .ribbon .ico { width: 46px; height: 46px; flex: none; object-fit: contain; }
+      .ribbon .ico { display: grid; place-items: center; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+      .ribbon .ico svg { width: 22px; height: 22px; }
+      .ribbon b { display: block; font-size: 15px; }
+      .ribbon span { font-size: 13px; color: var(--dim); }
+
+      /* ---------- sections ---------- */
+      section { position: relative; padding: 96px 0; }
+      .head { text-align: center; max-width: 720px; margin: 0 auto 44px; }
+      .kicker { margin: 0; display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase; color: var(--green-hi); }
+      .kicker::before, .kicker::after { content: ""; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
+      h2 { margin: 10px 0 0; font-size: clamp(30px, 4.4vw, 48px); line-height: 1.08; font-weight: 900; letter-spacing: .01em; }
+      .orn { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 18px auto 0; width: min(360px, 80%); }
+      .orn::before, .orn::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+      .orn::after { background: linear-gradient(270deg, transparent, var(--gold)); }
+      .orn i { width: 12px; height: 12px; border: 1.5px solid var(--gold); transform: rotate(45deg); box-shadow: 0 0 12px rgba(242, 195, 92, .5); }
+      .lead { margin: 16px auto 0; color: var(--dim); max-width: 620px; }
+
+      /* floating low-poly shards */
+      .shard { position: absolute; z-index: 0; pointer-events: none; opacity: .5; animation: float 9s ease-in-out infinite alternate; }
+      @keyframes float { to { transform: translateY(-16px) rotate(4deg); } }
+
+      /* ---------- LOS6 ---------- */
+      .los6 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 54px; align-items: center; }
+      .frame { position: relative; padding: 10px; background: linear-gradient(135deg, rgba(242, 195, 92, .5), rgba(242, 195, 92, .08) 40%, rgba(242, 195, 92, .08) 60%, rgba(242, 195, 92, .5)); clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .9); }
+      .frame video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
+      .frame-tag { position: absolute; z-index: 2; top: -14px; right: 26px; padding: 6px 14px; font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #2b1702; background: linear-gradient(180deg, #ffe7a6, #d99b2b); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+      .los6-logo { width: 84px; height: auto; margin-bottom: 12px; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .6)); }
+      .los6 h2 { margin-top: 6px; }
+      .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 24px 0 22px; padding: 0; list-style: none; }
+      .facts li { padding: 12px 14px; background: linear-gradient(135deg, rgba(242, 195, 92, .09), rgba(242, 195, 92, .02)); border-left: 2px solid var(--gold); }
+      .facts b { display: block; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+      .facts span { font-size: 14px; font-weight: 600; }
+      .count { display: flex; gap: 8px; margin: 0 0 26px; }
+      .count div { min-width: 70px; padding: 10px 8px; text-align: center; background: rgba(5, 17, 11, .7); border: 1px solid rgba(242, 195, 92, .3); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+      .count b { display: block; font-size: 28px; font-weight: 900; line-height: 1; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+      .count span { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+      .los6 .btns { justify-content: flex-start; margin-top: 0; }
+
+      /* ---------- tournament cards: faceted, badge on top ---------- */
+      .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+      .tcard {
+        --a: 47, 191, 113; position: relative; padding: 70px 26px 28px; text-decoration: none; isolation: isolate; transition: transform .2s;
+        clip-path: polygon(0 26px, 26px 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%);
+        background:
+          linear-gradient(155deg, rgba(var(--a), .22), transparent 38%),
+          linear-gradient(25deg, transparent 55%, rgba(var(--a), .12) 55% 70%, transparent 70%),
+          linear-gradient(-35deg, transparent 62%, rgba(255, 255, 255, .035) 62% 78%, transparent 78%),
+          linear-gradient(115deg, rgba(255, 255, 255, .03) 0 30%, transparent 30%),
+          linear-gradient(180deg, #0c2418, #071510);
+        box-shadow: inset 0 0 0 1px rgba(var(--a), .25);
+      }
+      .tcard::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(400px 220px at 30% 0%, rgba(var(--a), .25), transparent 70%); opacity: 0; transition: opacity .25s; }
+      .tcard:hover { transform: translateY(-4px); }
+      .tcard:hover::after { opacity: 1; }
+      .tcard .badge { position: absolute; top: 18px; left: 22px; width: 68px; height: auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .6)); }
+      .tcard .chip { position: absolute; top: 26px; right: 22px; padding: 4px 10px; font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: rgb(var(--a)); border: 1px solid rgba(var(--a), .45); background: rgba(var(--a), .08); }
+      .tcard b { display: block; margin-top: 26px; font-size: 22px; font-weight: 900; letter-spacing: .01em; }
+      .tcard p { margin: 6px 0 0; color: var(--dim); font-size: 14px; }
+      .tcard .go { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: rgb(var(--a)); }
+      .tcard.feature { --a: 242, 195, 92; grid-column: span 3; display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 30px; padding: 30px 34px; }
+      .tcard.feature .badge { position: static; width: 150px; }
+      .tcard.feature b { margin-top: 4px; font-size: 30px; }
+      .tcard.feature .chip { position: static; display: inline-block; }
+      .t-markhor { --a: 116, 232, 168; }
+      .t-incognito { --a: 140, 180, 255; }
+      .t-vindicator { --a: 255, 150, 110; }
+
+      /* ---------- community ---------- */
+      .comm { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+      .ccard {
+        --c: 88, 101, 242; position: relative; display: flex; flex-direction: column; padding: 30px 26px 26px; text-decoration: none; overflow: hidden; isolation: isolate; transition: transform .2s;
+        clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px));
+        background: linear-gradient(160deg, rgba(var(--c), .26), rgba(var(--c), .05) 55%), linear-gradient(180deg, #0c1f16, #071510);
+        box-shadow: inset 0 0 0 1px rgba(var(--c), .35);
+      }
+      .ccard:hover { transform: translateY(-4px); }
+      .ccard::before { content: ""; position: absolute; z-index: -1; right: -40px; bottom: -40px; width: 200px; height: 200px; background: rgba(var(--c), .12); transform: rotate(45deg); }
+      .ccard .tile { display: grid; place-items: center; width: 64px; height: 64px; background: rgb(var(--c)); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: 0 0 30px rgba(var(--c), .6); }
+      .ccard .tile svg { width: 28px; height: 28px; }
+      .ccard b { margin-top: 20px; font-size: 22px; font-weight: 900; }
+      .ccard p { margin: 6px 0 18px; color: var(--dim); font-size: 14px; flex: 1; }
+      .ccard .go { font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #fff; }
+      .ccard .go::after { content: " →"; }
+      .c-discord { --c: 88, 101, 242; }
+      .c-twitch { --c: 145, 70, 255; }
+      .c-youtube { --c: 255, 0, 51; }
+      .ccard.big { grid-column: span 2; flex-direction: row; align-items: center; gap: 26px; padding: 34px; }
+      .ccard.big .tile { width: 86px; height: 86px; flex: none; }
+      .ccard.big .tile svg { width: 38px; height: 38px; }
+      .ccard.big div { flex: 1; }
+      .ccard.big b { margin-top: 0; font-size: 28px; }
+      .ccard.big p { margin-bottom: 0; }
+
+      /* ---------- footer ---------- */
+      footer { position: relative; padding: 50px 0 60px; border-top: 1px solid rgba(116, 232, 168, .12); background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .35)); color: var(--mute); font-size: 13px; }
+      footer .wrap { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; }
+      footer img { height: 54px; width: auto; }
+      footer p { margin: 0; max-width: 640px; }
+      .socials { display: flex; gap: 10px; }
+      .socials a { display: grid; place-items: center; width: 40px; height: 40px; background: rgba(255, 255, 255, .06); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); transition: background .2s; }
+      .socials a:hover { background: rgba(116, 232, 168, .25); }
+      .socials svg { width: 18px; height: 18px; }
+
+      @media (max-width: 960px) {
+        .los6 { grid-template-columns: 1fr; gap: 40px; }
+        .cards { grid-template-columns: 1fr 1fr; }
+        .tcard.feature { grid-column: span 2; grid-template-columns: 110px 1fr; }
+        .tcard.feature .badge { width: 110px; }
+        .tcard.feature .btn { grid-column: span 2; justify-self: start; }
+        .comm { grid-template-columns: 1fr 1fr; }
+        .ccard.big { grid-column: span 2; }
+        .ribbon .wrap { grid-template-columns: 1fr; }
+        .ribbon a, .ribbon a:first-child, .ribbon a:last-child { clip-path: none; }
+      }
+      @media (max-width: 620px) {
+        .nav-links > a.hide-sm { display: none; }
+        .nav-links { gap: 14px; }
+        .nav-logo img { height: 30px; }
+        section { padding: 70px 0; }
+        .cards, .comm { grid-template-columns: 1fr; }
+        .tcard.feature, .ccard.big { grid-column: auto; }
+        .tcard.feature { grid-template-columns: 1fr; text-align: left; }
+        .tcard.feature .btn { grid-column: auto; }
+        .ccard.big { flex-direction: column; align-items: flex-start; }
+        .facts { grid-template-columns: 1fr; }
+        footer .wrap { grid-template-columns: 1fr; justify-items: start; }
+        .shard { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .hero-bg, .shard, .scroll, .live { animation: none; }
+        .btn, .tcard, .ccard { transition: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-discord" viewBox="0 0 24 24"><path fill="#fff" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.5 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.7 19.7 0 0 0 6 3l1.3-2.1a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.6 19.6 0 0 0 6-3c.5-5.1-.8-9.6-3.5-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></symbol>
+        <symbol id="i-twitch" viewBox="0 0 24 24"><path fill="#fff" d="M4.3 3 3 6.4v13.4h4.6V22h2.6l2.4-2.2h3.7l5-4.7V3H4.3Zm15.4 11-2.9 2.8h-4.6l-2.4 2.2v-2.2H6V4.7h13.7V14Z"/><path fill="#fff" d="M15.9 7.6h1.7v4.9h-1.7zm-4.6 0H13v4.9h-1.7z"/></symbol>
+        <symbol id="i-youtube" viewBox="0 0 24 24"><path fill="#fff" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.1V8.9l5.8 3.1-5.8 3.1Z"/></symbol>
+        <symbol id="shard" viewBox="0 0 100 120"><path fill="#2fbf71" fill-opacity=".35" d="M50 0 100 40 70 120 0 70Z"/><path fill="#74e8a8" fill-opacity=".35" d="M50 0 70 120 0 70Z"/><path fill="#0f5a33" fill-opacity=".6" d="M50 0 100 40 70 120Z"/></symbol>
+      </defs>
+    </svg>
+
+    <header class="nav">
+      <div class="wrap">
+        <a class="nav-logo" href="/" aria-label="Age of Empires Pakistan home"><img src="/aoepak/logo-h.webp" alt="Age of Empires Pakistan" width="1200" height="555" /></a>
+        <nav class="nav-links">
+          <a href="/los6/public">LOS6</a>
+          <a class="hide-sm" href="#tournaments">Tournaments</a>
+          <a class="hide-sm" href="#community">Watch</a>
+          <a class="btn btn-sm btn-discord" href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener"><svg><use href="#i-discord" /></svg>Discord</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-bg" aria-hidden="true"></div>
+        <div class="hero-in wrap">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <img class="hero-logo" src="/aoepak/logo-h.webp" alt="Age of Empires Pakistan" width="1200" height="555" />
+          <h1>The biggest <em>Age of Empires</em> community in Pakistan</h1>
+          <p>Tournaments, casts and a community of players who live for Age of Empires II.</p>
+          <div class="btns">
+            <a class="btn btn-main" href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener"><svg><use href="#i-discord" /></svg>Join the community</a>
+            <a class="btn" href="/los6/public">League of Shaheens VI →</a>
+          </div>
+        </div>
+        <a class="scroll" href="#los6" aria-label="Scroll down"></a>
+      </section>
+
+      <div class="ribbon">
+        <div class="wrap">
+          <a href="/los6/public"><img src="/brand/logo-icon-96.webp" alt="" /><div><b>League of Shaheens VI</b><span>17–20 Dec 2026 · Lahore</span></div></a>
+          <a href="https://www.twitch.tv/aoe2pakistan" target="_blank" rel="noopener"><span class="ico" style="background:var(--twitch)"><svg><use href="#i-twitch" /></svg></span><div><b><span class="live" style="display:inline-block;margin-right:8px;vertical-align:middle"></span>Live on Twitch</b><span>twitch.tv/aoe2pakistan</span></div></a>
+          <a href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener"><span class="ico" style="background:var(--discord)"><svg><use href="#i-discord" /></svg></span><div><b>Join our Discord</b><span>Find games, teams and tournaments</span></div></a>
+        </div>
+      </div>
+
+      <section id="los6">
+        <svg class="shard" style="width:90px;left:2%;top:60px"><use href="#shard" /></svg>
+        <svg class="shard" style="width:60px;right:4%;bottom:40px;animation-delay:-4s"><use href="#shard" /></svg>
+        <div class="wrap los6">
+          <div class="frame">
+            <span class="frame-tag">Official trailer</span>
+            <video controls preload="none" playsinline poster="/aoepak/los6-trailer-poster.webp" src="/brand/los6-trailer.mp4"></video>
+          </div>
+          <div>
+            <img class="los6-logo" src="/brand/logo-full-512.webp" alt="" />
+            <p class="kicker">Our flagship LAN</p>
+            <h2>League of Shaheens VI</h2>
+            <p class="lead" style="margin-left:0">Six teams, eighteen players and one banner. Pakistan's Age of Empires II 3v3 LAN returns to Lahore.</p>
+            <ul class="facts">
+              <li><b>When</b><span>17–20 December 2026</span></li>
+              <li><b>Where</b><span>GG Gaming Zone, Lahore</span></li>
+              <li><b>Format</b><span>6 teams · 3v3</span></li>
+              <li><b>Matches</b><span>15 series + Bo5 Grand Final</span></li>
+            </ul>
+            <div class="count" id="count" aria-label="Countdown to LOS6"></div>
+            <div class="btns">
+              <a class="btn btn-gold" href="/los6/public">Event page</a>
+              <a class="btn" href="/los6/public#matches">Schedule</a>
+              <a class="btn" href="/LOS6-Handbook.pdf">Handbook</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tournaments">
+        <svg class="shard" style="width:70px;right:6%;top:80px;animation-delay:-2s"><use href="#shard" /></svg>
+        <div class="wrap">
+          <div class="head">
+            <p class="kicker">What we run</p>
+            <h2>Tournaments</h2>
+            <div class="orn"><i></i></div>
+            <p class="lead">From online cups to a four-day LAN: the community's events.</p>
+          </div>
+          <div class="cards">
+            <a class="tcard feature" href="/los6/public">
+              <img class="badge" src="/brand/logo-full-512.webp" alt="" />
+              <div><span class="chip">LAN · Lahore</span><b>League of Shaheens</b><p>Our flagship LAN. LOS6 runs 17–20 December 2026 with six teams of three.</p></div>
+              <span class="btn btn-gold">LOS6 →</span>
+            </a>
+            <div class="tcard t-markhor"><img class="badge" src="/aoepak/badge-green.webp" alt="" /><span class="chip">Cup</span><b>MarkhorCup</b><p>Community tournament</p></div>
+            <div class="tcard t-incognito"><img class="badge" src="/aoepak/badge-silver.webp" alt="" /><span class="chip">Cup</span><b>IncognitoCup</b><p>Community tournament</p></div>
+            <div class="tcard t-vindicator"><img class="badge" src="/aoepak/badge-bronze.webp" alt="" /><span class="chip">Cup</span><b>Vindicator Cup</b><p>Community tournament</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="community">
+        <svg class="shard" style="width:80px;left:4%;top:120px;animation-delay:-6s"><use href="#shard" /></svg>
+        <div class="wrap">
+          <div class="head">
+            <p class="kicker">Join and follow</p>
+            <h2>Join the community</h2>
+            <div class="orn"><i></i></div>
+            <p class="lead">Find games and teammates, hear about tournaments first, and catch every match live or on demand.</p>
+          </div>
+          <div class="comm">
+            <a class="ccard big c-discord" href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener">
+              <span class="tile"><svg><use href="#i-discord" /></svg></span>
+              <div><b>Discord</b><p>The heart of the community: find games, sign up for tournaments, talk Age of Empires.</p></div>
+              <span class="btn btn-discord">Join the server →</span>
+            </a>
+            <a class="ccard c-twitch" href="https://www.twitch.tv/aoe2pakistan" target="_blank" rel="noopener">
+              <span class="tile"><svg><use href="#i-twitch" /></svg></span>
+              <b>Twitch</b><p>Live casts of every match, including all of LOS6.</p><span class="go">twitch.tv/aoe2pakistan</span>
+            </a>
+            <a class="ccard c-youtube" href="https://www.youtube.com/@AgeofEmpiresPakistan" target="_blank" rel="noopener">
+              <span class="tile"><svg><use href="#i-youtube" /></svg></span>
+              <b>YouTube</b><p>Full matches, trailers and highlights.</p><span class="go">@AgeofEmpiresPakistan</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <img src="/aoepak/emblem.png" alt="" width="54" height="54" />
+        <p>© Age of Empires Pakistan. Age of Empires II: Definitive Edition © Microsoft Corporation. This site uses game content under Microsoft's "Game Content Usage Rules" and is not endorsed by or affiliated with Microsoft.</p>
+        <div class="socials">
+          <a href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener" aria-label="Discord"><svg><use href="#i-discord" /></svg></a>
+          <a href="https://www.twitch.tv/aoe2pakistan" target="_blank" rel="noopener" aria-label="Twitch"><svg><use href="#i-twitch" /></svg></a>
+          <a href="https://www.youtube.com/@AgeofEmpiresPakistan" target="_blank" rel="noopener" aria-label="YouTube"><svg><use href="#i-youtube" /></svg></a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // LOS6 countdown (17 Dec 2026, 2 pm Lahore time = 09:00 UTC); turns into "Live now" during the event
+      (function () {
+        var el = document.getElementById("count"); if (!el) return;
+        var start = Date.UTC(2026, 11, 17, 9, 0), end = Date.UTC(2026, 11, 20, 21, 0);
+        function tick() {
+          var now = Date.now(), d = start - now;
+          if (now >= end) { el.style.display = "none"; return; }
+          if (d <= 0) { el.innerHTML = '<div><b>LIVE</b><span>right now</span></div>'; return; }
+          var parts = [[Math.floor(d / 864e5), "days"], [Math.floor(d / 36e5) % 24, "hours"], [Math.floor(d / 6e4) % 60, "mins"], [Math.floor(d / 1e3) % 60, "secs"]];
+          el.innerHTML = parts.map(function (p) { return "<div><b>" + String(p[0]).padStart(2, "0") + "</b><span>" + p[1] + "</span></div>"; }).join("");
+        }
+        tick(); setInterval(tick, 1000);
+      })();
+    </script>
   </body>
 </html>

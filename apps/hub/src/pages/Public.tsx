@@ -22,6 +22,7 @@ import "./spectator.css";
 import "./food.css";
 import "./public.css";
 import { PollNudge } from "../components/PollNudge";
+import { appPath, SITE_URL } from "../lib/site";
 
 type Tab = "schedule" | "teams" | "matches" | "prizes" | "maps" | "food" | "info";
 const TABS: { id: Tab; label: string; glyph?: string; icon: typeof Trophy }[] = [
@@ -80,7 +81,7 @@ export function PublicPage() {
     el.setAttribute("data-theme", "dark");
     return () => { if (before) el.setAttribute("data-theme", before); else el.removeAttribute("data-theme"); };
   }, []);
-  const [tab, go] = useHashTab(location.pathname.startsWith("/food") ? "food" : "schedule");
+  const [tab, go] = useHashTab(appPath().startsWith("/food") ? "food" : "schedule");
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders(6);
   const now = useNow();
@@ -91,7 +92,7 @@ export function PublicPage() {
   const players = teams.reduce((a, t) => a + t.players.length, 0);
 
   const share = async () => {
-    const url = `${location.origin}/public${location.hash}`;
+    const url = `${SITE_URL}/public${location.hash}`;
     try {
       if (navigator.share) await navigator.share({ title: "League of Shaheens VI", text: "LOS6: schedule, teams, matches, maps and food", url });
       else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
@@ -110,6 +111,7 @@ export function PublicPage() {
         <a className="btn btn-sm btn-ghost pub-hub" href="/">← App</a>
       </header>
 
+      <div className="fp-hero-band">
       <section className="fp-hero pub-hero">
         <div className="fp-sky" />
         <img className="fp-mosque" src="/brand/lahore/mosque.webp" alt="" />
@@ -141,6 +143,7 @@ export function PublicPage() {
           ) : null}
         </div>
       </section>
+      </div>
 
       <nav className="pub-tabs" aria-label="Sections">
         <div className="pub-tabs-in" role="tablist">

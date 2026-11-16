@@ -3,8 +3,29 @@
   "installCommand": "cd ../.. && npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/:path((?!los6(?:/|$)|api/|cm-api/|assets/|brand/)[^.]+)",
+      "destination": "/los6/:path",
+      "permanent": false
+    }
+  ],
   "rewrites": [
-    { "source": "/cm-api/:path*", "destination": "https://aoe2cm.net/api/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/cm-api/:path*",
+      "destination": "https://aoe2cm.net/api/:path*"
+    },
+    {
+      "source": "/los6/:file((?:brand|assets|aoepak|geo|downloads)/.*|[^/]+\\.[A-Za-z0-9]+)",
+      "destination": "/:file"
+    },
+    {
+      "source": "/los6",
+      "destination": "/los6.html"
+    },
+    {
+      "source": "/los6/:path*",
+      "destination": "/los6.html"
+    }
   ]
 }

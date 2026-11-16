@@ -18,6 +18,7 @@ import { useSeriesClock } from "../lib/seriesClock";
 import type { useHubState } from "../lib/state";
 import { offerUndo } from "../lib/undo";
 import { mvpTally, openMvpVote } from "../lib/votes";
+import { SITE_URL } from "../lib/site";
 
 type Hub = ReturnType<typeof useHubState>;
 const QUICK_CUES = ["30 seconds to break", "Wrap up", "Go to replay", "Throw to the break", "Back to the game", "Stretch: we're waiting on players", "Read the sponsor / fund thanks"];
@@ -153,7 +154,7 @@ export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: b
     if (!(await ask(`Crown ${rows[0].name} predictor of the day, pay ${bonus} bonus Indie Coins and show it on stream?${crowned ? `\n\n${crowned.name} was crowned earlier: that crown and its bonus are replaced.` : ""}`))) return;
     try { setMsg(await crownPredictor(hub, day, bonus)); setErr(null); reload(); } catch (e) { setErr((e as Error).message); }
   };
-  const recapUrl = `${location.origin}/recap?day=${day}`;
+  const recapUrl = `${SITE_URL}/recap?day=${day}`;
   return (
     <div className="ov-card">
       <header><Trophy size={16} /> {crowning ? "Predictor of the day" : "Day recap"}</header>

@@ -19,8 +19,9 @@ import { officialDraft, redraft, startSeriesDraft, useDraftRecord, useSeriesDraf
 import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
 import "./draft.css";
+import { SITE_URL } from "../lib/site";
 
-const SITE = location.origin;
+const SITE = SITE_URL;
 const q = new URLSearchParams(location.search);
 
 export function DraftPage() {

@@ -4,9 +4,10 @@
 
 import { Fragment, useState } from "react";
 import type { HelpPage } from "../help";
+import { SITE_HOST } from "../lib/site";
 
 type Nav = (slug: string) => void;
-const site = () => (typeof location !== "undefined" ? location.host : "the LOS6 site");
+const site = () => (typeof location !== "undefined" ? SITE_HOST : "the LOS6 site");
 
 function inline(text: string, nav?: Nav): React.ReactNode[] {
   const out: React.ReactNode[] = [];

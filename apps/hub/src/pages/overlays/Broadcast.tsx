@@ -29,6 +29,7 @@ import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollW
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, Stage } from "./Overlays";
 import "./broadcast.css";
+import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
 
 const VersusBanners = lazy(() => import("./three/Banners").then((m) => ({ default: m.VersusBanners })));
 const StandingsTowers = lazy(() => import("./three/Towers").then((m) => ({ default: m.StandingsTowers })));
@@ -1053,7 +1054,7 @@ export function PollOverlay() {
   const open = !!p && pollOpen(p);
   const left = p ? pollLeft(p) : null;
   const [qr, setQr] = useState<string | null>(null);
-  const url = `${location.origin}/spectator#${p?.kind === "predict" ? "predict" : "polls"}`;
+  const url = `${PUBLIC_SITE}/spectator#${p?.kind === "predict" ? "predict" : "polls"}`;
   useEffect(() => {
     QRCode.toDataURL(url, { margin: 1, width: 220, color: { dark: "#1a110b", light: "#f8f3e9" } }).then(setQr).catch(() => setQr(null));
   }, [url]);
@@ -1102,7 +1103,7 @@ export function PollOverlay() {
             )}
             <div className="bc-poll-foot">
               {open && qr && <img src={qr} alt="" />}
-              <span>{total} vote{total === 1 ? "" : "s"}{open ? <><br />Scan or open <b>{location.host}/spectator</b></> : null}</span>
+              <span>{total} vote{total === 1 ? "" : "s"}{open ? <><br />Scan or open <b>{PUBLIC_SITE_HOST}/spectator</b></> : null}</span>
             </div>
           </motion.div>
         )}
@@ -1124,7 +1125,7 @@ function CoinBoard({ demo }: { demo?: boolean }) {
     <div className="bc-panel bc-coins bc-coins-empty">
       <img src="/brand/coin-96.webp" alt="" />
       <b>The race hasn’t started</b>
-      <span>Vote and predict at <span className="gold-text">{location.host}/spectator</span> to get on the board</span>
+      <span>Vote and predict at <span className="gold-text">{PUBLIC_SITE_HOST}/spectator</span> to get on the board</span>
     </div>
   );
   return (

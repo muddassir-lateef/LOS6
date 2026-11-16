@@ -14,6 +14,7 @@ import type { SeriesGame } from "./seriesGames";
 import type { PublishedTeam } from "./publishedTeams";
 import { minutes } from "./stats";
 import { teamLogo } from "./teamLogos";
+import { PUBLIC_SITE_HOST } from "./site";
 
 const W = 1080, H = 1350;
 const C = { bg: "#140e0a", ink: "#f5ead6", muted: "#b9a88c", gold: "#d4ac5a", rule: "rgba(212,172,90,.35)", lose: "#8d7e68" };
@@ -109,7 +110,7 @@ export async function drawResultCard(r: RecapSeries, colors: { a?: string; b?: s
   }
   ctx.fillStyle = C.rule; ctx.fillRect(140, H - 92, W - 280, 2);
   ctx.fillStyle = C.muted; ctx.font = `500 26px ${BODY}`;
-  ctx.fillText(`${EVENT.city} · Age of Empires II · ${location.host}/recap`, W / 2, H - 46);
+  ctx.fillText(`${EVENT.city} · Age of Empires II · ${PUBLIC_SITE_HOST}/recap`, W / 2, H - 46);
 
   return new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("couldn't draw the card"))), "image/png"));
 }

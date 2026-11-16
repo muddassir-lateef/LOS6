@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { BASE } from "./lib/site";
 
 // Overlays and the dashboard are separate bundles: overlay CSS makes the page
 // transparent for OBS and must never load into the dashboard. Overlays are
@@ -47,7 +48,24 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
 
 // the help wiki: /help and /help/<page>
 const HelpPageRoute = lazy(() => import("./pages/Help").then((m) => ({ default: m.HelpPageRoute })));
-const path = location.pathname.replace(/\/$/, "");
+// On aoepak.com the hub lives under /los6 (lib/site.ts). Routing works on the path without the prefix,
+// and every in-app link / URL change gets the prefix added back, so pages keep using plain "/public" etc.
+const path = location.pathname.replace(/^\/los6(?=\/|$)/i, "").replace(/\/$/, "");
+if (BASE) {
+  // a hub page link: root-relative, not already prefixed, not a file (/brand/x.webp, /LOS6-Handbook.pdf) or an API
+  const isPage = (h: string) => /^\/(?!los6(\/|$)|api\/|cm-api\/|assets\/|brand\/)[^?#.]*([?#].*)?$/i.test(h);
+  const fix = (a: Element) => { const h = a.getAttribute("href"); if (h && isPage(h)) a.setAttribute("href", BASE + h); };
+  new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === "attributes") fix(m.target as Element);
+      else m.addedNodes.forEach((n) => { if (n instanceof Element) { if (n.matches("a[href]")) fix(n); n.querySelectorAll("a[href]").forEach(fix); } });
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] });
+  for (const k of ["pushState", "replaceState"] as const) {
+    const orig = history[k].bind(history);
+    history[k] = (data: unknown, unused: string, url?: string | URL | null) => orig(data, unused, typeof url === "string" && isPage(url) ? BASE + url : url);
+  }
+}
 const Page = PUBLIC[path] ?? (path === "/help" || path.startsWith("/help/") ? HelpPageRoute : App);
 
 createRoot(document.getElementById("root")!).render(

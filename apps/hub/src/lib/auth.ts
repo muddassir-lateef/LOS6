@@ -1,6 +1,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { makeNetFetch } from "./net";
+import { appPath, SITE_URL } from "./site";
 
 // Baked in at build time (Vite). Missing on a host = env vars not set before the build.
 const SUPABASE_URL: string | undefined = import.meta.env.VITE_SUPABASE_URL;
@@ -74,7 +75,7 @@ export function useAuth(): Auth {
           sessionStorage.removeItem("los6.returnTo");
           if (back && back !== "/" && back.startsWith("/")) {
             // a page with its own bundle (e.g. /remote) needs a real load; the dashboard's tabs (/#…) don't
-            if (back.split(/[?#]/)[0] !== "/" && location.pathname === "/") location.replace(back);
+            if (back.replace(/^\/los6(?=\/|$)/i, "").split(/[?#]/)[0].replace(/^$/, "/") !== "/" && appPath() === "/") location.replace(back);
             else history.replaceState(null, "", back);
           }
         } catch {}
@@ -122,7 +123,7 @@ export function useAuth(): Auth {
       // allow-list and silently falls back to the project's Site URL (localhost in dev)
       // for anything else, e.g. a deep path or a Vercel preview address.
       // The page the person started from is restored after login.
-      options: { redirectTo: location.origin + "/" },
+      options: { redirectTo: SITE_URL + "/" },
     });
     if (error) setError(error.message);
   }, []);

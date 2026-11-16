@@ -8,6 +8,7 @@ import { HelpArticle } from "../components/HelpArticle";
 import { openHelp } from "../components/HelpDrawer";
 import { HELP } from "../help";
 import { EVENT } from "../lib/event";
+import { SITE_HOST } from "../lib/site";
 import "./help.css";
 
 export function CrewGuide() {
@@ -24,7 +25,7 @@ export function CrewGuide() {
             {" "}{EVENT.days.length} days, {EVENT.venue.name}, {EVENT.city}. Read this once before day 1; keep it open on the day.
           </p>
           <p className="muted small">
-            Every card on the dashboard has a <b>?</b> that opens its page. The whole wiki, with the spectators’ and organisers’ pages too: <a href="/help" target="_blank" rel="noreferrer">{location.host}/help <ExternalLink size={12} /></a>
+            Every card on the dashboard has a <b>?</b> that opens its page. The whole wiki, with the spectators’ and organisers’ pages too: <a href="/help" target="_blank" rel="noreferrer">{SITE_HOST}/help <ExternalLink size={12} /></a>
           </p>
         </div>
         <button className="btn crew-print" onClick={() => print()}><Printer size={15} /> Print</button>

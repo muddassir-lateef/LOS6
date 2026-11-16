@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { helpPage } from "../help";
 import { HelpArticle } from "./HelpArticle";
 import "../pages/help.css";
+import { SITE_HOST } from "../lib/site";
 
 export const openHelp = (slug: string) => dispatchEvent(new CustomEvent("los6:help", { detail: slug }));
 
@@ -47,7 +48,7 @@ export function HelpDrawer() {
         </div>
         <div className="help-drawer-body" ref={body}>
           <HelpArticle page={page} onNavigate={setSlug} compact />
-          <p className="muted xs">All the help: <a href="/help" target="_blank" rel="noreferrer">{location.host}/help</a></p>
+          <p className="muted xs">All the help: <a href="/help" target="_blank" rel="noreferrer">{SITE_HOST}/help</a></p>
         </div>
       </aside>
     </div>,

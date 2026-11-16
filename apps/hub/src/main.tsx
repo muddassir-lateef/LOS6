@@ -54,7 +54,8 @@ const path = location.pathname.replace(/^\/los6(?=\/|$)/i, "").replace(/\/$/, ""
 if (BASE) {
   // a hub page link: root-relative, not already prefixed, not a file (/brand/x.webp, /LOS6-Handbook.pdf) or an API
   const isPage = (h: string) => /^\/(?!los6(\/|$)|api\/|cm-api\/|assets\/|brand\/)[^?#.]*([?#].*)?$/i.test(h);
-  const fix = (a: Element) => { const h = a.getAttribute("href"); if (h && isPage(h)) a.setAttribute("href", BASE + h); };
+  const withBase = (h: string) => (h === "/" ? BASE : h.startsWith("/?") || h.startsWith("/#") ? BASE + h.slice(1) : BASE + h); // "/" -> "/los6" (no trailing slash)
+  const fix = (a: Element) => { const h = a.getAttribute("href"); if (h && isPage(h)) a.setAttribute("href", withBase(h)); };
   new MutationObserver((muts) => {
     for (const m of muts) {
       if (m.type === "attributes") fix(m.target as Element);
@@ -63,7 +64,7 @@ if (BASE) {
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] });
   for (const k of ["pushState", "replaceState"] as const) {
     const orig = history[k].bind(history);
-    history[k] = (data: unknown, unused: string, url?: string | URL | null) => orig(data, unused, typeof url === "string" && isPage(url) ? BASE + url : url);
+    history[k] = (data: unknown, unused: string, url?: string | URL | null) => orig(data, unused, typeof url === "string" && isPage(url) ? withBase(url) : url);
   }
 }
 const Page = PUBLIC[path] ?? (path === "/help" || path.startsWith("/help/") ? HelpPageRoute : App);

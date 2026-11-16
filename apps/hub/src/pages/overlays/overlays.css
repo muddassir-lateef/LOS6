@@ -57,8 +57,9 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
   display: flex; align-items: center; gap: 16px; min-width: 430px; height: 66px; padding: 0 22px;
   background: var(--panel); box-shadow: var(--trim); font-weight: 700; font-size: 28px;
 }
-.ov-team.a { justify-content: flex-end; border-left: 8px solid var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%); padding-left: 34px; }
-.ov-team.b { justify-content: flex-start; border-right: 8px solid var(--c); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); padding-right: 34px; }
+/* clean slanted ends: no team-colour strip (the crest and the score box carry the colour) */
+.ov-team.a { justify-content: flex-end; clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%); padding-left: 42px; }
+.ov-team.b { justify-content: flex-start; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); padding-right: 42px; }
 .ov-team-crest { height: 58px; width: auto; margin: 0 -4px; flex: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
 /* long names shrink to fit (FitText), never cut with dots */
 .ov-team-name { font-family: var(--display); font-weight: 800; letter-spacing: .04em; white-space: nowrap; overflow: hidden; max-width: 300px; min-width: 0; }

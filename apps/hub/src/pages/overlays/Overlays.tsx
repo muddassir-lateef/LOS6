@@ -246,9 +246,10 @@ export function Placeholder() {
 
 /** Branded background behind split-screen layouts (Team A/B, Both Pods, Casters + Teams). */
 export function BackdropOverlay() {
+  // no corner pieces here: the camera frames on top of it wear them, and doubled up they clash
   return (
     <Stage solid>
-      <BrandStage />
+      <BrandStage corners={false} />
       <img className="ov-backdrop-crest" src="/brand/logo-icon.svg" alt="" />
     </Stage>
   );

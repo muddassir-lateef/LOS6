@@ -9,7 +9,7 @@
 import { RequestBatchExecutionType } from "obs-websocket-js";
 import type { Obs } from "./obs";
 import { SCENE_PREFIX } from "./obs";
-import { REPLAY_PIP_SOURCE, REPLAY_SCENE } from "./setup";
+import { REPLAY_PIP_SOURCE, REPLAY_PLAYER, REPLAY_PLAYER_B, REPLAY_SCENE } from "./setup";
 
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
 export const PIP_FULL: Box = { x: 0, y: 0, w: 1, h: 1 };
@@ -29,14 +29,43 @@ function transform(box: Box, W: number, H: number) {
   };
 }
 
-/** The live game's item in the Replay scene, or null (scenes built before this existed). */
+const idIn = async (obs: Obs, name: string) => {
+  try { return (await obs.obs.call("GetSceneItemId", { sceneName: SCENE, sourceName: name })).sceneItemId as number; } catch { return null; }
+};
+
+/** The live game's item in the Replay scene, or null (no Replay scene / no Game slot). */
 async function item(obs: Obs) {
-  try {
-    const r = await obs.obs.call("GetSceneItemId", { sceneName: SCENE, sourceName: REPLAY_PIP_SOURCE });
-    return r.sceneItemId as number;
-  } catch {
-    return null;
+  return idIn(obs, REPLAY_PIP_SOURCE);
+}
+
+/**
+ * The live game's item, made to work: added (hidden) when the Replay scene was built before the
+ * corner existed, and kept just above the replay players (so a clip never covers it) and under
+ * the replay overlay (so the LIVE tag sits on it).
+ */
+async function ensureItem(obs: Obs) {
+  const call = obs.obs.call.bind(obs.obs);
+  let id = await item(obs);
+  if (id === null) {
+    try {
+      id = (await call("CreateSceneItem", { sceneName: SCENE, sourceName: REPLAY_PIP_SOURCE, sceneItemEnabled: false })).sceneItemId as number;
+    } catch (e) {
+      console.warn("[replay] couldn't add the live game to the Replay scene:", e);
+      return null;
+    }
   }
+  try {
+    const idx = async (n: number) => (await call("GetSceneItemIndex", { sceneName: SCENE, sceneItemId: n })).sceneItemIndex as number;
+    let top = -1;
+    for (const name of [REPLAY_PLAYER, REPLAY_PLAYER_B]) {
+      const p = await idIn(obs, name);
+      if (p !== null) top = Math.max(top, await idx(p));
+    }
+    const mine = await idx(id);
+    // indexes count from the bottom; moving up past a player shifts it down by one
+    if (top >= 0 && mine !== top + 1) await call("SetSceneItemIndex", { sceneName: SCENE, sceneItemId: id, sceneItemIndex: mine < top ? top : top + 1 });
+  } catch {}
+  return id;
 }
 
 const lerp = (a: Box, b: Box, t: number): Box => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
@@ -77,7 +106,7 @@ export function transitionDone(obs: Obs, cap = 2500) {
  * we come from anywhere else. Off: hidden. Returns what `shrink` needs.
  */
 export async function preparePip(obs: Obs, on: boolean, from: string | null) {
-  const id = await item(obs);
+  const id = on ? await ensureItem(obs) : await item(obs);
   if (id === null) return null;
   const fromGame = !!from && GAME_SCENES.includes(from);
   await setNow(obs, id, on && fromGame ? PIP_FULL : PIP_BOX, on);
@@ -96,7 +125,7 @@ export async function growPip(obs: Obs, p: { id: number } | null, to: string | n
 
 /** Turns the corner on or off while a replay is playing. */
 export async function togglePipNow(obs: Obs, on: boolean) {
-  const id = await item(obs);
+  const id = on ? await ensureItem(obs) : await item(obs);
   if (id === null) return false;
   if (obs.info.program !== SCENE) return true;
   if (on) {

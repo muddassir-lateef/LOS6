@@ -153,7 +153,9 @@
 }
 .fp-mosque { position: absolute; left: -6%; bottom: 30%; width: 62%; opacity: .32; filter: brightness(.45) sepia(.4); z-index: -1; }
 .fp-fort {
-  position: absolute; left: 50%; bottom: 17%; width: min(118%, 980px); translate: -50% 0; z-index: -1;
+  position: absolute; left: 50%; bottom: 17%; width: min(189%, 1568px); translate: -50% 0; z-index: -1; /* the fort image has wall extensions either side (1.6x wide) */
+  /* the Lahore Fort's pale buff gate in dusk shade, so the gold headline reads over it */
+  filter: brightness(.74) saturate(.95);
   animation: fp-push 40s ease-in-out infinite alternate; transform-origin: 50% 100%;
 }
 @keyframes fp-push { to { transform: scale(1.06); } }
@@ -194,7 +196,7 @@
 /* wide screens: keep the rooftops and fort below the headline */
 @media (min-width: 760px) {
   .fp-hero { height: 600px; }
-  .fp-fort { width: 62%; bottom: 14%; }
+  .fp-fort { width: 90%; bottom: 10%; }
   .fp-city { width: 112%; bottom: -46%; }
   .fp-mosque { width: 44%; bottom: 34%; }
 }

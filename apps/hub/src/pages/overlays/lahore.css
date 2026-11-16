@@ -5,7 +5,7 @@
 .lh-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 420px; background: linear-gradient(180deg, transparent, rgba(14,9,6,.5) 30%, rgba(14,9,6,.72)); }
 /* Mughal Lahore layers (keyed art in /brand/lahore/) */
 .lh-mosque { position: absolute; left: -60px; bottom: 230px; height: 400px; opacity: .55; filter: brightness(.55) sepia(.35); }
-.lh-fort { position: absolute; left: 50%; bottom: 110px; width: 1500px; margin-left: -750px; transform-origin: 50% 100%; animation: lh-push 50s ease-in-out infinite alternate; }
+.lh-fort { position: absolute; left: 50%; bottom: 110px; width: 2400px; margin-left: -1200px; transform-origin: 50% 100%; animation: lh-push 50s ease-in-out infinite alternate; }
 @keyframes lh-push { from { transform: scale(1); } to { transform: scale(1.05) translateY(6px); } }
 .lh-city { position: absolute; left: -40px; bottom: -545px; width: 2000px; animation: lh-sway-x 70s ease-in-out infinite alternate; }
 @keyframes lh-sway-x { to { transform: translateX(-40px); } }

@@ -22,3 +22,6 @@ services/replays/analysis/
 
 # test output (screenshots, downloads, the throwaway OBS): apps/hub/tests/run.mjs
 apps/hub/tests/.out/
+
+# AI video production (Flow clips, keyframes, edits): big binaries, kept locally
+videos/

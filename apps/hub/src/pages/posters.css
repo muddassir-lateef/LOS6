@@ -34,7 +34,7 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
   radial-gradient(ellipse 80% 40% at 50% 78%, rgba(255,196,110,.55), transparent 70%),
   linear-gradient(180deg, #120a07 0%, #2a0d0c 26%, #6a1f14 54%, #b85a28 76%, #e3a35a 100%); }
 .ps-mosque { position: absolute; z-index: -3; left: -10%; bottom: 30%; width: 80%; opacity: .28; filter: brightness(.45) sepia(.4); }
-.ps-fort { position: absolute; z-index: -3; left: 50%; bottom: 15%; width: 150%; translate: -50% 0; }
+.ps-fort { position: absolute; z-index: -3; left: 50%; bottom: 15%; width: 240%; translate: -50% 0; filter: brightness(.74) saturate(.95); } /* the Lahore Fort in dusk shade so titles read over it */
 .ps-haze { position: absolute; z-index: -3; inset: auto 0 0; height: 50%; background: linear-gradient(transparent, rgba(26,14,10,.5) 45%, rgba(20,12,8,.75)); }
 .ps-city { position: absolute; z-index: -3; left: 50%; bottom: -4%; width: 170%; translate: -50% 0; }
 .ps-scrim { position: absolute; z-index: -2; inset: 0; }
@@ -286,7 +286,7 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-wide .ps-head h1.small { font-size: 64px; }
 .ps-wide .ps-orn { width: 260px; margin-top: 4px; }
 .ps-wide .ps-city { width: 115%; bottom: -14%; }
-.ps-wide .ps-fort { width: 100%; bottom: 8%; }
+.ps-wide .ps-fort { width: 160%; bottom: 8%; }
 .ps-wide .ps-mosque { width: 50%; left: 2%; bottom: 25%; }
 /* event: logo on the left, the details on the right */
 .ps-wide .ps-hero { display: grid; grid-template-columns: 560px auto; grid-template-rows: 1fr repeat(4, auto) 1fr; column-gap: 50px; justify-content: center; justify-items: start; margin-top: -30px; text-align: left; }

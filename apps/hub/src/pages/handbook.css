@@ -55,7 +55,7 @@ html:has(.hb), html:has(.hb) body { background: #5a4636; margin: 0; }
   radial-gradient(ellipse 80% 40% at 50% 74%, rgba(255,196,110,.6), transparent 70%),
   linear-gradient(180deg, #120a07 0%, #2a0d0c 26%, #6a1f14 52%, #b85a28 74%, #e3a35a 100%); }
 .hb-mosque { position: absolute; left: -12%; bottom: 30%; width: 80%; opacity: .3; filter: brightness(.45) sepia(.4); }
-.hb-fort { position: absolute; left: 50%; bottom: 18%; width: 150%; translate: -50% 0; }
+.hb-fort { position: absolute; left: 50%; bottom: 18%; width: 240%; translate: -50% 0; filter: brightness(.74) saturate(.95); } /* the Lahore Fort in dusk shade so titles read over it */
 .hb-haze { position: absolute; inset: auto 0 0; height: 50%; background: linear-gradient(transparent, rgba(26,14,10,.5) 45%, rgba(20,12,8,.75)); }
 .hb-city { position: absolute; left: 50%; bottom: -3%; width: 190%; translate: -50% 0; }
 .hb-motes i { position: absolute; width: 1.2mm; height: 1.2mm; border-radius: 50%; background: #f0d48f; box-shadow: 0 0 3mm #f0d48f; }
@@ -271,7 +271,7 @@ html:has(.hb), html:has(.hb) body { background: #5a4636; margin: 0; }
 .hb-grid { grid-template-columns: 28mm repeat(var(--n), 1fr); }
 .hb-cover-orn { filter: brightness(0) invert(.8) sepia(1) saturate(2.2) hue-rotate(-8deg); }
 .hb-back-text { top: 18mm; }
-.hb-back .hb-fort { bottom: 12%; width: 130%; }
+.hb-back .hb-fort { bottom: 12%; width: 208%; }
 .hb-back .hb-city { bottom: -8%; }
 .hb-back-qr img { width: 34mm; height: 34mm; }
 .hb-cover .hb-cover-foot { bottom: 12mm; padding: 2mm 0; background: linear-gradient(90deg, transparent, rgba(20,10,6,.75) 20%, rgba(20,10,6,.75) 80%, transparent); }

@@ -278,32 +278,54 @@ export function FrameOverlay() {
 
 
 /**
- * Badge over a highlight clip playing on the Replay scene. With the live game in the top-right
- * corner (state.replay.pip, lib/replayPip.ts) the badge moves left and the corner gets a LIVE tag,
- * once OBS has shrunk the game there.
+ * Badge over a highlight clip playing on the Replay scene: always top left (clear of the live corner,
+ * top right), sliding in each time the scene goes on air. The corner gets a LIVE tag once OBS has
+ * shrunk the live scene there (state.replay.pip, lib/replayPip.ts).
  */
 export function ReplayOverlay() {
   const { state } = useHubState();
   const r = state.replay;
-  const pip = !!r.pip || new URLSearchParams(location.search).has("pip");
+  const q = new URLSearchParams(location.search);
+  const pip = !!r.pip || q.has("pip");
+  // the badge comes in each time OBS puts this scene on air (and again for each new clip's title)
+  const [onAir, setOnAir] = useState(0);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent<{ active: boolean }>).detail?.active && setOnAir(Date.now());
+    addEventListener("obsSourceActiveChanged", on);
+    return () => removeEventListener("obsSourceActiveChanged", on);
+  }, []);
+  const ease = [0.22, 1, 0.36, 1] as const;
   return (
     <Stage>
       <AnimatePresence>
-        {pip && (
-          <motion.div key="pip" className="rp-pip" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.25 } }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
-            <span className="rp-pip-tag"><span className="rp-pip-dot" />Live</span>
+        {pip && !r.out && (
+          <motion.div key="pip" className="rp-pip" exit={{ opacity: 0, transition: { duration: 0.15 } }}>
+            <motion.span className="rp-pip-tag" initial={{ opacity: 0, y: 14, clipPath: "inset(0 100% 0 0)" }}
+              animate={{ opacity: 1, y: 0, clipPath: "inset(0 0% 0 0)", transition: { duration: 0.4, ease } }}>
+              <motion.span className="rp-pip-dot" initial={{ scale: 0 }} animate={{ scale: [0, 1.6, 1], transition: { delay: 0.2, duration: 0.45 } }} />Live
+            </motion.span>
           </motion.div>
         )}
       </AnimatePresence>
-      <div className={`rp${pip ? " is-left" : ""}`}>
-        <div className="rp-bug"><span className="rp-dot" />Replay</div>
-        {(r.label || r.sub) && (
-          <div className="rp-info">
-            {r.label && <div className="rp-label">{r.label}</div>}
-            {r.sub && <div className="rp-sub">{r.sub}</div>}
-          </div>
+      <AnimatePresence mode="wait">
+        {!r.out && (
+          <motion.div key={onAir} className="rp is-left" exit={{ opacity: 0, x: -40, transition: { duration: 0.2, ease: "easeIn" } }}>
+            <motion.div className="rp-bug" initial={{ opacity: 0, x: -70, clipPath: "inset(0 100% 0 0)" }}
+              animate={{ opacity: 1, x: 0, clipPath: "inset(0 0% 0 0%)", transition: { delay: 0.15, duration: 0.45, ease } }}>
+              <span className="rp-dot" />Replay
+            </motion.div>
+            <AnimatePresence mode="wait">
+              {(r.label || r.sub) && (
+                <motion.div key={`${r.label}|${r.sub}`} className="rp-info" initial={{ opacity: 0, x: -40, clipPath: "inset(0 100% 0 0)" }}
+                  animate={{ opacity: 1, x: 0, clipPath: "inset(0 0% 0 0)", transition: { delay: 0.32, duration: 0.45, ease } }} exit={{ opacity: 0, x: -20, transition: { duration: 0.15 } }}>
+                  {r.label && <div className="rp-label">{r.label}</div>}
+                  {r.sub && <div className="rp-sub">{r.sub}</div>}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
     </Stage>
   );
 }

@@ -243,7 +243,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           dbg("clip", i, "on", to.name, "lit", lit);
           if (!alive()) break;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current, corner: pipShown.current, out: false } });
           // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
           await show(obs, ps, to, i === 0 ? ps.a : front, !(i === 0 && pip?.shrink));
           dbg("shown", to.name);
@@ -261,7 +261,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         } else {
           // one player only (scenes built before the second one, and it couldn't be added)
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current, corner: pipShown.current, out: false } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
           if (i === 0) {
             if (plain()) { await cutTo(obs, REPLAY); cut = Promise.resolve(); }
@@ -319,8 +319,10 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         setLooping(null);
         const shown = pipShown.current;
         pipShown.current = false;
-        hub.patch({ replay: { ...hub.state.replay, pip: false } });
+        // the badge and the LIVE frame leave first, then the live scene grows back
+        hub.patch({ replay: { ...hub.state.replay, pip: false, out: true } });
         if (!leftByHand) {
+          if (shown && pip) await new Promise((r) => setTimeout(r, 260));
           // the live game grows back to full screen, then the cut back looks like one move
           if (shown && pip) await growPip(obs, pip, back).catch(() => {});
           await applySceneAudio(obs, cfgRef.current, sceneLabel(back), "before").catch(() => {});
@@ -343,7 +345,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     if (playing && obs.status === "connected") {
       await togglePipNow(obs, on).catch(() => false);
       pipShown.current = on;
-      hub.patch({ replay: { ...hub.state.replay, pip: on } });
+      hub.patch({ replay: { ...hub.state.replay, pip: on, corner: on } });
     }
     if (undoable && prev !== on) offerUndo(`Live game in the corner ${on ? "on" : "off"}`, () => setPip(prev, false));
     return `Live game in the corner is ${on ? "on" : "off"}${playing ? " (changed on the replay playing now)" : ""}.`;

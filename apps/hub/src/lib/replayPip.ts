@@ -5,7 +5,9 @@
 // hidden, full size). The move
 // runs inside OBS itself: one request batch of transform steps, one per video frame
 // (obs-websocket's SerialFrame batches + Sleep), so it's smooth however slow the network is.
-// Nothing extra to install. The replay overlay draws the LIVE tag over the corner (state.replay.pip).
+// Nothing extra to install. The gold frame around the corner is in OBS too (four thin colour bars,
+// moved in the same batch steps, so it shrinks with the scene in the same frames); the replay
+// overlay only adds the LIVE tag once the scene has arrived (state.replay.pip).
 
 import { RequestBatchExecutionType } from "obs-websocket-js";
 import type { Obs } from "./obs";
@@ -78,66 +80,150 @@ async function ensureItem(obs: Obs, source = cornerSource) {
     // indexes count from the bottom; moving up past a player shifts it down by one
     if (top >= 0 && mine !== top + 1) await call("SetSceneItemIndex", { sceneName: SCENE, sceneItemId: id, sceneItemIndex: mine < top ? top : top + 1 });
   } catch {}
+  bars = await ensureFrame(obs, id);
   return id;
+}
+
+/* ---- the gold frame: one colour source, four items (top, bottom, left, right), just above the corner ---- */
+const FRAME_INPUT = "LOS6 Replay Corner Frame";
+const GOLD = 0xff78c4e8; // #e8c478 (OBS colours are 0xAABBGGRR)
+let bars: number[] | null = null;
+
+async function ensureFrame(obs: Obs, cornerId: number): Promise<number[] | null> {
+  const call = obs.obs.call.bind(obs.obs);
+  try {
+    const list = ((await call("GetSceneItemList", { sceneName: SCENE })).sceneItems ?? []) as unknown as { sceneItemId: number; sourceName: string }[];
+    const ids = list.filter((it) => it.sourceName === FRAME_INPUT).map((it) => it.sceneItemId);
+    if (!ids.length) {
+      const exists = await call("GetInputSettings", { inputName: FRAME_INPUT }).then(() => true, () => false);
+      if (exists) ids.push((await call("CreateSceneItem", { sceneName: SCENE, sourceName: FRAME_INPUT, sceneItemEnabled: false })).sceneItemId as number);
+      else ids.push((await call("CreateInput", {
+        sceneName: SCENE, inputName: FRAME_INPUT, inputKind: "color_source_v3", sceneItemEnabled: false,
+        inputSettings: { color: GOLD, width: 64, height: 64 },
+      })).sceneItemId as number);
+    }
+    while (ids.length < 4) ids.push((await call("CreateSceneItem", { sceneName: SCENE, sourceName: FRAME_INPUT, sceneItemEnabled: false })).sceneItemId as number);
+    for (const extra of ids.slice(4)) await call("RemoveSceneItem", { sceneName: SCENE, sceneItemId: extra }).catch(() => {});
+    const four = ids.slice(0, 4);
+    const idx = async (n: number) => (await call("GetSceneItemIndex", { sceneName: SCENE, sceneItemId: n })).sceneItemIndex as number;
+    // each bar just above the corner (indexes count from the bottom)
+    for (const b of four) {
+      const c = await idx(cornerId), i = await idx(b);
+      if (!(i > c && i <= c + 4)) await call("SetSceneItemIndex", { sceneName: SCENE, sceneItemId: b, sceneItemIndex: i < c ? c : c + 1 });
+    }
+    return four;
+  } catch (e) {
+    console.warn("[replay] no gold frame for the corner:", e);
+    return null;
+  }
+}
+
+/** The frame's line width in canvas pixels. */
+const lineW = (H: number) => Math.max(2, Math.round((4 * H) / 1080));
+
+/** The four bars' transforms for a box (inside its edges) with line width `th`. */
+function barTransforms(box: Box, th: number, W: number, H: number) {
+  const x = Math.round(box.x * W), y = Math.round(box.y * H), w = Math.round(box.w * W), h = Math.round(box.h * H);
+  const t = Math.max(1, Math.round(th));
+  const r = (bx: number, by: number, bw: number, bh: number) => ({ positionX: bx, positionY: by, alignment: 5, boundsType: "OBS_BOUNDS_STRETCH", boundsAlignment: 0, boundsWidth: Math.max(1, bw), boundsHeight: Math.max(1, bh) });
+  return [r(x, y, w, t), r(x, y + h - t, w, t), r(x, y, t, h), r(x + w - t, y, t, h)];
+}
+
+type Key = { box: Box; th: number; frame: boolean };
+
+/** Requests putting the corner (and its frame) at one key. */
+function keyRequests(id: number, k: Key, W: number, H: number, enable?: boolean) {
+  const out: unknown[] = [{ requestType: "SetSceneItemTransform", requestData: { sceneName: SCENE, sceneItemId: id, sceneItemTransform: transform(k.box, W, H) } }];
+  if (enable !== undefined) out.push({ requestType: "SetSceneItemEnabled", requestData: { sceneName: SCENE, sceneItemId: id, sceneItemEnabled: enable } });
+  if (bars) {
+    const tr = barTransforms(k.box, k.th, W, H);
+    bars.forEach((b, i) => {
+      out.push({ requestType: "SetSceneItemTransform", requestData: { sceneName: SCENE, sceneItemId: b, sceneItemTransform: tr[i] } });
+      out.push({ requestType: "SetSceneItemEnabled", requestData: { sceneName: SCENE, sceneItemId: b, sceneItemEnabled: k.frame && k.th >= 0.5 } });
+    });
+  }
+  return out;
+}
+
+/** Plays keys one video frame each, inside OBS (the corner and its frame move in the same frames). */
+async function play(obs: Obs, id: number, keys: Key[]) {
+  const { width: W, height: H } = obs.info.canvas;
+  const steps: unknown[] = [];
+  keys.forEach((k, i) => {
+    steps.push(...keyRequests(id, k, W, H));
+    if (i < keys.length - 1) steps.push({ requestType: "Sleep", requestData: { sleepFrames: 1 } });
+  });
+  await obs.obs.callBatch(steps as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
+}
+
+/** Keys from a to b over `frames` (eased), the line width going thA -> thB. */
+function tween(a: Box, b: Box, thA: number, thB: number, frames: number): Key[] {
+  return Array.from({ length: frames }, (_, i) => { const t = ease((i + 1) / frames); return { box: lerp(a, b, t), th: thA + (thB - thA) * t, frame: true }; });
 }
 
 const lerp = (a: Box, b: Box, t: number): Box => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
 
-/** Sets the item at `box` (and shown/hidden) at once. */
-async function setNow(obs: Obs, id: number, box: Box, enabled: boolean) {
+/** Sets the corner at `box` (and shown/hidden) at once; its frame too when `frame`. */
+async function setNow(obs: Obs, id: number, box: Box, enabled: boolean, frame = false) {
   const { width: W, height: H } = obs.info.canvas;
-  await obs.obs.callBatch([
-    { requestType: "SetSceneItemTransform", requestData: { sceneName: SCENE, sceneItemId: id, sceneItemTransform: transform(box, W, H) } },
-    { requestType: "SetSceneItemEnabled", requestData: { sceneName: SCENE, sceneItemId: id, sceneItemEnabled: enabled } },
-  ] as any);
+  await obs.obs.callBatch(keyRequests(id, { box, th: lineW(H), frame: enabled && frame }, W, H, enabled) as any);
 }
 
-/** Moves the item from `a` to `b` over `frames` video frames, inside OBS. */
+/** Moves the corner (and its frame) from `a` to `b` over `frames` video frames, inside OBS. */
 async function animate(obs: Obs, id: number, a: Box, b: Box, frames = 20) {
-  const { width: W, height: H } = obs.info.canvas;
-  const steps: unknown[] = [];
-  for (let i = 1; i <= frames; i++) {
-    steps.push({ requestType: "SetSceneItemTransform", requestData: { sceneName: SCENE, sceneItemId: id, sceneItemTransform: transform(lerp(a, b, ease(i / frames)), W, H) } });
-    if (i < frames) steps.push({ requestType: "Sleep", requestData: { sleepFrames: 1 } });
-  }
-  await obs.obs.callBatch(steps as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
+  const th = lineW(obs.info.canvas.height);
+  await play(obs, id, tween(a, b, th, th, frames));
 }
 
 /**
- * Switches to a scene with a plain cut (no stinger), leaving the crew's transition alone. It uses
- * the target scene's own "transition override" (the strongest setting in OBS, same as right-click a
- * scene → Transition Override), set to Cut just for this switch and put back right after.
- * If that's not possible it changes the main transition to Cut for the switch instead.
+ * Switches to a scene with a plain cut (no stinger), then puts everything back. Belt and braces,
+ * because OBS can keep using the stinger otherwise: the main transition is switched to Cut (and
+ * read back until OBS has really applied it), the target scene's own transition override is set
+ * to Cut too, and both are restored only once OBS reports the new scene on air.
+ * localStorage "los6.debugReplay" = "1" logs each step.
  */
 export async function cutTo(obs: Obs, sceneName: string) {
   const call = obs.obs.call.bind(obs.obs);
+  const debug = (() => { try { return localStorage.getItem("los6.debugReplay") === "1"; } catch { return false; } })();
+  const log = (...a: unknown[]) => { if (debug) console.log("[replay cut]", ...a); };
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const list = await call("GetSceneTransitionList").catch(() => null);
   const all = (list?.transitions ?? []) as { transitionName: string; transitionKind: string }[];
   const cut = all.find((t) => t.transitionKind === "cut_transition")?.transitionName ?? "Cut";
-  const debug = (() => { try { return localStorage.getItem("los6.debugReplay") === "1"; } catch { return false; } })();
-  if (debug) console.log("[replay] cut to", sceneName, "with", cut, "transitions:", all.map((t) => `${t.transitionName} (${t.transitionKind})`));
-  // 1) the scene's own override
-  const prev = await call("GetSceneSceneTransitionOverride", { sceneName } as any).catch(() => null) as { transitionName: string | null; transitionDuration: number | null } | null;
-  const set = prev && await call("SetSceneSceneTransitionOverride", { sceneName, transitionName: cut, transitionDuration: 50 } as any).then(() => true, (e) => { console.warn("[replay] couldn't set the cut override:", e); return false; });
-  if (set) {
-    try {
-      await call("SetCurrentProgramScene", { sceneName });
-      await new Promise((r) => setTimeout(r, 300));
-    } finally {
-      await call("SetSceneSceneTransitionOverride", { sceneName, transitionName: prev!.transitionName ?? null, transitionDuration: prev!.transitionDuration ?? null } as any).catch(() => {});
-    }
-    return;
-  }
-  // 2) the main transition, switched to Cut for this one switch
   const was = list?.currentSceneTransitionName as string | undefined;
-  if (!was || was === cut) { await call("SetCurrentProgramScene", { sceneName }); return; }
-  await call("SetCurrentSceneTransition", { transitionName: cut });
+  log("to", sceneName, "| main transition", was, "| cut =", cut, "| all:", all.map((t) => `${t.transitionName} (${t.transitionKind})`).join(", "));
+
+  // 1) the main transition -> Cut, confirmed
+  const current = async () => ((await call("GetCurrentSceneTransition").catch(() => null)) as { transitionName?: string } | null)?.transitionName;
+  const switchMain = was && was !== cut;
+  if (switchMain) {
+    await call("SetCurrentSceneTransition", { transitionName: cut }).catch((e) => log("couldn't set main", e));
+    for (let t = Date.now(); Date.now() - t < 700 && (await current()) !== cut; ) await sleep(25);
+    log("main now", await current());
+  }
+  // 2) the target scene's own override -> Cut
+  const prev = (await call("GetSceneSceneTransitionOverride", { sceneName } as any).catch(() => null)) as { transitionName: string | null; transitionDuration: number | null } | null;
+  const overridden = !!prev && (await call("SetSceneSceneTransitionOverride", { sceneName, transitionName: cut, transitionDuration: 50 } as any).then(() => true, (e) => { log("couldn't set override", e); return false; }));
+
+  // 3) switch, and wait until OBS says it's on air
+  const onAir = new Promise<void>((resolve) => {
+    const done = (d?: { sceneName?: string }) => { if (d && d.sceneName !== sceneName) return; clearTimeout(t); obs.obs.off("CurrentProgramSceneChanged" as any, done as any); resolve(); };
+    const t = setTimeout(() => done(), 1200);
+    obs.obs.on("CurrentProgramSceneChanged" as any, done as any);
+  });
   try {
-    await new Promise((r) => setTimeout(r, 100)); // OBS applies the transition change on its own thread
     await call("SetCurrentProgramScene", { sceneName });
-    await new Promise((r) => setTimeout(r, 300));
+    await onAir;
+    await sleep(150);
+    log("on air");
   } finally {
-    await call("SetCurrentSceneTransition", { transitionName: was }).catch(() => {});
+    // 4) everything back
+    if (overridden) await call("SetSceneSceneTransitionOverride", { sceneName, transitionName: prev!.transitionName ?? null, transitionDuration: prev!.transitionDuration ?? null } as any).catch(() => {});
+    if (switchMain) {
+      await call("SetCurrentSceneTransition", { transitionName: was! }).catch(() => {});
+      for (let t = Date.now(); Date.now() - t < 700 && (await current()) !== was; ) await sleep(25);
+      log("main back to", await current());
+    }
   }
 }
 
@@ -164,18 +250,27 @@ export async function preparePip(obs: Obs, on: boolean, from: string | null) {
   if (on && id === null && cornerSource !== REPLAY_PIP_SOURCE) { cornerSource = REPLAY_PIP_SOURCE; id = await ensureItem(obs); }
   if (id === null) return null;
   const shrink = on && known && cornerSource === from;
-  await setNow(obs, id, shrink ? PIP_FULL : PIP_BOX, on);
+  // shrinking: the frame draws in on the full screen after the cut; already in the corner: framed now
+  await setNow(obs, id, shrink ? PIP_FULL : PIP_BOX, on, on && !shrink);
   return on ? { id, shrink } : null;
 }
 
 /** After the cut: the live scene shrinks into the corner. */
 export async function shrinkPip(obs: Obs, p: { id: number; shrink: boolean } | null) {
-  if (p?.shrink) await animate(obs, p.id, PIP_FULL, PIP_BOX);
+  if (!p?.shrink) return;
+  const th = lineW(obs.info.canvas.height);
+  // the gold frame draws in around the full screen, then the screen and the frame shrink into the corner together
+  const drawIn = Array.from({ length: 8 }, (_, i): Key => ({ box: PIP_FULL, th: th * 2.2 * ease((i + 1) / 8), frame: true }));
+  await play(obs, p.id, [...drawIn, ...tween(PIP_FULL, PIP_BOX, th * 2.2, th, 22)]);
 }
 
 /** Before cutting back: the live scene grows back to full screen when it's the scene we go back to. */
 export async function growPip(obs: Obs, p: { id: number } | null, to: string | null) {
-  if (p && to && to === cornerSource) await animate(obs, p.id, PIP_BOX, PIP_FULL, 16);
+  if (!(p && to && to === cornerSource)) return;
+  const th = lineW(obs.info.canvas.height);
+  // the screen and its frame grow back together, then the frame thins out before the cut back
+  const fade = Array.from({ length: 6 }, (_, i): Key => ({ box: PIP_FULL, th: th * 2.2 * (1 - (i + 1) / 6), frame: i < 5 }));
+  await play(obs, p.id, [...tween(PIP_BOX, PIP_FULL, th, th * 2.2, 18), ...fade]);
 }
 
 /** Turns the corner on or off while a replay is playing. */
@@ -184,7 +279,7 @@ export async function togglePipNow(obs: Obs, on: boolean) {
   if (id === null) return false;
   if (obs.info.program !== SCENE) return true;
   if (on) {
-    await setNow(obs, id, { ...PIP_BOX, x: 1.02 }, true);
+    await setNow(obs, id, { ...PIP_BOX, x: 1.02 }, true, true);
     await animate(obs, id, { ...PIP_BOX, x: 1.02 }, PIP_BOX, 14);
   } else {
     await animate(obs, id, PIP_BOX, { ...PIP_BOX, x: 1.02 }, 14);
@@ -197,4 +292,6 @@ export async function togglePipNow(obs: Obs, on: boolean) {
 export async function resetPip(obs: Obs) {
   const items = ((await obs.obs.call("GetSceneItemList", { sceneName: SCENE }).catch(() => null))?.sceneItems ?? []) as { sceneItemId: number; sourceType?: string }[];
   for (const it of items) if (it.sourceType === "OBS_SOURCE_TYPE_SCENE") await setNow(obs, it.sceneItemId, PIP_BOX, false).catch(() => {});
+  const all = ((await obs.obs.call("GetSceneItemList", { sceneName: SCENE }).catch(() => null))?.sceneItems ?? []) as unknown as { sceneItemId: number; sourceName: string }[];
+  for (const it of all) if (it.sourceName === FRAME_INPUT) await obs.obs.call("SetSceneItemEnabled", { sceneName: SCENE, sceneItemId: it.sceneItemId, sceneItemEnabled: false }).catch(() => {});
 }

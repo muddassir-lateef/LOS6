@@ -27,7 +27,7 @@ export function ResumeBanner({ obs, hub, config, go }: { obs: Obs; hub: Hub; con
     if (!play || !on || !obs.info.program || stuck) return;
     notePlayback(null);
     setPlay(null);
-    if (hub.state.replay.pip && hub.canEdit) hub.patch({ replay: { pip: false } });
+    if (hub.state.replay.pip && hub.canEdit) hub.patch({ replay: { pip: false, corner: false } });
   }, [play, on, obs.info.program, stuck]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!stuck && !rec) return null;
@@ -35,12 +35,12 @@ export function ResumeBanner({ obs, hub, config, go }: { obs: Obs; hub: Hub; con
     setBusy(true);
     try {
       await finishPlayback(obs, config, play!.back);
-      hub.patch({ replay: { pip: false } });
+      hub.patch({ replay: { pip: false, corner: false } });
       setPlay(null); setErr(null);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
-  const leave = () => { notePlayback(null); setPlay(null); hub.patch({ replay: { pip: false } }); };
+  const leave = () => { notePlayback(null); setPlay(null); hub.patch({ replay: { pip: false, corner: false } }); };
 
   return (
     <section className="resume" role="status" aria-label="Resume after a reload">

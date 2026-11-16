@@ -390,7 +390,8 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 /* the live game in the corner during a replay (box = lib/replayPip.ts PIP_BOX) */
 .rp.is-left { right: auto; left: 48px; align-items: flex-start; }
 .rp.is-left .rp-info { text-align: left; box-shadow: var(--trim), inset 6px 0 0 var(--gold); }
-.rp-pip { position: absolute; left: 1334px; top: 81px; width: 547px; height: 308px; box-shadow: 0 0 0 2px rgba(232, 196, 120, .85), 0 14px 40px rgba(0,0,0,.55); }
+/* the gold frame itself is in OBS (lib/replayPip.ts), moving with the scene; this box only holds the LIVE tag */
+.rp-pip { position: absolute; left: 1334px; top: 81px; width: 547px; height: 308px; }
 .rp-pip-tag {
   position: absolute; left: 16px; bottom: 12px; display: inline-flex; align-items: center; gap: 9px;
   font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .22em; text-transform: uppercase; color: #fff;

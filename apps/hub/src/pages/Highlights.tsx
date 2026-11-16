@@ -217,10 +217,10 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     };
     setLooping(opts.loop ?? null);
     const slow = !!opts.slow;
-    // one clip (instant replay, Play on air) from the game with the corner on: the live game shrinking
-    // into the corner is the transition, so the cut in (and back) is plain, no stinger
+    // one clip (instant replay, Play on air): a plain cut in and back, never the stinger. From the game
+    // with the corner on, the live game shrinking into the corner (and growing back) is the transition.
     const single = list.length === 1 && !opts.loop;
-    const plain = () => single && !!pip?.shrink;
+    const plain = () => single;
     try {
       for (let pass = 0; !stopped; pass++) {
         const t0 = Date.now();
@@ -325,7 +325,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           if (shown && pip) await growPip(obs, pip, back).catch(() => {});
           await applySceneAudio(obs, cfgRef.current, sceneLabel(back), "before").catch(() => {});
           // grown back to full screen it already looks like the game: a plain cut, no stinger
-          if (shown && plain()) await cutTo(obs, back).catch(() => {});
+          if (plain()) await cutTo(obs, back).catch(() => {});
           else await obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
           setTimeout(() => applySceneAudio(obs, cfgRef.current, sceneLabel(back), "after").catch(() => {}), 700);
         }

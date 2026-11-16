@@ -1,7 +1,7 @@
 // "Live game in the corner": while a replay plays, the live game shrinks into the top-right
 // corner of the Replay scene, then grows back before cutting back to the game.
 //
-// The Replay scene holds the whole Game scene (game + scoreboard and the other overlays; setup.ts,
+// The Replay scene holds the whole scene that was on air (game and its overlays; setup.ts,
 // hidden, full size). The move
 // runs inside OBS itself: one request batch of transform steps, one per video frame
 // (obs-websocket's SerialFrame batches + Sleep), so it's smooth however slow the network is.

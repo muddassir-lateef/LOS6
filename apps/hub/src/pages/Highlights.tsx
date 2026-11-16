@@ -283,7 +283,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
             if (two) await play(obs, front).catch(() => {});
           }
           // the LIVE frame forms only now, around the live game already in its corner
-          if (pipShown.current && playGen.current === gen) hub.patch({ replay: { ...hub.state.replay, pip: true } });
+          if (pipShown.current && playGen.current === gen) hub.patch({ replay: { pip: true } });
           dbg("corner done");
         }
         // the next clip loads off screen now and waits on its first frame
@@ -320,7 +320,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         const shown = pipShown.current;
         pipShown.current = false;
         // the badge and the LIVE frame leave first, then the live scene grows back
-        hub.patch({ replay: { ...hub.state.replay, pip: false, out: true } });
+        hub.patch({ replay: { pip: false, out: true } });
         if (!leftByHand) {
           if (shown && pip) await new Promise((r) => setTimeout(r, 260));
           // the live game grows back to full screen, then the cut back looks like one move
@@ -345,7 +345,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     if (playing && obs.status === "connected") {
       await togglePipNow(obs, on).catch(() => false);
       pipShown.current = on;
-      hub.patch({ replay: { ...hub.state.replay, pip: on, corner: on } });
+      hub.patch({ replay: { pip: on, corner: on } });
     }
     if (undoable && prev !== on) offerUndo(`Live game in the corner ${on ? "on" : "off"}`, () => setPip(prev, false));
     return `Live game in the corner is ${on ? "on" : "off"}${playing ? " (changed on the replay playing now)" : ""}.`;

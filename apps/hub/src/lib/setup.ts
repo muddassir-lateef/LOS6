@@ -94,7 +94,7 @@ export const REPLAY_PLAYER = "LOS6 Replay Player";
 /** The second player: clips take turns between the two so back-to-back clips don't flash black (lib/replayPlayers.ts). Kept off screen when idle. */
 export const REPLAY_PLAYER_B = "LOS6 Replay Player B";
 export const REPLAY_SCENE = "Replay";
-/** The live game inside the Replay scene, with its overlays (the whole Game scene: scoreboard and all),
+/** The live game inside the Replay scene, with its overlays (the whole Game scene),
  *  shrunk into a corner while a clip plays (lib/replayPip.ts). */
 export const REPLAY_PIP_SOURCE = SCENE_PREFIX + "Game";
 /** What the corner used to be (the bare game capture): replaced on the next replay. */
@@ -123,7 +123,6 @@ const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
   layers: [
     { slot: "Game" },
     { slot: `Team ${team} Cam`, box: { x: 0.012, y: 0.45, w: 0.28, h: 0.28 } },
-    { overlay: "scoreboard" },
     { overlay: team === "A" ? "commsA" : "commsB" },
     { comms: team },
   ],
@@ -144,13 +143,13 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
       { overlay: "scoreboard" },
     ],
   },
-  { name: "Game", layers: [{ slot: "Game" }, { overlay: "scoreboard" }] },
+  // Game scenes carry no scoreboard of ours: CaptureAge (the spectator tool) draws its own.
+  { name: "Game", layers: [{ slot: "Game" }] },
   {
     name: "Game + PiP",
     layers: [
       { slot: "Game" },
       { slot: "PiP", box: { x: 0.012, y: 0.5, w: 0.24, h: 0.24 } },
-      { overlay: "scoreboard" },
     ],
   },
   teamScene("A"),
@@ -424,10 +423,11 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   log(`Created ${framed.length} framed camera groups`);
 
   // --- 5. layout scenes ---
-  // OBS puts each new scene at the top of its list, so create them last-first.
+  // OBS puts each new scene at the top of its list, so create them last-first. All of them exist
+  // (empty) before any is filled: the Replay scene holds the Game scene, which is created after it.
+  for (const layout of [...LAYOUTS].reverse()) await obs.call("CreateScene", { sceneName: SCENE_PREFIX + layout.name });
   for (const layout of [...LAYOUTS].reverse()) {
     const scene = SCENE_PREFIX + layout.name;
-    await obs.call("CreateScene", { sceneName: scene });
     // On top of every scene: the poll, the lower third and the Pakistan-time clock (one shared
     // source each), and the VDO.Ninja caster mic when that's where the mic comes from
     // (an audio-only source has to be in a scene to be heard; the scene presets mute it).

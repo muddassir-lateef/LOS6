@@ -60,7 +60,9 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .ov-team.a { justify-content: flex-end; border-left: 8px solid var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%); padding-left: 34px; }
 .ov-team.b { justify-content: flex-start; border-right: 8px solid var(--c); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); padding-right: 34px; }
 .ov-team-crest { height: 58px; width: auto; margin: 0 -4px; flex: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
-.ov-team-name { font-family: var(--display); font-weight: 800; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+/* long names shrink to fit (FitText), never cut with dots */
+.ov-team-name { font-family: var(--display); font-weight: 800; letter-spacing: .04em; white-space: nowrap; overflow: hidden; max-width: 300px; min-width: 0; }
+.ov-team.a .ov-team-name { text-align: right; }
 .ov-team-score {
   display: grid; place-items: center; width: 54px; height: 50px; border-radius: 6px;
   background: var(--c); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums;
@@ -74,12 +76,13 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
   clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%);
 }
 .ov-mid-in {
-  position: absolute; inset: 0 4px 5px; display: flex; flex-direction: column; align-items: center; padding-top: 6px;
+  position: absolute; inset: 0 4px 5px; display: flex; flex-direction: column; align-items: center; padding-top: 4px;
   background: linear-gradient(180deg, #8e1b1b, #5e0f12 80%);
   clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%);
 }
-.ov-mid-crest { width: 46px; height: auto; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
-.ov-sub { position: relative; font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: .08em; color: var(--gold-hi); margin-top: 2px; white-space: nowrap; }
+.ov-mid-crest { width: 40px; height: auto; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
+/* inside the straight part of the shield (above where it narrows to its point); shrinks to fit (FitText) */
+.ov-sub { position: relative; display: block; width: 214px; text-align: center; font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: .06em; color: var(--gold-hi); margin-top: 2px; white-space: nowrap; overflow: hidden; }
 .ov-seal { position: absolute; top: 58px; width: 132px; height: 132px; pointer-events: none; filter: drop-shadow(0 10px 18px rgba(0,0,0,.55)); }
 .ov-seal.a { left: 640px; }
 .ov-seal.b { right: 640px; }

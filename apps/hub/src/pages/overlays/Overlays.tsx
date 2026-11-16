@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { installPaper } from "../../components/Paper";
 import { useHubState } from "../../lib/state";
 import { LahoreStage, sceneParam, type LahoreScene } from "./Lahore";
@@ -48,6 +48,28 @@ export function Stage({ children, solid }: { children: React.ReactNode; solid?: 
   );
 }
 
+/**
+ * One line of text that shrinks its font size (down to `min` px) until it fits its box, instead of
+ * being cut off with dots. Re-fits when the text changes and once the fonts have loaded.
+ */
+function FitText({ text, className, max, min }: { text: string; className: string; max: number; min: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState(max);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      let px = max;
+      el.style.fontSize = px + "px";
+      while (px > min && el.scrollWidth > el.clientWidth + 0.5) { px -= 0.5; el.style.fontSize = px + "px"; }
+      setSize(px);
+    };
+    fit();
+    document.fonts?.ready.then(fit).catch(() => {});
+  }, [text, max, min]);
+  return <span ref={ref} className={className} style={{ fontSize: size }}>{text}</span>;
+}
+
 export function ScoreboardOverlay() {
   const { state } = useHubState();
   // ?a=…&b=… previews other team names without touching the live scoreboard
@@ -75,20 +97,20 @@ export function ScoreboardOverlay() {
       <div className={`ov-score ${s.visible ? "in" : "out"}`}>
         <div className="ov-team a" style={{ ["--c" as any]: s.colorA }}>
           <TeamCrest name={s.teamA} className="ov-team-crest" />
-          <span className="ov-team-name">{s.teamA}</span>
+          <FitText className="ov-team-name" text={s.teamA} max={28} min={15} />
           <span className="ov-pips">{pips(s.scoreA, s.colorA)}</span>
           <span className="ov-team-score">{s.scoreA}</span>
         </div>
         <div className="ov-mid">
           <div className="ov-mid-in">
             <img className="ov-mid-crest" src="/brand/logo-icon-192.webp" alt="" />
-            <span className="ov-sub">{s.title} · Bo{s.bestOf}</span>
+            <FitText className="ov-sub" text={`${s.title} · Bo${s.bestOf}`} max={15} min={9} />
           </div>
         </div>
         <div className="ov-team b" style={{ ["--c" as any]: s.colorB }}>
           <span className="ov-team-score">{s.scoreB}</span>
           <span className="ov-pips">{pips(s.scoreB, s.colorB)}</span>
-          <span className="ov-team-name">{s.teamB}</span>
+          <FitText className="ov-team-name" text={s.teamB} max={28} min={15} />
           <TeamCrest name={s.teamB} className="ov-team-crest" />
         </div>
       </div>

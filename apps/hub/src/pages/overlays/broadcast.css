@@ -319,7 +319,7 @@
 .bc-mp-card .bc-mp-name { font-size: 25px; white-space: nowrap; }
 .bc-mp-card .bc-mp-kind { font-size: 13px; }
 .bc-mp-card.k-closed .bc-mp-kind { color: #d9a07a; }
-.bc-mp-card.k-hybrid .bc-mp-kind { color: #9fc48a; }
+.bc-mp-card.k-nomad .bc-mp-kind { color: #9fc48a; }
 .bc-mp-card.k-open .bc-mp-kind { color: #8fb6d9; }
 .bc-mp-card .bc-mp-hook { font-size: 16px; }
 .bc-mp-card.is-ban > :not(.bc-mp-stamp) { filter: grayscale(.95) brightness(.5); }

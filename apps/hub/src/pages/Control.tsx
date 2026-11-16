@@ -544,21 +544,60 @@ function useLiveShot(obs: Obs, source: string | null, enabled: boolean, maxFps =
   return frame;
 }
 
+/**
+ * "Preview from OBS" (this computer only, off by default): the on-air picture and the camera
+ * thumbnails are OBS screenshots, asked for many times a second. That work runs inside OBS and can
+ * make scene switches and transitions start late, so it's only on when someone turns it on.
+ */
+const PREVIEW_KEY = "los6.obsPreview";
+const PREVIEW_EVENT = "los6-obs-preview";
+function useObsPreview() {
+  const read = () => { try { return localStorage.getItem(PREVIEW_KEY) === "1"; } catch { return false; } };
+  const [on, setOn] = useState(read);
+  useEffect(() => {
+    const sync = () => setOn(read());
+    window.addEventListener(PREVIEW_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener(PREVIEW_EVENT, sync); window.removeEventListener("storage", sync); };
+  }, []);
+  const set = (v: boolean) => {
+    try { localStorage.setItem(PREVIEW_KEY, v ? "1" : "0"); } catch {}
+    setOn(v);
+    window.dispatchEvent(new Event(PREVIEW_EVENT));
+  };
+  return [on, set] as const;
+}
+
 function Monitors({ obs, config }: { obs: Obs; config: HubConfig }) {
   const { info } = obs;
   const liveProgram = !!config.monitor?.enabled;
-  const prog = useLiveShot(obs, info.program, !liveProgram);
+  const [preview, setPreview] = useObsPreview();
+  const prog = useLiveShot(obs, info.program, !liveProgram && preview);
   return (
     <section className="card monitors monitors-single">
-      <div className="monitor is-program">
-        {liveProgram ? (
-          <iframe className="monitor-video" src={monitorViewUrl(config)} title="Program monitor" allow="autoplay" />
-        ) : (
-          prog && <img src={prog} alt="" />
-        )}
-        <span className="monitor-tag">On air{liveProgram ? " · live" : ""}</span>
-        <span className="monitor-name">{sceneLabel(info.program)}</span>
-      </div>
+      {(liveProgram || preview) && (
+        <div className="monitor is-program">
+          {liveProgram ? (
+            <iframe className="monitor-video" src={monitorViewUrl(config)} title="Program monitor" allow="autoplay" />
+          ) : (
+            prog && <img src={prog} alt="" />
+          )}
+          <span className="monitor-tag">On air{liveProgram ? " · live" : ""}</span>
+          <span className="monitor-name">{sceneLabel(info.program)}</span>
+        </div>
+      )}
+      {!liveProgram && (
+        <div className="monitor-bar">
+          {!preview && <span className="monitor-onair"><span className="monitor-onair-tag">On air</span><b>{sceneLabel(info.program)}</b></span>}
+          <label className="monitor-switch" title="The picture is made of OBS screenshots taken many times a second. That work runs inside OBS and can make scene switches and transitions start late. Only this computer.">
+            <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} />
+            <span>Preview from OBS</span>
+            <span className={`xs ${preview ? "monitor-warn" : "muted"}`}>
+              {preview ? "On: scene switches and transitions can lag. Turn it off during the match." : "Turning it on can make scene switches and transitions lag."}
+            </span>
+          </label>
+        </div>
+      )}
       {info.transitions.length > 1 && (
         <div className="xfade xfade-row">
           <span className="muted xs xfade-label">Transition</span>
@@ -580,11 +619,13 @@ function Cameras({ obs, config }: { obs: Obs; config: HubConfig }) {
   const { info } = obs;
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const names = config.cameras.map(camInputName);
+  const [preview] = useObsPreview(); // camera pictures are OBS screenshots too: same switch
   usePoll(async () => {
+    if (!preview) { setThumbs({}); return; }
     const next: Record<string, string | null> = {};
     for (const n of names) next[n] = await screenshot(obs.obs, n, 240);
     setThumbs(next);
-  }, 2000, [names.join("|")]);
+  }, 2000, [names.join("|"), preview]);
 
   const choose = async (scene: string, itemId: number) => {
     const slot = info.slots.find((s) => s.scene === scene);

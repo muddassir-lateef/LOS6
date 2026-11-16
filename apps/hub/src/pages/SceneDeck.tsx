@@ -36,7 +36,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
   const [rolesOpen, setRolesOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const actions = useMemo(() => Object.fromEntries(broadcastActions({ obs, hub, config, replay: hl }).map((a) => [a.id, a])), [obs, hub, config, hl]);
-  const run = (id: string, args?: Record<string, unknown>) => actions[id].run(args).then(() => setErr(null), (e) => setErr((e as Error).message ?? String(e)));
+  const run = (id: string, args?: Record<string, unknown>) => (id === "scene.go" && typeof args?.scene === "string" && setGoing(args.scene), actions[id].run(args)).then(() => setErr(null), (e) => setErr((e as Error).message ?? String(e)));
 
   // The deck: LOS6 scenes in show order by group, then anything else in OBS.
   const have = new Set(info.scenes.filter((s) => s.startsWith(SCENE_PREFIX)).map(sceneLabel));
@@ -45,7 +45,14 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
   const others = info.scenes.filter((s) => !grouped.has(sceneLabel(s)) || !s.startsWith(SCENE_PREFIX));
   if (others.length) groups.push({ title: "Other scenes", hint: "Your own scenes in OBS", scenes: others.map((s) => (s.startsWith(SCENE_PREFIX) ? sceneLabel(s) : s)) });
   const order = groups.flatMap((g) => g.scenes);
-  const program = sceneLabel(info.program);
+  // The scene asked for lights up at once: OBS only reports the new scene partway through the
+  // transition (a stinger's cut point), which looked like the deck was lagging. Safe: it goes back to
+  // what OBS says is on air as soon as OBS confirms, or after 4 s if it never does.
+  const [going, setGoing] = useState<string | null>(null);
+  const actual = sceneLabel(info.program);
+  useEffect(() => { if (going && (going === actual || going === info.program)) setGoing(null); }, [going, actual, info.program]);
+  useEffect(() => { if (!going) return; const t = setTimeout(() => setGoing(null), 4000); return () => clearTimeout(t); }, [going]);
+  const program = going ?? actual;
   const auto = config.autoAudio !== false;
 
   // Keyboard (Settings → Keyboard shortcuts): scenes 1–9, instant replay (slow), save a clip, stop, the corner.
@@ -101,7 +108,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
             <div className="scenes">
               {g.scenes.map((label) => {
                 const i = order.indexOf(label);
-                const isProg = label === program || (!label.startsWith(SCENE_PREFIX) && info.program === label);
+                const isProg = label === program || (!going && !label.startsWith(SCENE_PREFIX) && info.program === label);
                 const Icon = SCENE_ICON[label] ?? LayoutGrid;
                 const want = sceneAudio(config, label);
                 const ours = have.has(label);

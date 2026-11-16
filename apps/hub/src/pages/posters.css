@@ -208,7 +208,7 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-map img { width: 170px; filter: drop-shadow(0 8px 12px rgba(0,0,0,.6)); }
 .ps-map b { font-family: var(--font-display); font-size: 25px; line-height: 1.1; margin-top: 4px; }
 .ps-map span { font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-top: 4px; }
-.ps-map.k-closed span { color: #e3a27a; } .ps-map.k-hybrid span { color: #a8d28f; } .ps-map.k-open span { color: #9cc3e6; }
+.ps-map.k-closed span { color: #e3a27a; } .ps-map.k-nomad span { color: #a8d28f; } .ps-map.k-open span { color: #9cc3e6; }
 .ps-story .ps-maps { grid-template-columns: repeat(2, 1fr); }
 .ps-story .ps-map img { width: 230px; }
 .ps-story .ps-maps-hero img { width: 340px; }

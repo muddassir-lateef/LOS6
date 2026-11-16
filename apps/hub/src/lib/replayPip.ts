@@ -1,7 +1,8 @@
 // "Live game in the corner": while a replay plays, the live game shrinks into the top-right
 // corner of the Replay scene, then grows back before cutting back to the game.
 //
-// The Replay scene holds the Game slot a second time (setup.ts, hidden, full size). The move
+// The Replay scene holds the whole Game scene (game + scoreboard and the other overlays; setup.ts,
+// hidden, full size). The move
 // runs inside OBS itself: one request batch of transform steps, one per video frame
 // (obs-websocket's SerialFrame batches + Sleep), so it's smooth however slow the network is.
 // Nothing extra to install. The replay overlay draws the LIVE tag over the corner (state.replay.pip).
@@ -9,7 +10,7 @@
 import { RequestBatchExecutionType } from "obs-websocket-js";
 import type { Obs } from "./obs";
 import { SCENE_PREFIX } from "./obs";
-import { REPLAY_PIP_SOURCE, REPLAY_PLAYER, REPLAY_PLAYER_B, REPLAY_SCENE } from "./setup";
+import { OLD_REPLAY_PIP_SOURCE, REPLAY_PIP_SOURCE, REPLAY_PLAYER, REPLAY_PLAYER_B, REPLAY_SCENE } from "./setup";
 
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
 export const PIP_FULL: Box = { x: 0, y: 0, w: 1, h: 1 };
@@ -33,24 +34,36 @@ const idIn = async (obs: Obs, name: string) => {
   try { return (await obs.obs.call("GetSceneItemId", { sceneName: SCENE, sourceName: name })).sceneItemId as number; } catch { return null; }
 };
 
-/** The live game's item in the Replay scene, or null (no Replay scene / no Game slot). */
-async function item(obs: Obs) {
-  return idIn(obs, REPLAY_PIP_SOURCE);
+/** The scene shown in the corner by the replay playing now (the scene that was on air before it). */
+let cornerSource = REPLAY_PIP_SOURCE;
+
+/** The corner's item in the Replay scene, or null. */
+async function item(obs: Obs, source = cornerSource) {
+  return idIn(obs, source);
 }
 
 /**
- * The live game's item, made to work: added (hidden) when the Replay scene was built before the
- * corner existed, and kept just above the replay players (so a clip never covers it) and under
- * the replay overlay (so the LIVE tag sits on it).
+ * The corner's item for `source` (a scene: whatever was on air), made to work: added (hidden) when
+ * the Replay scene doesn't have it yet, every other scene in there hidden, and kept just above the
+ * replay players (so a clip never covers it) and under the replay overlay (so the LIVE tag sits on it).
  */
-async function ensureItem(obs: Obs) {
+async function ensureItem(obs: Obs, source = cornerSource) {
   const call = obs.obs.call.bind(obs.obs);
-  let id = await item(obs);
+  // scenes built before the corner showed a whole scene: drop the bare game capture
+  const old = await idIn(obs, OLD_REPLAY_PIP_SOURCE);
+  if (old !== null) await call("RemoveSceneItem", { sceneName: SCENE, sceneItemId: old }).catch(() => {});
+  // only one scene in the corner at a time
+  const items = ((await call("GetSceneItemList", { sceneName: SCENE }).catch(() => null))?.sceneItems ?? []) as { sceneItemId: number; sourceName: string; sourceType?: string; sceneItemEnabled?: boolean }[];
+  for (const it of items) {
+    if (it.sourceType === "OBS_SOURCE_TYPE_SCENE" && it.sourceName !== source && it.sceneItemEnabled)
+      await call("SetSceneItemEnabled", { sceneName: SCENE, sceneItemId: it.sceneItemId, sceneItemEnabled: false }).catch(() => {});
+  }
+  let id = await item(obs, source);
   if (id === null) {
     try {
-      id = (await call("CreateSceneItem", { sceneName: SCENE, sourceName: REPLAY_PIP_SOURCE, sceneItemEnabled: false })).sceneItemId as number;
+      id = (await call("CreateSceneItem", { sceneName: SCENE, sourceName: source, sceneItemEnabled: false })).sceneItemId as number;
     } catch (e) {
-      console.warn("[replay] couldn't add the live game to the Replay scene:", e);
+      console.warn("[replay] couldn't add", source, "to the Replay scene:", e);
       return null;
     }
   }
@@ -91,19 +104,38 @@ async function animate(obs: Obs, id: number, a: Box, b: Box, frames = 20) {
 }
 
 /**
- * Switches scene with a plain cut (no stinger), then puts the crew's transition back. Used when the
- * live game's own move (shrink into the corner / grow back) is the transition.
+ * Switches to a scene with a plain cut (no stinger), leaving the crew's transition alone. It uses
+ * the target scene's own "transition override" (the strongest setting in OBS, same as right-click a
+ * scene → Transition Override), set to Cut just for this switch and put back right after.
+ * If that's not possible it changes the main transition to Cut for the switch instead.
  */
 export async function cutTo(obs: Obs, sceneName: string) {
   const call = obs.obs.call.bind(obs.obs);
   const list = await call("GetSceneTransitionList").catch(() => null);
-  const cut = (list?.transitions as { transitionName: string; transitionKind: string }[] | undefined)?.find((t) => t.transitionKind === "cut_transition")?.transitionName;
+  const all = (list?.transitions ?? []) as { transitionName: string; transitionKind: string }[];
+  const cut = all.find((t) => t.transitionKind === "cut_transition")?.transitionName ?? "Cut";
+  const debug = (() => { try { return localStorage.getItem("los6.debugReplay") === "1"; } catch { return false; } })();
+  if (debug) console.log("[replay] cut to", sceneName, "with", cut, "transitions:", all.map((t) => `${t.transitionName} (${t.transitionKind})`));
+  // 1) the scene's own override
+  const prev = await call("GetSceneSceneTransitionOverride", { sceneName } as any).catch(() => null) as { transitionName: string | null; transitionDuration: number | null } | null;
+  const set = prev && await call("SetSceneSceneTransitionOverride", { sceneName, transitionName: cut, transitionDuration: 50 } as any).then(() => true, (e) => { console.warn("[replay] couldn't set the cut override:", e); return false; });
+  if (set) {
+    try {
+      await call("SetCurrentProgramScene", { sceneName });
+      await new Promise((r) => setTimeout(r, 300));
+    } finally {
+      await call("SetSceneSceneTransitionOverride", { sceneName, transitionName: prev!.transitionName ?? null, transitionDuration: prev!.transitionDuration ?? null } as any).catch(() => {});
+    }
+    return;
+  }
+  // 2) the main transition, switched to Cut for this one switch
   const was = list?.currentSceneTransitionName as string | undefined;
-  if (!cut || !was || was === cut) { await call("SetCurrentProgramScene", { sceneName }); return; }
+  if (!was || was === cut) { await call("SetCurrentProgramScene", { sceneName }); return; }
   await call("SetCurrentSceneTransition", { transitionName: cut });
   try {
+    await new Promise((r) => setTimeout(r, 100)); // OBS applies the transition change on its own thread
     await call("SetCurrentProgramScene", { sceneName });
-    await new Promise((r) => setTimeout(r, 120)); // let OBS start the cut before the transition changes back
+    await new Promise((r) => setTimeout(r, 300));
   } finally {
     await call("SetCurrentSceneTransition", { transitionName: was }).catch(() => {});
   }
@@ -120,26 +152,30 @@ export function transitionDone(obs: Obs, cap = 2500) {
 }
 
 /**
- * Before cutting to the Replay scene: with the corner on, the live game sits full size when we
- * come from a game scene (so it can shrink once the cut is done), or already in the corner when
- * we come from anywhere else. Off: hidden. Returns what `shrink` needs.
+ * Before cutting to the Replay scene: with the corner on, the scene that's on air now (any scene,
+ * overlays and all; the Game scene if we don't know) sits full size in the Replay scene, so the cut
+ * shows no change and it then shrinks into the corner. Off: hidden. Returns what `shrink` needs.
  */
 export async function preparePip(obs: Obs, on: boolean, from: string | null) {
-  const id = on ? await ensureItem(obs) : await item(obs);
+  const known = !!from && from !== SCENE && obs.info.scenes.includes(from);
+  if (on) cornerSource = known ? from! : REPLAY_PIP_SOURCE;
+  let id = on ? await ensureItem(obs) : await item(obs);
+  // a scene that can't go inside the Replay scene (e.g. one that holds it): the Game scene instead
+  if (on && id === null && cornerSource !== REPLAY_PIP_SOURCE) { cornerSource = REPLAY_PIP_SOURCE; id = await ensureItem(obs); }
   if (id === null) return null;
-  const fromGame = !!from && GAME_SCENES.includes(from);
-  await setNow(obs, id, on && fromGame ? PIP_FULL : PIP_BOX, on);
-  return on ? { id, shrink: fromGame } : null;
+  const shrink = on && known && cornerSource === from;
+  await setNow(obs, id, shrink ? PIP_FULL : PIP_BOX, on);
+  return on ? { id, shrink } : null;
 }
 
-/** After the cut: the live game shrinks into the corner. */
+/** After the cut: the live scene shrinks into the corner. */
 export async function shrinkPip(obs: Obs, p: { id: number; shrink: boolean } | null) {
   if (p?.shrink) await animate(obs, p.id, PIP_FULL, PIP_BOX);
 }
 
-/** Before cutting back to a game scene: the live game grows back to full screen. */
+/** Before cutting back: the live scene grows back to full screen when it's the scene we go back to. */
 export async function growPip(obs: Obs, p: { id: number } | null, to: string | null) {
-  if (p && to && GAME_SCENES.includes(to)) await animate(obs, p.id, PIP_BOX, PIP_FULL, 16);
+  if (p && to && to === cornerSource) await animate(obs, p.id, PIP_BOX, PIP_FULL, 16);
 }
 
 /** Turns the corner on or off while a replay is playing. */
@@ -157,8 +193,8 @@ export async function togglePipNow(obs: Obs, on: boolean) {
   return true;
 }
 
-/** Puts the live game back where a new replay expects it (hidden, in the corner box): after a reload mid-replay. */
+/** Puts the corner back where a new replay expects it (hidden, in the corner box): after a reload mid-replay. */
 export async function resetPip(obs: Obs) {
-  const id = await item(obs);
-  if (id !== null) await setNow(obs, id, PIP_BOX, false);
+  const items = ((await obs.obs.call("GetSceneItemList", { sceneName: SCENE }).catch(() => null))?.sceneItems ?? []) as { sceneItemId: number; sourceType?: string }[];
+  for (const it of items) if (it.sourceType === "OBS_SOURCE_TYPE_SCENE") await setNow(obs, it.sceneItemId, PIP_BOX, false).catch(() => {});
 }

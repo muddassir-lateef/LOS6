@@ -94,8 +94,11 @@ export const REPLAY_PLAYER = "LOS6 Replay Player";
 /** The second player: clips take turns between the two so back-to-back clips don't flash black (lib/replayPlayers.ts). Kept off screen when idle. */
 export const REPLAY_PLAYER_B = "LOS6 Replay Player B";
 export const REPLAY_SCENE = "Replay";
-/** The live game inside the Replay scene (shrunk into a corner while a clip plays; lib/replayPip.ts). */
-export const REPLAY_PIP_SOURCE = SLOT_PREFIX + "Game";
+/** The live game inside the Replay scene, with its overlays (the whole Game scene: scoreboard and all),
+ *  shrunk into a corner while a clip plays (lib/replayPip.ts). */
+export const REPLAY_PIP_SOURCE = SCENE_PREFIX + "Game";
+/** What the corner used to be (the bare game capture): replaced on the next replay. */
+export const OLD_REPLAY_PIP_SOURCE = SLOT_PREFIX + "Game";
 
 /**
  * Pop-ups that can be shown on any scene: on top of every scene, in this order (one shared
@@ -444,7 +447,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
         await place(scene, sceneItemId as number, FULL);
       } else if ("pip" in layer) {
         // hidden until a replay plays with "Live game in the corner" on
-        const id = await addSource(scene, SLOT_PREFIX + layer.pip, null, false);
+        const id = await addSource(scene, SCENE_PREFIX + layer.pip, null, false); // the whole scene, overlays included
         await place(scene, id, FULL);
       } else if ("slot" in layer) {
         const id = await addSource(scene, (layer.box ? FRAME_PREFIX : SLOT_PREFIX) + layer.slot, null);

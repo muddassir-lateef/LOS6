@@ -178,7 +178,7 @@
 .pub-map-kind { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; border: 1px solid currentColor; }
 .pub-map-kind.k-admin { color: #f0d48f; }
 .pub-map-kind.k-closed { color: #e0a77f; }
-.pub-map-kind.k-hybrid { color: #a8cf92; }
+.pub-map-kind.k-nomad { color: #a8cf92; }
 .pub-map-kind.k-open { color: #93bde3; }
 .pub-maps-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0 0; font-size: 14px; color: var(--muted); text-align: center; }
 .pub-maps-note a { color: #e2bb67; }

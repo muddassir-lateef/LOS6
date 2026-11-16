@@ -290,7 +290,7 @@ export function ReplayOverlay() {
     <Stage>
       <AnimatePresence>
         {pip && (
-          <motion.div key="pip" className="rp-pip" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.75, duration: 0.3 } }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
+          <motion.div key="pip" className="rp-pip" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.25 } }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
             <span className="rp-pip-tag"><span className="rp-pip-dot" />Live</span>
           </motion.div>
         )}

@@ -90,6 +90,25 @@ async function animate(obs: Obs, id: number, a: Box, b: Box, frames = 20) {
   await obs.obs.callBatch(steps as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
 }
 
+/**
+ * Switches scene with a plain cut (no stinger), then puts the crew's transition back. Used when the
+ * live game's own move (shrink into the corner / grow back) is the transition.
+ */
+export async function cutTo(obs: Obs, sceneName: string) {
+  const call = obs.obs.call.bind(obs.obs);
+  const list = await call("GetSceneTransitionList").catch(() => null);
+  const cut = (list?.transitions as { transitionName: string; transitionKind: string }[] | undefined)?.find((t) => t.transitionKind === "cut_transition")?.transitionName;
+  const was = list?.currentSceneTransitionName as string | undefined;
+  if (!cut || !was || was === cut) { await call("SetCurrentProgramScene", { sceneName }); return; }
+  await call("SetCurrentSceneTransition", { transitionName: cut });
+  try {
+    await call("SetCurrentProgramScene", { sceneName });
+    await new Promise((r) => setTimeout(r, 120)); // let OBS start the cut before the transition changes back
+  } finally {
+    await call("SetCurrentSceneTransition", { transitionName: was }).catch(() => {});
+  }
+}
+
 /** Resolves when the scene transition (e.g. the stinger) has finished, or after `cap` ms. */
 export function transitionDone(obs: Obs, cap = 2500) {
   return new Promise<void>((resolve) => {

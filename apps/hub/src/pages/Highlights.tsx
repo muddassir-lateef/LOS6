@@ -3,7 +3,7 @@ import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { applySceneAudio, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
-import { growPip, preparePip, shrinkPip, togglePipNow, transitionDone } from "../lib/replayPip";
+import { cutTo, growPip, preparePip, shrinkPip, togglePipNow, transitionDone } from "../lib/replayPip";
 import { clipWinner, openClipVote } from "../lib/votes";
 import { usePolls } from "../lib/series";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -217,6 +217,10 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     };
     setLooping(opts.loop ?? null);
     const slow = !!opts.slow;
+    // one clip (instant replay, Play on air) from the game with the corner on: the live game shrinking
+    // into the corner is the transition, so the cut in (and back) is plain, no stinger
+    const single = list.length === 1 && !opts.loop;
+    const plain = () => single && !!pip?.shrink;
     try {
       for (let pass = 0; !stopped; pass++) {
         const t0 = Date.now();
@@ -239,14 +243,17 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           dbg("clip", i, "on", to.name, "lit", lit);
           if (!alive()) break;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: pipShown.current } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current } });
           // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
           await show(obs, ps, to, i === 0 ? ps.a : front, !(i === 0 && pip?.shrink));
           dbg("shown", to.name);
           front = to;
           if (i === 0) {
-            cut = transitionDone(obs);
-            await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+            if (plain()) { await cutTo(obs, REPLAY); cut = Promise.resolve(); }
+            else {
+              cut = transitionDone(obs);
+              await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+            }
             // a reload from here on would leave OBS on the Replay scene: the resume banner offers the way back
             notePlayback({ back, label: h.label || "Highlight" });
           }
@@ -254,11 +261,14 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         } else {
           // one player only (scenes built before the second one, and it couldn't be added)
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: pipShown.current } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
           if (i === 0) {
-            cut = transitionDone(obs);
-            await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+            if (plain()) { await cutTo(obs, REPLAY); cut = Promise.resolve(); }
+            else {
+              cut = transitionDone(obs);
+              await obs.obs.call("SetCurrentProgramScene", { sceneName: REPLAY });
+            }
             notePlayback({ back, label: h.label || "Highlight" });
           }
           await obs.obs.call("TriggerMediaInputAction", { inputName: front.name, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART" });
@@ -272,6 +282,8 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
             await shrinkPip(obs, pip).catch(() => {});
             if (two) await play(obs, front).catch(() => {});
           }
+          // the LIVE frame forms only now, around the live game already in its corner
+          if (pipShown.current && playGen.current === gen) hub.patch({ replay: { ...hub.state.replay, pip: true } });
           dbg("corner done");
         }
         // the next clip loads off screen now and waits on its first frame
@@ -312,7 +324,9 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           // the live game grows back to full screen, then the cut back looks like one move
           if (shown && pip) await growPip(obs, pip, back).catch(() => {});
           await applySceneAudio(obs, cfgRef.current, sceneLabel(back), "before").catch(() => {});
-          await obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
+          // grown back to full screen it already looks like the game: a plain cut, no stinger
+          if (shown && plain()) await cutTo(obs, back).catch(() => {});
+          else await obs.obs.call("SetCurrentProgramScene", { sceneName: back }).catch(() => {});
           setTimeout(() => applySceneAudio(obs, cfgRef.current, sceneLabel(back), "after").catch(() => {}), 700);
         }
         // players back to normal once we're off the Replay scene (after the cut, so nothing blinks on air)

@@ -32,6 +32,7 @@ export async function ensurePlayers(obs: Obs): Promise<Players | null> {
   const offX = obs.info.canvas.width * 2 + 100;
   const onX = Number(t.positionX ?? 0) >= offX - 1 ? 0 : Number(t.positionX ?? 0); // left off screen by a crash: setup puts it at 0
   await call("SetInputSettings", { inputName: REPLAY_PLAYER, inputSettings: STEADY }).catch(() => {});
+  await call("SetInputMute", { inputName: REPLAY_PLAYER, inputMuted: true }).catch(() => {}); // replays have no sound of their own
   let bId = await idOf(obs, REPLAY_PLAYER_B);
   if (bId === null) {
     try {
@@ -138,9 +139,9 @@ export async function startOffscreen(obs: Obs, p: Player, file: string, seconds:
   return false;
 }
 
-/** On screen, heard and (unless `play` is false) playing; the other one stopped, off screen and muted. One video frame. */
+/** On screen and (unless `play` is false) playing, silent (replays have no sound of their own); the other one stopped and off screen. One video frame. */
 export async function show(obs: Obs, ps: Players, to: Player, from: Player | null, play = true) {
-  const steps: unknown[] = [move(to, ps.onX), mute(to, false)];
+  const steps: unknown[] = [move(to, ps.onX), mute(to, true)]; // replays are silent: the casters talk over them
   if (play) steps.push(media(to, "PLAY"));
   if (from && from.name !== to.name) steps.push(move(from, ps.offX), mute(from, true), media(from, "STOP"));
   await obs.obs.callBatch(steps as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
@@ -149,11 +150,11 @@ export async function show(obs: Obs, ps: Players, to: Player, from: Player | nul
 /** Plays a player held by startOffscreen (after the live game has shrunk into the corner). */
 export const play = (obs: Obs, p: Player) => obs.obs.call("TriggerMediaInputAction", { inputName: p.name, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY" });
 
-/** After playback (or a reload mid-replay): both stopped, the first player back on screen and heard. */
+/** After playback (or a reload mid-replay): both stopped and muted, the first player back on screen. */
 export async function resetPlayers(obs: Obs, ps?: Players | null) {
   const p = ps ?? (await currentPlayers(obs));
   if (!p) return;
-  const steps: unknown[] = [media(p.a, "STOP"), move(p.a, p.onX), mute(p.a, false)];
+  const steps: unknown[] = [media(p.a, "STOP"), move(p.a, p.onX), mute(p.a, true)];
   if (p.b) steps.push(media(p.b, "STOP"), move(p.b, p.offX), mute(p.b, true));
   await obs.obs.callBatch(steps as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
 }

@@ -263,6 +263,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           setPlaying(h);
           hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current, corner: pipShown.current, out: false } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
+          await obs.obs.call("SetInputMute", { inputName: front.name, inputMuted: true }).catch(() => {}); // replays are silent
           if (i === 0) {
             if (plain()) { await cutTo(obs, REPLAY); cut = Promise.resolve(); }
             else {

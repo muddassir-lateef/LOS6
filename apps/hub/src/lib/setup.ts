@@ -458,6 +458,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
           inputSettings: { is_local_file: true, local_file: "", looping: false, restart_on_activate: true, close_when_inactive: true, clear_on_media_end: false },
         });
         await place(scene, sceneItemId as number, FULL);
+        await obs.call("SetInputMute", { inputName: REPLAY_PLAYER, inputMuted: true }); // replays have no sound of their own
         // the second player, just above it, off screen until a clip swaps onto it
         const b = await obs.call("CreateInput", {
           sceneName: scene, inputName: REPLAY_PLAYER_B, inputKind: "ffmpeg_source", sceneItemEnabled: true,

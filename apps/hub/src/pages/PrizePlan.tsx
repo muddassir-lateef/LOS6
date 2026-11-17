@@ -42,9 +42,8 @@ export function PrizePlanPage() {
 
   const units = prizeUnits();
   const of = (p: PoolChoice) => units.filter((u) => u.pool === p);
-  const sum = (p: PoolChoice, k: "each" | "now") => of(p).reduce((a, u) => a + u.prize[k], 0);
+  const sum = (p: PoolChoice) => of(p).reduce((a, u) => a + u.prize.each, 0);
   const t = prizeTotals();
-  const nowTotal = units.reduce((a, u) => a + u.prize.now, 0);
   const donors = t.donors.map((d) => d.name).join(" and ");
   const draftN = of("draft").length, wheelN = of("wheel").length;
 
@@ -71,8 +70,7 @@ export function PrizePlanPage() {
       <Page n={2} section="At a glance">
         <Title kicker={`${t.count} prizes, five ways to win`} title="The Plan at a Glance" />
         <p className="hb-lead short">
-          Every prize is gear donated by members of the community ({donors}), worth <b>{round(t.value)}</b> at launch prices and about
-          <b> {round(nowTotal)}</b> today. No cash changes hands: the money collected from players is the <b>Event fund</b>, and it pays for the
+          Every prize is gear donated by members of the community ({donors}), worth <b>{round(t.value)}</b> at their original prices. No cash changes hands: the money collected from players is the <b>Event fund</b>, and it pays for the
           venue, the seats and the equipment, not for prizes.
         </p>
         <div className="pp-split">
@@ -80,7 +78,7 @@ export function PrizePlanPage() {
             <div key={pool} className="pp-pool" style={{ ["--c" as any]: c }}>
               <b>{POOL_NAME[pool]}</b>
               <span className="v">{of(pool).length} {of(pool).length === 1 ? "prize" : "prizes"}</span>
-              <span className="v">{round(sum(pool, "now"))}</span>
+              <span className="v">{round(sum(pool))}</span>
               <span>{who}</span>
             </div>
           ))}
@@ -91,7 +89,7 @@ export function PrizePlanPage() {
 
 ## Why not just 1st, 2nd and 3rd?
 - With 18 players, a classic podium leaves half the room going home empty-handed after four days.
-- The gear is uneven (a ${round(Math.max(...units.map((u) => u.prize.now)))} keyboard next to a ${round(Math.min(...units.map((u) => u.prize.now)))} mouse), so fixed slots would make some places feel worse than others. Letting winners **choose** solves that: the best team takes what it values most.
+- The gear is uneven (a ${round(Math.max(...units.map((u) => u.prize.each)))} keyboard next to a ${round(Math.min(...units.map((u) => u.prize.each)))} mouse), so fixed slots would make some places feel worse than others. Letting winners **choose** solves that: the best team takes what it values most.
 
 ## Rewarding results first
 - The **top 3 teams** (9 players) pick, in order: champions, then runners-up, then 3rd place. ${draftN} prizes for 9 players.
@@ -106,24 +104,22 @@ export function PrizePlanPage() {
       <Page n={3} section="Every prize">
         <Title kicker="Live from the prize pools" title="Every Prize and Where It Goes" />
         <table className="pp-table">
-          <thead><tr><th>Prize</th><th>Donor</th><th className="num">Launch</th><th className="num">Today</th><th>Goes to</th></tr></thead>
+          <thead><tr><th>Prize</th><th>Donor</th><th className="num">Value</th><th>Goes to</th></tr></thead>
           <tbody>
-            {units.map((u) => (
+            {[...units].sort((a, b) => b.prize.each - a.prize.each).map((u) => (
               <tr key={u.unit}>
                 <td><img src={prizeImage(u.prize.slug)} alt="" />{u.prize.brand} {u.prize.name}{u.prize.qty > 1 ? ` (${u.unit.split("#")[1]} of ${u.prize.qty})` : ""}{u.prize.discontinued ? " *" : ""}</td>
                 <td>{u.prize.donor}</td>
                 <td className="num">{cad(u.prize.each)}</td>
-                <td className="num">{cad(u.prize.now)}</td>
                 <td><span className="pp-tag" style={{ ["--c" as any]: POOLS.find((p) => p.pool === u.pool)?.c ?? "#7a6552" }}>{POOL_NAME[u.pool]}</span></td>
               </tr>
             ))}
-            <tr className="sum"><td>Total</td><td /><td className="num">{cad(t.value)}</td><td className="num">{cad(nowTotal)}</td><td /></tr>
+            <tr className="sum"><td>Total</td><td /><td className="num">{cad(t.value)}</td><td /></tr>
           </tbody>
         </table>
         <p className="hb-note">
-          Canadian dollars. <b>Launch</b>: the original retail price (US prices converted). <b>Today</b>: the current price in Canadian stores, checked on
-          17 November 2026. * No longer sold new: today's value is a fair used price. The pools can still be changed in Dashboard → Prizes → Prize pools;
-          this page reads them live.
+          Canadian dollars, original retail prices (US prices converted). * No longer sold new: the value is its launch price. The pools can
+          still be changed in Dashboard → Prizes → Prize pools; this page reads them live.
         </p>
       </Page>
 
@@ -148,12 +144,15 @@ export function PrizePlanPage() {
 - Everyone starts with ${START_COINS.toLocaleString()} Indy Coins and stakes them on predictions. At the **final whistle** the coins freeze, and the top balance wins.
 - Open to signed-up players and spectators; crew and admins can't win it. Ties: more right calls, then who got there first.
 `} />
-        <div className="pp-odds">
+        <div className="pp-example">
+          <span className="hb-kicker">Example: tickets on the wheel</span>
+          <div className="pp-odds">
           {[[4, 5], [5, 3], [6, 1]].map(([place, gw]) => (
             <div key={place}><b>{place}th place, {gw} {gw === 1 ? "game" : "games"} won</b><span>{ticketsFor(place, gw)} tickets per player</span></div>
           ))}
+          </div>
+          <p className="hb-note center">With those results the 4th-placed players are about {Math.round(ticketsFor(4, 5) / (3 * (ticketsFor(4, 5) + ticketsFor(5, 3) + ticketsFor(6, 1))) * 100)}% each on the first spin, the 6th-placed about {Math.round(ticketsFor(6, 1) / (3 * (ticketsFor(4, 5) + ticketsFor(5, 3) + ticketsFor(6, 1))) * 100)}%.</p>
         </div>
-        <p className="hb-note center">An example: with those results the 4th-placed players are about {Math.round(ticketsFor(4, 5) / (3 * (ticketsFor(4, 5) + ticketsFor(5, 3) + ticketsFor(6, 1))) * 100)}% each on the first spin, the 6th-placed about {Math.round(ticketsFor(6, 1) / (3 * (ticketsFor(4, 5) + ticketsFor(5, 3) + ticketsFor(6, 1))) * 100)}%.</p>
       </Page>
 
       <Page n={5} section="Fairness">

@@ -459,7 +459,7 @@ const POSTERS: Poster[] = [
     render: () => (
       <>
         <div className="ps-coin-hero">
-          <img src="/brand/coin-96.webp" alt="" />
+          <img src="/brand/coin-512.webp" alt="" />
           <div><div className="ps-kicker">Named after Indy pindy</div><h1>Indy Coin</h1><p>Predict the games, back your calls, climb the board. Just for fun: never real money.</p></div>
         </div>
         <div className="ps-rules">

@@ -1273,7 +1273,7 @@ function CoinBoard({ demo }: { demo?: boolean }) {
   const winners = usePollWinners(last, 3);
   if (!rows.length) return (
     <div className="bc-panel bc-coins bc-coins-empty">
-      <img src="/brand/coin-96.webp" alt="" />
+      <img src="/brand/coin-512.webp" alt="" />
       <b>The race hasn’t started</b>
       <span>Vote and predict at <span className="gold-text">{PUBLIC_SITE_HOST}/spectator</span> to get on the board</span>
     </div>

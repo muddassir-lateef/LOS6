@@ -98,7 +98,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} predicts={predicts} polls={plainPolls} my={my} coins={coins} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
-            <img className="sp-coin-hero" src="/brand/coin-96.webp" alt="" width={84} height={84} aria-hidden="true" />
+            <img className="sp-coin-hero" src="/brand/coin-512.webp" alt="" width={84} height={84} aria-hidden="true" />
             {wallet && <WalletCard wallet={wallet} onRanks={() => go("ranks")} me={auth.profile?.id} predictor={featureOn(hub.state, "predictor")} />}
             {predicts.length ? <PollList polls={predicts} my={my} coins={coins} /> : (
               <Empty icon={Coins} title="No predictions open">
@@ -411,7 +411,7 @@ function WalletCard({ wallet, onRanks, me, predictor = true }: { wallet: Wallet;
   const st = useMyStreak(me, wallet.coins);
   return (
     <div className="card sp-walletcard">
-      <img src="/brand/coin-96.webp" alt="" width={48} height={48} />
+      <img src="/brand/coin-512.webp" alt="" width={48} height={48} />
       <div>
         <b className="mono">{coinFmt(wallet.coins)}</b> <span className="muted small">Indy Coins</span>
         <div className="muted xs">

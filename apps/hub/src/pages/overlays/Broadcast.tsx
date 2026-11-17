@@ -27,7 +27,7 @@ import { useHubState, type HubState } from "../../lib/state";
 import { featureOn } from "../../lib/features";
 import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollWinners, type LeaderRow } from "../../lib/coins";
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
-import { BrandStage, Stage } from "./Overlays";
+import { BrandStage, FitText, Stage } from "./Overlays";
 import "./broadcast.css";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
 
@@ -191,12 +191,13 @@ export function VersusOverlay() {
       <Suspense fallback={null}><VersusBanners colorA={A.color} colorB={B.color} logoA={teamLogo(A.name)} logoB={teamLogo(B.name)} playKey={key} /></Suspense>
       <div className="bc-vs" key={key}>
         <motion.div className="bc-vs-kicker" initial={{ opacity: 0, y: -30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }}>
-          <Kicker>{stage} · {setup ? `Game ${setup.game}${setup.map ? ` · ${setup.map}` : ""}` : `Best of ${s.bestOf}`}</Kicker>
+          <Kicker>{[stage?.trim(), setup ? `Game ${setup.game}${setup.map ? ` · ${setup.map}` : ""}` : `Best of ${s.bestOf}`].filter(Boolean).join(" · ")}</Kicker>
         </motion.div>
         {[A, B].map((t, i) => (
           <motion.div key={i} className={`bc-vs-team ${i ? "b" : "a"}`} style={{ ["--c" as any]: t.color }}
             initial={{ opacity: 0, x: i ? 160 : -160 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.9 + i * 0.15, type: "spring", stiffness: 140, damping: 18 }}>
-            <div className="bc-vs-name" style={{ fontSize: t.name.length > 16 ? 58 : t.name.length > 11 ? 70 : 84 }}>{t.name}</div>
+            {/* a long name gets smaller to stay between the banners */}
+            <FitText text={t.name} className="bc-vs-name" max={84} min={40} />
             {t.record && <div className="bc-vs-rec">{t.record}</div>}
             {t.players.length > 0 && (
               <div className="bc-vs-players">
@@ -218,8 +219,8 @@ export function VersusOverlay() {
           </motion.div>
         ))}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4, duration: 0.8 }}>
-          <Torch n={3} style={{ left: 640, top: 420, height: 210 }} />
-          <Torch n={3} flip style={{ left: 1205, top: 420, height: 210 }} />
+          <Torch n={3} style={{ left: 644, top: 448, height: 180 }} />
+          <Torch n={3} flip style={{ left: 1209, top: 448, height: 180 }} />
         </motion.div>
         <motion.img className="bc-vs-mark" src="/brand/vs.webp" alt="VS"
           initial={{ opacity: 0, scale: 3, rotate: -20 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ delay: 1.2, type: "spring", stiffness: 260, damping: 14 }} />
@@ -556,7 +557,7 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
               <li key={n} className={g?.winner ? "is-done" : isNext ? "is-next" : ""}>
                 <span className="bc-dc-g">G{n}</span>
                 <span className="bc-dc-map">{fm ? <img src={mapIcon(fm.slug)} alt="" /> : <i />}{map ?? "—"}</span>
-                <span className="bc-dc-res">{g?.winner ? <><Crown size={18} /> {names[g.winner]}</> : isNext ? "Up next" : ""}</span>
+                <span className="bc-dc-res">{g?.winner ? <><Crown size={18} /> <span className="bc-dc-win">{names[g.winner]}</span></> : isNext ? "Up next" : ""}</span>
               </li>
             );
           })}
@@ -635,7 +636,8 @@ export function BreakOverlay() {
               </div>
             </>
           ) : (
-            <div className="bc-next-label">{cd.title}</div>
+            // nothing scheduled yet: the countdown's title, or a plain line, never an empty panel
+            <div className="bc-next-empty">{cd.title || "The next match is on its way"}</div>
           )}
           <div className={`bc-timer${left === null ? " is-sched" : ""}`}>
             {left !== null ? (left === 0 ? "Any moment now" : <><small>Starts in</small>{mmss(left)}</>) : next?.starts_at ? <><small>Scheduled</small>{lahoreTime(next.starts_at)}</> : null}
@@ -705,7 +707,7 @@ function MiniStandings({ rows, teams }: { rows: StandingRow[]; teams: PublishedT
       {rows.map((r, i) => (
         <motion.div key={r.team} layout className="bc-mini-row" style={{ ["--c" as any]: teams[r.team]?.color, height: Math.min(47, Math.floor(220 / rows.length)) }}>
           <span className="bc-mini-pos">{i + 1}</span>
-          <span className="bc-mini-name"><i /><TeamCrest name={teams[r.team]?.name} className="bc-mini-crest" />{teams[r.team]?.name}</span>
+          <span className="bc-mini-name"><i /><TeamCrest name={teams[r.team]?.name} className="bc-mini-crest" /><span>{teams[r.team]?.name}</span></span>
           <span className="mono bc-mini-pts">{r.points}</span>
           <span className="mono">{r.wins}–{r.losses}</span>
         </motion.div>
@@ -947,7 +949,7 @@ function StandingsTable({ rows, teams, series }: { rows: StandingRow[]; teams: P
         <motion.div key={r.team} layout className={`bc-tr${i < FINALISTS ? " is-through" : ""}`} style={{ ["--c" as any]: teams[r.team]?.color }}
           initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }}>
           <span className="bc-pos">{i + 1}</span>
-          <span className="bc-tname"><i /><TeamCrest name={teams[r.team]?.name} className="bc-t-crest" />{teams[r.team]?.name}</span>
+          <span className="bc-tname"><i /><TeamCrest name={teams[r.team]?.name} className="bc-t-crest" /><FitText text={teams[r.team]?.name ?? ""} className="bc-tname-text" max={40} min={24} /></span>
           <span className="mono">{r.played}</span>
           <span className="mono">{r.wins}–{r.losses}</span>
           <span className="mono">{r.gw}–{r.gl}</span>
@@ -990,7 +992,7 @@ function Bracket({ series, teams, rows }: { series: Series[]; teams: PublishedTe
           return (
             <div key={r.team} className={`bc-race-row${i < FINALISTS ? " is-in" : ""}`} style={{ ["--c" as any]: t?.color }}>
               <span className="bc-pos">{i + 1}</span>
-              <TeamCrest name={t?.name} className="bc-race-crest" />
+              <span className="bc-race-art"><TeamCrest name={t?.name} className="bc-race-crest" /></span>
               <span className="bc-race-name">{t?.name}</span>
               <span className="bc-race-tag">{tag}</span>
               <b className="mono">{r.points}</b>
@@ -1019,9 +1021,10 @@ function Towers({ rows, teams }: { rows: StandingRow[]; teams: PublishedTeam[] }
       <div className="bc-towers-labels" style={{ gridTemplateColumns: `repeat(${ordered.length}, 1fr)` }}>
         {ordered.map((r) => (
           <div key={r.team} className="bc-tw-label" style={{ ["--c" as any]: teams[r.team]?.color }}>
-            <TeamCrest name={teams[r.team]?.name} className="bc-tw-crest" />
+            {/* the crest's slot stays even without a logo, so every label lines up */}
+            <span className="bc-tw-art"><TeamCrest name={teams[r.team]?.name} className="bc-tw-crest" /></span>
             <span className="bc-tw-rank">{ordinal(rank(r.team))}</span>
-            <span className="bc-tw-name">{teams[r.team]?.name}</span>
+            <span className="bc-tw-name"><span>{teams[r.team]?.name}</span></span>
             <span className="bc-tw-rec mono">{r.points} pts · {r.wins}–{r.losses}</span>
           </div>
         ))}
@@ -1194,7 +1197,8 @@ export function ChampionsOverlay() {
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.8, duration: 0.8 }}>
           <Kicker>Champions of League of Shaheens VI</Kicker>
         </motion.div>
-        <motion.div className="bc-champ-name gold-text" initial={{ opacity: 0, scale: 0.8, letterSpacing: "0.4em" }} animate={{ opacity: 1, scale: 1, letterSpacing: "0.06em" }} transition={{ delay: 2.2, duration: 1.2, ease: [0.2, 0.8, 0.2, 1] }}>
+        {/* sized by length so a long name stays on screen (the letter-spacing animation rules out measuring it) */}
+        <motion.div className="bc-champ-name gold-text" style={{ fontSize: Math.min(118, Math.floor(1720 / (Math.max(1, (team?.name ?? "Champions").length) * 0.72))) }} initial={{ opacity: 0, scale: 0.8, letterSpacing: "0.4em" }} animate={{ opacity: 1, scale: 1, letterSpacing: "0.06em" }} transition={{ delay: 2.2, duration: 1.2, ease: [0.2, 0.8, 0.2, 1] }}>
           {team?.name ?? "Champions"}
         </motion.div>
         {team && team.players.length > 0 && (

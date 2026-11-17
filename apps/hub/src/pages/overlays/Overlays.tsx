@@ -52,7 +52,8 @@ export function Stage({ children, solid }: { children: React.ReactNode; solid?: 
  * One line of text that shrinks its font size (down to `min` px) until it fits its box, instead of
  * being cut off with dots. Re-fits when the text changes and once the fonts have loaded.
  */
-function FitText({ text, className, max, min }: { text: string; className: string; max: number; min: number }) {
+/** One line of text that gets smaller (max -> min px) until it fits its box's width. */
+export function FitText({ text, className, max, min }: { text: string; className: string; max: number; min: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState(max);
   useLayoutEffect(() => {
@@ -104,7 +105,7 @@ export function ScoreboardOverlay() {
         <div className="ov-mid">
           <div className="ov-mid-in">
             <img className="ov-mid-crest" src="/brand/logo-icon-192.webp" alt="" />
-            <FitText className="ov-sub" text={`${s.title} · Bo${s.bestOf}`} max={15} min={9} />
+            <FitText className="ov-sub" text={[s.title.trim(), `Bo${s.bestOf}`].filter(Boolean).join(" · ")} max={15} min={9} />
           </div>
         </div>
         <div className="ov-team b" style={{ ["--c" as any]: s.colorB }}>
@@ -129,17 +130,21 @@ export function ScoreboardOverlay() {
   );
 }
 
-export function LowerThirdOverlay() {
-  const { state } = useHubState();
-  const l = state.lowerThird;
-  // "hides after N s": checked here, so it goes on time even if nobody has the dashboard open
+/** The lower third is on screen ("hides after N s" is checked here, so it goes on time even if nobody has the dashboard open). */
+function useLowerThirdOn(l: { visible: boolean; until: number | null }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!l.visible || !l.until) return;
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, [l.visible, l.until]);
-  const on = l.visible && (!l.until || now < l.until);
+  return l.visible && (!l.until || now < l.until);
+}
+
+export function LowerThirdOverlay() {
+  const { state } = useHubState();
+  const l = state.lowerThird;
+  const on = useLowerThirdOn(l);
   return (
     <Stage>
       <div className={`ov-lt ${on ? "in" : "out"}`}>
@@ -156,9 +161,11 @@ export function LowerThirdOverlay() {
 export function CastersOverlay() {
   const { state } = useHubState();
   const c = state.casters;
+  // the names share the bottom of the screen with the lower third: they step down while it's up
+  const lt = useLowerThirdOn(state.lowerThird);
   return (
     <Stage>
-      <div className={`ov-casters ${c.visible ? "in" : "out"}`}>
+      <div className={`ov-casters ${c.visible && !lt ? "in" : "out"}`}>
         {c.names.filter(Boolean).map((n, i) => (
           <div key={i} className="ov-caster">
             <span className="ov-caster-mic" aria-hidden="true" />
@@ -171,8 +178,8 @@ export function CastersOverlay() {
 }
 
 const SCREEN_TEXT = {
-  starting: { kicker: "Starting soon", fallback: "Starting soon" },
-  brb: { kicker: "Be right back", fallback: "Be right back" },
+  starting: { kicker: "Starting soon", fallback: "League of Shaheens VI" },
+  brb: { kicker: "Short break", fallback: "Be right back" },
   ending: { kicker: "Thanks for watching", fallback: "See you next time" },
 };
 // each screen gets its own Lahore scene behind it
@@ -214,7 +221,8 @@ export function ScreenOverlay() {
         <div className="ov-screen-title">{mode === "starting" ? cd.title || text.fallback : text.fallback}</div>
         <div className="ov-screen-rule" />
         {mmss && <div className="ov-screen-timer">{left === 0 ? "Any moment now" : mmss}</div>}
-        <div className="ov-screen-sub">{cd.subtitle}</div>
+        {/* the countdown line is about the next match: not for the closing screen */}
+        {mode !== "ending" && cd.subtitle && <div className="ov-screen-sub">{cd.subtitle}</div>}
       </div>
       <div className="ov-screen-place">Lahore, Pakistan · Age of Empires Pakistan</div>
     </Stage>
@@ -293,7 +301,8 @@ export function FrameOverlay() {
         {(["tl", "tr", "bl", "br"] as const).map((k) => (
           <img key={k} className={`fr-corner fr-${k}`} src={`/brand/corner-${({ tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" } as const)[k]}.svg`} alt="" />
         ))}
-        {label && <div className="fr-tab"><span className="fr-tab-bar" />{label}</div>}
+        {/* a long team name gets smaller rather than running into the corner pieces */}
+        {label && <div className="fr-tab"><span className="fr-tab-bar" /><FitText text={label} className="fr-tab-text" max={84} min={44} /></div>}
       </div>
     </Stage>
   );

@@ -69,6 +69,13 @@ export function guessRole(a: AudioInput): AudioRole | "none" {
 }
 export const roleOf = (cfg: HubConfig, a: AudioInput) => cfg.audioRoles?.[a.name] ?? guessRole(a);
 
+/**
+ * The casters muted themselves (state.show.castersMuted, synced by every dashboard): scene presets
+ * then keep the caster mics muted instead of bringing them back up on the next cut.
+ */
+let castersHeld = false;
+export const holdCasters = (on: boolean) => { castersHeld = on; };
+
 /** Inputs to unmute and to mute for a scene. */
 export function audioPlan(cfg: HubConfig, scene: string, audio: AudioInput[]) {
   const want = sceneAudio(cfg, scene);
@@ -76,6 +83,7 @@ export function audioPlan(cfg: HubConfig, scene: string, audio: AudioInput[]) {
   for (const a of audio) {
     const r = roleOf(cfg, a);
     if (r === "none") continue;
+    if (r === "casters" && castersHeld) { if (!a.muted) off.push(a.name); continue; }
     if (want[r] && a.muted) on.push(a.name);
     if (!want[r] && !a.muted) off.push(a.name);
   }

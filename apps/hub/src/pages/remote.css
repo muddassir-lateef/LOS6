@@ -34,3 +34,13 @@ html, body { background: var(--bg); }
 .rmt-err { color: var(--danger, #d64545); margin: 0; }
 .spin { animation: rmt-spin 1s linear infinite; }
 @keyframes rmt-spin { to { transform: rotate(360deg); } }
+/* which OBS the phone controls */
+.rmt-targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.rmt-target { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 56px; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; text-align: left; }
+.rmt-target b { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.rmt-target small { color: var(--muted); font-size: 13px; }
+.rmt-target.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rmt-live { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--danger, #d64545); color: #fff; }
+/* the casters' mute: unmistakable while it's on */
+.rmt-muted { background: var(--danger, #d64545); color: #fff; border-color: transparent; }
+

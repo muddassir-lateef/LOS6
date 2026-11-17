@@ -1,9 +1,11 @@
 import {
-  ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
+import { setCastersMuted } from "../lib/actions";
+import { holdCasters } from "../lib/sceneProfiles";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
@@ -28,6 +30,7 @@ import { InfoEditor } from "./InfoPages";
 import { Signups } from "./Signups";
 import { Teams } from "./Teams";
 import { Schedule } from "./Schedule";
+import { CastingDesk } from "./Casting";
 import { FoodStay } from "./FoodStay";
 import { Venue } from "./Venue";
 import { Users } from "./Users";
@@ -62,7 +65,7 @@ import { HelpDrawer } from "../components/HelpDrawer";
 import { SITE_URL } from "../lib/site";
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "casting" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
 
 // adminOnly: hidden from the broadcast crew (and the database refuses them too).
 // setupOnly: hidden in event-day mode (the sidebar switch), so the crew sees what they need on the day.
@@ -74,6 +77,7 @@ const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true; setup
   { id: "signups", label: "Sign-ups", icon: ClipboardList, setupOnly: true },
   { id: "teams", label: "Teams", icon: Flag, setupOnly: true },
   { id: "schedule", label: "Schedule", icon: Hourglass },
+  { id: "casting", label: "Casting", icon: Mic },
   { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed, adminOnly: true },
   { id: "venue", label: "Venue plan", icon: MapIcon, setupOnly: true },
   { id: "donations", label: "Event fund", icon: HandCoins, adminOnly: true },
@@ -142,7 +146,11 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     },
     playLast: hl.playLast,
     stop: hl.stop,
+    mute: (on) => setCastersMuted(obs, hub, config, on),
   }, { id: auth.profile?.id ?? null, name: displayName(auth.profile) }, featureOn(hub.state, "remote"));
+  // the casters' own mute (phone remote): every dashboard's scene presets keep them muted while it's on
+  const castersMuted = !!hub.state.show.castersMuted;
+  useEffect(() => { holdCasters(castersMuted); }, [castersMuted]);
   // "You haven't signed up": crew who aren't attending can hide it (this browser, this person)
   const nagKey = `los6.signupNag.${auth.profile?.id ?? ""}`;
   const [nagHidden, setNagHidden] = useState(() => { try { return localStorage.getItem(nagKey) === "off"; } catch { return false; } });
@@ -234,6 +242,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "signups" && <Signups auth={auth} />}
             {tab === "teams" && <Teams auth={auth} />}
             {tab === "schedule" && <Schedule />}
+            {tab === "casting" && <section className="card card-pad"><h2 className="display">Casting desk</h2><CastingDesk /></section>}
             {tab === "foodstay" && <FoodStay />}
             {tab === "venue" && <Venue />}
             {tab === "donations" && <Donations auth={auth} />}
@@ -317,6 +326,12 @@ function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActiv
         )}
         {info.recording && <span className="pill pill-live"><Circle size={10} fill="currentColor" /> Rec</span>}
         <StatusHub obs={obs} hub={hub} config={config} />
+        {hub.state.show.castersMuted && (
+          <button className="pill pill-warn" onClick={() => setCastersMuted(obs, hub, config, false)} disabled={status !== "connected"}
+            title="The casters muted themselves (phone remote). Scene changes keep them muted. Click to unmute.">
+            <MicOff size={12} /> Casters muted
+          </button>
+        )}
         {status === "connected" && <MicWarning obs={obs} config={config} />}
         <WaitingList obs={obs} config={config} go={go} features={hub.state} />
       </div>

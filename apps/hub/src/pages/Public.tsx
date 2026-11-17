@@ -3,8 +3,9 @@
 // only public data: schedule_public, published_teams, series, meals_public,
 // site_pages. Always dark, with the Lahore scene from the broadcast up top.
 
-import { BookOpen, CalendarDays, ChevronRight, Clock, Download, Flag, Gift, Map as MapIcon, Radio, Share2, Sparkles, Swords, Trophy, Tv, UtensilsCrossed } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { BookOpen, CalendarDays, ChevronRight, Clock, Download, Flag, Gift, Map as MapIcon, Mic, Radio, Share2, Sparkles, Swords, Trophy, Tv, UtensilsCrossed } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { castersOf, useSeriesCasters, type CasterRow } from "../lib/casting";
 import { Glyph, Wordmark } from "../components/Brand";
 import { PaperBackdrop } from "../components/Paper";
 import { supabase } from "../lib/auth";
@@ -84,6 +85,7 @@ export function PublicPage() {
   const [tab, go] = useHashTab(appPath().startsWith("/food") ? "food" : "schedule");
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders(6);
+  const casting = useSeriesCasters();
   const now = useNow();
   const [copied, setCopied] = useState(false);
   const live = series.find((s) => s.status === "live");
@@ -100,6 +102,7 @@ export function PublicPage() {
   };
 
   return (
+    <CastersCtx.Provider value={casting}>
     <div className="sp pub">
       <PaperBackdrop />
       <PollNudge />
@@ -173,6 +176,7 @@ export function PublicPage() {
         </footer>
       </main>
     </div>
+    </CastersCtx.Provider>
   );
 }
 
@@ -277,9 +281,13 @@ function kindIcon(i: Item) {
   return <Flag size={15} />;
 }
 
-/** One series: both crests, names, score or time, status. */
+/** Who casts each series (lib/casting.ts), for the match cards. */
+const CastersCtx = createContext<CasterRow[] | null>(null);
+
+/** One series: both crests, names, score or time, status, and its casters. */
 function MatchCard({ s, all, teams, compact }: { s: Series; all: Series[]; teams: Teams; compact?: boolean }) {
   const a = teamOf(s, "a", all, teams), b = teamOf(s, "b", all, teams);
+  const cast = castersOf(useContext(CastersCtx), s.id);
   const w = s.status === "done" ? winnerOf({ ...s, team_a: a.i, team_b: b.i }) : null;
   const side = (t: typeof a, score: number, right?: boolean) => (
     <div className={`pub-mc-team${right ? " r" : ""}${w !== null ? (w === t.i ? " is-win" : " is-lose") : ""}`} style={{ ["--c" as any]: t.color }}>
@@ -299,6 +307,7 @@ function MatchCard({ s, all, teams, compact }: { s: Series; all: Series[]; teams
         <img className="pub-mc-vs" src={s.stage === "final" ? "/brand/trophy.svg" : "/brand/crossed-swords.webp"} alt="vs" />
         {side(b, s.score_b, true)}
       </div>
+      {cast.length > 0 && <div className="pub-mc-cast"><Mic size={13} /> Cast by {cast.map((c) => c.name).join(" & ")}</div>}
     </div>
   );
 }

@@ -54,5 +54,8 @@ The Supabase schema, in order (`supabase/migrations`, applied with `npm run migr
 | `0048_reset_where.sql` | Tournament reset failed with "DELETE requires a WHERE clause": Supabase blocks DELETE/UPDATE without a WHERE through the API (pg-safeupdate), and reset_tournament wiped tables with bare "delete from… |
 | `0049_people_aliases_photos.sql` | People: one "Known as" name and a cut-out photo per person, everywhere. |
 | `0050_poll_server_time.sql` | Poll windows on the server's clock. |
+| `0051_remote_mute.sql` | Phone remote: the casters' mute. |
+| `0052_caster_role.sql` | A caster role: a normal signed-in person who also gets the phone remote (/remote) and the casting desk (/casting, who casts which series). |
+| `0053_casting.sql` | Casting: who casts each series, set up by the casters themselves at /casting. |
 
 Add a line here with each new migration (see `docs/ARCHITECTURE.md` → Working on it).

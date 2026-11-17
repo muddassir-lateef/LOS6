@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { MotionRoot } from "./components/Motion";
 import { PaperBackdrop } from "./components/Paper";
-import { isStaff, MISSING_CONFIG, useAuth } from "./lib/auth";
+import { isCaster, isStaff, MISSING_CONFIG, useAuth } from "./lib/auth";
+import { CastingPage } from "./pages/Casting";
 import { useMyRegistration } from "./lib/registration";
 import { Control } from "./pages/Control";
 import { ConfigError, Loading, Login, NoAccess } from "./pages/Portal";
@@ -11,6 +12,7 @@ import { appPath } from "./lib/site";
 
 /**
  * Signed out → login. Admin → broadcast dashboard. Crew → the same dashboard minus users, event fund and food & stay.
+ * Casters → like everyone else, plus /casting (the casting desk) and /remote.
  * Everyone else → sign-up form the first time, then the spectator app.
  */
 export function App() {
@@ -32,6 +34,8 @@ function AppInner() {
   if (!auth.session) return <Login auth={auth} />;
   if (!auth.profile) return <NoAccess auth={auth} />;
 
+  // the casting desk: casters, crew and admins
+  if (appPath().startsWith("/casting") && isCaster(auth.profile)) return <CastingPage auth={auth} />;
   const wantsSpectator = appPath().startsWith("/spectator");
   // Crew are treated like admins here: straight to the dashboard, sign-up optional.
   const isAdmin = isStaff(auth.profile);

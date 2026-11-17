@@ -21,8 +21,10 @@ export const supabase = createClient(SUPABASE_URL || "https://missing-config.inv
  * admin: everything.
  * The database agrees: is_admin() is true for crew too, is_full_admin() only for admins.
  */
-export type Role = "spectator" | "crew" | "admin";
+export type Role = "spectator" | "caster" | "crew" | "admin";
 /** Admin or crew: gets the dashboard. */
+/** Casters, and crew and admins (who can do all a caster can): the phone remote and the casting desk. */
+export const isCaster = (p: { role: Role } | null | undefined) => p?.role === "caster" || p?.role === "crew" || p?.role === "admin";
 export const isStaff = (p: { role: Role } | null | undefined) => p?.role === "crew" || p?.role === "admin";
 /** Admins only: users, event fund, food & stay. */
 export const isFullAdmin = (p: { role: Role } | null | undefined) => p?.role === "admin";

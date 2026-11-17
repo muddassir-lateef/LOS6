@@ -17,7 +17,7 @@ import { putOnScoreboard, updateSeries, type Poll, type Series } from "./series"
 import { TV_PANELS, type HubState } from "./state";
 import { clampTiming, describeTiming, fit, rangeText, TEXT, TIMING, untilFrom, type TimingKey } from "./limits";
 import { SCENE_PREFIX, type Obs } from "./obs";
-import { audioPlan } from "./sceneProfiles";
+import { audioPlan, holdCasters, roleOf } from "./sceneProfiles";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -69,6 +69,23 @@ export async function applySceneAudio(obs: Obs, config: HubConfig, label: string
   const call = obs.obs.call.bind(obs.obs);
   if (when !== "after") for (const n of on) await call("SetInputMute", { inputName: n, inputMuted: false }).catch(() => {});
   if (when !== "before") for (const n of off) await call("SetInputMute", { inputName: n, inputMuted: true }).catch(() => {});
+}
+
+/**
+ * The casters' mute (phone remote "Mute casters", the dashboard's "Casters muted" pill): mutes every
+ * caster mic now and holds them muted through scene cuts; unmuting brings them back as the scene on
+ * air wants (its audio preset). Returns how many mics it changed.
+ */
+export async function setCastersMuted(obs: Obs, hub: Hub, config: HubConfig, on: boolean) {
+  holdCasters(on);
+  hub.patch({ show: { castersMuted: on } });
+  const mics = obs.info.audio.filter((a) => roleOf(config, a) === "casters");
+  if (on || config.autoAudio === false) {
+    for (const a of mics) await obs.obs.call("SetInputMute", { inputName: a.name, inputMuted: on }).catch(() => {});
+  } else {
+    await applySceneAudio(obs, config, sceneLabel(obs.info.program), "before");
+  }
+  return mics.length;
 }
 
 /** Cuts to a scene with its audio preset: voices come up before the cut, the rest drops after the transition. */

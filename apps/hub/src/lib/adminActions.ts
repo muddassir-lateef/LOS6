@@ -61,6 +61,38 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
+      id: "casting.read", label: "Who casts which series", risk: "safe", description: "The casters set up for each series (casting desk), by series code. Read-only.",
+      run: async () => {
+        const rows = must(await supabase.from("series_casters_named").select("series_id, name, position").order("position")) as { series_id: string; name: string }[];
+        const ser = must(await supabase.from("series").select("id, code, label, starts_at").order("position")) as { id: string; code: string; label: string; starts_at: string | null }[];
+        return out("Casting", ser.map((x) => ({ series: x.code, label: x.label, starts: x.starts_at, casters: rows.filter((r) => r.series_id === x.id).map((r) => r.name) })));
+      },
+    },
+    {
+      id: "casting.set", label: "Put a caster on a series (or take them off)", risk: "sensitive",
+      description: "Add or remove one caster for a series on the casting desk. Use casting.read for series codes and users.read for user ids. Someone who plays in that series can't be added.",
+      params: [
+        { name: "series", type: "string", description: "Series code, e.g. G3" },
+        { name: "user_id", type: "string", description: "The person's user id" },
+        { name: "remove", type: "boolean", description: "true to take them off", optional: true },
+      ],
+      run: async (a) => {
+        const ser = must(await supabase.from("series").select("id, code").eq("code", String(a?.series ?? "")).maybeSingle()) as { id: string; code: string } | null;
+        if (!ser) throw new Error("No series with that code.");
+        const uid = String(a?.user_id ?? "");
+        if (a?.remove === true) {
+          must(await supabase.from("series_casters").delete().eq("series_id", ser.id).eq("user_id", uid).select());
+          return `Taken off ${ser.code}.`;
+        }
+        const teams = (must(await supabase.from("published_teams").select("data").eq("id", 1).maybeSingle()) as { data: { teams?: { players: { user_id: string }[] }[] } | null } | null)?.data?.teams ?? [];
+        const full = must(await supabase.from("series").select("*").eq("id", ser.id).maybeSingle()) as { team_a: number | null; team_b: number | null } | null;
+        if ([full?.team_a, full?.team_b].some((t) => t !== null && t !== undefined && teams[t]?.players.some((p) => p.user_id === uid))) throw new Error(`They play in ${ser.code}, so they can't cast it.`);
+        const pos = (must(await supabase.from("series_casters").select("position").eq("series_id", ser.id)) as { position: number }[]).reduce((m, r) => Math.max(m, r.position + 1), 0);
+        must(await supabase.from("series_casters").insert({ series_id: ser.id, user_id: uid, position: pos }).select());
+        return `Added to ${ser.code}. Check the casting desk for "plays right before/after" warnings.`;
+      },
+    },
+    {
       id: "schedule.read", label: "Look up the schedule", risk: "safe", description: "Event schedule items (not the match list), optionally for one day (YYYY-MM-DD). Read-only.",
       params: [{ name: "day", type: "string", description: "e.g. 2026-12-18", optional: true }],
       run: async (a) => {
@@ -358,15 +390,15 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "user.role", label: "Change someone's role", risk: "sensitive", description: "Make someone broadcast crew or a spectator. Making admins isn't available here (Users tab only), and nobody can change their own role.",
-      params: [{ name: "user_id", type: "string", description: "From users.read" }, { name: "role", type: "string", description: "New role", enum: ["spectator", "crew"] }],
+      id: "user.role", label: "Change someone's role", risk: "sensitive", description: "Make someone broadcast crew, a caster (the phone remote and the casting desk) or a spectator. Making admins isn't available here (Users tab only), and nobody can change their own role.",
+      params: [{ name: "user_id", type: "string", description: "From users.read" }, { name: "role", type: "string", description: "New role", enum: ["spectator", "caster", "crew"] }],
       run: async (a) => {
-        if (a?.role !== "crew" && a?.role !== "spectator") throw new Error("Only crew or spectator can be set here. Admins are made in the Users tab.");
+        if (a?.role !== "crew" && a?.role !== "spectator" && a?.role !== "caster") throw new Error("Only crew, caster or spectator can be set here. Admins are made in the Users tab.");
         const role = a.role;
         if (String(a?.user_id) === me.id) throw new Error("You can't change your own role.");
         const r = must(await supabase.from("profiles").update({ role }).eq("id", String(a?.user_id)).neq("role", "admin").select("username, nickname, display_name").maybeSingle()) as { username: string | null; nickname: string | null; display_name: string | null } | null;
         if (!r) throw new Error("No change: that person is an admin (change admins in the Users tab) or wasn't found.");
-        return `${r.nickname || r.display_name || (r.username ? "@" + r.username : "They")} is now ${role === "crew" ? "broadcast crew" : "a spectator"}.`;
+        return `${r.nickname || r.display_name || (r.username ? "@" + r.username : "They")} is now ${role === "crew" ? "broadcast crew" : role === "caster" ? "a caster" : "a spectator"}.`;
       },
     },
     {

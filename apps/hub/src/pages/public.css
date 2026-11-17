@@ -99,6 +99,7 @@
 .pub-mc-head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #c8a25a; }
 .pub-mc-live { display: inline-flex; align-items: center; gap: 6px; color: #ff8a80; }
 .pub-mc-body { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 8px; }
+.pub-mc-cast { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .pub-mc-team { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-width: 0; }
 .pub-mc-crest { height: 74px; width: auto; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .6)); }
 .pub-mc.compact .pub-mc-crest { height: 56px; }

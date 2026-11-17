@@ -61,7 +61,7 @@ export function sideName(s: Series, side: "a" | "b", all: Series[], teams: Publi
  */
 export async function putOnScoreboard(
   s: Series, all: Series[], teams: PublishedTeam[],
-  patch: (p: { scoreboard: Record<string, unknown> }) => void, current: { colorA: string; colorB: string },
+  patch: (p: { scoreboard: Record<string, unknown>; casters?: { names: string[] } }) => void, current: { colorA: string; colorB: string },
 ) {
   const live = all.find((x) => x.status === "live");
   if (live && live.id !== s.id) await updateSeries(live.id, { status: "upcoming" });
@@ -69,7 +69,11 @@ export async function putOnScoreboard(
   // lock in the teams a seed resolved to, so later results can't move them
   await updateSeries(s.id, { status: "live", team_a: ta, team_b: tb });
   const A = ta !== null ? teams[ta] : null, B = tb !== null ? teams[tb] : null;
+  // the casters set up for this series at /casting become the caster names on stream
+  const { data: cast } = await supabase.from("series_casters_named").select("name, position").eq("series_id", s.id).order("position");
+  const names = ((cast ?? []) as { name: string | null }[]).map((c) => c.name ?? "").filter(Boolean);
   patch({
+    ...(names.length ? { casters: { names } } : {}),
     scoreboard: {
       teamA: A?.name ?? sideName(s, "a", all, teams), teamB: B?.name ?? sideName(s, "b", all, teams),
       colorA: A?.color ?? current.colorA, colorB: B?.color ?? current.colorB,

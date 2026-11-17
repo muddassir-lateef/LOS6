@@ -3,7 +3,8 @@ import { featureOn, toolOn } from "../lib/features";
 import { SharePhotoCard } from "../components/SharePhoto";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
-import { Crown, Flame } from "lucide-react";
+import { Crown, Flame, Gamepad2 } from "lucide-react";
+import { page } from "../lib/site";
 import { PlayerCardDialog } from "../components/PlayerCard";
 import { playerCard } from "../lib/players";
 import { useStats } from "../lib/stats";
@@ -81,6 +82,11 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
             <b className="mono">{coinFmt(wallet.coins)}</b>
           </button>
         )}
+        {/* casters: their desk and the phone remote */}
+        {auth.profile?.role === "caster" && <>
+          <a className="btn btn-sm" href={page("/casting")}><Mic size={14} /> Casting</a>
+          <a className="btn btn-sm" href={page("/remote")}><Gamepad2 size={14} /> Remote</a>
+        </>}
         <button className="sp-avatar-btn" onClick={() => go("me")} aria-label="Your profile">
           <Avatar url={auth.profile?.avatar_url} name={name} size={34} />
         </button>

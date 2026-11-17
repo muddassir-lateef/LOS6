@@ -3,10 +3,10 @@
 // stop, and star the latest clips for the reel. The phone never talks to OBS: it writes a
 // command (lib/remote.ts) and the dashboard connected to OBS runs it. Crew sign-in needed.
 
-import { Film, Gauge, Loader2, Play, Repeat, Square, Star, Undo2, Wifi, WifiOff, Zap } from "lucide-react";
+import { Film, Gauge, Loader2, Mic, MicOff, Play, Repeat, Square, Star, Undo2, Wifi, WifiOff, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
-import { displayName, isStaff, supabase, useAuth } from "../lib/auth";
-import { PRESENCE, STALE_MS, type RemoteCmd, type RemoteRow } from "../lib/remote";
+import { displayName, isCaster, isStaff, supabase, useAuth } from "../lib/auth";
+import { pickTarget, PRESENCE, STALE_MS, type Listener, type RemoteCmd, type RemoteRow } from "../lib/remote";
 import "../styles/theme.css";
 import "./remote.css";
 import { useHubState } from "../lib/state";
@@ -19,13 +19,18 @@ const LENGTHS = [10, 20, 30];
 
 export function RemotePage() {
   const auth = useAuth();
-  const [listeners, setListeners] = useState<string[]>([]);
+  const [listeners, setListeners] = useState<Listener[]>([]);
+  // which OBS this phone sends to (kept on the phone; the default is the one that's streaming)
+  const [chosen, setChosen] = useState<string | null>(() => { try { return localStorage.getItem("los6.remoteTarget"); } catch { return null; } });
+  const choose = (id: string) => { setChosen(id); try { localStorage.setItem("los6.remoteTarget", id); } catch {} };
   const [slow, setSlow] = useState(false);
   const [sending, setSending] = useState<string | null>(null);
   const [last, setLast] = useState<Done | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const signedIn = !!auth.session;
-  const crew = isStaff(auth.profile);
+  // casters may use the remote; the clip list (starring for the reel) stays with the crew
+  const crew = isCaster(auth.profile);
+  const staff = isStaff(auth.profile);
   const { state } = useHubState();
 
   useEffect(() => { document.title = "LOS6 · Replay remote"; }, []);
@@ -34,14 +39,14 @@ export function RemotePage() {
   useEffect(() => {
     if (!crew) return;
     const ch = supabase.channel(PRESENCE);
-    const sync = () => setListeners(Object.values(ch.presenceState()).flat().map((p) => String((p as { name?: string }).name ?? "Dashboard")));
+    const sync = () => setListeners(Object.values(ch.presenceState()).flat().filter((p) => typeof (p as Partial<Listener>).obsId === "string") as unknown as Listener[]);
     ch.on("presence", { event: "sync" }, sync).on("presence", { event: "join" }, sync).on("presence", { event: "leave" }, sync).subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [crew]);
 
   // the latest clips, live
   useEffect(() => {
-    if (!crew) return;
+    if (!staff) return;
     let alive = true;
     const load = () => supabase.from("highlights").select("id,label,created_at,starred,game").order("created_at", { ascending: false }).limit(6)
       .then(({ data }) => { if (alive && data) setClips(data as Clip[]); });
@@ -49,13 +54,14 @@ export function RemotePage() {
     const ch = supabase.channel("remote-hl-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "highlights" }, load).subscribe();
     return () => { alive = false; supabase.removeChannel(ch); };
-  }, [crew]);
+  }, [staff]);
 
   /** Sends a command and waits (up to 20 s) for the dashboard's answer. */
   const send = async (cmd: RemoteCmd, args: Record<string, unknown>, key: string) => {
     setSending(key);
     setLast(null);
-    const { data, error } = await supabase.from("remote_commands").insert({ cmd, args }).select().single();
+    if (!target) { setSending(null); return setLast({ text: "Pick which OBS to send to first (above).", ok: false }); }
+    const { data, error } = await supabase.from("remote_commands").insert({ cmd, args: { ...args, target } }).select().single();
     if (error) { setSending(null); return setLast({ text: error.message, ok: false }); }
     const id = (data as RemoteRow).id;
     const row = await new Promise<RemoteRow | null>((resolve) => {
@@ -68,7 +74,7 @@ export function RemotePage() {
       const cleanup = () => { clearTimeout(t); supabase.removeChannel(ch); };
     });
     setSending(null);
-    if (!row) return setLast({ text: "No dashboard with OBS answered. Is the stream PC's dashboard open and connected to OBS?", ok: false });
+    if (!row) return setLast({ text: `No dashboard on ${targetName} answered. Is its dashboard open and connected to OBS?`, ok: false });
     const clipId = row.args?.clipId as string | undefined;
     setLast({
       text: row.result ?? (row.ok ? "Done." : "Failed."), ok: row.ok,
@@ -100,7 +106,7 @@ export function RemotePage() {
     return (
       <main className="rmt rmt-gate">
         <h1><Film size={22} /> Replay remote</h1>
-        <p className="rmt-note">{signedIn ? `Signed in as ${displayName(auth.profile)}, but the replay remote is for the crew.` : "For the LOS6 crew: sign in with Discord to save clips and run replays from your phone."}</p>
+        <p className="rmt-note">{signedIn ? `Signed in as ${displayName(auth.profile)}, but the replay remote is for the crew and casters.` : "For the LOS6 crew and casters: sign in with Discord to run replays and mute the casters from your phone."}</p>
         {!signedIn && <button className="rmt-btn rmt-primary" onClick={auth.signIn}>Sign in with Discord</button>}
         {auth.error && <p className="rmt-err">{auth.error}</p>}
       </main>
@@ -117,15 +123,36 @@ export function RemotePage() {
   }
   const busy = sending !== null;
   const online = listeners.length > 0;
+  // one entry per OBS (several dashboards can sit on the same one)
+  const targets = [...new Map(listeners.map((l) => [l.obsId, l])).values()].map((l) => ({
+    ...l, streaming: listeners.some((x) => x.obsId === l.obsId && x.streaming), who: [...new Set(listeners.filter((x) => x.obsId === l.obsId).map((x) => x.who))].join(", "),
+  })).sort((a, b) => Number(b.streaming) - Number(a.streaming) || a.obsName.localeCompare(b.obsName));
+  const target = pickTarget(listeners, chosen);
+  const targetName = targets.find((t) => t.obsId === target)?.obsName ?? "that OBS";
+  const castersMuted = !!state.show.castersMuted;
   return (
     <main className="rmt">
       <NetBanner />
       <header className="rmt-top">
         <h1><Film size={20} /> Replay remote</h1>
         <span className={`rmt-status ${online ? "is-on" : "is-off"}`}>
-          {online ? <Wifi size={14} /> : <WifiOff size={14} />} {online ? `OBS via ${listeners[0]}` : "No dashboard with OBS"}
+          {online ? <Wifi size={14} /> : <WifiOff size={14} />} {target ? targetName : online ? "Pick an OBS" : "No dashboard with OBS"}
         </span>
       </header>
+      {targets.length > 1 && (
+        <section className="rmt-sec" aria-label="Which OBS">
+          <h2>Send to</h2>
+          <div className="rmt-targets">
+            {targets.map((t) => (
+              <button key={t.obsId} className={`rmt-target ${t.obsId === target ? "is-on" : ""}`} aria-pressed={t.obsId === target} onClick={() => choose(t.obsId)}>
+                <b>{t.obsName}{t.streaming && <span className="rmt-live">Live</span>}</b>
+                <small>{t.who}</small>
+              </button>
+            ))}
+          </div>
+          {!target && <p className="rmt-note">More than one OBS is connected and none (or several) are streaming: pick the one to control.</p>}
+        </section>
+      )}
       {!online && <p className="rmt-note">Open the dashboard on the stream PC and connect it to OBS. Buttons still send, but nothing will run until it’s there.</p>}
 
       <section className="rmt-sec" aria-label="Instant replay">
@@ -155,6 +182,14 @@ export function RemotePage() {
         <button className="rmt-btn rmt-stop" disabled={busy} onClick={() => send("stop", {}, "stop")}><Square size={16} fill="currentColor" /> Stop</button>
       </div>
 
+      <section className="rmt-sec" aria-label="Casters">
+        <h2><Mic size={16} /> Casters</h2>
+        <button className={`rmt-btn ${castersMuted ? "rmt-muted" : ""}`} disabled={busy} aria-pressed={castersMuted} onClick={() => send("mute", { on: !castersMuted }, "mute")}>
+          {sending === "mute" ? <Loader2 className="spin" size={18} /> : castersMuted ? <MicOff size={18} /> : <Mic size={18} />}
+          {castersMuted ? "Casters muted · tap to unmute" : "Mute casters"}
+        </button>
+      </section>
+
       {last && (
         <p className={`rmt-result ${last.ok === false ? "is-bad" : ""}`} role="status">
           <span>{last.text}</span>
@@ -162,7 +197,7 @@ export function RemotePage() {
         </p>
       )}
 
-      <section className="rmt-sec" aria-label="Latest clips">
+      {staff && <section className="rmt-sec" aria-label="Latest clips">
         <h2>Latest clips · star the good ones for the reel</h2>
         <ul className="rmt-clips">
           {clips.map((c) => (
@@ -175,7 +210,7 @@ export function RemotePage() {
           ))}
           {!clips.length && <li className="rmt-note">No clips yet.</li>}
         </ul>
-      </section>
+      </section>}
     </main>
   );
 }

@@ -20,3 +20,10 @@
 .pz-item:not(:disabled):hover { border-color: var(--accent); }
 .pz-item.is-taken { opacity: .55; }
 .pz-entries { margin: 8px 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; }
+
+.pz-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.pz-pools { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pz-pools li { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: var(--r); border: 1px solid var(--line); }
+.pz-pools img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+.pz-pools span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pz-pools select { width: auto; min-width: 170px; }

@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { casterPlaces, useCasterAward, useCasterResults } from "../../lib/casterVote";
 import { placements, poolUnits, unitPrize, useAwards, useLatestSpin, wheelEntries, type Award, type WheelEntry } from "../../lib/prizeCeremony";
 import { prizeImage, type PrizePool } from "../../lib/prizes";
+import { usePrizePools } from "../../lib/prizePools";
 import { useSeries, useTeamsOrPlaceholders } from "../../lib/series";
 import { useHubState } from "../../lib/state";
 import { Stage } from "./Overlays";
@@ -21,6 +22,7 @@ export function PrizesOverlay() {
   const q = new URLSearchParams(location.search).get("stage");
   const stage = (q === "awards" || q === "draft" || q === "wheel" ? q : state.show.prizeStage) ?? "awards";
   const loaded = useAwards();
+  usePrizePools(); // which item is in which pool (admins can change it live)
   const awards = loaded ?? [];
   const byUnit = new Map(awards.map((a) => [a.unit, a]));
   return (

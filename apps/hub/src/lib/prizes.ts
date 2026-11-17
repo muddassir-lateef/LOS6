@@ -62,9 +62,25 @@ export function prizeTotals() {
   return { count, value, donors, kinds };
 }
 
-/** Every single item (a prize with qty 2 is two units, "<slug>#1" and "<slug>#2"), most valuable today first. */
+/** Where a unit goes: one of the pools, or not handed out at the ceremony. */
+export type PoolChoice = PrizePool | "none";
+export const POOL_NAME: Record<PoolChoice, string> = {
+  draft: "Top 9 draft", wheel: "Prize wheel", caster: "Best caster", caster2: "Runner-up caster", coin: "Coin champion", none: "Not handed out",
+};
+
+// The admins' choices (table prize_pools, lib/prizePools.ts keeps this in step); a unit without one
+// uses its `pool` above.
+let chosen: Record<string, PoolChoice> = {};
+export const setPoolChoices = (c: Record<string, PoolChoice>) => { chosen = c; };
+
+/**
+ * Every single item (a prize with qty 2 is two units, "<slug>#1" and "<slug>#2"), most valuable today
+ * first, with the pool it's in now.
+ */
 export function prizeUnits() {
-  return PRIZES.flatMap((p) => Array.from({ length: p.qty }, (_, i) => ({ unit: `${p.slug}#${i + 1}`, prize: p })))
-    .sort((a, b) => b.prize.now - a.prize.now);
+  return PRIZES.flatMap((p) => Array.from({ length: p.qty }, (_, i) => {
+    const unit = `${p.slug}#${i + 1}`;
+    return { unit, prize: p, pool: chosen[unit] ?? (p.pool as PoolChoice) };
+  })).sort((a, b) => b.prize.now - a.prize.now);
 }
 

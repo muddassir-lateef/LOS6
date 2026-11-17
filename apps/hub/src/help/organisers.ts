@@ -102,7 +102,7 @@ Casting tab → **Best caster vote**: **Open the vote** after the Grand Final, *
 2. **Awards**: show "Awards" on stream, then tap **Award to …** for best caster, runner-up caster and coin champion.
 3. **Draft board**: champions pick first, then runners-up, then 3rd place. Tap who in the team picks (captain first), then the item they choose. The stream greys it out with their name and announces the pick.
 4. **Wheel**: the players of the teams placed 4th to 6th, weighted (4th place 3 tickets, 5th 2, 6th 1, +1 per game won). **Spin** (the server picks and keeps the record), then tap the item the winner chooses. Winners leave the wheel.
-Every award can be undone; spins are recorded and can't be redone quietly. Which item goes where (draft, wheel, awards) is set in lib/prizes.ts.
+Every award can be undone; spins are recorded and can't be redone quietly. Which item goes where (top 9 draft, wheel, best caster, runner-up caster, coin champion, or not handed out) is set at the top of the Prizes tab, under **Prize pools**: the ceremony, the stream and the posters follow it at once. An item already awarded is fixed until you undo that award.
 `,
   },
   {

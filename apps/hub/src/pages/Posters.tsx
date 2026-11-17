@@ -12,6 +12,7 @@ import { EVENT } from "../lib/event";
 import { KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import { cad, PRIZES, prizeImage, prizeTotals, prizeUnits, prizeValue, type PrizePool } from "../lib/prizes";
 import { castersOf, runOrder, useSeriesCasters, type CasterRow } from "../lib/casting";
+import { usePrizePools } from "../lib/prizePools";
 import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../lib/site";
 import QRCode from "qrcode";
@@ -53,7 +54,7 @@ function Crest({ name, size }: { name: string; size: number }) {
 // ------------------------------------------------------------------ the posters
 
 /** The units of one prize pool (lib/prizes.ts), most valuable first. */
-const poolOf = (pool: PrizePool) => prizeUnits().filter((u) => u.prize.pool === pool);
+const poolOf = (pool: PrizePool) => prizeUnits().filter((u) => u.pool === pool);
 const AWARDS: { pool: PrizePool; title: string; how: string }[] = [
   { pool: "caster", title: "Best caster", how: "Voted by every signed-up player and spectator" },
   { pool: "caster2", title: "Runner-up caster", how: "Second in the same vote" },
@@ -643,10 +644,11 @@ function useData(): Data | null {
   const [items, setItems] = useState<Item[] | null>(null);
   useEffect(() => { supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data }) => setItems((data as Item[]) ?? [])); }, []);
   const casters = useSeriesCasters();
+  const pools = usePrizePools(); // the admins' prize pools, before any prize poster renders
   // the join poster's QR code: the public hub page
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => { QRCode.toDataURL(`${PUBLIC_SITE}`, { margin: 1, width: 420, color: { dark: "#1a110b", light: "#f6ecd8" } }).then(setQr, () => setQr("")); }, []);
-  return useMemo(() => (series && items && meals && casters && qr !== null ? { series, teams, items, meals, casters, qr } : null), [series, teams, items, meals, casters, qr]);
+  return useMemo(() => (series && items && meals && casters && qr !== null && pools ? { series, teams, items, meals, casters, qr } : null), [series, teams, items, meals, casters, qr, pools]);
 }
 
 const named = (p: Poster, d: Data) => {

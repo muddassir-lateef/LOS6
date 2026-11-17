@@ -49,7 +49,7 @@ export function useLatestSpin() {
 }
 
 export const unitPrize = (unit: string): Prize | undefined => PRIZES.find((p) => p.slug === unit.split("#")[0]);
-export const poolUnits = (pool: PrizePool) => prizeUnits().filter((u) => u.prize.pool === pool);
+export const poolUnits = (pool: PrizePool) => prizeUnits().filter((u) => u.pool === pool);
 
 export async function award(unit: string, winner: { user_id: string | null; name: string }, category: PrizePool, pick_no: number | null = null) {
   const { error } = await supabase.from("prize_awards").insert({ unit, user_id: winner.user_id, winner: winner.name, category, pick_no });

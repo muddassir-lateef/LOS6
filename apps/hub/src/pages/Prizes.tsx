@@ -10,7 +10,8 @@ import { useState } from "react";
 import { coinFmt } from "../lib/coins";
 import { casterPlaces, useCasterAward, useCasterResults, useCoinChampion } from "../lib/casterVote";
 import { award, draftTurn, placements, poolUnits, spinWheel, useAwards, useLatestSpin, wheelEntries, type Award } from "../lib/prizeCeremony";
-import { cad, prizeImage, type PrizePool } from "../lib/prizes";
+import { cad, POOL_NAME, prizeImage, prizeUnits, type PoolChoice, type PrizePool } from "../lib/prizes";
+import { setUnitPool, usePrizePools } from "../lib/prizePools";
 import { useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import type { useHubState } from "../lib/state";
 import "./prizes.css";
@@ -24,7 +25,8 @@ export function PrizeCeremony({ hub }: { hub: Hub }) {
   const spin = useLatestSpin();
   const [err, setErr] = useState<string | null>(null);
   const run = (p: Promise<unknown>) => p.then(() => setErr(null), (e) => setErr((e as Error).message));
-  if (!series || !awards) return <p className="muted">Loading…</p>;
+  const poolsReady = usePrizePools();
+  if (!series || !awards || !poolsReady) return <p className="muted">Loading…</p>;
   const { list, final } = placements(series, teams);
   const stage = hub.state.show.prizeStage ?? "awards";
   const byUnit = new Map(awards.map((a) => [a.unit, a]));
@@ -45,6 +47,7 @@ export function PrizeCeremony({ hub }: { hub: Hub }) {
         {err && <p className="error-text small" role="alert">{err}</p>}
       </section>
 
+      <PoolEditor byUnit={byUnit} draftSlots={list.slice(0, 3).reduce((a, t) => a + t.players.length, 0) || 9} wheelPlayers={list.slice(3).reduce((a, t) => a + t.players.length, 0) || 9} run={run} />
       <FixedAwards byUnit={byUnit} run={run} />
       <DraftBoard list={list} awards={awards} byUnit={byUnit} run={run} />
       <Wheel list={list} awards={awards} byUnit={byUnit} spin={spin} run={run} />
@@ -150,3 +153,54 @@ function Wheel({ list, awards, byUnit, spin, run }: { list: ReturnType<typeof pl
     </section>
   );
 }
+
+const CHOICES: PoolChoice[] = ["draft", "wheel", "caster", "caster2", "coin", "none"];
+
+/**
+ * Which item goes where (saved for everyone: the ceremony, the stream and the posters follow it).
+ * Items already awarded are fixed (undo the award first). Counts show what each pool should hold.
+ */
+function PoolEditor({ byUnit, draftSlots, wheelPlayers, run }: { byUnit: Map<string, Award>; draftSlots: number; wheelPlayers: number; run: (p: Promise<unknown>) => void }) {
+  const units = prizeUnits();
+  const count = (p: PoolChoice) => units.filter((u) => u.pool === p).length;
+  const want: Partial<Record<PoolChoice, { n: number; exact: boolean }>> = {
+    draft: { n: draftSlots, exact: true }, caster: { n: 1, exact: true }, caster2: { n: 1, exact: true }, coin: { n: 1, exact: true }, wheel: { n: wheelPlayers, exact: false },
+  };
+  const warn = (p: PoolChoice) => {
+    const w = want[p], n = count(p);
+    if (!w) return null;
+    if (w.exact && n !== w.n) return `should be ${w.n}`;
+    if (!w.exact && n > w.n) return `more than the ${w.n} players on the wheel`;
+    if (!w.exact && n === 0) return "empty";
+    return null;
+  };
+  return (
+    <section className="card card-pad">
+      <h3 className="pz-h"><Gift size={16} /> Prize pools</h3>
+      <p className="muted small">Choose where each item goes. Saved for everyone at once: the draft board, the wheel, the awards, the stream and the posters all follow it.</p>
+      <div className="pz-counts">
+        {CHOICES.map((p) => {
+          const w = warn(p);
+          return <span key={p} className={`pill ${w ? "pill-warn" : ""}`}>{POOL_NAME[p]}: <b>{count(p)}</b>{w ? ` (${w})` : ""}</span>;
+        })}
+      </div>
+      <ul className="pz-pools">
+        {units.map((u) => {
+          const got = byUnit.get(u.unit);
+          const n = u.prize.qty > 1 ? ` (${u.unit.split("#")[1]} of ${u.prize.qty})` : "";
+          return (
+            <li key={u.unit}>
+              <img src={prizeImage(u.prize.slug)} alt="" />
+              <span><b>{u.prize.brand} {u.prize.name}{n}</b><small className="muted">worth about {cad(u.prize.now)}{u.prize.discontinued ? " (discontinued)" : ""} · by {u.prize.donor}{got ? ` · awarded to ${got.winner}` : ""}</small></span>
+              <select className="select" value={u.pool} disabled={!!got} aria-label={`Where ${u.prize.name} goes`}
+                onChange={(e) => run(setUnitPool(u.unit, e.target.value as PoolChoice, u.pool, `${u.prize.brand} ${u.prize.name}`))}>
+                {CHOICES.map((p) => <option key={p} value={p}>{POOL_NAME[p]}</option>)}
+              </select>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+

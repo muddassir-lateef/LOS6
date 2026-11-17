@@ -61,5 +61,6 @@ The Supabase schema, in order (`supabase/migrations`, applied with `npm run migr
 | `0055_best_caster.sql` | Best caster: everyone signed in votes once for the best caster of LOS6 (and can change their vote while it's open). |
 | `0056_signup_locks.sql` | Sign-ups: two locks (players, spectators) and deleting a user. |
 | `0057_prize_ceremony.sql` | The prize ceremony (dashboard → Prizes, overlay /overlay/prizes). |
+| `0058_prize_pools.sql` | Prize pools, set by admins (Dashboard → Prizes → Prize pools): which item goes where. |
 
 Add a line here with each new migration (see `docs/ARCHITECTURE.md` → Working on it).

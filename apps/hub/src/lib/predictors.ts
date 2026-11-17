@@ -1,6 +1,6 @@
 // Predictor of the day (migration 0046): the best predictor of a day (Pakistan time): most
 // right calls on predictions settled that day, then most coins won. The crew crowns them
-// (a lower third on stream plus a bonus of Indie Coins), and undo takes the crown and the bonus
+// (a lower third on stream plus a bonus of Indy Coins), and undo takes the crown and the bonus
 // back. Streak = right calls in a row (shown in the spectator app).
 
 import { useEffect, useState } from "react";
@@ -60,7 +60,7 @@ export async function crownPredictor(hub: Hub, day = pkDay(), bonus = DEFAULT_BO
   const r = data as { name: string; right_calls: number; won: number; bonus: number; streak: number };
   const prevLt = hub.state.lowerThird;
   if (show) {
-    hub.patch({ lowerThird: { title: `Predictor of the day: ${r.name}`.slice(0, 60), subtitle: `${r.right_calls} right call${r.right_calls === 1 ? "" : "s"}${r.bonus ? ` · +${coinFmt(r.bonus)} Indie Coins bonus` : ""}`.slice(0, 80), visible: true, until: Date.now() + 12_000 } });
+    hub.patch({ lowerThird: { title: `Predictor of the day: ${r.name}`.slice(0, 60), subtitle: `${r.right_calls} right call${r.right_calls === 1 ? "" : "s"}${r.bonus ? ` · +${coinFmt(r.bonus)} Indy Coins bonus` : ""}`.slice(0, 80), visible: true, until: Date.now() + 12_000 } });
   }
   offerUndo(`Predictor of the day: ${r.name} crowned`, async () => {
     const { error } = await supabase.rpc("uncrown_predictor", { p_day: day });
@@ -82,12 +82,12 @@ export function predictorActions(hub: Hub): BroadcastAction[] {
         return rows.map((r) => `${r.rank}. ${r.name}: ${predictorLine(r)}, streak ${r.streak}${r.crowned ? ` (CROWNED, +${r.bonus} bonus)` : ""}`).join("\n");
       } } as BroadcastAction,
     { id: "predictor.crown", label: "Crown the predictor of the day", risk: "sensitive",
-      description: `Crown the day's top predictor: pays them a bonus of Indie Coins (default ${DEFAULT_BONUS}, 0-1000) and shows a lower third on stream. Crowning again replaces the earlier crown. Can be undone (crown and bonus taken back).`,
+      description: `Crown the day's top predictor: pays them a bonus of Indy Coins (default ${DEFAULT_BONUS}, 0-1000) and shows a lower third on stream. Crowning again replaces the earlier crown. Can be undone (crown and bonus taken back).`,
       params: [
-        { name: "bonus", type: "number", description: `Bonus Indie Coins (default ${DEFAULT_BONUS})`, optional: true, min: 0, max: 1000 },
+        { name: "bonus", type: "number", description: `Bonus Indy Coins (default ${DEFAULT_BONUS})`, optional: true, min: 0, max: 1000 },
         { name: "show", type: "boolean", description: "Show the lower third on stream (default true)", optional: true },
       ],
-      preview: (a) => `Crown today's top predictor, pay them ${a?.bonus ?? DEFAULT_BONUS} bonus Indie Coins${a?.show === false ? "" : " and show it on stream"}.`,
+      preview: (a) => `Crown today's top predictor, pay them ${a?.bonus ?? DEFAULT_BONUS} bonus Indy Coins${a?.show === false ? "" : " and show it on stream"}.`,
       run: async (a) => crownPredictor(hub, pkDay(), a?.bonus === undefined || a?.bonus === "" ? DEFAULT_BONUS : Math.max(0, Math.min(1000, Math.round(Number(a.bonus)))), a?.show !== false && a?.show !== "false") } as BroadcastAction,
   ];
 }

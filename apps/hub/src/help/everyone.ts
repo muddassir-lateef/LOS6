@@ -11,7 +11,7 @@ export const EVERYONE: HelpPage[] = [
     summary: "Sign in, sign up once, and find your way around the app.",
     keywords: "login sign in discord register sign-up account install home screen",
     body: `
-League of Shaheens VI is ${days} of Age of Empires II in ${EVENT.city} (${EVENT.venue.name}). The LOS6 app at **{site}** follows every match live, and you can predict results with Indie Coins, vote in polls and share photos.
+League of Shaheens VI is ${days} of Age of Empires II in ${EVENT.city} (${EVENT.venue.name}). The LOS6 app at **{site}** follows every match live, and you can predict results with Indy Coins, vote in polls and share photos.
 
 ## 1. Sign in
 Open **{site}** and press **Continue with Discord**. We only use your Discord name and picture.
@@ -29,9 +29,9 @@ The bar at the bottom:
 | Tab | What's there |
 |---|---|
 | **Home** | The match on now (or next), the next meal, the teams, open predictions and polls |
-| **Predict** | Stake Indie Coins on results. See [Predictions & Indie Coins](/help/predictions) |
+| **Predict** | Stake Indy Coins on results. See [Predictions & Indy Coins](/help/predictions) |
 | **Polls** | Vote and earn ${VOTE_REWARD} coins. See [Polls](/help/polls) |
-| **Ranks** | The Indie Coin leaderboard and today's best predictors |
+| **Ranks** | The Indy Coin leaderboard and today's best predictors |
 | **Food** | Every meal, where and when |
 | **Me** | Your sign-up, the look (light or dark), event info, sign out |
 
@@ -42,11 +42,11 @@ On Android (Chrome): ⋮ → **Add to Home screen**. On iPhone (Safari): Share �
 `,
   },
   {
-    slug: "predictions", audience: "everyone", title: "Predictions & Indie Coins",
-    summary: `How Indie Coins work: start with ${START_COINS.toLocaleString()}, stake on results, win a share of the pot.`,
+    slug: "predictions", audience: "everyone", title: "Predictions & Indy Coins",
+    summary: `How Indy Coins work: start with ${START_COINS.toLocaleString()}, stake on results, win a share of the pot.`,
     keywords: "coins bet stake odds pot payout leaderboard wallet predictor of the day bonus win lose",
     body: `
-Indie Coins are just for fun: they can't be bought or cashed out.
+Indy Coins are just for fun: they can't be bought or cashed out.
 
 ## The rules
 - Everyone starts with **${START_COINS.toLocaleString()}** coins.
@@ -176,7 +176,7 @@ See the [captain's guide](/help/captains) for the drafts.
 The poll may be **locked** (the crew lock it as the game starts) or its time is up ("Open · 0:00"). Predictions also need at least ${MIN_STAKE} free coins.
 
 ### Where did my coins go?
-Coins you've staked on open predictions aren't counted in your total until the result is in. If you called it wrong, the stake is gone; if right, you get your share of the pot plus the house top-up. See [Predictions & Indie Coins](/help/predictions).
+Coins you've staked on open predictions aren't counted in your total until the result is in. If you called it wrong, the stake is gone; if right, you get your share of the pot plus the house top-up. See [Predictions & Indy Coins](/help/predictions).
 
 ### The popup keeps… / doesn't pop up
 It pops up once per poll while the app is open. After **Not now** or voting it won't ask again. It doesn't pop up on the tab where that poll already is.

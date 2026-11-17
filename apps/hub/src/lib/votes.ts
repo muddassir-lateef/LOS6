@@ -1,6 +1,6 @@
 // Spectator votes built on polls (migration 0045: polls.purpose / series_id / ref):
 //   * Series MVP: after a series, spectators pick the MVP from its six players (a normal
-//     poll, so voting earns Indie Coins). The series MVP is the most-voted player; the
+//     poll, so voting earns Indy Coins). The series MVP is the most-voted player; the
 //     tournament MVP is whoever was series MVP most often (then most MVP votes overall).
 //   * Clip of the day: the day's starred clips become a poll; the winner plays on stream.
 // Opening one puts it on stream like any poll, and can be undone.
@@ -43,7 +43,7 @@ export async function openMvpVote(hub: Hub, s: Series, all: Series[], teams: Pub
   const players = seriesPlayers(s, all, teams);
   if (players.length < 2) throw new Error(`${s.label}: the teams' players aren't known yet (publish the teams first).`);
   await openPoll(hub, { question: fit(`${s.label} MVP: who was the best player?`, TEXT.pollQuestion), options: players.map((p) => fit(p, TEXT.pollOption)), purpose: "mvp", series_id: s.id, ref: players }, `${s.label} MVP vote opened`);
-  return `Opened the ${s.label} MVP vote (${players.join(", ")}) and put it on stream. Voters earn Indie Coins.`;
+  return `Opened the ${s.label} MVP vote (${players.join(", ")}) and put it on stream. Voters earn Indy Coins.`;
 }
 
 /** Most-voted option (null without votes). Ties: the first listed. */
@@ -104,7 +104,7 @@ export async function openClipVote(hub: Hub, clips: ClipLite[], day = pkDay()) {
   const opts = clipVoteOptions(clips, day);
   if (opts.length < 2) throw new Error(`Star at least 2 of today’s clips first (${opts.length} starred today).`);
   await openPoll(hub, { question: "Clip of the day: which moment was the best?", options: opts.map((o) => o.name), purpose: "clip", ref: opts.map((o) => o.clip.id) }, "Clip of the day vote opened");
-  return `Opened the clip of the day vote with ${opts.length} starred clips and put it on stream. Voters earn Indie Coins.`;
+  return `Opened the clip of the day vote with ${opts.length} starred clips and put it on stream. Voters earn Indy Coins.`;
 }
 
 /** The latest clip vote and its winning clip id (null without votes). */

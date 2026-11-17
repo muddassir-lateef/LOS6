@@ -930,7 +930,7 @@ export function MapPoolOverlay() {
 // ---------------------------------------------------------------- best predictor (Champions scene)
 
 /**
- * Next to the champions: the coin champion (the top eligible Indie Coin holder: "leads the coin race"
+ * Next to the champions: the coin champion (the top eligible Indy Coin holder: "leads the coin race"
  * until the final whistle), then the best caster and runner-up once the crew reveal the vote.
  */
 function BestPredictor({ playKey }: { playKey: number }) {
@@ -1067,7 +1067,7 @@ export function StandingsOverlay() {
         <div className="bc-scrim" />
         <header className="bc-st-head">
           <Kicker>{view === "bracket" ? "Race to the Grand Final" : view === "coins" ? "Predictions & polls" : view === "stats" ? "From every game played" : `Group stage · ${played} of ${group.length} played`}</Kicker>
-          <h1 className="bc-st-title">{view === "bracket" ? "Road to the final" : view === "coins" ? "Indie Coin leaderboard" : view === "stats" ? "Civs & maps" : "Standings"}</h1>
+          <h1 className="bc-st-title">{view === "bracket" ? "Road to the final" : view === "coins" ? "Indy Coin leaderboard" : view === "stats" ? "Civs & maps" : "Standings"}</h1>
         </header>
         <Torch n={2} flip style={{ left: 300, top: 34, height: 200 }} />
         <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
@@ -1236,7 +1236,7 @@ export function PollOverlay() {
             {coins && (
               <div className="bc-poll-pot">
                 <img src="/brand/coin-96.webp" alt="" />
-                <span><b className="mono">{coinFmt(coins.total)}</b> Indie Coins in the pot{p.house_bonus ? <> · +{coinFmt(p.house_bonus)} from the house</> : null}</span>
+                <span><b className="mono">{coinFmt(coins.total)}</b> Indy Coins in the pot{p.house_bonus ? <> · +{coinFmt(p.house_bonus)} from the house</> : null}</span>
               </div>
             )}
             {settled && predict && (
@@ -1262,9 +1262,9 @@ export function PollOverlay() {
   );
 }
 
-// ---------------------------------------------------------------- Indie Coin leaderboard (results screen)
+// ---------------------------------------------------------------- Indy Coin leaderboard (results screen)
 
-/** Top Indie Coin holders and the last settled prediction. A view of the Standings scene. */
+/** Top Indy Coin holders and the last settled prediction. A view of the Standings scene. */
 function CoinBoard({ demo }: { demo?: boolean }) {
   const live = useLeaderboard(8);
   const polls = usePolls() ?? [];

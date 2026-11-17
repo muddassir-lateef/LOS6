@@ -151,7 +151,7 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
         return replay.playLast(a?.series ? String(a.series) : null, a?.game === undefined || a?.game === "" ? null : Number(a.game), { slow: a?.slow === true || a?.slow === "true" });
       } },
     { id: "clips.vote", label: "Open the clip of the day vote", risk: "safe",
-      description: "Turn today's starred clips (up to 6) into a spectator poll and put it on stream. Voting earns Indie Coins. Can be undone.",
+      description: "Turn today's starred clips (up to 6) into a spectator poll and put it on stream. Voting earns Indy Coins. Can be undone.",
       run: async () => replay.clipVote() },
     { id: "clips.winner", label: "Play the clip of the day", risk: "safe",
       description: "Play the clip with the most votes in the latest clip of the day vote on the Replay scene, then cut back.",
@@ -274,7 +274,7 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       run: async (a) => { const p = findPoll(a?.poll); await setPoll(p, { status: "locked" }, `Votes locked on “${p.question}”`); return `Locked "${p.question}". Votes are frozen; it stays on stream.`; } },
     {
       id: "poll.settle", label: "Pay out a prediction", risk: "sensitive",
-      description: "Mark the right answer. Closes the poll and pays Indie Coins to the people who called it.",
+      description: "Mark the right answer. Closes the poll and pays Indy Coins to the people who called it.",
       params: [{ name: "poll", type: "string", description: "Poll id" }, { name: "answer", type: "string", description: "The option that was right, exactly as written" }],
       run: async (a) => {
         const p = findPoll(a?.poll);
@@ -293,7 +293,7 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         return `"${p.question}" is on stream and the venue TVs: ${describeTiming("pollSecs", show)}.`;
       } },
     { id: "mvp.open", label: "Open a series MVP vote", risk: "safe",
-      description: "Spectators pick the MVP of a series from its six players (a poll on stream; voting earns Indie Coins). One per series. Can be undone.",
+      description: "Spectators pick the MVP of a series from its six players (a poll on stream; voting earns Indy Coins). One per series. Can be undone.",
       params: [{ name: "series", type: "string", description: "Series code, e.g. M3. Empty = the one on air, else the last finished one", optional: true }],
       run: async (a) => {
         const s = a?.series ? findSeries(a.series) : live() ?? [...series].filter((x) => x.status === "done").sort((x, y) => y.position - x.position)[0];
@@ -327,7 +327,7 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         offerUndo(`Overlay look ${look}`, () => hub.patch({ show: { look: was } }));
         return `Overlays now use look ${look}.`;
       } },
-    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, the Indie Coin leaderboard (results screen), or civ & map stats from the game log.",
+    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, the Indy Coin leaderboard (results screen), or civ & map stats from the game log.",
       params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins", "stats"] }],
       run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins", "stats"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
     {

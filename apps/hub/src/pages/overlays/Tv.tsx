@@ -6,7 +6,7 @@
 //   today      today's matches with times and results
 //   standings  the group table (top 2 to the Grand Final)
 //   stats      civ & map stats from the game log (once a game is recorded)
-//   coins      the Indie Coin leaderboard
+//   coins      the Indy Coin leaderboard
 //   poll       the poll or prediction on stream, with a QR code to vote
 //   food       the next meal (or the one being served)
 //   next       the countdown, while one is running
@@ -408,7 +408,7 @@ function CoinsPanel({ rows, url }: { rows: { rank: number; name: string; avatar_
   return (
     <div className="tv-coins">
       <div className="tv-coins-main">
-        <Kicker><img className="tv-coin-ic" src="/brand/coin-96.webp" alt="" /> Indie Coin leaderboard</Kicker>
+        <Kicker><img className="tv-coin-ic" src="/brand/coin-96.webp" alt="" /> Indy Coin leaderboard</Kicker>
         <div className="tv-coins-list">
           {rows.map((r, i) => (
             <div key={r.name + i} className={`tv-coin-row${r.rank <= 3 ? ` m${r.rank}` : ""}`}>
@@ -452,7 +452,7 @@ function PollPanel({ p, url }: { p: Poll; url: string }) {
             );
           })}
         </div>
-        <p className="tv-poll-foot">{total} vote{total === 1 ? "" : "s"}{coins ? ` · ${coinFmt(coins.total)} Indie Coins in the pot` : ""}</p>
+        <p className="tv-poll-foot">{total} vote{total === 1 ? "" : "s"}{coins ? ` · ${coinFmt(coins.total)} Indy Coins in the pot` : ""}</p>
       </div>
       {open && qr && (
         <div className="tv-poll-side">
@@ -503,7 +503,7 @@ function JoinPanel({ url }: { url: string }) {
         <h2 className="tv-h2">Follow LOS6 live</h2>
         <ul className="tv-join-list">
           <li>Live scores for every match</li>
-          <li>Predict games with Indie Coins</li>
+          <li>Predict games with Indy Coins</li>
           <li>Vote in polls and climb the ranks</li>
         </ul>
         <div className="tv-url mono">{url.replace(/^https?:\/\//, "")}</div>
@@ -514,7 +514,7 @@ function JoinPanel({ url }: { url: string }) {
 
 function Ticker({ message }: { message: string }) {
   const items = useMemo(
-    () => (message.trim() ? [message.trim()] : ["Scan the QR code to follow every match live", `${EVENT.venue.name} · ${EVENT.city}`, "Age of Empires II · 3v3 LAN", "Predict the games with Indie Coins"]),
+    () => (message.trim() ? [message.trim()] : ["Scan the QR code to follow every match live", `${EVENT.venue.name} · ${EVENT.city}`, "Age of Empires II · 3v3 LAN", "Predict the games with Indy Coins"]),
     [message],
   );
   const line = [...items, ...items].join("   ◆   ");

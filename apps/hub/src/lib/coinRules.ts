@@ -1,4 +1,4 @@
-// Indie Coin numbers, with no imports, so the help wiki, the AI's server and the app all quote the
+// Indy Coin numbers, with no imports, so the help wiki, the AI's server and the app all quote the
 // same rules (the database enforces them: migrations 0032 and 0054). lib/coins.ts re-exports these.
 export const START_COINS = 1000;
 export const MIN_STAKE = 10;

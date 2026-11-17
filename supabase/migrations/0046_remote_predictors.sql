@@ -1,7 +1,7 @@
 -- 1. Phone replay remote: the phone (/remote) writes a command; the one dashboard connected
 --    to OBS claims it (update ... where claimed_at is null) and runs it, then writes the result.
 -- 2. Predictor of the day: the best predictor of a day (Pakistan time), crowned by the crew
---    with a bonus of Indie Coins (undoable), and everyone's streak of right calls.
+--    with a bonus of Indy Coins (undoable), and everyone's streak of right calls.
 
 -- ---------------------------------------------------------------- remote commands
 create table if not exists remote_commands (
@@ -122,7 +122,7 @@ begin
         raise exception 'Only the crew can crown the predictor of the day' using errcode = '42501';
     end if;
     if p_bonus < 0 or p_bonus > 1000 then
-        raise exception 'The bonus must be 0 to 1,000 Indie Coins' using errcode = '22023';
+        raise exception 'The bonus must be 0 to 1,000 Indy Coins' using errcode = '22023';
     end if;
     perform public.uncrown_predictor(p_day);
     with ps as (

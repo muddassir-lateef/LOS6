@@ -35,7 +35,7 @@ The Supabase schema, in order (`supabase/migrations`, applied with `npm run migr
 | `0029_series_drafts.sql` | Captains' drafts per series (/draft). The drafts themselves run on aoe2cm.net; this records which one counts: one official map draft and one civ draft per set. An admin can reset a draft: the old one… |
 | `0030_crew_role.sql` | A third role between spectator and admin: the broadcast crew (hired volunteers who run scenes, replays and overlays). On its own file because a new enum value can't be used in the same transaction… |
 | `0031_crew_access.sql` | The broadcast crew: everything admins can do, except account management (users and their roles), the event fund (donations, budget, passes; prizes live there too), food & accommodation (meals, stays,… |
-| `0032_indie_coins.sql` | Indie Coin: the just-for-fun currency of LOS6. Can't be bought or cashed out. |
+| `0032_indie_coins.sql` | Indy Coin: the just-for-fun currency of LOS6. Can't be bought or cashed out. |
 | `0033_assistant.sql` | The AI assistant: "Ask Shaheen" for spectators, "Copilot" for the crew and admins. The model runs behind /api/assistant (Vercel function; the Fireworks key lives only there). This file holds what it… |
 | `0034_connector_tunnel_fix.sql` | OBS connector fix: never accept api.trycloudflare.com as a PC's tunnel address. Older connectors could pick it from cloudflared's error output when Cloudflare refused a quick tunnel, so the hub… |
 | `0035_poll_timing.sql` | Timed voting: a poll or prediction can close by itself (closes_at), so the crew can open "who wins this game?" with a 2-minute window and not have to remember to lock it. Enforced here: no vote or… |
@@ -57,7 +57,7 @@ The Supabase schema, in order (`supabase/migrations`, applied with `npm run migr
 | `0051_remote_mute.sql` | Phone remote: the casters' mute. |
 | `0052_caster_role.sql` | A caster role: a normal signed-in person who also gets the phone remote (/remote) and the casting desk (/casting, who casts which series). |
 | `0053_casting.sql` | Casting: who casts each series, set up by the casters themselves at /casting. |
-| `0054_coin_fairness.sql` | Indie Coin, fair enough to carry a prize (the coin champion: most Indie Coins at the final whistle). |
+| `0054_coin_fairness.sql` | Indy Coin, fair enough to carry a prize (the coin champion: most Indy Coins at the final whistle). |
 | `0055_best_caster.sql` | Best caster: everyone signed in votes once for the best caster of LOS6 (and can change their vote while it's open). |
 | `0056_signup_locks.sql` | Sign-ups: two locks (players, spectators) and deleting a user. |
 | `0057_prize_ceremony.sql` | The prize ceremony (dashboard → Prizes, overlay /overlay/prizes). |

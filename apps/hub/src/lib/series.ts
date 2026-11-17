@@ -187,9 +187,9 @@ export type Poll = {
   status: "draft" | "open" | "locked" | "closed";
   answer: number | null;
   counts: Record<string, number>;
-  /** Indie Coins staked per option (predictions). */
+  /** Indy Coins staked per option (predictions). */
   pots: Record<string, number>;
-  /** Indie Coins the house adds to a prediction's pot for its right callers (migration 0054). */
+  /** Indy Coins the house adds to a prediction's pot for its right callers (migration 0054). */
   house_bonus?: number | null;
   /** Voting closes by itself at this time (null = until the crew locks it). */
   closes_at: string | null;
@@ -228,7 +228,7 @@ export const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 
 
 export const pollTotal = (p: Poll) => Object.values(p.counts ?? {}).reduce((a, b) => a + b, 0);
 
-/** The viewer's own votes (and Indie Coin stakes on predictions), by poll id. */
+/** The viewer's own votes (and Indy Coin stakes on predictions), by poll id. */
 export function useMyVotes(userId: string | undefined) {
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [stakes, setStakes] = useState<Record<string, number>>({});
@@ -245,7 +245,7 @@ export function useMyVotes(userId: string | undefined) {
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [userId]);
-  /** stake: Indie Coins on a prediction (ignored for plain polls). The database checks the balance. */
+  /** stake: Indy Coins on a prediction (ignored for plain polls). The database checks the balance. */
   const vote = async (pollId: string, choice: number, stake = 0) => {
     setVotes((v) => ({ ...v, [pollId]: choice }));
     setStakes((v) => ({ ...v, [pollId]: stake }));

@@ -32,7 +32,7 @@ export type Replay = { label: string; sub: string; pip?: boolean; corner?: boole
 export const TV_PANELS = ["live", "draft", "today", "standings", "stats", "coins", "poll", "food", "next", "photos", "join"] as const;
 export type TvPanel = (typeof TV_PANELS)[number];
 export const TV_PANEL_LABEL: Record<TvPanel, string> = {
-  live: "Score & up next", draft: "Draft (while one runs)", today: "Today’s matches", standings: "Standings", stats: "Civ & map stats", coins: "Indie Coin ranks",
+  live: "Score & up next", draft: "Draft (while one runs)", today: "Today’s matches", standings: "Standings", stats: "Civ & map stats", coins: "Indy Coin ranks",
   poll: "Poll on stream", food: "Next meal", next: "Countdown", photos: "Crowd photos", join: "Join QR code",
 };
 /**
@@ -47,7 +47,7 @@ export type Tv = { message: string; pin: TvPanel | null; off: TvPanel[] };
  */
 export type Show = {
   introKey: number;
-  /** coins: the Indie Coin leaderboard and the last prediction result; stats: civ & map stats from the game log. */
+  /** coins: the Indy Coin leaderboard and the last prediction result; stats: civ & map stats from the game log. */
   standingsView: "table" | "bracket" | "towers" | "coins" | "stats";
   trophyKey: number;
   champion: number | null;

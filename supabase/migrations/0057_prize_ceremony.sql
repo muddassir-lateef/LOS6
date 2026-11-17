@@ -10,13 +10,14 @@
 
 create table if not exists prize_awards (
     unit        text primary key,
-    user_id     uuid references profiles on delete set null,
+    user_id     uuid,                    -- the player's id from the published teams (no link: a deleted account can still be awarded)
     winner      text not null,
     category    text not null check (category in ('draft', 'wheel', 'caster', 'caster2', 'coin')),
     pick_no     int,
     awarded_at  timestamptz not null default now(),
     awarded_by  uuid references profiles on delete set null default auth.uid()
 );
+alter table prize_awards drop constraint if exists prize_awards_user_id_fkey;
 create unique index if not exists prize_awards_one_per_player on prize_awards (user_id) where category in ('draft', 'wheel') and user_id is not null;
 alter table prize_awards enable row level security;
 drop policy if exists "prize awards: read" on prize_awards;

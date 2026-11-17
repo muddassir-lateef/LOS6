@@ -2,7 +2,7 @@
 -- transaction, for admins only (not crew). Typed confirmation required.
 --
 --   resets   series (upcoming, 0-0; playoff sides back to their seeds), polls,
---            predictions, votes and every Indie Coin (all back to 1,000), all drafts,
+--            predictions, votes and every Indy Coin (all back to 1,000), all drafts,
 --            the assistant's daily counters, the broadcast screen state
 --            (scoreboard, lower third, poll on stream, countdown, TV message/pin,
 --            draft on stream, champion, standings view)

@@ -31,7 +31,7 @@ dashboard, the OBS overlays, the venue TVs, the spectator app, and the database.
   OBS setup (cameras, comms, overlay address).
 - **The score comes only from the game log** (`series_games`); triggers count it into `series`. A
   result needs the map and every player's civ, player and flank/pocket.
-- **Indie Coins** are a ledger (`coin_ledger`) written only by triggers on votes and polls (start 1,000,
+- **Indy Coins** are a ledger (`coin_ledger`) written only by triggers on votes and polls (start 1,000,
   +10 per poll, stakes, payouts with a 1.5× floor, bonuses). Rules: `src/lib/coinRules.ts` + migration 0032.
 - **Every crew action offers Undo** (`src/lib/undo.tsx`), and changes are logged (`activity_log`).
 - **Copilot** runs tools in the browser (they drive OBS and the overlays); the server only talks to the

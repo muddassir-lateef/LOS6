@@ -48,7 +48,7 @@ export function CrewGuide() {
         <div className="card-head"><h2 className="card-title"><BookOpen size={16} /> More help</h2></div>
         <div className="card-body crew-body">
           <p>Organisers: the runbook for <a href="/help/org-before" target="_blank" rel="noreferrer">two weeks before</a>, <a href="/help/org-test-day" target="_blank" rel="noreferrer">test day</a>, <a href="/help/org-morning" target="_blank" rel="noreferrer">each morning</a> and <a href="/help/org-after" target="_blank" rel="noreferrer">after the event</a>.</p>
-          <p>For spectators and players (share these): <a href="/help/start" target="_blank" rel="noreferrer">getting started</a>, <a href="/help/predictions" target="_blank" rel="noreferrer">predictions &amp; Indie Coins</a>, the <a href="/help/captains" target="_blank" rel="noreferrer">captain’s guide</a> and the <a href="/help/faq" target="_blank" rel="noreferrer">FAQ</a>.</p>
+          <p>For spectators and players (share these): <a href="/help/start" target="_blank" rel="noreferrer">getting started</a>, <a href="/help/predictions" target="_blank" rel="noreferrer">predictions &amp; Indy Coins</a>, the <a href="/help/captains" target="_blank" rel="noreferrer">captain’s guide</a> and the <a href="/help/faq" target="_blank" rel="noreferrer">FAQ</a>.</p>
         </div>
       </section>
     </div>

@@ -532,7 +532,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
                 <ListVideo size={16} /> Play reel ({starred.length} starred)
               </button>
               {featureOn(hub.state, "clipOfDay") && <>
-                <button className="btn" title="Today's starred clips (up to 6) become a spectator poll on stream; voters earn Indie Coins"
+                <button className="btn" title="Today's starred clips (up to 6) become a spectator poll on stream; voters earn Indy Coins"
                   onClick={() => hl.clipVote().then((m) => setNote(m), (e) => setNote((e as Error).message))}><Trophy size={16} /> Clip of the day vote</button>
                 <button className="btn" title="Play the clip with the most votes in the latest clip of the day vote"
                   onClick={() => { try { setNote(hl.playClipWinner()); } catch (e) { setNote((e as Error).message); } }}><Play size={16} /> Play the clip of the day</button>

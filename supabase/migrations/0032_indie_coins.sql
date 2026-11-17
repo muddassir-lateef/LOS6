@@ -1,4 +1,4 @@
--- Indie Coin: the just-for-fun currency of LOS6. Can't be bought or cashed out.
+-- Indy Coin: the just-for-fun currency of LOS6. Can't be bought or cashed out.
 --
 --   Everyone starts with 1,000.
 --   Voting in a poll earns 10 (once per poll).
@@ -49,11 +49,11 @@ begin
         return new;
     end if;
     if new.stake < 10 then
-        raise exception 'Stake at least 10 Indie Coins' using errcode = '22023';
+        raise exception 'Stake at least 10 Indy Coins' using errcode = '22023';
     end if;
     avail := public.coin_balance(new.user_id) + case when tg_op = 'UPDATE' then old.stake else 0 end;
     if new.stake > avail then
-        raise exception 'You only have % Indie Coins to stake', avail using errcode = '22023';
+        raise exception 'You only have % Indy Coins to stake', avail using errcode = '22023';
     end if;
     return new;
 end $$;

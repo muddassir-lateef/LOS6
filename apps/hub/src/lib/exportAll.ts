@@ -125,7 +125,7 @@ export async function exportFiles() {
     clips.map((c) => [pk(c.created_at), c.label ?? "", series.find((s) => s.id === c.series_id)?.code ?? c.match_label ?? "", c.game ?? c.game_number ?? "", c.starred ? "yes" : "", c.seconds ?? "", c.stream_timecode ?? "", c.file_path])) });
   files.push({ name: "predictors.csv", text: csv(["Day", "Rank", "Name", "Right calls", "Calls", "Coins won", "Streak", "Crowned", "Bonus"],
     EVENT.days.flatMap((d, i) => (perDay[d] ?? []).map((p) => [`Day ${i + 1} (${d})`, p.rank, p.name, p.right_calls, p.calls, p.won, p.streak, p.crowned ? "yes" : "", p.bonus || ""]))) });
-  files.push({ name: "indie-coins.csv", text: csv(["Rank", "Name", "Coins", "Right calls"], coins.map((c) => [c.rank, c.name, c.coins, c.right_calls])) });
+  files.push({ name: "indy-coins.csv", text: csv(["Rank", "Name", "Coins", "Right calls"], coins.map((c) => [c.rank, c.name, c.coins, c.right_calls])) });
 
   const ev = buildEventRecap(EVENT.days, { series, teams, games, clock, polls, photos: (ph.data ?? []) as Photo[], predictors: [], coins, perDay }, mvp.ranking,
     series.some((s) => s.stage === "group" && s.status === "done") ? table : []);
@@ -142,7 +142,7 @@ export async function exportFiles() {
     "mvps.csv         each series' MVP vote",
     "clips.csv        every saved clip, with its file on the OBS PC (copy them from there)",
     "predictors.csv   each day's best predictors",
-    "indie-coins.csv  the Indie Coin leaderboard",
+    "indy-coins.csv  the Indy Coin leaderboard",
     "recap.txt        the whole-event recap, ready to paste", "",
     "CSV files open in Excel, Google Sheets or Numbers.",
   ].join("\r\n") });
@@ -159,7 +159,7 @@ export async function exportAll() {
 export function exportActions(): BroadcastAction[] {
   return [{
     id: "export.download", label: "Export everything (download a .zip)", risk: "safe",
-    description: "Downloads one .zip to this computer with the event's data as spreadsheets: results, every game (map, civs, players), standings, teams, player/civ/map stats, MVPs, the list of saved clips, predictors, Indie Coins, and the whole-event recap text. Changes nothing.",
+    description: "Downloads one .zip to this computer with the event's data as spreadsheets: results, every game (map, civs, players), standings, teams, player/civ/map stats, MVPs, the list of saved clips, predictors, Indy Coins, and the whole-event recap text. Changes nothing.",
     run: () => exportAll(),
   }];
 }

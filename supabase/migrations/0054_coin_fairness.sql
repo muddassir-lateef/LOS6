@@ -1,4 +1,4 @@
--- Indie Coin, fair enough to carry a prize (the coin champion: most Indie Coins at the final whistle).
+-- Indy Coin, fair enough to carry a prize (the coin champion: most Indy Coins at the final whistle).
 --
 -- 1. Plain pot split. Right callers share the whole pot by stake, plus the house's top-up for that
 --    prediction (polls.house_bonus: 100 by default, 2,000 on Grand Final predictions), shared the
@@ -90,7 +90,7 @@ begin
     -- FOR SHARE: waits for a final whistle in progress, so nothing slips in after it
     select frozen_at into f from public.coin_race where id = 1 for share;
     if f is not null and coalesce(current_setting('los6.resetting', true), '') <> 'on' then
-        raise exception 'The coin race is over (final whistle): no more Indie Coin changes' using errcode = '42501';
+        raise exception 'The coin race is over (final whistle): no more Indy Coin changes' using errcode = '42501';
     end if;
     return coalesce(new, old);
 end $$;
@@ -142,12 +142,12 @@ begin
         raise exception 'You play in this series, so you can''t stake on it' using errcode = '42501';
     end if;
     if new.stake < 10 then
-        raise exception 'Stake at least 10 Indie Coins' using errcode = '22023';
+        raise exception 'Stake at least 10 Indy Coins' using errcode = '22023';
     end if;
     -- what they have plus what they already staked on this one (an upsert checks this first as an INSERT)
     avail := public.coin_balance(new.user_id) + coalesce((select v.stake from public.poll_votes v where v.poll_id = new.poll_id and v.user_id = new.user_id), 0);
     if new.stake > avail then
-        raise exception 'You only have % Indie Coins to stake', avail using errcode = '22023';
+        raise exception 'You only have % Indy Coins to stake', avail using errcode = '22023';
     end if;
     return new;
 end $$;
@@ -307,9 +307,16 @@ grant select, insert, delete on coin_ineligible to authenticated;
 create or replace function public.coin_standings(n int default 10)
 returns table (rank int, prize_rank int, name text, avatar_url text, coins int, right_calls int, eligible boolean, is_me boolean)
 language sql stable security definer set search_path = '' as $$
-    with b as (
+    with l as (
         select user_id, (1000 + sum(delta))::int as bal, count(*) filter (where reason = 'payout')::int as wins, max(created_at) as reached
         from public.coin_ledger group by user_id
+    ), b as (
+        -- everyone signed up counts, betting or not: someone who never staked is still on 1,000 (and had
+        -- it from the start, so they "got there first" in a tie)
+        select * from l
+        union all
+        select r.user_id, 1000, 0, '-infinity'::timestamptz from public.registrations r
+        where not exists (select 1 from l where l.user_id = r.user_id)
     ), e as (
         select b.*, p.id, p.avatar_url, public.coin_name(p) as name, p.role::text as role,
                (exists (select 1 from public.registrations r where r.user_id = b.user_id)
@@ -331,9 +338,14 @@ grant execute on function public.coin_standings(int) to anon, authenticated;
 create or replace function public.coin_standings_staff(n int default 30)
 returns table (user_id uuid, rank int, prize_rank int, name text, coins int, right_calls int, eligible boolean, why text)
 language sql stable security definer set search_path = '' as $$
-    with b as (
+    with l as (
         select user_id, (1000 + sum(delta))::int as bal, count(*) filter (where reason = 'payout')::int as wins, max(created_at) as reached
         from public.coin_ledger group by user_id
+    ), b as (
+        select * from l
+        union all
+        select r.user_id, 1000, 0, '-infinity'::timestamptz from public.registrations r
+        where not exists (select 1 from l where l.user_id = r.user_id)
     ), e as (
         select b.*, public.coin_name(p) as name,
                case when not exists (select 1 from public.registrations r where r.user_id = b.user_id) then 'not signed up'

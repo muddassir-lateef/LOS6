@@ -102,7 +102,7 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
         <h3>Event data</h3>
         <p className="muted xs">Saved to this computer; nothing changes.</p>
         <div className="set-row">
-          <span><b>Export everything</b><small>One .zip of spreadsheets: results, every game (map, civs, players), standings, teams, player, civ and map stats, MVPs, saved clips, predictors, Indie Coins, plus the whole-event recap.</small></span>
+          <span><b>Export everything</b><small>One .zip of spreadsheets: results, every game (map, civs, players), standings, teams, player, civ and map stats, MVPs, saved clips, predictors, Indy Coins, plus the whole-event recap.</small></span>
           <button className="btn btn-sm" disabled={!!busy} onClick={doing("export", exportAll)}><Download size={14} /> {busy === "export" ? "Exporting…" : "Export"}</button>
         </div>
         <div className="set-row">

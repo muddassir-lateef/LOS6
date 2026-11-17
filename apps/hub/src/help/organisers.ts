@@ -110,7 +110,7 @@ Every award can be undone; spins are recorded and can't be redone quietly. Which
     summary: "Recap, export, clips, results cards, thank-yous.",
     keywords: "after end finish export recap clips backup results card thank you vod chapters",
     body: `
-- [ ] Post the **whole-event recap**: **{site}/recap?day=all** (champions, table, MVP, Indie Coin champion, each day's picks).
+- [ ] Post the **whole-event recap**: **{site}/recap?day=all** (champions, table, MVP, Indy Coin champion, each day's picks).
 - [ ] **Settings → Export everything**: one .zip of spreadsheets (results, every game, standings, teams, player/civ/map stats, MVPs, clips, predictors, coins) plus the recap text. Keep it for next year.
 - [ ] Copy the clips listed in **clips.csv** off the OBS PC (the after-movie).
 - [ ] **Card** for the Grand Final and any series you haven't posted.

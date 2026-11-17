@@ -19,7 +19,7 @@ export type HelpPage = {
 };
 
 export const AUDIENCES: { id: Audience; label: string; hint: string }[] = [
-  { id: "everyone", label: "Spectators & players", hint: "The app, predictions, Indie Coins, photos, the draft" },
+  { id: "everyone", label: "Spectators & players", hint: "The app, predictions, Indy Coins, photos, the draft" },
   { id: "crew", label: "Broadcast crew", hint: "The dashboard, running a match, replays, polls, TVs" },
   { id: "organisers", label: "Organisers", hint: "Before, during and after the event" },
 ];

@@ -227,7 +227,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     key: "series-mvp", name: "Series finished → MVP vote",
-    why: "When a series is finished: spectators get an MVP vote with its six players (on stream; voting earns Indie Coins).",
+    why: "When a series is finished: spectators get an MVP vote with its six players (on stream; voting earns Indy Coins).",
     trigger: { on: "series.done" },
     steps: [{ wait: 10 }, { do: "mvp.open", args: { series: "{seriesCode}" } }],
   },
@@ -244,7 +244,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     key: "series-wrap", name: "Series finished → standings",
-    why: "When a series is finished: cut to Standings with the table, then show the Indie Coin results after 20 seconds.",
+    why: "When a series is finished: cut to Standings with the table, then show the Indy Coin results after 20 seconds.",
     trigger: { on: "series.done" },
     steps: [
       { wait: 5 },
@@ -256,7 +256,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     key: "break-on", name: "Break → countdown and coin ranks",
-    why: "When you cut to Break: a 10-minute countdown and the venue TVs hold the Indie Coin ranks.",
+    why: "When you cut to Break: a 10-minute countdown and the venue TVs hold the Indy Coin ranks.",
     trigger: { on: "scene.changed", scene: "Break" },
     steps: [{ do: "countdown.start", args: { minutes: 10 } }, { do: "tv.pin", args: { panel: "coins" } }],
   },
@@ -279,7 +279,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     key: "break-coins", name: "Every 5 min on Break → coin ranks",
-    why: "Every 5 minutes while Break is on air: the Standings screen switches to the Indie Coin results.",
+    why: "Every 5 minutes while Break is on air: the Standings screen switches to the Indy Coin results.",
     trigger: { on: "every", minutes: 5, scene: "Break" },
     steps: [{ do: "standings.view", args: { view: "coins" } }],
   },

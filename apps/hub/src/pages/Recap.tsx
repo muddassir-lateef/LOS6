@@ -1,7 +1,7 @@
 // /recap: a day's recap, public and shareable (WhatsApp). Results with each series' games and MVP,
 // the longest game, the clip of the day, the predictor of the day and the crowd's photos.
 // ?day=YYYY-MM-DD picks the day (default: today's event day); ?day=all is the whole event (champions,
-// final table, tournament MVP, Indie Coin champion, every day's results and picks). Built by lib/recap.ts.
+// final table, tournament MVP, Indy Coin champion, every day's results and picks). Built by lib/recap.ts.
 
 import { Camera, Check, Clock, Copy, Crown, Film, ImageDown, Share2, Swords, Trophy } from "lucide-react";
 import { drawResultCard, shareOrDownload } from "../lib/resultCard";
@@ -163,7 +163,7 @@ export function RecapPage() {
   );
 }
 
-/** The whole event: champions, the group table, MVP, Indie Coins, each day's picks, results per day. */
+/** The whole event: champions, the group table, MVP, Indy Coins, each day's picks, results per day. */
 function EventView({ ev, dayName, pick }: { ev: EventRecap; dayName: (d: string) => string; pick: (d: string) => void }) {
   return (
     <>
@@ -176,7 +176,7 @@ function EventView({ ev, dayName, pick }: { ev: EventRecap; dayName: (d: string)
       )}
       <section className="rc-sec rc-highlights">
         {ev.mvp && <div className="rc-hl"><Crown size={18} /><div><small>Tournament MVP</small><b>{ev.mvp.player}</b><span>Series MVP of {ev.mvp.series.join(", ") || "none yet"} · {ev.mvp.votes} votes</span></div></div>}
-        {ev.coins[0] && <div className="rc-hl"><Medal size={18} /><div><small>Indie Coin champion</small><b>{ev.coins[0].name}</b><span>{coinFmt(ev.coins[0].coins)} coins · {ev.coins[0].right_calls} right calls</span></div></div>}
+        {ev.coins[0] && <div className="rc-hl"><Medal size={18} /><div><small>Indy Coin champion</small><b>{ev.coins[0].name}</b><span>{coinFmt(ev.coins[0].coins)} coins · {ev.coins[0].right_calls} right calls</span></div></div>}
       </section>
       {ev.table.length > 0 && (
         <section className="rc-sec">
@@ -192,7 +192,7 @@ function EventView({ ev, dayName, pick }: { ev: EventRecap; dayName: (d: string)
           <ul className="rc-picks">
             {ev.dayPredictors.map((p) => <li key={"p" + p.day}><b>{dayName(p.day)}</b> predictor of the day: {p.name} ({p.right_calls} right calls)</li>)}
             {ev.clips.map((c) => <li key={"c" + c.day}><b>{dayName(c.day)}</b> clip of the day: {c.label}</li>)}
-            {ev.coins.slice(1).map((c, i) => <li key={"k" + i}><b>#{i + 2} Indie Coins</b>: {c.name} ({coinFmt(c.coins)})</li>)}
+            {ev.coins.slice(1).map((c, i) => <li key={"k" + i}><b>#{i + 2} Indy Coins</b>: {c.name} ({coinFmt(c.coins)})</li>)}
           </ul>
         </section>
       )}

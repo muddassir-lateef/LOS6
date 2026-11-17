@@ -81,7 +81,7 @@ function FixedAwards({ byUnit, run }: { byUnit: Map<string, Award>; run: (p: Pro
   const rows: { pool: PrizePool; title: string; icon: typeof Mic; who: { user_id: string | null; name: string } | null; choose: { user_id: string; name: string }[]; why: string }[] = [
     { pool: "caster", title: "Best caster", icon: Mic, who: revealed && pl.first ? pl.first : null, choose: tiedFor(1), why: !revealed ? "reveal the best caster vote first (Casting tab)" : pl.first ? `${pl.first.votes} votes` : pl.tieFor === 1 ? tieText : "no votes" },
     { pool: "caster2", title: "Runner-up caster", icon: Mic, who: revealed && pl.second ? pl.second : null, choose: tiedFor(2), why: !revealed ? "reveal the best caster vote first" : pl.second ? `${pl.second.votes} votes` : pl.tie.length ? tieText : "no runner-up" },
-    { pool: "coin", title: "Coin champion", icon: Crown, who: final && champ ? { user_id: champ.user_id, name: champ.name } : null, choose: [], why: final ? (champ ? `${coinFmt(champ.coins)} Indie Coins` : "nobody eligible") : "blow the final whistle first (Live → Match → Coin race)" },
+    { pool: "coin", title: "Coin champion", icon: Crown, who: final && champ ? { user_id: champ.user_id, name: champ.name } : null, choose: [], why: final ? (champ ? `${coinFmt(champ.coins)} Indy Coins` : "nobody eligible") : "blow the final whistle first (Live → Match → Coin race)" },
   ];
   return (
     <section className="card card-pad">

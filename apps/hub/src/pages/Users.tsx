@@ -42,7 +42,7 @@ export function Users({ auth }: { auth: Auth }) {
   /** Deletes the person's login and everything of theirs (sign-up, votes, coins). Can't be undone. */
   const remove = async (p: Profile) => {
     const n = displayName(p);
-    if (!(await ask(`Delete ${n}? Their Discord login, sign-up, votes, Indie Coins and everything else of theirs is removed for good. This can't be undone. They can sign in again later as a new person.`, { title: "Delete user", ok: `Delete ${n}`, danger: true }))) return;
+    if (!(await ask(`Delete ${n}? Their Discord login, sign-up, votes, Indy Coins and everything else of theirs is removed for good. This can't be undone. They can sign in again later as a new person.`, { title: "Delete user", ok: `Delete ${n}`, danger: true }))) return;
     const { error } = await supabase.rpc("admin_delete_user", { target: p.id });
     if (error) return setError(`Couldn't delete ${n}: ${error.message}`);
     setError(null);

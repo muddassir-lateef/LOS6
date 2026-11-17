@@ -84,7 +84,7 @@ export type EventRecap = {
   photos: Photo[];
 };
 
-/** The tournament as a whole: champions, final table, MVP, Indie Coins, every day's results and picks. */
+/** The tournament as a whole: champions, final table, MVP, Indy Coins, every day's results and picks. */
 export function buildEventRecap(days: string[], d: Parameters<typeof buildRecap>[1] & { coins: { name: string; coins: number; right_calls: number }[]; perDay: Record<string, DayPredictor[]> }, tally: { player: string; titles: number; votes: number; series: string[] }[], table: { team: number; points: number; wins: number; losses: number; gw: number; gl: number }[]): EventRecap {
   const byDay = days.map((day) => ({ day, recap: buildRecap(day, { ...d, predictors: d.perDay[day] ?? [] }) })).filter((x) => x.recap.series.length || x.recap.clip || x.recap.predictor);
   const finals = byDay.flatMap((x) => x.recap.series).filter((r) => r.s.stage === "final" && r.winner);
@@ -106,7 +106,7 @@ export function eventRecapText(r: EventRecap, title: string, dayName: (d: string
   if (r.champion) L.push(`🏆 Champions: ${r.champion.team} (${r.champion.final.a} ${r.champion.final.s.score_a}–${r.champion.final.s.score_b} ${r.champion.final.b})`);
   if (r.table.length) L.push(`Group stage: ${r.table.slice(0, 6).map((t, i) => `${i + 1}. ${t.team} ${t.points} pts`).join(" · ")}`);
   if (r.mvp) L.push(`Tournament MVP: ${r.mvp.player} (${r.mvp.titles} series MVP${r.mvp.titles === 1 ? "" : "s"})`);
-  if (r.coins[0]) L.push(`Indie Coin champion: ${r.coins[0].name} (${r.coins[0].coins.toLocaleString("en-US")} coins)`);
+  if (r.coins[0]) L.push(`Indy Coin champion: ${r.coins[0].name} (${r.coins[0].coins.toLocaleString("en-US")} coins)`);
   for (const p of r.dayPredictors) L.push(`${dayName(p.day)} predictor of the day: ${p.name}`);
   for (const c of r.clips) L.push(`${dayName(c.day)} clip of the day: ${c.label}`);
   if (url) L.push("", url);

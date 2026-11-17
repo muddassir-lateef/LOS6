@@ -13,7 +13,7 @@ import { usePublicMeals } from "../pages/FoodGuide";
 import { ChatText } from "./ChatText";
 
 const KEY = "los6.ask";
-const SUGGESTIONS = ["Who’s playing next?", "How do Indie Coins work?", "When’s the next meal?", "What’s the standings table?", "How does the map draft work?", "Good civs for Arena?"];
+const SUGGESTIONS = ["Who’s playing next?", "How do Indy Coins work?", "When’s the next meal?", "What’s the standings table?", "How does the map draft work?", "Good civs for Arena?"];
 
 export function AskShaheen({ state, wallet, name }: { state: HubState; wallet: Wallet | null; name: string }) {
   const [open, setOpen] = useState(false);

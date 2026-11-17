@@ -67,7 +67,7 @@ export function Login({ auth }: { auth: Auth }) {
         <p className="login-place">Lahore · Age of Empires Pakistan · 3v3 LAN</p>
         <ul className="login-perks">
           <li>Follow every match live</li>
-          <li>Bet Indie Coins on the games</li>
+          <li>Bet Indy Coins on the games</li>
           <li>Vote in polls and climb the leaderboard</li>
         </ul>
         <button className="btn btn-lg btn-block discord-btn" onClick={auth.signIn}>

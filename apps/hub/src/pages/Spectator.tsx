@@ -78,7 +78,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         <Wordmark size={20} sub />
         <span className="spacer" />
         {wallet && (
-          <button className="sp-wallet" onClick={() => go("ranks")} aria-label={`${coinFmt(wallet.coins)} Indie Coins. See the leaderboard`}>
+          <button className="sp-wallet" onClick={() => go("ranks")} aria-label={`${coinFmt(wallet.coins)} Indy Coins. See the leaderboard`}>
             <img src="/brand/coin-96.webp" alt="" width={22} height={22} />
             <b className="mono">{coinFmt(wallet.coins)}</b>
           </button>
@@ -102,7 +102,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
             {wallet && <WalletCard wallet={wallet} onRanks={() => go("ranks")} me={auth.profile?.id} predictor={featureOn(hub.state, "predictor")} />}
             {predicts.length ? <PollList polls={predicts} my={my} coins={coins} /> : (
               <Empty icon={Coins} title="No predictions open">
-                Before each game the casters open predictions: who wins, game length and more. Stake Indie Coins and win more if you’re right.
+                Before each game the casters open predictions: who wins, game length and more. Stake Indy Coins and win more if you’re right.
               </Empty>
             )}
           </Page>
@@ -111,7 +111,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
           <Page title="Polls" icon={Vote}>
             {plainPolls.length ? <PollList polls={plainPolls} my={my} coins={coins} /> : (
               <Empty icon={Vote} title="No polls right now">
-                MVP votes, map picks and fun questions pop up here during the show. Every vote earns you {VOTE_REWARD} Indie Coins.
+                MVP votes, map picks and fun questions pop up here during the show. Every vote earns you {VOTE_REWARD} Indy Coins.
               </Empty>
             )}
           </Page>
@@ -234,13 +234,13 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
       {featureOn(hub.state, "photos") && <SharePhotoCard />}
 
       <section className="sp-section">
-        <SectionHead icon={Coins} title="How Indie Coin works" img="/brand/coin-96.webp" />
+        <SectionHead icon={Coins} title="How Indy Coin works" img="/brand/coin-96.webp" />
         <ol className="card sp-steps">
           <li><span>1</span><div><b>Get coins</b><p>Everyone starts with {coinFmt(START_COINS)}. Every poll you vote in adds {VOTE_REWARD}.</p></div></li>
           <li><span>2</span><div><b>Predict</b><p>Stake at least {MIN_STAKE} on a prediction before it locks. Right callers split the whole pot by stake, plus {HOUSE_BONUS} from the house. Players can't stake on their own series.</p></div></li>
           <li><span>3</span><div><b>Climb</b><p>The leaderboard is on stream and on the venue TVs. Top holders get crowned at the end.</p></div></li>
         </ol>
-        <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out. <a href="/help/predictions">Full rules and examples</a></p>
+        <p className="muted xs sp-note">Indy Coins are just for fun. They can’t be bought or cashed out. <a href="/help/predictions">Full rules and examples</a></p>
       </section>
     </>
   );
@@ -269,7 +269,7 @@ const STAKES = [50, 100, 250, 500];
 
 /**
  * Vote while a poll is open; see the split once you've voted or it locks.
- * Predictions take an Indie Coin stake: pick an amount, then tap your call.
+ * Predictions take an Indy Coin stake: pick an amount, then tap your call.
  * Tapping another amount after voting changes the stake (until it locks).
  */
 function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coins }) {
@@ -395,7 +395,7 @@ function PollPopup({ polls, my, coins, tab, go }: { polls: Poll[]; my: MyVotes; 
       <div className="sp-pop" role="dialog" aria-label={predict ? "New prediction" : "New poll"}>
         <div className="sp-pop-head">
           <b>{predict ? <><Coins size={16} /> New prediction</> : <><Vote size={16} /> New poll</>}</b>
-          <span className="muted xs">{voted ? "Done! It stays in " + (predict ? "Predict" : "Polls") + "." : predict ? "Stake Indie Coins on your call" : `Vote and earn ${VOTE_REWARD} coins`}</span>
+          <span className="muted xs">{voted ? "Done! It stays in " + (predict ? "Predict" : "Polls") + "." : predict ? "Stake Indy Coins on your call" : `Vote and earn ${VOTE_REWARD} coins`}</span>
           <button className="btn btn-ghost btn-sm sp-pop-later" onClick={close}>{voted ? "Close" : "Not now"}</button>
         </div>
         <PollList polls={[current]} my={my} coins={coins} />
@@ -413,7 +413,7 @@ function WalletCard({ wallet, onRanks, me, predictor = true }: { wallet: Wallet;
     <div className="card sp-walletcard">
       <img src="/brand/coin-96.webp" alt="" width={48} height={48} />
       <div>
-        <b className="mono">{coinFmt(wallet.coins)}</b> <span className="muted small">Indie Coins</span>
+        <b className="mono">{coinFmt(wallet.coins)}</b> <span className="muted small">Indy Coins</span>
         <div className="muted xs">
           {wallet.staked > 0 && <>{coinFmt(wallet.staked)} riding on open predictions · </>}
           {wallet.rank ? <>#{wallet.rank} of {wallet.players}</> : "Vote or predict to get on the board"}
@@ -468,7 +468,7 @@ function Ranks({ wallet, onPredict, me, predictor = true }: { wallet: Wallet | n
         </ol>
       ) : (
         <Empty icon={Trophy} title="The race hasn’t started">
-          The richest Indie Coin holders show up here, on stream and on the big screen at the venue.
+          The richest Indy Coin holders show up here, on stream and on the big screen at the venue.
           <br /><button className="btn btn-sm btn-primary" style={{ marginTop: 10 }} onClick={onPredict}>Make a prediction</button>
         </Empty>
       )}

@@ -345,7 +345,7 @@
 .bc-mp-card.is-pick .bc-mp-stamp { border-color: var(--c, var(--gold)); color: #f6ecd8; }
 .bc-mp-foot { position: absolute; left: 600px; right: 110px; bottom: 60px; text-align: center; font-size: 18px; letter-spacing: .1em; color: rgba(246,236,216,.6); }
 
-/* ---------- Indie Coin: poll pot, winners, leaderboard ---------- */
+/* ---------- Indy Coin: poll pot, winners, leaderboard ---------- */
 .bc-poll-odds { position: relative; flex: none; margin: 0 14px 0 12px; font-size: 18px; color: var(--gold-hi); opacity: .9; }
 .bc-poll-pot { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 20px; color: rgba(246,236,216,.85); }
 .bc-poll-pot img { width: 34px; height: 34px; }

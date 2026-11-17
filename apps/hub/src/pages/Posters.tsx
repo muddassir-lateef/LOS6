@@ -10,7 +10,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/auth";
 import { EVENT } from "../lib/event";
 import { KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
-import { cad, PRIZES, prizeImage, prizeTotals, prizeValue } from "../lib/prizes";
+import { cad, PRIZES, prizeImage, prizeTotals, prizeUnits, prizeValue, type PrizePool } from "../lib/prizes";
+import { castersOf, runOrder, useSeriesCasters, type CasterRow } from "../lib/casting";
+import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules";
+import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../lib/site";
+import QRCode from "qrcode";
 import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { teamLogo } from "../lib/teamLogos";
 import { usePublicMeals, type PublicMeal } from "./FoodGuide";
@@ -25,7 +29,7 @@ const SIZES: Record<Size, { w: number; h: number; label: string }> = {
 };
 type Item = { id: string; day: string; starts: string; ends: string | null; kind: string; title: string; place: string | null };
 type Teams = ReturnType<typeof useTeamsOrPlaceholders>;
-type Data = { series: Series[]; teams: Teams; items: Item[]; meals: PublicMeal[] };
+type Data = { series: Series[]; teams: Teams; items: Item[]; meals: PublicMeal[]; casters: CasterRow[]; qr: string };
 // hiRes: downloaded at 2x (2160 px wide) so faces stay sharp when shared on WhatsApp and zoomed in
 type Poster = { id: string; name: string; group: string; scene?: "full" | "dim"; hiRes?: boolean; render: (d: Data, size: Size) => React.ReactNode };
 
@@ -47,6 +51,30 @@ function Crest({ name, size }: { name: string; size: number }) {
 }
 
 // ------------------------------------------------------------------ the posters
+
+/** The units of one prize pool (lib/prizes.ts), most valuable first. */
+const poolOf = (pool: PrizePool) => prizeUnits().filter((u) => u.prize.pool === pool);
+const AWARDS: { pool: PrizePool; title: string; how: string }[] = [
+  { pool: "caster", title: "Best caster", how: "Voted by every signed-up player and spectator" },
+  { pool: "caster2", title: "Runner-up caster", how: "Second in the same vote" },
+  { pool: "coin", title: "Coin champion", how: "Most Indy Coins at the final whistle" },
+];
+function Thumb({ u }: { u: ReturnType<typeof prizeUnits>[number] }) {
+  return (
+    <div className="ps-thumb" style={{ ["--t" as any]: u.prize.tint }}>
+      <img src={prizeImage(u.prize.slug)} alt="" />
+      <b>{u.prize.brand} {u.prize.name}</b>
+    </div>
+  );
+}
+function PoolBlock({ title, sub, pool }: { title: string; sub: string; pool: PrizePool }) {
+  return (
+    <div className="ps-poolblock">
+      <div className="ps-poolhead"><b>{title}</b><span>{sub}</span></div>
+      <div className="ps-pool">{poolOf(pool).map((u) => <Thumb key={u.unit} u={u} />)}</div>
+    </div>
+  );
+}
 
 const POSTERS: Poster[] = [
   {
@@ -340,6 +368,189 @@ const POSTERS: Poster[] = [
       );
     },
   },
+  // ---------------------------------------------------------------- prizes: how they're shared
+  {
+    id: "prize-plan", name: "How the prizes are shared", group: "Prizes",
+    render: () => {
+      const sum = (pool: PrizePool) => poolOf(pool).reduce((a, u) => a + u.prize.each, 0);
+      return (
+        <>
+          <Head kicker="Every prize, and how it's won" title="Who Wins What" small />
+          <div className="ps-split compact">
+            <PoolBlock title="The prize draft" sub={`Top 3 teams · ${poolOf("draft").length} prizes · ${cad(sum("draft")).replace(/\.\d+$/, "")}`} pool="draft" />
+            <div className="ps-awards-row">
+              {AWARDS.map((a) => {
+                const u = poolOf(a.pool)[0];
+                return u ? (
+                  <div key={a.pool} className="ps-award">
+                    <small>{a.title}</small>
+                    <img src={prizeImage(u.prize.slug)} alt="" />
+                    <b>{u.prize.brand} {u.prize.name}</b>
+                  </div>
+                ) : null;
+              })}
+            </div>
+            <PoolBlock title="The prize wheel" sub={`The other 9 players · ${poolOf("wheel").length} prizes`} pool="wheel" />
+          </div>
+          <p className="ps-note">Champions pick first in the draft, then runners-up, then 3rd place. The wheel is weighted by placing and games won.</p>
+        </>
+      );
+    },
+  },
+  {
+    id: "prize-draft", name: "The prize draft", group: "Prizes",
+    render: () => (
+      <>
+        <Head kicker="Top 3 teams · one prize each" title="The Prize Draft" />
+        <ol className="ps-steps">
+          <li><b>1</b><span><strong>Champions pick first</strong>Picks 1 to 3: the winning team takes first choice of every prize below.</span></li>
+          <li><b>2</b><span><strong>Then the runners-up</strong>Picks 4 to 6, from what's left.</span></li>
+          <li><b>3</b><span><strong>Then 3rd place</strong>Picks 7 to 9. The captain usually picks first; each team decides its own order.</span></li>
+        </ol>
+        <div className="ps-pool big">{poolOf("draft").map((u) => <Thumb key={u.unit} u={u} />)}</div>
+        <p className="ps-note">Live on stream at the prize ceremony: every pick is announced as it happens.</p>
+      </>
+    ),
+  },
+  {
+    id: "prize-wheel", name: "The prize wheel", group: "Prizes",
+    render: () => (
+      <>
+        <Head kicker="The other 9 players · weighted draw" title="The Prize Wheel" />
+        <div className="ps-tickets">
+          <div><b>3</b><span>tickets<br />4th place</span></div>
+          <div><b>2</b><span>tickets<br />5th place</span></div>
+          <div><b>1</b><span>ticket<br />6th place</span></div>
+          <div className="plus"><b>+1</b><span>per game<br />your team won</span></div>
+        </div>
+        <ol className="ps-steps">
+          <li><b>1</b><span><strong>Spin</strong>Every player of the teams placed 4th to 6th is on the wheel; more tickets, bigger slice.</span></li>
+          <li><b>2</b><span><strong>Pick</strong>The name it lands on chooses one of the prizes below, then leaves the wheel.</span></li>
+          <li><b>3</b><span><strong>Fair and on record</strong>The server picks each spin and keeps the record: no quiet re-spins.</span></li>
+        </ol>
+        <div className="ps-pool">{poolOf("wheel").map((u) => <Thumb key={u.unit} u={u} />)}</div>
+      </>
+    ),
+  },
+  {
+    id: "awards", name: "The awards", group: "Prizes",
+    render: () => (
+      <>
+        <Head kicker="Not just for the winners" title="The Awards" />
+        <div className="ps-award-list">
+          {AWARDS.map((a) => {
+            const u = poolOf(a.pool)[0];
+            return u ? (
+              <div key={a.pool} className="ps-award-line">
+                <img src={prizeImage(u.prize.slug)} alt="" />
+                <span><small>{a.title}</small><b>{u.prize.brand} {u.prize.name}</b><em>{a.how}</em></span>
+              </div>
+            ) : null;
+          })}
+        </div>
+        <p className="ps-note">The best caster vote opens after the Grand Final in the LOS6 app.</p>
+      </>
+    ),
+  },
+  // ---------------------------------------------------------------- Indy Coin
+  {
+    id: "indy-coin", name: "Indy Coin: how it works", group: "Indy Coin",
+    render: () => (
+      <>
+        <div className="ps-coin-hero">
+          <img src="/brand/coin-96.webp" alt="" />
+          <div><div className="ps-kicker">Named after Indy pindy</div><h1>Indy Coin</h1><p>Predict the games, back your calls, climb the board. Just for fun: never real money.</p></div>
+        </div>
+        <div className="ps-rules">
+          <div><b>{START_COINS.toLocaleString()}</b><span>to start, for everyone</span></div>
+          <div><b>+{VOTE_REWARD}</b><span>for voting in a poll</span></div>
+          <div><b>{MIN_STAKE}+</b><span>to stake on a prediction</span></div>
+          <div><b>+{HOUSE_BONUS}</b><span>from the house, shared by the winners of every prediction</span></div>
+          <div><b>{FINAL_JACKPOT.toLocaleString()}</b><span>house jackpot on Grand Final predictions</span></div>
+          <div><b>+{PREDICTOR_BONUS}</b><span>predictor of the day bonus</span></div>
+          <div><b>{COMEBACK}</b><span>comeback coins: never below {COMEBACK} at the start of a day</span></div>
+          <div><b>Lock</b><span>predictions close when the game starts</span></div>
+        </div>
+        <p className="ps-note">Right callers split the whole pot by stake. Players can’t stake on their own series. The most Indy Coins at the final whistle wins a prize.</p>
+      </>
+    ),
+  },
+  {
+    id: "indy-payout", name: "Indy Coin: a payout, step by step", group: "Indy Coin",
+    render: () => (
+      <>
+        <Head kicker="Indy Coin · worked example" title="How a Payout Works" small />
+        <div className="ps-example">
+          <div className="ps-ex-pot"><span>The pot</span><b>1,000</b><i>600 on Lions · 400 on Falcons</i></div>
+          <div className="ps-ex-arrow">Falcons win</div>
+          <ol className="ps-steps">
+            <li><b>1</b><span><strong>Your share of the pot</strong>You staked 100 of the 400 on Falcons: a quarter. A quarter of 1,000 is <em>250</em>.</span></li>
+            <li><b>2</b><span><strong>Plus the house top-up</strong>The house adds {HOUSE_BONUS}; your quarter of it is <em>25</em> (never more than your stake again).</span></li>
+            <li><b>3</b><span><strong>You get back</strong><em>275</em> for your 100. Backing the underdog pays; backing a heavy favourite pays little.</span></li>
+          </ol>
+        </div>
+        <p className="ps-note">Wrong call? The stake is gone. Nobody right? Nobody is paid. Change your call or stake any time until it locks.</p>
+      </>
+    ),
+  },
+  {
+    id: "indy-race", name: "Indy Coin: the coin champion", group: "Indy Coin",
+    render: () => {
+      const u = poolOf("coin")[0];
+      return (
+        <>
+          <Head kicker="Indy Coin · the race" title="The Coin Champion" />
+          {u && <div className="ps-race-prize"><img src={prizeImage(u.prize.slug)} alt="" /><span><small>The prize</small><b>{u.prize.brand} {u.prize.name}</b></span></div>}
+          <ol className="ps-steps">
+            <li><b>1</b><span><strong>Most Indy Coins wins</strong>At the final whistle, after the last Grand Final prediction is paid out, the coins freeze.</span></li>
+            <li><b>2</b><span><strong>Who can win</strong>Everyone signed up for LOS6, players and spectators, except the crew who run the predictions.</span></li>
+            <li><b>3</b><span><strong>Ties</strong>More right calls wins; still level, whoever got there first.</span></li>
+            <li><b>4</b><span><strong>Leading?</strong>Sit tight or keep playing: nothing takes coins away. Behind? The {FINAL_JACKPOT.toLocaleString()} Grand Final jackpot gives everyone a shot.</span></li>
+          </ol>
+        </>
+      );
+    },
+  },
+  // ---------------------------------------------------------------- casting and joining
+  {
+    id: "casters", name: "Who's on the mic", group: "Casting",
+    render: (d) => {
+      const list = runOrder(d.series).filter((s) => castersOf(d.casters, s.id).length);
+      return (
+        <>
+          <Head kicker="The casting desk" title="On the Mic" />
+          {list.length === 0 ? <p className="ps-note">The casters will be announced soon.</p> : (
+            <div className="ps-cast">
+              {list.slice(0, 16).map((s) => (
+                <div key={s.id} className="ps-cast-row">
+                  <span className="ps-cast-code">{s.code}</span>
+                  <span className="ps-cast-match">{sideOf(s, "a", d).name} <i>vs</i> {sideOf(s, "b", d).name}{s.starts_at ? <small> · {dayShort(evDay(s.starts_at))} {clock(s.starts_at)}</small> : null}</span>
+                  <b>{castersOf(d.casters, s.id).map((c) => c.name).join(" & ")}</b>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="ps-note">Vote for the best caster of LOS6 in the app after the Grand Final.</p>
+        </>
+      );
+    },
+  },
+  {
+    id: "join", name: "Join, predict, vote", group: "Event",
+    render: (d) => (
+      <>
+        <Head kicker="Be part of it, at the venue or online" title="Join the Hub" />
+        <div className="ps-join">
+          {d.qr && <img className="ps-qr" src={d.qr} alt="" />}
+          <ol className="ps-steps">
+            <li><b>1</b><span><strong>Scan or open {PUBLIC_SITE_HOST}</strong>Sign in with Discord and sign up as a player or spectator.</span></li>
+            <li><b>2</b><span><strong>Predict every game</strong>Stake your Indy Coins before each game starts; climb the board.</span></li>
+            <li><b>3</b><span><strong>Vote</strong>Polls on stream, and the best caster of LOS6 at the end.</span></li>
+          </ol>
+        </div>
+      </>
+    ),
+  },
   {
     id: "food", name: "Food plan", group: "Food",
     render: (d) => {
@@ -431,7 +642,11 @@ function useData(): Data | null {
   const { meals } = usePublicMeals();
   const [items, setItems] = useState<Item[] | null>(null);
   useEffect(() => { supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data }) => setItems((data as Item[]) ?? [])); }, []);
-  return useMemo(() => (series && items && meals ? { series, teams, items, meals } : null), [series, teams, items, meals]);
+  const casters = useSeriesCasters();
+  // the join poster's QR code: the public hub page
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => { QRCode.toDataURL(`${PUBLIC_SITE}`, { margin: 1, width: 420, color: { dark: "#1a110b", light: "#f6ecd8" } }).then(setQr, () => setQr("")); }, []);
+  return useMemo(() => (series && items && meals && casters && qr !== null ? { series, teams, items, meals, casters, qr } : null), [series, teams, items, meals, casters, qr]);
 }
 
 const named = (p: Poster, d: Data) => {

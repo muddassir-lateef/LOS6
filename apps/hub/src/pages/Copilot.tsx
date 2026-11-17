@@ -58,7 +58,7 @@ const SUGGESTIONS = [
   "Put the next match on the scoreboard",
   "Open a who-wins prediction for this game",
   "Instant replay the last 20 seconds",
-  "Show the Indie Coin leaderboard on Standings",
+  "Show the Indy Coin leaderboard on Standings",
   "Tell the venue TVs that food is here",
 ];
 

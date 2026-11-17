@@ -1,4 +1,4 @@
-// Indie Coin on the client: the viewer's wallet, the public leaderboard and the
+// Indy Coin on the client: the viewer's wallet, the public leaderboard and the
 // winners of a settled prediction. All the coin rules live in the database
 // (supabase/migrations/0032_indie_coins.sql); this only reads them.
 
@@ -38,17 +38,24 @@ export function oddsFor(p: Poll, i: number, extraStake = 0) {
 export const oddsLabel = (x: number | null) => (x === null ? "—" : `${x >= 10 ? Math.round(x) : x.toFixed(1)}×`);
 
 /**
- * Re-runs `load` now, whenever a poll changes (votes, locks and payouts all touch the
- * polls table) and every `ms` as a fallback.
+ * Re-runs `load` now, after polls change (votes, locks and payouts all touch the polls table) and
+ * every `ms` as a fallback. A burst of changes (everyone voting in a 3-minute window rewrites the
+ * poll's counts each time) becomes one reload per screen, 2 to 6 s later at a random moment, so a
+ * hall full of phones doesn't hit the server at once. The viewer's own vote refreshes directly.
  */
 function usePollDriven(load: () => void, ms: number, deps: unknown[]) {
   useEffect(() => {
     load();
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const soon = () => {
+      if (pending) return;
+      pending = setTimeout(() => { pending = null; load(); }, 2000 + Math.random() * 4000);
+    };
     const ch = supabase.channel("coins-" + Math.random().toString(36).slice(2))
-      .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, soon)
       .subscribe();
     const t = setInterval(load, ms);
-    return () => { supabase.removeChannel(ch); clearInterval(t); };
+    return () => { supabase.removeChannel(ch); clearInterval(t); if (pending) clearTimeout(pending); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }

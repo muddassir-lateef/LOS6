@@ -102,7 +102,7 @@ export function MvpCard({ hub }: { hub: Hub }) {
   return (
     <div className="ov-card">
       <header><Crown size={16} /> MVP votes</header>
-      <p className="muted xs">After a series, spectators vote for its MVP from the six players (a poll on stream; voting earns Indie Coins). The series MVP is the most-voted; the tournament MVP is whoever was series MVP most often.</p>
+      <p className="muted xs">After a series, spectators vote for its MVP from the six players (a poll on stream; voting earns Indy Coins). The series MVP is the most-voted; the tournament MVP is whoever was series MVP most often.</p>
       <div className="row">
         {candidates.length ? candidates.map((s) => <button key={s.id} className="btn btn-sm" onClick={() => open(s)}>Open {s.code} MVP vote</button>) : <span className="muted small">Every played series has its vote.</span>}
       </div>
@@ -153,7 +153,7 @@ export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: b
   const crowned = rows?.find((r) => r.crowned);
   const crown = async () => {
     if (!rows?.length) return;
-    if (!(await ask(`Crown ${rows[0].name} predictor of the day, pay ${bonus} bonus Indie Coins and show it on stream?${crowned ? `\n\n${crowned.name} was crowned earlier: that crown and its bonus are replaced.` : ""}`))) return;
+    if (!(await ask(`Crown ${rows[0].name} predictor of the day, pay ${bonus} bonus Indy Coins and show it on stream?${crowned ? `\n\n${crowned.name} was crowned earlier: that crown and its bonus are replaced.` : ""}`))) return;
     try { setMsg(await crownPredictor(hub, day, bonus)); setErr(null); reload(); } catch (e) { setErr((e as Error).message); }
   };
   const recapUrl = `${SITE_URL}/recap?day=${day}`;
@@ -170,7 +170,7 @@ export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: b
         </ol>
       )}
       <div className="row">
-        <span className="muted small">Bonus: a fixed {bonus} Indie Coins</span>
+        <span className="muted small">Bonus: a fixed {bonus} Indy Coins</span>
         <button className="btn btn-sm btn-primary" disabled={!rows?.length} onClick={crown}><Crown size={14} /> Crown {rows?.[0]?.name ?? "the top predictor"}</button>
       </div>
       {msg && <p className="muted small">{msg}</p>}
@@ -202,11 +202,14 @@ export function CoinRaceCard() {
   };
   useEffect(() => {
     load();
+    // poll changes come in bursts while people vote: one reload a few seconds after
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const soon = () => { if (!pending) pending = setTimeout(() => { pending = null; load(); }, 3000); };
     const ch = supabase.channel("coin-race-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "coin_race" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, load)
+      .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, soon)
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    return () => { supabase.removeChannel(ch); if (pending) clearTimeout(pending); };
   }, []);
   const run = async (p: PromiseLike<{ error: { message: string } | null; data?: unknown }>, ok: string) => {
     const { error } = await p;
@@ -224,7 +227,7 @@ export function CoinRaceCard() {
     const { data, error } = await supabase.rpc("coin_final_whistle");
     if (error) return setErr(error.message);
     const r = data as { champion: string | null; coins: number | null };
-    setErr(null); setMsg(r.champion ? `Final whistle! Coin champion: ${r.champion} with ${coinFmt(r.coins ?? 0)} Indie Coins.` : "Final whistle. Nobody eligible has played.");
+    setErr(null); setMsg(r.champion ? `Final whistle! Coin champion: ${r.champion} with ${coinFmt(r.coins ?? 0)} Indy Coins.` : "Final whistle. Nobody eligible has played.");
     load();
     offerUndo("Final whistle", async () => { await supabase.rpc("coin_reopen_race"); load(); });
   };
@@ -232,7 +235,7 @@ export function CoinRaceCard() {
   return (
     <div className="ov-card">
       <header><Coins size={16} /> Coin race {frozen ? <span className="pill pill-ok" style={{ marginLeft: 6 }}>Final</span> : null}</header>
-      <p className="muted xs">The coin champion prize: most Indie Coins at the final whistle. Can win: signed up for LOS6, not crew or admin, not excluded. Ties: more right calls, then who got there first.</p>
+      <p className="muted xs">The coin champion prize: most Indy Coins at the final whistle. Can win: signed up for LOS6, not crew or admin, not excluded. Ties: more right calls, then who got there first.</p>
       {rows === null ? <p className="muted small">Loading…</p> : !rows.length ? <p className="muted small">Nobody has played yet.</p> : (
         <ol className="mvp-race">
           {rows.map((r) => (

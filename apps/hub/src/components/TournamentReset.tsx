@@ -16,7 +16,7 @@ export function TournamentReset() {
 
   const reset = async () => {
     if (typed !== "RESET") return;
-    if (!(await ask("Reset the whole tournament to before Match 1? Results, polls, predictions, Indie Coins and drafts are wiped for everyone. This can’t be undone."))) return;
+    if (!(await ask("Reset the whole tournament to before Match 1? Results, polls, predictions, Indy Coins and drafts are wiped for everyone. This can’t be undone."))) return;
     setBusy(true);
     setMsg(null);
     const { data, error } = await supabase.rpc("reset_tournament", { p_confirm: typed, p_clips: clips });
@@ -40,7 +40,7 @@ export function TournamentReset() {
             <b className="small">Goes back to the start</b>
             <ul className="small">
               <li>Every match (the 15 group matches, the show match and the Grand Final): upcoming, 0–0, the Grand Final back to “1st vs 2nd”</li>
-              <li>Polls, predictions and votes; Indie Coins (everyone back to 1,000)</li>
+              <li>Polls, predictions and votes; Indy Coins (everyone back to 1,000)</li>
               <li>Map and civ drafts (the links stop working) and the game log (maps, civs and who played what)</li>
               <li>What’s on screen: scoreboard, lower third, poll, countdown, TV message and pin, champion</li>
             </ul>

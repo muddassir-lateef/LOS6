@@ -148,7 +148,7 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
 ## After the set
 1. **End series** (Next step shows it as soon as a team has won). Ending early (a forfeit) works too; it asks first. Undo takes it back.
 2. **MVP votes → Open MVP vote** for that series.
-3. **Standings** scene, then Indie Coins or Civ & map stats.
+3. **Standings** scene, then Indy Coins or Civ & map stats.
 4. **Card** on the series row makes a picture of the result to post.
 5. **Break** or **BRB** until the next set, with a countdown.
 
@@ -160,11 +160,11 @@ With automations on, some steps happen by themselves; watch the strip under the 
 `,
   },
   {
-    slug: "polls-crew", audience: "crew", title: "Polls, predictions and Indie Coin (crew)",
+    slug: "polls-crew", audience: "crew", title: "Polls, predictions and Indy Coin (crew)",
     summary: "Opening, locking, settling and fixing polls and predictions.",
     keywords: "poll prediction open lock settle pay out reopen answer show on stream coins popup",
     body: `
-- Everyone starts with **${START_COINS.toLocaleString()}** Indie Coins. Just for fun, never real money.
+- Everyone starts with **${START_COINS.toLocaleString()}** Indy Coins. Just for fun, never real money.
 - **Poll** (MVP, best moment): voting earns ${VOTE_REWARD} coins. No right answer needed.
 - **Prediction** (who wins): viewers stake coins; when settled, the people who called it split the whole pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions). A "who wins" between the two teams is paid out when you save the game's result; others you settle by clicking the right option.
 - When you open one it **pops up on everyone's phone and PC** with the countdown. The window ("closes after 2 min") runs on the server's clock, so it's the same everywhere.
@@ -176,7 +176,7 @@ With automations on, some steps happen by themselves; watch the strip under the 
 - **Final whistle** (Live → Match → Coin race): once every prediction is settled, it freezes the coins and names the coin champion. Prize rules: signed up for LOS6, not crew or admin, not excluded. Ties: more right calls, then who got there first.
 - Anyone under ${COMEBACK} coins gets topped back up to ${COMEBACK} once a day (comeback coins). The predictor of the day bonus is a fixed ${PREDICTOR_BONUS}.
 
-Viewers' side: [Predictions & Indie Coins](/help/predictions).
+Viewers' side: [Predictions & Indy Coins](/help/predictions).
 `,
   },
   {
@@ -194,7 +194,7 @@ The **Scoreboard** look (the score itself comes from the game log), **Lower thir
 - **Predictor of the day**, with the day's recap link.
 
 ## Venue & casters
-- **Venue TV**: each TV shows **{site}/tv** full screen (F11) and rotates: the score and what's next, today's matches, standings, Indie Coins, the poll on stream, the next meal, the countdown, crowd photos and a join QR code. Type an **announcement** to scroll along the bottom of every TV; untick a panel to drop it; **Pin** holds one panel.
+- **Venue TV**: each TV shows **{site}/tv** full screen (F11) and rotates: the score and what's next, today's matches, standings, Indy Coins, the poll on stream, the next meal, the countdown, crowd photos and a join QR code. Type an **announcement** to scroll along the bottom of every TV; untick a panel to drop it; **Pin** holds one panel.
 - **Caster cues**: a one-line message to the casters' tablet ("30 seconds to break").
 
 ## The casters' tablet

@@ -232,14 +232,14 @@ function DraftsCard() {
 
 function StandingsCard({ hub }: { hub: Hub }) {
   const v = hub.state.show.standingsView;
-  const opts = [["table", "Table"], ["bracket", "Final race"], ["towers", "3D towers"], ["coins", "Indie Coins"], ["stats", "Civ & map stats"]] as const;
+  const opts = [["table", "Table"], ["bracket", "Final race"], ["towers", "3D towers"], ["coins", "Indy Coins"], ["stats", "Civ & map stats"]] as const;
   return (
     <div className="ov-card">
       <header><BarChart3 size={16} /> Standings scene</header>
       <div className="seg" role="group" aria-label="Standings view">
         {opts.map(([k, label]) => <button key={k} aria-pressed={v === k} onClick={() => hub.patch({ show: { standingsView: k } })}>{label}</button>)}
       </div>
-      <p className="muted xs">What the Standings scene shows. Switching animates on stream. <b>Indie Coins</b> is the results screen: the coin leaderboard and the last prediction’s winners. <b>Civ &amp; map stats</b> comes from the game log.</p>
+      <p className="muted xs">What the Standings scene shows. Switching animates on stream. <b>Indy Coins</b> is the results screen: the coin leaderboard and the last prediction’s winners. <b>Civ &amp; map stats</b> comes from the game log.</p>
     </div>
   );
 }
@@ -370,7 +370,7 @@ function PollsCard({ hub }: { hub: Hub }) {
           const coins = predict ? pot(p) : null;
           const settle = async (i: number) => {
             if (p.answer === i) return set(p, { answer: null }, `Answer cleared on “${p.question}”`);
-            if (predict && !(await ask(`Pay out: “${p.options[i]}” was right?\n\n${coinFmt(coins!.total)} Indie Coins go to the people who called it. You can change it later and the payouts are redone.`))) return;
+            if (predict && !(await ask(`Pay out: “${p.options[i]}” was right?\n\n${coinFmt(coins!.total)} Indy Coins go to the people who called it. You can change it later and the payouts are redone.`))) return;
             set(p, { answer: i, status: "closed" }, `“${p.options[i]}” marked right on “${p.question}”${predict ? " (paid out)" : ""}`);
           };
           return (

@@ -61,7 +61,7 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "coins.race", label: "The coin race", risk: "safe", description: "Indie Coin standings for the coin champion prize: rank, prize rank (eligible only), coins, right calls, why someone can't win, and whether the final whistle has been blown. Read-only.",
+      id: "coins.race", label: "The coin race", risk: "safe", description: "Indy Coin standings for the coin champion prize: rank, prize rank (eligible only), coins, right calls, why someone can't win, and whether the final whistle has been blown. Read-only.",
       run: async () => {
         const rows = must(await supabase.rpc("coin_standings_staff", { n: 15 })) as unknown[];
         const race = must(await supabase.from("coin_race").select("frozen_at").eq("id", 1).maybeSingle()) as { frozen_at: string | null } | null;

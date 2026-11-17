@@ -35,6 +35,9 @@
 .gd-qr-row div { display: flex; flex-direction: column; gap: 1mm; }
 .gd-qr-row b { font-family: var(--font-display); font-size: 12pt; color: var(--ox); }
 .gd-qr-row span { font-size: 9pt; color: var(--ink-2); }
+.gd-qr-row img.gd-coin { margin-left: auto; width: 24mm; height: 24mm; filter: drop-shadow(0 1mm 1.5mm rgba(60,30,10,.35)); }
+.pp-pool { position: relative; }
+.pp-pool img.pp-coin { position: absolute; top: -3.5mm; right: -2.5mm; width: 8mm; height: 8mm; filter: drop-shadow(0 .5mm 1mm rgba(60,30,10,.35)); }
 
 .gd-diagram { width: 100%; height: auto; margin: -2mm 0 0; }
 .gd-box rect { fill: #fffaf0; stroke: #b8893a; stroke-width: 1.6; }

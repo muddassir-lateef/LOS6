@@ -492,7 +492,8 @@ function Spectators({ qr }: { qr: string }) {
 - Vote once for the best caster of the event (not yourself). The top two win prizes at the ceremony.
 `} />
       </div>
-      <div className="gd-qr-row"><img src={qr} alt="" /><div><b>Scan to follow live</b><span>{PUBLIC_SITE_HOST}/public</span></div></div>
+      <div className="gd-qr-row"><img src={qr} alt="" /><div><b>Scan to follow live</b><span>{PUBLIC_SITE_HOST}/public</span></div>
+        <img className="gd-coin" src="/brand/coin-512.webp" alt="The Indy Coin" /></div>
     </>
   );
 }

@@ -76,6 +76,7 @@ export function PrizePlanPage() {
         <div className="pp-split">
           {POOLS.map(({ pool, who, c }) => (
             <div key={pool} className="pp-pool" style={{ ["--c" as any]: c }}>
+              {pool === "coin" && <img className="pp-coin" src="/brand/coin-96.webp" alt="" />}
               <b>{POOL_NAME[pool]}</b>
               <span className="v">{of(pool).length} {of(pool).length === 1 ? "prize" : "prizes"}</span>
               <span className="v">{round(sum(pool))}</span>

@@ -34,7 +34,7 @@ function AppInner() {
   if (!auth.session) return <Login auth={auth} />;
   if (!auth.profile) return <NoAccess auth={auth} />;
 
-  // the casting desk: casters, crew and admins
+  // the casting desk: the casting manager, crew and admins
   if (appPath().startsWith("/casting") && isCaster(auth.profile)) return <CastingPage auth={auth} />;
   const wantsSpectator = appPath().startsWith("/spectator");
   // Crew are treated like admins here: straight to the dashboard, sign-up optional.

@@ -144,12 +144,12 @@ export async function startOffscreen(obs: Obs, p: Player, file: string, seconds:
 }
 
 /**
- * On screen and (unless `play` is false) playing, silent (replays have no sound of their own); the
- * other one off screen, paused on its last frame (not stopped: a stopped player shows nothing, and
- * `settle` may need it back). One video frame.
+ * On screen and (unless `play` is false) playing, silent unless `sound` (the highlights' "Clip sound"
+ * switch, off by default: the casters talk over them); the other one off screen, muted, paused on its
+ * last frame (not stopped: a stopped player shows nothing, and `settle` may need it back). One video frame.
  */
-export async function show(obs: Obs, ps: Players, to: Player, from: Player | null, play = true) {
-  const steps: unknown[] = [move(to, ps.onX), mute(to, true)]; // replays are silent: the casters talk over them
+export async function show(obs: Obs, ps: Players, to: Player, from: Player | null, play = true, sound = false) {
+  const steps: unknown[] = [move(to, ps.onX), mute(to, !sound)];
   if (play) steps.push(media(to, "PLAY"));
   if (from && from.name !== to.name) steps.push(move(from, ps.offX), mute(from, true), media(from, "PAUSE"));
   await obs.obs.callBatch(steps as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });

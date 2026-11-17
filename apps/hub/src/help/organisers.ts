@@ -86,9 +86,10 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
     keywords: "prize ceremony draft wheel spin award coin champion final whistle best caster vote reveal casting desk sign-up lock delete user",
     body: `
 ## Before the event
-- **Casting desk** (dashboard → Casting, or /casting for casters): put casters on each series. Red = they play in it; amber = they play right before or after.
+- **[The Prize Plan (PDF)](/LOS6-Prize-Plan.pdf)**: the split, every prize with its donor and value, how each is won and why, and the safeguards. For the other admins and the donors. It reads the prize pools live: after changing them, re-print it (\`sh scripts/print-guides.sh\` with the dev server running) or open {site}/prize-plan and print from the browser.
+- **Casting desk** (dashboard → Casting, or /casting for the casting manager): put casters on each series. Anyone can be a caster; everyone put on a series is a candidate in the best caster vote and can use the phone remote (Mute casters). Red = they play in it; amber = they play right before or after.
 - **Sign-ups**: lock **player** sign-ups once the teams are final (Sign-ups tab, admins). Spectator sign-ups can stay open. Someone who tries to sign up as a closed kind is told to ask you.
-- **Users**: give casters the **Caster** role (the phone remote and the casting desk). The bin button deletes someone for good (not admins).
+- **Users**: give whoever runs the casting the **Casting manager** role (the casting desk and the phone remote). The bin button deletes someone for good (not admins).
 
 ## Coin champion
 1. Settle every prediction (or delete the ones you can't settle: that refunds the stakes).

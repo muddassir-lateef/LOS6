@@ -133,7 +133,13 @@ Each series (a best of 3, or the best of 5 Grand Final) starts with two drafts, 
 4. After the map draft comes the civ draft, the same way.
 
 ## The timer
-Each turn has about **30 seconds**. If a captain doesn't choose in time, the draft **picks at random for them** and carries on, so don't leave your team to chance.
+Each turn has **30 seconds**; the whole draft takes about 7 minutes at most. If a captain doesn't choose in time, the draft **picks at random for them** and carries on, so don't leave your team to chance. Plan with your team **before** the draft starts.
+
+## A pick is final
+A wrong click, a random civ or a timed-out turn **stands**: it is not redone, **even if the other team agrees**. Only a technical failure of the draft site itself gets a new draft (the admin decides).
+
+## When
+The draft is done **in advance**, during the match before yours, so your team can sit down and play as soon as its setup is done.
 
 ## After the draft
 Games are played on the drafted maps with the drafted civs. Before each game the crew record who plays which civ and flank or pocket; the stream's **Line-up** shows it.
@@ -162,6 +168,13 @@ Your **photo** appears on the Versus and Line-up scenes and your player card. Se
 
 ## Captains
 See the [captain's guide](/help/captains) for the drafts.
+
+## Rules to know by heart
+- Be at your station **15 minutes before your match**.
+- **Sling only in Imperial**: you may send resources to a teammate only once you are in the Imperial Age. An earlier sling: the admin decides with both captains, by how much it changed the game.
+- **A drop**: everyone pauses at once, nobody looks around the map, the game is closed together and restored from the save. If it can't be restored, the admin decides who was clearly ahead.
+- A game started by mistake (a lobby bug, a drop while loading) is remade with the same civs and positions, no penalty.
+- The admins can override any rule in special circumstances. The full rules: [Event info → Rules](/guide).
 
 ## Before you come
 [Event info](/guide) has what to bring, the rules and the venue.

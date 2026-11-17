@@ -29,7 +29,17 @@ export function useSeriesCasters() {
   return rows;
 }
 
-/** Everyone who has signed in, to pick casters from (casters, crew and admins only). */
+/** Whether this person is put on at least one series as a caster (they get the phone remote). */
+export function useOnCastingDesk(userId: string | undefined) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    supabase.from("series_casters").select("series_id").eq("user_id", userId).limit(1).then(({ data }) => setOn(!!data?.length));
+  }, [userId]);
+  return on;
+}
+
+/** Everyone who has signed in, to pick casters from (casting manager, crew and admins only). */
 export function useCasterPeople() {
   const [people, setPeople] = useState<Person[] | null>(null);
   useEffect(() => {

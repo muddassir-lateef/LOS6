@@ -39,7 +39,7 @@ const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone:
 /** "Lahore Samurai" -> "Lahore", for tight spots. */
 const city = (name: string) => name.split(" ")[0];
 
-function useQr(url: string) {
+export function useQr(url: string) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => { QRCode.toDataURL(url, { margin: 0, width: 360, color: { dark: "#2b1d12", light: "#00000000" } }).then(setSrc); }, [url]);
   return src;
@@ -89,7 +89,8 @@ export function HandbookPage() {
       <Page n={8} section="Map pool"><MapsPage /></Page>
       <Page n={9} section="Food"><FoodPage meals={meals!} qr={qrFood!} /></Page>
       <Page n={10} section="Before you come"><BringPage players={page("players")} info={page("info")} /></Page>
-      <Page n={11} section="Rules"><RulesPage rules={page("rules")} /></Page>
+      <Page n={11} section="Rules"><RulesPage rules={page("rules")} part={0} /></Page>
+      {sections(page("rules")).filter((s) => s.title).length > RULES_FIRST && <Page n={12} section="Rules"><RulesPage rules={page("rules")} part={1} /></Page>}
       <BackCover qr={qrPublic!} />
     </div>
   );
@@ -98,7 +99,7 @@ export function HandbookPage() {
 // ------------------------------------------------------------------ frame
 
 type PageProps = { n: number; section: string; children: React.ReactNode };
-function Page({ n, section, children }: PageProps) {
+export function Page({ n, section, children }: PageProps) {
   return (
     <section className="hb-page">
       <div className="hb-frame" />
@@ -116,7 +117,7 @@ function Page({ n, section, children }: PageProps) {
   );
 }
 
-function Title({ kicker, title }: { kicker: string; title: string }) {
+export function Title({ kicker, title }: { kicker: string; title: string }) {
   return (
     <div className="hb-title">
       <span className="hb-kicker">{kicker}</span>
@@ -126,7 +127,7 @@ function Title({ kicker, title }: { kicker: string; title: string }) {
   );
 }
 
-function Scene({ className }: { className?: string }) {
+export function Scene({ className }: { className?: string }) {
   return (
     <div className={`hb-scene ${className ?? ""}`}>
       <div className="hb-sky" />
@@ -435,7 +436,7 @@ function FoodPage({ meals, qr }: { meals: PublicMeal[]; qr: string }) {
 // ------------------------------------------------------------------ guide pages
 
 /** The guide's Markdown subset (## headings, - bullets, - [ ] boxes, > notes, **bold**, links), print style. */
-function inline(text: string) {
+export function inline(text: string) {
   const out: React.ReactNode[] = [];
   const re = /\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
   let last = 0, m: RegExpExecArray | null, i = 0;
@@ -449,8 +450,8 @@ function inline(text: string) {
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
-type Section = { title: string; lines: string[] };
-function sections(md: string): Section[] {
+export type Section = { title: string; lines: string[] };
+export function sections(md: string): Section[] {
   const out: Section[] = [];
   for (const raw of md.split(/\r?\n/)) {
     const l = raw.trimEnd();
@@ -460,7 +461,7 @@ function sections(md: string): Section[] {
   }
   return out;
 }
-function Md({ s, glyph }: { s: Section; glyph?: string }) {
+export function Md({ s, glyph }: { s: Section; glyph?: string }) {
   return (
     <div className="hb-md">
       {s.title && <h3>{glyph && <Glyph name={glyph} size={22} />}{inline(s.title)}</h3>}
@@ -500,19 +501,37 @@ function BringPage({ players, info }: { players: string; info: string }) {
   );
 }
 
-function RulesPage({ rules }: { rules: string }) {
+/** How many rule sections go on the first Rules page; the rest go on a second one. */
+const RULES_FIRST = 3;
+function RulesPage({ rules, part }: { rules: string; part: 0 | 1 }) {
   const all = sections(rules).filter((s) => s.title);
   const glyph = ["leaderboard", "casting", "live", "teams"];
+  const two = all.length > RULES_FIRST;
+  const list = !two ? all : part === 0 ? all.slice(0, RULES_FIRST) : all.slice(RULES_FIRST);
+  const first = part === 0 ? 0 : RULES_FIRST;
   return (
     <>
-      <Title kicker="Play fair, play hard" title="The Rules" />
-      <div className="hb-rules">
-        {all.map((s, i) => <div key={s.title} className="hb-rule-card"><Md s={s} glyph={glyph[i % glyph.length]} /></div>)}
-      </div>
-      <div className="hb-seal-row">
+      <Title kicker={part === 0 ? "Play fair, play hard" : "Play fair, play hard · continued"} title="The Rules" />
+      {!two ? (
+        <div className="hb-rules">
+          {list.map((s, i) => <div key={s.title} className="hb-rule-card"><Md s={s} glyph={glyph[i % glyph.length]} /></div>)}
+        </div>
+      ) : (() => {
+        // the first card full width, the rest into two columns, each card to the shorter one (by text length)
+        const card = (s: Section, i: number) => <div key={s.title} className="hb-rule-card"><Md s={s} glyph={glyph[(first + i) % glyph.length]} /></div>;
+        const cols: [Section, number][][] = [[], []], len = [0, 0];
+        list.slice(1).forEach((s, i) => { const k = len[0] <= len[1] ? 0 : 1; cols[k].push([s, i + 1]); len[k] += 120 + s.lines.join(" ").length; });
+        return (
+          <div className="hb-rules flow">
+            {list[0] && card(list[0], 0)}
+            <div className="hb-rules-cols">{cols.map((c, k) => <div key={k}>{c.map(([s, i]) => card(s, i))}</div>)}</div>
+          </div>
+        );
+      })()}
+      {(!two || part === 1) && <div className="hb-seal-row">
         <img src="/brand/seal-oxblood.webp" alt="" />
         <span>Admins have the final word. Good luck, have fun, and may your villagers never idle.</span>
-      </div>
+      </div>}
     </>
   );
 }
@@ -521,7 +540,7 @@ function RulesPage({ rules }: { rules: string }) {
 
 const byValue = [...PRIZES].sort((a, b) => prizeValue(b) - prizeValue(a));
 
-function PrizeCard({ p, big }: { p: Prize; big?: boolean }) {
+export function PrizeCard({ p, big }: { p: Prize; big?: boolean }) {
   return (
     <article className={`hb-prize${big ? " big" : ""}`} style={{ ["--t" as any]: p.tint }}>
       <div className="hb-prize-stage">

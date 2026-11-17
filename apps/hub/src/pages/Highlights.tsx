@@ -1,4 +1,4 @@
-import { Film, ListVideo, PictureInPicture2, Snail, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
+import { Film, ListVideo, PictureInPicture2, Snail, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Volume2, VolumeX, Zap } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { applySceneAudio, sceneLabel } from "../lib/actions";
@@ -52,6 +52,16 @@ const tcOf = tc;
  * playback starts that far before the end of the file, then cuts back when it ends.
  */
 export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig, setConfig: (c: HubConfig) => void) {
+  // "Clip sound" (shared): the replay on screen plays with its own sound; read live during playback
+  const sound = !!hub.state.show.replaySound;
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+  // the player on screen during playback (so switching the sound applies to it at once)
+  const frontRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (frontRef.current && obs.status === "connected") obs.obs.call("SetInputMute", { inputName: frontRef.current, inputMuted: !sound }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sound]);
   const [items, setItems] = useState<Highlight[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -252,6 +262,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
               console.warn("[replay] the second player failed, using one player:", e);
               two = false;
               front = ps.a;
+              frontRef.current = front.name;
             }
           }
           if (!two) { ready = null; break twoPlayers; } // this clip goes the one-player way below
@@ -270,9 +281,10 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
           // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
           const was = front;
-          await show(obs, ps, to, first ? ps.a : front, !(first && pip?.shrink));
+          await show(obs, ps, to, first ? ps.a : front, !(first && pip?.shrink), soundRef.current);
           dbg("shown", to.name);
           front = to;
+          frontRef.current = front.name;
           early = false; // an end heard so far was the clip before's
           // the clip before holds its last frame until this one surely has a picture
           if (!first) await settle(obs, ps, to, was, alive);
@@ -293,7 +305,8 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           setPlaying(h);
           hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
-          await obs.obs.call("SetInputMute", { inputName: front.name, inputMuted: true }).catch(() => {}); // replays are silent
+          frontRef.current = front.name;
+          await obs.obs.call("SetInputMute", { inputName: front.name, inputMuted: !soundRef.current }).catch(() => {}); // silent unless "Clip sound"
           if (first) {
             if (plain()) { await cutTo(obs, REPLAY); cut = Promise.resolve(); }
             else {
@@ -349,6 +362,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
       const current = playGen.current === gen;
       if (current) {
         stopRef.current = null;
+        frontRef.current = null; // nothing on screen any more: the sound switch has nothing to change
         notePlayback(null);
         setPlaying(null);
         setLooping(null);
@@ -435,7 +449,8 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     return `Playing the clip of the day: “${h.label || "Highlight"}” (${w.votes} of ${w.total} votes).`;
   };
 
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, slow, setSlow };
+  const setSound = (on: boolean) => hub.patch({ show: { replaySound: on } });
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, slow, setSlow, sound, setSound };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -505,6 +520,10 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
           <label className="hl-pip" title="Instant replays and Play on air from this dashboard run at half speed (OBS media speed). Loops and reels stay normal. Shift+R is always a slow replay.">
             <input type="checkbox" checked={hl.slow} onChange={(e) => hl.setSlow(e.target.checked)} />
             <Snail size={15} /> ½ speed
+          </label>
+          <label className="hl-pip" style={{ marginLeft: 0 }} title="Replays and highlight loops play with their own game sound. Off by default (the casters talk over them). Same setting for everyone; switching it during a replay applies at once.">
+            <input type="checkbox" checked={hl.sound} onChange={(e) => hl.setSound(e.target.checked)} />
+            {hl.sound ? <Volume2 size={15} /> : <VolumeX size={15} />} Clip sound
           </label>
           <label className="hl-pip" style={{ marginLeft: 0 }} title="While a replay or a loop plays, the live game stays on in the top-right corner (it shrinks there after the cut and grows back before cutting back). Same setting for everyone.">
             <input type="checkbox" checked={hl.pipOn} onChange={(e) => hl.setPip(e.target.checked)} />

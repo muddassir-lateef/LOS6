@@ -40,6 +40,8 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/public": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
   "/food": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
   "/handbook": lazy(() => import("./pages/Handbook").then((m) => ({ default: m.HandbookPage }))),
+  "/guides": lazy(() => import("./pages/Guides").then((m) => ({ default: m.GuidesPage }))),
+  "/prize-plan": lazy(() => import("./pages/PrizePlan").then((m) => ({ default: m.PrizePlanPage }))),
   "/draft": lazy(() => import("./pages/Draft").then((m) => ({ default: m.DraftPage }))),
   "/casters": lazy(() => import("./pages/Casters").then((m) => ({ default: m.CastersPage }))),
   "/remote": lazy(() => import("./pages/Remote").then((m) => ({ default: m.RemotePage }))),

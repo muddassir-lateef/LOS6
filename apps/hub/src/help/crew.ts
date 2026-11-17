@@ -284,6 +284,28 @@ Shoot between games and during breaks, never while you're the only one at the st
 `,
   },
   {
+    slug: "roles", audience: "crew", title: "Role guides (PDF): operator, observer, casters, casting, admin",
+    summary: "The setup, the run of show and one page per role, printable.",
+    keywords: "guide pdf print role observer caster casting manager operator admin referee setup run of show interview draft talk",
+    body: `
+**[Download the Show & Role Guides (PDF)](/LOS6-Guides.pdf)**: the setup (who sees and hears what), the run of show for one match, and a page each for the overlay operator, observer, casters, casting manager, admin and referee, players and spectators. Also on screen at {site}/guides.
+
+## The run of show, short
+1. **During the previous match**: the next teams' captains draft (30 s a turn, about 7 minutes at most).
+2. **Setup window** (15 min): interviews on stream while the next teams sit down.
+3. **Versus**, then the casters' **draft talk** (5 to 15 min), then the **Line-up**.
+4. **Each game**: instant replays (**R**) for big fights; **H** saves good moments (raids, comebacks) for the highlights.
+5. **After each game**: the best replay, the casters' recap, then **Loop** that game's clips (Clip sound off by default).
+6. **After the match**: End series, MVP vote, standings, interviews (winners first), then the next draft talk.
+
+## Observer
+Spectate the lobby (in-game or CaptureAge); your screen is the **Game** feed. Follow the fight, then the reason for it. Listen to the casters. On a pause, look away from the bases until the game is restored.
+
+## Casting manager
+**{site}/casting**: put casters on every match. A caster who plays in that match is flagged; one who plays right before or after is warned. Everyone on the desk gets the phone remote and is up for the best caster vote.
+`,
+  },
+  {
     slug: "rules", audience: "crew", title: "Golden rules",
     summary: "Seven rules for a calm show.",
     keywords: "rules dont never always",

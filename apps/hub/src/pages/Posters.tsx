@@ -512,6 +512,53 @@ const POSTERS: Poster[] = [
       );
     },
   },
+  // ---------------------------------------------------------------- roles
+  {
+    id: "role-player", name: "Players: your match day", group: "Roles",
+    render: () => (
+      <>
+        <Head kicker="For the 18 players" title="Your Match Day" small />
+        <ol className="ps-steps">
+          <li><b>1</b><span><strong>Draft before you sit down</strong>Your captain drafts during the match before yours. 30 seconds a turn; a wrong click or a random civ stands, even if both teams agree.</span></li>
+          <li><b>2</b><span><strong>At your station 15 minutes early</strong>Log in, plug in your gear, check your settings. Tell the crew who plays which civ.</span></li>
+          <li><b>3</b><span><strong>Sling only in Imperial</strong>Send resources to a teammate only once you are in the Imperial Age.</span></li>
+          <li><b>4</b><span><strong>A drop? Everyone pauses</strong>Hands off, eyes off the map; the admin restores the game.</span></li>
+          <li><b>5</b><span><strong>No stream at the stations</strong>No casters, no outside help. The admins have the final word.</span></li>
+        </ol>
+      </>
+    ),
+  },
+  {
+    id: "role-spectator", name: "Spectators: how to join in", group: "Roles",
+    render: (d) => (
+      <>
+        <Head kicker="At the venue or online" title="Watching LOS6" small />
+        <div className="ps-join">
+          {d.qr && <img className="ps-qr" src={d.qr} alt="" />}
+          <ol className="ps-steps">
+            <li><b>1</b><span><strong>Follow it live</strong>Scores, standings and the schedule at {PUBLIC_SITE_HOST}/public.</span></li>
+            <li><b>2</b><span><strong>Sign up as a spectator</strong>Then vote in polls on stream, predict games with Indy Coins and share crowd photos to the venue TVs.</span></li>
+            <li><b>3</b><span><strong>Pick the best caster</strong>One vote each at the end; the top two win prizes.</span></li>
+          </ol>
+        </div>
+      </>
+    ),
+  },
+  {
+    id: "role-coin", name: "Indy Coin players: tips", group: "Roles",
+    render: () => (
+      <>
+        <Head kicker="Indy Coin · playing to win" title="Beat the Board" small />
+        <ol className="ps-steps">
+          <li><b>1</b><span><strong>Be quick</strong>A prediction is open for about 3 minutes and locks when the game starts. Turn on the pop-ups.</span></li>
+          <li><b>2</b><span><strong>Back the underdog</strong>Right callers split the whole pot by stake: a right call against the crowd pays far more.</span></li>
+          <li><b>3</b><span><strong>Vote in every poll</strong>+{VOTE_REWARD} each time, no right answer needed.</span></li>
+          <li><b>4</b><span><strong>Save some for Sunday</strong>Grand Final predictions carry a {FINAL_JACKPOT.toLocaleString()} house jackpot.</span></li>
+          <li><b>5</b><span><strong>Never out</strong>Below {COMEBACK}? You're topped back up to {COMEBACK} once a day.</span></li>
+        </ol>
+      </>
+    ),
+  },
   // ---------------------------------------------------------------- casting and joining
   {
     id: "casters", name: "Who's on the mic", group: "Casting",

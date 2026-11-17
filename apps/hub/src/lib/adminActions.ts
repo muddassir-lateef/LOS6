@@ -427,7 +427,7 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "user.role", label: "Change someone's role", risk: "sensitive", description: "Make someone broadcast crew, a caster (the phone remote and the casting desk) or a spectator. Making admins isn't available here (Users tab only), and nobody can change their own role.",
+      id: "user.role", label: "Change someone's role", risk: "sensitive", description: "Make someone broadcast crew, the casting manager (runs the casting desk, gets the phone remote; its role value is caster) or a spectator. The casters themselves are set on the casting desk, not by role. Making admins isn't available here (Users tab only), and nobody can change their own role.",
       params: [{ name: "user_id", type: "string", description: "From users.read" }, { name: "role", type: "string", description: "New role", enum: ["spectator", "caster", "crew"] }],
       run: async (a) => {
         if (a?.role !== "crew" && a?.role !== "spectator" && a?.role !== "caster") throw new Error("Only crew, caster or spectator can be set here. Admins are made in the Users tab.");
@@ -435,7 +435,7 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
         if (String(a?.user_id) === me.id) throw new Error("You can't change your own role.");
         const r = must(await supabase.from("profiles").update({ role }).eq("id", String(a?.user_id)).neq("role", "admin").select("username, nickname, display_name").maybeSingle()) as { username: string | null; nickname: string | null; display_name: string | null } | null;
         if (!r) throw new Error("No change: that person is an admin (change admins in the Users tab) or wasn't found.");
-        return `${r.nickname || r.display_name || (r.username ? "@" + r.username : "They")} is now ${role === "crew" ? "broadcast crew" : role === "caster" ? "a caster" : "a spectator"}.`;
+        return `${r.nickname || r.display_name || (r.username ? "@" + r.username : "They")} is now ${role === "crew" ? "broadcast crew" : role === "caster" ? "a casting manager" : "a spectator"}.`;
       },
     },
     {

@@ -1,0 +1,79 @@
+/* /guides and /prize-plan: extra pieces on top of handbook.css. */
+.gd-cards { display: grid; gap: 3.5mm; align-content: start; }
+.gd-cards.c2 { grid-template-columns: 1fr 1fr; }
+.gd-cards.c1 { grid-template-columns: 1fr; }
+.gd-cards .hb-rule-card:first-child { grid-column: auto; }
+.gd-cards .hb-rule-card { padding: 3mm 3.5mm; }
+.gd-cards .hb-md p { font-size: 8.6pt; line-height: 1.4; }
+.gd-cards .hb-md h3 { font-size: 10.5pt; }
+.gd-cards code, .gd-cards .hb-md code { font-family: var(--font-mono); font-size: 7.8pt; }
+
+.gd-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm; }
+.gd-shots.one { grid-template-columns: 1fr; justify-items: center; }
+.gd-shots.one .gd-shot { width: 70%; }
+.gd-shot { margin: 0; display: flex; flex-direction: column; gap: 1.2mm; }
+.gd-shot img { width: 100%; display: block; border-radius: 2mm; box-shadow: 0 0 0 .5mm var(--gold), 0 1.5mm 4mm rgba(60,30,10,.3); }
+.gd-shot figcaption { font-size: 7.5pt; color: var(--mute); text-align: center; font-style: italic; }
+.gd-shot.phone img { border-radius: 4mm; box-shadow: 0 0 0 1.2mm #2b1d12, 0 0 0 1.6mm var(--gold), 0 2mm 5mm rgba(60,30,10,.35); }
+
+.gd-where { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 2mm 6mm; padding: 2.5mm 4mm; border-radius: 2mm; background: linear-gradient(135deg, #9b1c1f, #5e0f12); color: #f6ecd8; }
+.gd-where .hb-kicker { color: var(--gold-hi); }
+.gd-where div { display: flex; gap: 1.5mm; align-items: baseline; font-size: 8.5pt; }
+.gd-where b { color: var(--gold-hi); }
+.gd-where span { font-family: var(--font-mono); font-size: 7.8pt; }
+
+.gd-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm; }
+.gd-role { display: flex; flex-direction: column; gap: 1mm; padding: 3.5mm 4mm; border-radius: 2.5mm; background: rgba(255,252,244,.75); border: .3mm solid var(--line); border-top: .9mm solid var(--gold); }
+.gd-role b { font-family: var(--font-display); font-size: 12pt; color: var(--ox); }
+.gd-role span { font-size: 9pt; color: var(--ink-2); line-height: 1.4; }
+.gd-role i { font-style: normal; font-family: var(--font-mono); font-size: 7.8pt; color: var(--gold-text, #8a6420); }
+
+.gd-qr-row { margin-top: auto; display: flex; align-items: center; gap: 5mm; padding: 3mm 5mm; border-radius: 2.5mm; background: rgba(255,252,244,.75); border: .4mm solid var(--gold); }
+.gd-qr-row img { width: 22mm; height: 22mm; }
+.gd-qr-row div { display: flex; flex-direction: column; gap: 1mm; }
+.gd-qr-row b { font-family: var(--font-display); font-size: 12pt; color: var(--ox); }
+.gd-qr-row span { font-size: 9pt; color: var(--ink-2); }
+
+.gd-diagram { width: 100%; height: auto; margin: -2mm 0 0; }
+.gd-box rect { fill: #fffaf0; stroke: #b8893a; stroke-width: 1.6; }
+.gd-box.hot rect { fill: #8e1b1b; stroke: #e3c17a; }
+.gd-box text { font-family: var(--font-display); font-size: 17px; font-weight: 700; fill: #8e1b1b; text-anchor: middle; }
+.gd-box text.s { font-family: var(--font-body); font-size: 12px; font-weight: 500; fill: #4b3727; }
+.gd-box.hot text { fill: #e3c17a; }
+.gd-box.hot text.s { fill: #f6ecd8; }
+.gd-ar { fill: none; stroke: #8e1b1b; stroke-width: 2.2; }
+.gd-ag { fill: none; stroke: #b8893a; stroke-width: 2.2; stroke-dasharray: 6 4; }
+.gd-al { font-family: var(--font-body); font-size: 11px; font-weight: 700; fill: #8e1b1b; text-anchor: middle; }
+.gd-al.g { fill: #8a6420; }
+.gd-legend { display: flex; justify-content: center; gap: 6mm; margin: 0 0 3mm; font-size: 8pt; color: var(--mute); }
+.gd-legend i { display: inline-block; width: 8mm; height: 0; vertical-align: middle; margin-right: 1.5mm; border-top: .6mm solid #8e1b1b; }
+.gd-legend i.g { border-top: .6mm dashed #b8893a; }
+
+.gd-tl { list-style: none; margin: 0 0 4mm; padding: 0; position: relative; }
+.gd-tl::before { content: ""; position: absolute; left: 33.5mm; top: 2mm; bottom: 2mm; width: .5mm; background: var(--gold); }
+.gd-tl li { display: grid; grid-template-columns: 30mm 7mm 1fr; align-items: start; padding: 1.6mm 0; }
+.gd-tl-t { font-family: var(--font-mono); font-size: 8pt; font-weight: 700; color: var(--ox); text-align: right; padding-top: .6mm; }
+.gd-tl-dot { justify-self: center; margin-top: 1mm; width: 3mm; height: 3mm; border-radius: 50%; background: #f6efe1; border: .6mm solid var(--ox); z-index: 1; }
+.gd-tl li div { display: flex; flex-direction: column; gap: .5mm; }
+.gd-tl li b { font-family: var(--font-display); font-size: 11pt; color: var(--ink); }
+.gd-tl li span { font-size: 8.8pt; color: var(--ink-2); line-height: 1.4; }
+
+.gd-spec { display: grid; grid-template-columns: 52mm 1fr; gap: 5mm; align-items: start; margin-bottom: 4mm; }
+
+/* /prize-plan */
+.pp-split { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; margin: 0 0 4mm; }
+.pp-pool { display: flex; flex-direction: column; gap: .8mm; padding: 3mm; border-radius: 2.5mm; background: rgba(255,252,244,.75); border: .3mm solid var(--line); border-top: 1mm solid var(--c, var(--gold)); text-align: center; }
+.pp-pool b { font-family: var(--font-display); font-size: 10.5pt; color: var(--ox); }
+.pp-pool .v { font-family: var(--font-mono); font-size: 10pt; font-weight: 700; color: var(--ink); }
+.pp-pool span { font-size: 7.6pt; color: var(--mute); line-height: 1.3; }
+.pp-table { width: 100%; border-collapse: collapse; font-size: 8.4pt; margin-bottom: 4mm; }
+.pp-table th { text-align: left; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-text, #8a6420); padding: 1.2mm 1.5mm; border-bottom: .4mm solid var(--gold); }
+.pp-table td { padding: 1.3mm 1.5mm; border-bottom: .2mm solid var(--line); color: var(--ink-2); vertical-align: middle; }
+.pp-table td.num, .pp-table th.num { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+.pp-table td img { width: 9mm; height: 7mm; object-fit: contain; vertical-align: middle; margin-right: 2mm; }
+.pp-table tr.sum td { font-weight: 700; color: var(--ink); border-top: .4mm solid var(--gold); border-bottom: 0; }
+.pp-tag { display: inline-block; padding: .3mm 1.8mm; border-radius: 9mm; font-size: 7pt; font-weight: 700; color: #fff; background: var(--c, #8a6420); white-space: nowrap; }
+.pp-odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-bottom: 4mm; }
+.pp-odds div { padding: 2.5mm 3mm; border-radius: 2mm; background: linear-gradient(135deg, #9b1c1f, #5e0f12); color: #f6ecd8; text-align: center; display: flex; flex-direction: column; gap: .5mm; }
+.pp-odds b { font-family: var(--font-display); font-size: 11pt; color: var(--gold-hi); }
+.pp-odds span { font-size: 8pt; }

@@ -10,6 +10,7 @@ import { pickTarget, PRESENCE, STALE_MS, type Listener, type RemoteCmd, type Rem
 import "../styles/theme.css";
 import "./remote.css";
 import { useHubState } from "../lib/state";
+import { useOnCastingDesk } from "../lib/casting";
 import { featureOn } from "../lib/features";
 import { NetBanner } from "../components/NetBanner";
 
@@ -28,8 +29,10 @@ export function RemotePage() {
   const [last, setLast] = useState<Done | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const signedIn = !!auth.session;
-  // casters may use the remote; the clip list (starring for the reel) stays with the crew
-  const crew = isCaster(auth.profile);
+  // the casting manager and everyone on the casting desk (the casters) may use the remote;
+  // the clip list (starring for the reel) stays with the crew
+  const onDesk = useOnCastingDesk(auth.profile?.id);
+  const crew = isCaster(auth.profile) || onDesk;
   const staff = isStaff(auth.profile);
   const { state } = useHubState();
 
@@ -106,7 +109,7 @@ export function RemotePage() {
     return (
       <main className="rmt rmt-gate">
         <h1><Film size={22} /> Replay remote</h1>
-        <p className="rmt-note">{signedIn ? `Signed in as ${displayName(auth.profile)}, but the replay remote is for the crew and casters.` : "For the LOS6 crew and casters: sign in with Discord to run replays and mute the casters from your phone."}</p>
+        <p className="rmt-note">{signedIn ? `Signed in as ${displayName(auth.profile)}, but the replay remote is for the crew, the casting manager and the casters.` : "For the LOS6 crew and casters: sign in with Discord to run replays and mute the casters from your phone."}</p>
         {!signedIn && <button className="rmt-btn rmt-primary" onClick={auth.signIn}>Sign in with Discord</button>}
         {auth.error && <p className="rmt-err">{auth.error}</p>}
       </main>

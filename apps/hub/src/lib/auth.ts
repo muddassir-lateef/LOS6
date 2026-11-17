@@ -23,8 +23,10 @@ export const supabase = createClient(SUPABASE_URL || "https://missing-config.inv
  */
 export type Role = "spectator" | "caster" | "crew" | "admin";
 /** Admin or crew: gets the dashboard. */
-/** Casters, and crew and admins (who can do all a caster can): the phone remote and the casting desk. */
+/** The casting manager (role value "caster"), and crew and admins: the casting desk and the phone remote. */
 export const isCaster = (p: { role: Role } | null | undefined) => p?.role === "caster" || p?.role === "crew" || p?.role === "admin";
+/** What each role is called in the app (the casting manager's role value is "caster"). */
+export const ROLE_LABEL: Record<Role, string> = { spectator: "Spectator", caster: "Casting manager", crew: "Broadcast crew", admin: "Admin" };
 export const isStaff = (p: { role: Role } | null | undefined) => p?.role === "crew" || p?.role === "admin";
 /** Admins only: users, event fund, food & stay. */
 export const isFullAdmin = (p: { role: Role } | null | undefined) => p?.role === "admin";

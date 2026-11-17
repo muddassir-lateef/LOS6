@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { Crest, Logo } from "../components/Brand";
-import { displayName, type Auth } from "../lib/auth";
+import { displayName, type Auth, ROLE_LABEL } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import "../styles/theme.css";
 import "./portal.css";
@@ -27,7 +27,7 @@ export function UserMenu({ auth, compact }: { auth: Auth; compact?: boolean }) {
       {!compact && (
         <span className="user-name">
           {name}
-          <small>{auth.profile?.role}</small>
+          <small>{auth.profile ? ROLE_LABEL[auth.profile.role] : ""}</small>
         </span>
       )}
       <button className="btn btn-ghost btn-icon btn-sm" onClick={auth.signOut} title="Sign out" aria-label="Sign out">

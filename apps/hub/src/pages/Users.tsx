@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { displayName, supabase, type Auth, type Profile, type Role } from "../lib/auth";
 import { Avatar } from "./Portal";
 
-const ROLE_NAME: Record<Role, string> = { spectator: "Spectator", caster: "Caster", crew: "Broadcast crew", admin: "Admin" };
+const ROLE_NAME: Record<Role, string> = { spectator: "Spectator", caster: "Casting manager", crew: "Broadcast crew", admin: "Admin" };
 
 /** Everyone who has signed in, with their role. Admins can promote/demote others (RLS enforces the same). */
 export function Users({ auth }: { auth: Auth }) {
@@ -61,7 +61,7 @@ export function Users({ auth }: { auth: Auth }) {
         <span className="muted xs">{rows.length} signed in · {crew} crew · {admins} admin{admins === 1 ? "" : "s"}</span>
       </div>
       <div className="card-body stack">
-        <p className="muted small"><b>Broadcast crew</b> get everything admins have except this Users page, the Event fund (and prizes) and Food &amp; stay. Ask them to sign in with Discord once, then pick their role here. <b>Casters</b> are like everyone else plus the phone remote and the casting desk (who casts which series).</p>
+        <p className="muted small"><b>Broadcast crew</b> get everything admins have except this Users page, the Event fund (and prizes) and Food &amp; stay. Ask them to sign in with Discord once, then pick their role here. <b>Casting managers</b> are like everyone else plus the casting desk (who casts which series) and the phone remote. The casters themselves are whoever they put on a series: no role needed.</p>
         <div className="row">
           <label className="users-search">
             <Search size={15} aria-hidden="true" />

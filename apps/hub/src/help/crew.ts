@@ -216,7 +216,8 @@ The **Copilot** button opens it on the right, on any tab. Write in plain words, 
 
 ## Automations: "when this happens → do these steps"
 The **Automations** tab. Something can start one (a game starts or ends, a game is won, a series goes on air or finishes, a draft finishes, a scene change, a poll opens or closes, a payout, or every few minutes) and it does its steps in order.
-- Ready-made ones (added **Off**): civ draft done → game setup; game started → lock votes, cut to Game; game ended → replay its last clip; series finished → MVP vote; game won → celebrate; and more.
+- **From the game log** (Record game N): **line-up recorded** (saved with the map and civs, no winner yet), **result recorded** (the winner saved), **match started** (game 1's first record) and **match decided** (the result that wins the match: 2 wins in a Bo3, 3 in the final, before End series).
+- Ready-made ones (added **Off**): civ draft done → game setup; game started → lock votes, cut to Game; game ended → replay its last clip; series finished → MVP vote; game won → celebrate; line-up recorded → Line-up scene and prediction (or → start the game); match started → on the scoreboard; result recorded → replay, then the highlights; match decided → End series and MVP vote; and more.
 - **Test** runs it once for real; watch Program. Happy? Switch it **On**.
 - Ask Copilot for new ones: "when we cut to Break, start a 5 minute countdown".
 - Going wrong? **Stop all automations** (strip under the top bar, or tell Copilot).

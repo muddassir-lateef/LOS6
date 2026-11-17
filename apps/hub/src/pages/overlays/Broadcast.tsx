@@ -28,6 +28,7 @@ import { featureOn } from "../../lib/features";
 import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollWinners, type LeaderRow } from "../../lib/coins";
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, FitText, Stage } from "./Overlays";
+import { useLook, V2, VideoBg } from "./Look";
 import "./broadcast.css";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
 
@@ -98,6 +99,8 @@ function Avatar({ url, name, size = 64, photo }: { url: string | null; name: str
  * crossfade; with no clips it cycles through the Lahore scenes (?scene= pins one).
  */
 export function Backdrop3DOverlay() {
+  const { state } = useHubState();
+  const look = useLook(state);
   const [clips, setClips] = useState<string[] | null>(null);
   useEffect(() => {
     fetch("/brand/backdrop/clips.json", { cache: "no-store" })
@@ -107,10 +110,15 @@ export function Backdrop3DOverlay() {
   }, []);
   return (
     <Stage solid>
-      {clips?.length ? <ClipLoop clips={clips} /> : <LahoreStage scene={sceneParam("cycle")} />}
+      {clips?.length ? <ClipLoop clips={clips} />
+        : look === "v2" ? <><ClipLoop clips={V2_BACKDROP} /><VideoBg dim={0.35} /></>
+        : <LahoreStage scene={sceneParam("cycle")} />}
     </Stage>
   );
 }
+
+/** v2: the shared backdrop (Draft, Break, Standings, Map Pool) cycles these. */
+const V2_BACKDROP = [V2.stone, V2.hall, V2.teams, V2.beams];
 
 const FADE_S = 1.6;
 
@@ -187,7 +195,7 @@ export function VersusOverlay() {
 
   return (
     <Stage solid>
-      <BrandStage corners={false} />
+      {useLook(state) === "v2" ? <VideoBg src={V2.hall} dim={0.3} /> : <BrandStage corners={false} />}
       <Suspense fallback={null}><VersusBanners colorA={A.color} colorB={B.color} logoA={teamLogo(A.name)} logoB={teamLogo(B.name)} playKey={key} /></Suspense>
       <div className="bc-vs" key={key}>
         <motion.div className="bc-vs-kicker" initial={{ opacity: 0, y: -30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }}>
@@ -283,7 +291,7 @@ export function LineupOverlay() {
   const map = demo ? "Arabia" : row?.map;
   return (
     <Stage solid>
-      <BrandStage corners={false} />
+      {useLook(state) === "v2" ? <VideoBg src={V2.teams} dim={0.45} /> : <BrandStage corners={false} />}
       <div className="bc-lu" key={`${live?.id}-${n}`}>
         <motion.div className="bc-lu-kicker" initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           <Kicker>{live ? live.label : s.title} · Game {n}{map ? ` · ${map}` : ""}</Kicker>
@@ -1175,7 +1183,7 @@ export function ChampionsOverlay() {
   const team = preview ?? (idx !== null ? teams[idx] : null);
   return (
     <Stage solid>
-      <LahoreStage />
+      {useLook(state) === "v2" ? <VideoBg src={V2.burst} rate={0.6} dim={0.25} /> : <LahoreStage />}
       <div className="bc-scrim" />
       <div className="bc-champ-stage" key={key}>
         <motion.div className="bc-rays" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6, duration: 1.6 }} />

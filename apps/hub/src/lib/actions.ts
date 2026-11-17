@@ -301,6 +301,15 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         return text ? `The casters see: “${text}”.` : "Caster cue cleared.";
       } },
     { id: "poll.hide", label: "Hide the poll", risk: "safe", description: "Take the poll off the stream.", run: async () => { hub.patch({ show: { poll: null, pollUntil: null } }); return "No poll on stream now."; } },
+    { id: "overlay.look", label: "Switch the overlay look", risk: "safe", description: "The overlays' look for every scene: v1 the painted Lahore backgrounds (the original), v2 the AI video backgrounds.",
+      params: [{ name: "look", type: "string", description: "Which look", enum: ["v1", "v2"] }],
+      run: async (a) => {
+        const was = hub.state.show.look === "v2" ? "v2" : "v1";
+        const look = a?.look === "v2" ? "v2" : "v1";
+        hub.patch({ show: { look } });
+        offerUndo(`Overlay look ${look}`, () => hub.patch({ show: { look: was } }));
+        return `Overlays now use look ${look}.`;
+      } },
     { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, the Indie Coin leaderboard (results screen), or civ & map stats from the game log.",
       params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins", "stats"] }],
       run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins", "stats"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },

@@ -5,6 +5,7 @@ import { useHubState } from "../../lib/state";
 import { LahoreStage, sceneParam, type LahoreScene } from "./Lahore";
 import { TeamCrest } from "../../lib/teamLogos";
 import { StingerFrame, useStingerClock } from "./Stinger";
+import { useLook, V2, VideoBg } from "./Look";
 import "./overlays.css";
 
 installPaper();
@@ -184,11 +185,14 @@ const SCREEN_TEXT = {
 };
 // each screen gets its own Lahore scene behind it
 const SCREEN_SCENE: Record<keyof typeof SCREEN_TEXT, LahoreScene> = { starting: "road", brb: "oldcity", ending: "fort" };
+// v2: a video loop per screen
+const SCREEN_VIDEO: Record<keyof typeof SCREEN_TEXT, string> = { starting: V2.gate, brb: V2.badshahi, ending: V2.feather };
 
 export function ScreenOverlay() {
   const { state } = useHubState();
   const mode = (new URLSearchParams(location.search).get("mode") ?? "starting") as keyof typeof SCREEN_TEXT;
   const text = SCREEN_TEXT[mode] ?? SCREEN_TEXT.starting;
+  const look = useLook(state);
   const cd = state.countdown;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -199,10 +203,10 @@ export function ScreenOverlay() {
   const mmss = left === null ? null : `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
   return (
     <Stage solid>
-      <LahoreStage scene={sceneParam(SCREEN_SCENE[mode] ?? "road")} />
+      {look === "v2" ? <VideoBg src={SCREEN_VIDEO[mode] ?? V2.gate} dim={0.15} /> : <LahoreStage scene={sceneParam(SCREEN_SCENE[mode] ?? "road")} />}
       <div className="ov-screen-scrim" />
       {/* art on the left: the logo framed in the ivory Mughal arch, or the Badshahi card while on a break */}
-      {mode === "brb" ? (
+      {mode === "brb" && look === "v1" ? (
         <motion.img className="ov-screen-card" src="/brand/lahore/mosque-card.webp" alt=""
           initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: [0, -8, 0] }}
           transition={{ opacity: { duration: 0.9 }, y: { duration: 8, repeat: Infinity, ease: "easeInOut" } }} />
@@ -254,10 +258,11 @@ export function Placeholder() {
 
 /** Branded background behind split-screen layouts (Team A/B, Both Pods, Casters + Teams). */
 export function BackdropOverlay() {
+  const { state } = useHubState();
   // no corner pieces here: the camera frames on top of it wear them, and doubled up they clash
   return (
     <Stage solid>
-      <BrandStage corners={false} />
+      {useLook(state) === "v2" ? <VideoBg src={V2.beams} dim={0.4} /> : <BrandStage corners={false} />}
       <img className="ov-backdrop-crest" src="/brand/logo-icon.svg" alt="" />
     </Stage>
   );

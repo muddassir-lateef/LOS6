@@ -407,3 +407,10 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 
 /* venue TV: long team names wrap instead of being cut */
 .tv-today-team, .tv-st-name { white-space: normal; text-overflow: clip; overflow-wrap: break-word; line-height: 1.1; }
+
+/* ---------- v2 look: AI video backgrounds (Look.tsx) ---------- */
+.v2-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* darkens evenly by --dim, a little more at the edges so text and frames sit well on it */
+.v2-dim { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 45%, rgba(10,6,4,calc(var(--dim) * .7)), rgba(10,6,4,calc(var(--dim) + .25)) 100%); }
+

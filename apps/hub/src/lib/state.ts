@@ -56,6 +56,8 @@ export type Show = {
   pollUntil: number | null;
   /** The small Pakistan-time clock on every scene: which corner, or off. */
   clock: ClockCorner;
+  /** The overlays' look: v1 the painted Lahore backgrounds, v2 the AI video loops (pages/overlays/Look.tsx). */
+  look: "v1" | "v2";
 };
 
 export type ClockCorner = "off" | "tl" | "tr" | "bl" | "br";
@@ -98,7 +100,7 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [] },
-  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl" },
+  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1" },
   timing: DEFAULT_TIMING,
   cue: { text: "", at: null },
   features: ALL_ON,

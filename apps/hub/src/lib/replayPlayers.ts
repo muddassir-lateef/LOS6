@@ -58,7 +58,7 @@ export async function ensurePlayers(obs: Obs): Promise<Players | null> {
 }
 
 const move = (p: Player, x: number) => ({ requestType: "SetSceneItemTransform", requestData: { sceneName: SCENE, sceneItemId: p.id, sceneItemTransform: { positionX: x } } });
-const media = (p: Player, a: "STOP" | "PLAY") => ({ requestType: "TriggerMediaInputAction", requestData: { inputName: p.name, mediaAction: `OBS_WEBSOCKET_MEDIA_INPUT_ACTION_${a}` } });
+const media = (p: Player, a: "STOP" | "PLAY" | "PAUSE") => ({ requestType: "TriggerMediaInputAction", requestData: { inputName: p.name, mediaAction: `OBS_WEBSOCKET_MEDIA_INPUT_ACTION_${a}` } });
 const mute = (p: Player, m: boolean) => ({ requestType: "SetInputMute", requestData: { inputName: p.name, inputMuted: m } });
 
 /** Mean brightness of what a source shows right now (0 = nothing, not even a dark frame). */
@@ -98,6 +98,9 @@ export async function startOffscreen(obs: Obs, p: Player, file: string, seconds:
   const call = obs.obs.call.bind(obs.obs);
   await call("SetInputMute", { inputName: p.name, inputMuted: true });
   if (!alive()) return false;
+  // stopped first, so the checks below can't pass on the clip this player held before
+  await call("TriggerMediaInputAction", { inputName: p.name, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP" });
+  await wait(40);
   await call("SetInputSettings", { inputName: p.name, inputSettings: { local_file: file, speed_percent: slow ? 50 : 100 } });
   await call("TriggerMediaInputAction", { inputName: p.name, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART" });
   const t0 = Date.now();
@@ -126,11 +129,12 @@ export async function startOffscreen(obs: Obs, p: Player, file: string, seconds:
       if (Math.abs(now - expected) > 250) break;
     }
   }
-  // the jump blanks it for a moment; wait for a picture
+  // the jump blanks it for a moment; wait for a picture (a busy OBS can take a while)
   const t2 = Date.now();
-  while (Date.now() - t2 < 3000) {
+  while (Date.now() - t2 < 6000) {
     if (!alive()) return false;
-    if ((await picture(obs, p.name)) > 1) {
+    // a picture twice in a row (a single bright frame can be the old file's last one)
+    if ((await picture(obs, p.name)) > 1 && (await wait(60), (await picture(obs, p.name)) > 1)) {
       await call("TriggerMediaInputAction", { inputName: p.name, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE" });
       return true;
     }
@@ -139,12 +143,39 @@ export async function startOffscreen(obs: Obs, p: Player, file: string, seconds:
   return false;
 }
 
-/** On screen and (unless `play` is false) playing, silent (replays have no sound of their own); the other one stopped and off screen. One video frame. */
+/**
+ * On screen and (unless `play` is false) playing, silent (replays have no sound of their own); the
+ * other one off screen, paused on its last frame (not stopped: a stopped player shows nothing, and
+ * `settle` may need it back). One video frame.
+ */
 export async function show(obs: Obs, ps: Players, to: Player, from: Player | null, play = true) {
   const steps: unknown[] = [move(to, ps.onX), mute(to, true)]; // replays are silent: the casters talk over them
   if (play) steps.push(media(to, "PLAY"));
-  if (from && from.name !== to.name) steps.push(move(from, ps.offX), mute(from, true), media(from, "STOP"));
+  if (from && from.name !== to.name) steps.push(move(from, ps.offX), mute(from, true), media(from, "PAUSE"));
   await obs.obs.callBatch(steps as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
+}
+
+/**
+ * Never black: right after a swap, checks the new clip really shows a picture (OBS can still be
+ * opening the file, or blank it after a late jump). If it goes dark, the previous clip's last frame
+ * comes back on screen until the new one has a picture, then they swap again. About a second.
+ */
+export async function settle(obs: Obs, ps: Players, to: Player, from: Player | null, alive: () => boolean = () => true) {
+  if (!from || from.name === to.name) return;
+  let dark = 0;
+  for (let t = Date.now(); Date.now() - t < 1200 && alive(); ) {
+    dark = (await picture(obs, to.name)) > 1 ? 0 : dark + 1;
+    if (dark >= 2) break;
+    await wait(60);
+  }
+  if (dark < 2 || !alive()) return;
+  console.warn("[replay] the new clip went dark after the swap: holding the last one until it has a picture");
+  await obs.obs.callBatch([move(from, ps.onX), move(to, ps.offX)] as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
+  for (let t = Date.now(); Date.now() - t < 6000 && alive(); ) {
+    if ((await picture(obs, to.name)) > 1) break;
+    await wait(60);
+  }
+  await obs.obs.callBatch([move(to, ps.onX), move(from, ps.offX)] as any, { executionType: RequestBatchExecutionType.SerialFrame, haltOnFailure: false });
 }
 
 /** Plays a player held by startOffscreen (after the live game has shrunk into the corner). */

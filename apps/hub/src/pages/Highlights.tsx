@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, type Auth } from "../lib/auth";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { REPLAY_PLAYER, REPLAY_SCENE } from "../lib/setup";
-import { ensurePlayers, play, resetPlayers, seekToLast, show, startOffscreen, type Player } from "../lib/replayPlayers";
+import { ensurePlayers, play, resetPlayers, seekToLast, settle, show, startOffscreen, type Player } from "../lib/replayPlayers";
 import type { useHubState } from "../lib/state";
 import { useSeries, type Series } from "../lib/series";
 import { clipGame, useSeriesClock } from "../lib/seriesClock";
@@ -221,9 +221,12 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     // with the corner on, the live game shrinking into the corner (and growing back) is the transition.
     const single = list.length === 1 && !opts.loop;
     const plain = () => single;
+    // the first clip actually put on screen (one that never shows a picture is skipped)
+    let started = false;
     try {
       for (let pass = 0; !stopped; pass++) {
         const t0 = Date.now();
+        let shownThisPass = 0;
         for (const [j, h] of list.entries()) {
         const i = pass * list.length + j;
         if (stopped) break;
@@ -236,19 +239,31 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         }
         if (two && ps) {
           // the clip loads off screen and only comes on once it shows a picture: never a black frame
-          const to = i === 0 ? ps.b! : other(front);
+          const to = other(front); // front starts as player A, so the first clip goes into B
           let lit = ready?.h === h && ready.to.name === to.name ? await ready.done : false;
           dbg("clip", i, "ready?", !!ready, "lit", lit);
           if (!lit && alive()) lit = await startOffscreen(obs, to, h.file_path, h.seconds, slow, alive);
           dbg("clip", i, "on", to.name, "lit", lit);
           if (!alive()) break;
+          // never put a clip with no picture on screen: skip it (the last clip holds its frame meanwhile)
+          if (!lit) {
+            console.warn("[replay] skipped, it didn't show a picture:", h.file_path);
+            ready = null;
+            continue;
+          }
+          const first = !started;
+          started = true;
+          shownThisPass++;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current, corner: pipShown.current, out: false } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
           // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
-          await show(obs, ps, to, i === 0 ? ps.a : front, !(i === 0 && pip?.shrink));
+          const was = front;
+          await show(obs, ps, to, first ? ps.a : front, !(first && pip?.shrink));
           dbg("shown", to.name);
           front = to;
-          if (i === 0) {
+          // the clip before holds its last frame until this one surely has a picture
+          if (!first) await settle(obs, ps, to, was, alive);
+          if (first) {
             if (plain()) { await cutTo(obs, REPLAY); cut = Promise.resolve(); }
             else {
               cut = transitionDone(obs);
@@ -257,7 +272,6 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
             // a reload from here on would leave OBS on the Replay scene: the resume banner offers the way back
             notePlayback({ back, label: h.label || "Highlight" });
           }
-          if (!lit) console.warn("[replay] the clip didn't show a picture in time:", h.file_path);
         } else {
           // one player only (scenes built before the second one, and it couldn't be added)
           setPlaying(h);
@@ -301,6 +315,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         });
         dbg("clip", i, "ended");
         }
+        if (two && !shownThisPass && !stopped) throw new Error("none of the clips showed a picture; are the files still on the OBS PC?");
         if (!opts.loop || stopped) break;
         // a whole pass in under 2 s means the files aren't playing (moved or deleted): don't spin
         if (Date.now() - t0 < 2000) throw new Error("the clips ended straight away; are the files still on the OBS PC?");

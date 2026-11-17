@@ -3,6 +3,7 @@ import {
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
+import { offerUndo } from "../lib/undo";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
@@ -274,6 +275,25 @@ function ThemeSwitch({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: Them
   );
 }
 
+/**
+ * The overlays' look, live for every overlay: v1 the painted Lahore backgrounds, v2 the AI video
+ * loops (pages/overlays/Look.tsx). Only the full-screen backgrounds change; text and layout stay.
+ */
+function LookSwitch({ hub }: { hub: Hub }) {
+  const look = hub.state.show.look === "v2" ? "v2" : "v1";
+  const set = (to: "v1" | "v2") => {
+    if (to === look) return;
+    hub.patch({ show: { look: to } });
+    offerUndo(`Overlay look ${to}`, () => hub.patch({ show: { look } }));
+  };
+  return (
+    <div className="seg" role="group" aria-label="Overlay look" title="Overlay look: v1 painted backgrounds, v2 video backgrounds">
+      <button aria-pressed={look === "v1"} onClick={() => set("v1")}>Look v1</button>
+      <button aria-pressed={look === "v2"} onClick={() => set("v2")}>v2</button>
+    </div>
+  );
+}
+
 function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActivity, onPalette, go }: {
   obs: Obs; hub: Hub; config: HubConfig; title: string; copilot: boolean; onCopilot: () => void; activity: boolean; onActivity: () => void; onPalette: () => void; go: Go;
 }) {
@@ -300,6 +320,7 @@ function TopBar({ obs, hub, config, title, copilot, onCopilot, activity, onActiv
         {status === "connected" && <MicWarning obs={obs} config={config} />}
         <WaitingList obs={obs} config={config} go={go} features={hub.state} />
       </div>
+      {hub.canEdit && <LookSwitch hub={hub} />}
       <button className="btn btn-sm btn-ghost" onClick={onPalette} title="Command box (Ctrl+K): type a command or search"><Command size={14} /> <span className="kbd">Ctrl K</span></button>
       <button className="btn btn-sm btn-ghost btn-icon" onClick={() => dispatchEvent(new Event("los6:shortcuts"))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><span className="kbd">?</span></button>
       <RecentButton />

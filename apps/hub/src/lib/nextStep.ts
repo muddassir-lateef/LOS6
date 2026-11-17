@@ -85,8 +85,8 @@ function core(x: NextInput): Next {
     if (g === 1) scene("Versus intro", "Versus");
     scene("Line-up", "Line-up");
     if (obs && !GAME_SCENES.includes(x.program ?? "")) extra.push({ label: "Cut to Game", id: "scene.go", args: { scene: "Game" }, obs: true });
-    return { primary: { label: `Start game ${g}`, id: "game.timer", args: { do: "start", series: live.code } }, extra: extra.slice(-2),
-      why: g === 1 ? `${live.code} is on air. Start game 1 when it begins (clips then belong to it).` : `Game ${g - 1} is recorded. Start game ${g} when it begins.` };
+    return { primary: { label: `Start game ${g}`, id: "record", args: { series: live.code, game: g } }, extra: extra.slice(-2),
+      why: `${g === 1 ? `${live.code} is on air.` : `Game ${g - 1} is recorded.`} When game ${g} begins, fill in its line-up (map, civs, players) and save: that starts it (clips then belong to it, predictions lock).` };
   }
   return { primary: null, extra, why: `${live.code}: nothing to do right now.` };
 }

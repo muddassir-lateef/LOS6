@@ -1,5 +1,8 @@
 // The series on air's timer: Start series → Start game N / End game N → End series.
-// Game N+1 only starts once game N is recorded in the game log (Record game N first).
+// A game starts when its line-up is saved: Start game N opens game N's record form (map, civs,
+// players, flank/pocket), and "Save line-up and start game N" starts its timer. One way in, so
+// the "game starts" automations always have the line-up. Game N+1 only starts once game N is
+// recorded in the game log (Record game N first).
 // Shown on Live → Match (Series card) and Live → On air (Highlights), so whoever is at
 // the desk can mark games. Clips are tagged with the game that's running. Every button
 // can be undone (the bar at the bottom, or Ctrl+Z); Resume / Cancel fix a game later.
@@ -15,7 +18,8 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
   live: Series | null;
   /** Where we are in the stream right now (OBS), stored with a start. */
   tc?: () => Promise<string | null>;
-  /** Called after a game is ended, or "Record game N first" is clicked (opens the record form). */
+  /** Opens a game's record form: after End game, "Record game N first", and Start game N (the line-up).
+   *  Without it, the form opens on Live → Match. */
   onEnded?: (seriesId: string, game: number) => void;
   compact?: boolean;
 }) {
@@ -34,6 +38,9 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
     setBusy(false);
   };
   const where = async () => (tc ? await tc().catch(() => null) : null);
+  const record = (seriesId: string, game: number) => onEnded
+    ? onEnded(seriesId, game)
+    : dispatchEvent(new CustomEvent("los6:go", { detail: { part: "match", record: { series: seriesId, game } } }));
 
   return (
     <div className={`sc${compact ? " sc-compact" : ""}`} aria-label={`${live.code} timer`}>
@@ -69,7 +76,8 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
               : <span className="muted xs sc-wait"><ScrollText size={12} /> Record game {st.needsRecord} (Game log), then Start game {st.next} appears</span>
           )}
           {st.canStart && (
-            <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(async () => startGame(live, st.next, await where()))}>
+            <button className="btn btn-sm btn-primary" disabled={busy} title={`Opens game ${st.next}'s line-up (map, civs, players): saving it starts the game`}
+              onClick={() => record(live.id, st.next)}>
               <Play size={14} /> Start game {st.next}
             </button>
           )}

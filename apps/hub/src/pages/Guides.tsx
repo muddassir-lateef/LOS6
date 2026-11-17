@@ -265,11 +265,11 @@ function Operator() {
 ## Before each match
 - **Live → Match → Series → Put on scoreboard** for the next match.
 - **Starting Soon** or **Break** with a countdown, then **Versus** when the teams are ready.
-- **Record game 1** with the map and every player's civ, flank or pocket (winner left on Not played yet): the **Line-up** scene then shows the matchup.
+- Game ready to launch: **Start game N** opens the line-up form (map, every player's civ, flank or pocket). **Save line-up and start game N**: the game starts and the **Line-up** scene shows the matchup.
 - **Who wins the series?** prediction (pops up on every phone).
 
 ## During a game
-- **Start game N** as it starts (it locks the predictions and links clips to the game).
+- Saving the line-up started the game: predictions locked, clips belong to it.
 - **Game** scene; **Game + PiP**, **Team A/B** comms and **Room Cam** for moments.
 - **R** instant replay, **H** save a clip. Watch the monitors after every switch.
 
@@ -403,7 +403,7 @@ function Admin() {
       <Cards md={`
 ## Lobbies
 - Host every lobby with the settings from the rules; check every player's civ against the draft before launching.
-- **Start game N** on the dashboard only when the game really starts.
+- The game starts on the dashboard when its line-up is saved: tell the operator the moment the lobby launches.
 
 ## A game started by mistake
 - Lobby bug, a drop while loading, a wrong setting: on the dashboard's series clock, **Cancel** removes that game's start, **Restart** starts its timer again from now.

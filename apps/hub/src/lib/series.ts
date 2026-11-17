@@ -199,6 +199,8 @@ export type Poll = {
   /** mvp: a series' MVP vote (ref = the players); clip: the clip of the day vote (ref = highlight ids, in option order). */
   purpose?: "mvp" | "clip" | null;
   series_id?: string | null;
+  /** A prediction about one game of series_id (migration 0059): that game's result pays it out. */
+  game?: number | null;
   ref?: string[] | null;
 };
 

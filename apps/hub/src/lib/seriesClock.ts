@@ -20,6 +20,7 @@ export function useSeriesClock(seriesId?: string | null) {
   const [rows, setRows] = useState<ClockRow[] | null>(null);
   useEffect(() => {
     let alive = true;
+    setRows(null); // another series (or all): nothing until it loads, never the last one's rows
     const load = () => {
       let q = supabase.from("series_clock").select("*").order("game");
       if (seriesId) q = q.eq("series_id", seriesId);
@@ -115,21 +116,37 @@ const stamp = () => new Date().toISOString();
 export const startSeriesClock = (s: Series, tc?: string | null) =>
   change(s, "series started", () => supabase.from("series_clock").upsert({ series_id: s.id, game: 0, started_at: stamp(), ended_at: null, stream_tc: tc ?? null, updated_at: stamp() }));
 
-/** Starts game n (and the series, if it hadn't). Restarting a game re-stamps its start. */
+/** Why game n can't start yet (null = it can): the games before it must be in the game log. */
+export async function cantStart(s: Series, n: number) {
+  if (!Number.isInteger(n) || n < 1 || n > s.best_of) return `${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`;
+  if (n === 1) return null;
+  const { data, error } = await supabase.from("series_games").select("game").eq("series_id", s.id).not("winner", "is", null);
+  if (error) throw new Error(error.message);
+  const missing = firstUnrecorded(n, (data ?? []).map((g: { game: number }) => g.game));
+  return missing === null ? null : `Record game ${missing} first (who won, map, civs and players): game ${n} can start after that.`;
+}
+
+/**
+ * Game n's timer starts now (any other running game ends: one game at a time). No undo of its own:
+ * saving a line-up calls this inside its own undoable save. Starting a game locks the series' open
+ * predictions (database trigger, migration 0054).
+ */
+export async function startGameRows(s: Series, n: number, tc?: string | null) {
+  const r = await supabase.from("series_clock").update({ ended_at: stamp(), updated_at: stamp() }).eq("series_id", s.id).gt("game", 0).neq("game", n).is("ended_at", null);
+  if (r.error) throw new Error(r.error.message);
+  const u = await supabase.from("series_clock").upsert({ series_id: s.id, game: n, started_at: stamp(), ended_at: null, stream_tc: tc ?? null, updated_at: stamp() });
+  if (u.error) throw new Error(u.error.message);
+}
+
+/**
+ * Starts game n on the timer alone (and the series, if it hadn't). Normally a game starts when its
+ * line-up is saved (Game log); this is for Restart and for Copilot fixing a timer. Re-stamps a restart.
+ */
 export async function startGame(s: Series, n: number, tc?: string | null) {
-  if (!Number.isInteger(n) || n < 1 || n > s.best_of) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
-  // the next game only starts once the one before it is in the game log (the score comes from there)
-  if (n > 1) {
-    const { data, error } = await supabase.from("series_games").select("game").eq("series_id", s.id).not("winner", "is", null);
-    if (error) throw new Error(error.message);
-    const missing = firstUnrecorded(n, (data ?? []).map((g: { game: number }) => g.game));
-    if (missing !== null) throw new Error(`Record game ${missing} first (who won, map, civs and players): game ${n} can start after that.`);
-  }
+  const why = await cantStart(s, n);
+  if (why) throw new Error(why);
   return change(s, `game ${n} started`, async () => {
-    // another game still running ends now: only one game runs at a time
-    const r = await supabase.from("series_clock").update({ ended_at: stamp(), updated_at: stamp() }).eq("series_id", s.id).gt("game", 0).neq("game", n).is("ended_at", null);
-    if (r.error) return r;
-    return supabase.from("series_clock").upsert({ series_id: s.id, game: n, started_at: stamp(), ended_at: null, stream_tc: tc ?? null, updated_at: stamp() });
+    try { await startGameRows(s, n, tc); return { error: null }; } catch (e) { return { error: { message: (e as Error).message } }; }
   });
 }
 

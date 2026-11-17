@@ -1,11 +1,12 @@
 // Match → Game log: the only place a series' score comes from (migration 0040 recounts
 // it from these games). After each game the crew records the map, the winner and each
 // team's three civs with who played them and flank/pocket: all required once there's a
-// winner. A game can also be set up before it starts (map and civs, no winner) for the
-// Versus matchup. Saving can pay out the "who wins" prediction in the same step.
+// winner. A game starts with its line-up (map and civs, no winner): Start game N opens this form
+// and "Save line-up and start game N" starts its timer in the same save ("Save, start later" for a
+// line-up known early). Saving a result pays out that game's prediction in the same step.
 
 import { ask } from "../lib/confirm";
-import { Coins, Crown, Eraser, Save, ScrollText, Undo2 } from "lucide-react";
+import { Coins, Crown, Eraser, Play, Save, ScrollText, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dropRecordDraft, readRecordDraft, saveRecordDraft } from "../lib/resume";
 import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
@@ -19,7 +20,7 @@ import {
 } from "../lib/seriesGames";
 
 import { supabase } from "../lib/auth";
-import { restoreClock, type ClockRow } from "../lib/seriesClock";
+import { decided, restoreClock, startGameRows, useSeriesClock, type ClockRow } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
 import { HelpLink } from "./HelpDrawer";
 
@@ -34,7 +35,7 @@ const draftPicks = (d: LiveDraft | null, side: Side) =>
 const putBack = (seriesId: string, n: number, was: SeriesGame | null | undefined) =>
   was ? saveGame({ series_id: was.series_id, game: was.game, map: was.map, winner: was.winner, civs: was.civs }) : clearGame(seriesId, n);
 
-export function GameLog({ open: ask }: { open?: { series: string; game: number; key: number } | null }) {
+export function GameLog({ open: ask, tc }: { open?: { series: string; game: number; key: number } | null; tc?: () => Promise<string | null> }) {
   const series = useSeries();
   const teams = useTeamsOrPlaceholders();
   const polls = usePolls() ?? [];
@@ -43,6 +44,7 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
   const sel = series?.find((s) => s.id === pick) ?? live ?? series?.find((s) => s.status === "upcoming") ?? null;
   const games = useSeriesGames(sel?.id ?? null);
   const pair = useSeriesDraftPair(sel?.id ?? null);
+  const clock = useSeriesClock(sel?.id ?? null);
   const [open, setOpen] = useState<number | null>(null);
   // a game asked for from elsewhere ("Record game N", the bell, resume): opened once its series is
   // showing, which may be after the series list has loaded (this card can be mounted by the request)
@@ -75,6 +77,10 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
     return i === null ? [] : teams[i]?.players.map((p) => p.name) ?? [];
   };
   const next = Math.min(sel.best_of, mine.filter((g) => g.winner).reduce((n, g) => Math.max(n, g.game), 0) + 1);
+  const timer = (clock ?? []).filter((r) => r.series_id === sel.id && r.game > 0);
+  /** Saving game n's line-up starts it: it hasn't started, the games before it are recorded, the set isn't over. */
+  const startable = (n: number) => !timer.some((r) => r.game === n) && sel.status !== "done" && !decided(sel)
+    && Array.from({ length: n - 1 }, (_, i) => i + 1).every((k) => mine.some((g) => g.game === k && g.winner));
 
   return (
     <section className="card" aria-labelledby="gl-title">
@@ -102,7 +108,7 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
                 <button className="gl-row" onClick={() => setOpen(isOpen ? null : n)} aria-expanded={isOpen}>
                   <b className="mono">G{n}</b>
                   <span>{g?.map ?? (n === 1 ? `${ADMIN_MAP} (admin pick)` : "Map not set")}</span>
-                  <span className="gl-res">{g?.winner ? <><Crown size={14} /> {names[g.winner]}</> : n === next ? (g?.civs.length ? "Set up · up next" : "Up next") : ""}</span>
+                  <span className="gl-res">{g?.winner ? <><Crown size={14} /> {names[g.winner]}</> : timer.some((r) => r.game === n && !r.ended_at) ? <><span className="dot dot-pulse" /> Playing</> : timer.some((r) => r.game === n) ? "Over · record the result" : n === next ? (g?.civs.length ? "Line-up saved · up next" : "Up next") : ""}</span>
                   <span className="gl-civs muted xs">{g?.civs.length ? `${g.civs.filter((c) => c.side === "a").map((c) => c.civ).join(", ")} vs ${g.civs.filter((c) => c.side === "b").map((c) => c.civ).join(", ")}` : ""}</span>
                   <span className="btn btn-sm">{isOpen ? "Close" : g?.winner ? "Edit" : "Record"}</span>
                 </button>
@@ -111,7 +117,7 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
                     prev={[...mine].filter((x) => x.game < n && x.civs.length).sort((x, y) => y.game - x.game)[0] ?? null}
                     playedCivs={new Set(mine.filter((x) => x.game < n && x.winner).flatMap((x) => x.civs.map((c) => c.civ)))}
                     maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
-                    polls={polls} onDone={() => setOpen(null)} />
+                    polls={polls} onDone={() => setOpen(null)} startable={startable(n)} tc={tc} />
                 )}
               </li>
             );
@@ -122,9 +128,11 @@ export function GameLog({ open: ask }: { open?: { series: string; game: number; 
   );
 }
 
-function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, prev, playedCivs }: {
+function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, prev, playedCivs, startable, tc }: {
   s: Series; n: number; g: SeriesGame | null; names: Record<Side, string>; roster: (side: Side) => string[];
   maps: string[]; civPicks: Record<Side, string[]>; polls: Poll[]; onDone: () => void;
+  /** Game n hasn't started and can: saving its line-up starts it (Save line-up only = later). */
+  startable?: boolean; tc?: () => Promise<string | null>;
   /** The last earlier game with civs: its players and positions are copied in (all still editable). */
   prev?: SeriesGame | null; playedCivs?: Set<string>;
 }) {
@@ -169,11 +177,11 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   const all = [...civs.a, ...civs.b];
   const used = useMemo(() => new Set(all.map((c) => c.civ).filter(Boolean)), [civs]); // eslint-disable-line react-hooks/exhaustive-deps
   const problems = gameProblems({ map: map || null, winner, civs: all }, names);
-  const payout = !g?.winner ? payoutFor(polls, names, winner, s.id) : null;
+  const payout = !g?.winner ? payoutFor(polls, names, winner, s.id, n) : null;
 
   const set = (side: Side, i: number, patch: Partial<GameCiv>) => setCivs((c) => ({ ...c, [side]: c[side].map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
 
-  const save = async () => {
+  const save = async (start = false) => {
     setTried(true);
     if (problems.length) return;
     setBusy(true); setErr(null);
@@ -182,9 +190,11 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
       // a winner ends the game's timer (database trigger): undo puts the timer back too
       const clock = (await supabase.from("series_clock").select("*").eq("series_id", s.id)).data as ClockRow[] | null;
       await saveGame({ series_id: s.id, game: n, map: map || null, winner, civs: all });
+      // the line-up is the start of the game: its timer starts (clips belong to it, predictions lock)
+      const started = start && !winner ? (await startGameRows(s, n, tc ? await tc().catch(() => null) : null), true) : false;
       const paid = payout && pay && payout.answer >= 0 ? { id: payout.poll.id, answer: payout.poll.answer, status: payout.poll.status } : null;
       if (paid) await settlePoll(paid.id, payout!.answer);
-      offerUndo(`${s.code} game ${n} ${winner ? "result" : "setup"} saved${paid ? " (and paid out)" : ""}`, async () => {
+      offerUndo(`${s.code} game ${n} ${winner ? "result saved" : started ? "line-up saved, game started" : "line-up saved"}${paid ? " (and paid out)" : ""}`, async () => {
         if (paid) { const r = await supabase.from("polls").update({ answer: paid.answer, status: paid.status, updated_at: new Date().toISOString() }).eq("id", paid.id); if (r.error) throw new Error(r.error.message); }
         await putBack(s.id, n, was);
         if (clock) await restoreClock(s.id, clock);
@@ -289,11 +299,14 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
       )}
       {err && <p className="error-text small" role="alert">{err}</p>}
       <div className="row gl-actions">
-        <span className="muted xs">{winner ? "Saving updates the score and the standings." : "No winner yet: saves the setup only, the score doesn’t change."}</span>
+        <span className="muted xs">{winner ? "Saving updates the score and the standings." : startable ? `Saving the line-up starts game ${n}: its timer runs, clips belong to it, open predictions lock, and the "game starts" automations run.` : "No winner yet: saves the line-up only, the score doesn’t change."}</span>
         <span className="grow" />
         {g?.winner && <button className="btn btn-sm btn-ghost" onClick={undoWinner} disabled={busy}><Undo2 size={14} /> Take back the result</button>}
         {g && <button className="btn btn-sm btn-ghost" onClick={clear} disabled={busy}><Eraser size={14} /> Clear</button>}
-        <button className="btn btn-primary" onClick={save} disabled={busy}><Save size={15} /> {busy ? "Saving…" : winner ? `Save game ${n} result` : `Save game ${n} setup`}</button>
+        {!winner && startable && <button className="btn btn-sm btn-ghost" onClick={() => save(false)} disabled={busy} title="For a line-up known early (the Versus scene shows it): the game starts when you save again, or Start game">Save, start later</button>}
+        {!winner && startable
+          ? <button className="btn btn-primary" onClick={() => save(true)} disabled={busy}><Play size={15} /> {busy ? "Saving…" : `Save line-up and start game ${n}`}</button>
+          : <button className="btn btn-primary" onClick={() => save(false)} disabled={busy}><Save size={15} /> {busy ? "Saving…" : winner ? `Save game ${n} result` : `Save game ${n} line-up`}</button>}
       </div>
     </div>
   );

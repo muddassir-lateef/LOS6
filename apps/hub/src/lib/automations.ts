@@ -38,15 +38,13 @@ export const AUTO = {
 } as const;
 
 export const TRIGGERS = {
-  "game.started": "a game starts (Start game)",
-  "game.ended": "a game ends (End game)",
-  "game.won": "a game is won",
-  "game.lineup": "a game's line-up is recorded",
-  "game.result": "a game's result is recorded",
-  "match.started": "a match's first game is recorded",
-  "match.decided": "a match's deciding result is recorded",
-  "series.live": "a series goes on air",
-  "series.done": "a series is finished",
+  "game.started": "a game starts (its line-up is saved)",
+  "game.ended": "a game is over (End game, or its result is saved)",
+  "game.won": "a game's result is saved",
+  "match.started": "a match's first game starts",
+  "match.decided": "a match is won (its deciding result is saved)",
+  "series.live": "a series goes on the scoreboard",
+  "series.done": "a series is finished (End series)",
   "draft.done": "a draft is finished",
   "scene.changed": "the scene changes",
   "poll.opened": "a poll or prediction opens",
@@ -56,19 +54,17 @@ export const TRIGGERS = {
 } as const;
 export type TriggerKind = keyof typeof TRIGGERS;
 const TRIGGER_HELP: Record<TriggerKind, string> = {
-  "game.started": "someone presses Start game N on the series timer (or Copilot starts it); {game} = that game's number",
-  "game.ended": "a game's timer ends (End game, or its winner is recorded); {game} = that game's number",
-  "game.won": "a game's result is recorded in the game log; {winner}/{loser} = that game's teams",
-  "game.lineup": "Record game N is saved with the map and civs but no winner yet (the line-up, before the game); {game}, {map}, {teamA}, {teamB}",
-  "game.result": "a game's winner is saved in the game log (any series, even one not on the scoreboard); {game}, {winner}, {loser}, {map}, {score} = the series score after it",
-  "match.started": "the first record of a match's game 1 (its line-up or its result), so the match is under way; {series}, {seriesCode}, {teamA}, {teamB}",
-  "match.decided": "the result that wins the match is recorded (2 wins in a best of 3, 3 in a best of 5), before End series; {winner}, {loser}, {score}",
-  "series.live": "a series is put on the scoreboard",
-  "series.done": "a series is marked finished; {winner}/{loser} = the series winner/loser",
+  "game.started": "game N's timer starts: its line-up (map, civs, players) is saved with \"Save line-up and start\" (Start game N opens that form), or Restart; any series; {game}, {teamA}, {teamB}, {map}, {seriesCode}",
+  "game.ended": "a game is over: End game, or its result is saved while it was still running (fires once per game either way); {game}",
+  "game.won": "a game's winner is saved in the game log (any series); {game}, {winner}, {loser}, {map}, {score} = the series score after it",
+  "match.started": "a match's game 1 starts (or, if nobody started it, game 1's result is saved); {series}, {seriesCode}, {teamA}, {teamB}",
+  "match.decided": "the result that wins the match is saved (2 wins in a Bo3, 3 in a Bo5), before End series; {winner}, {loser}, {score}",
+  "series.live": "a series is put on the scoreboard (on air)",
+  "series.done": "End series is pressed (the series is finished, the standings move); {winner}/{loser} = the series winner/loser",
   "draft.done": "a draft of the series on air completes; option draft: maps | civs | any",
   "scene.changed": "OBS cuts to a scene; option scene (required), e.g. Break",
   "poll.opened": "a new poll or prediction opens; {question}, {poll}",
-  "poll.closed": "voting stops (locked or its time ran out); {question}, {poll}",
+  "poll.closed": "voting stops (locked, its time ran out, or a game started); {question}, {poll}",
   "poll.settled": "a prediction gets its answer; {question}, {answer}",
   every: `every N minutes (option minutes ${AUTO.everyMins.min}–${AUTO.everyMins.max}); option scene = only while that scene is on air`,
 };
@@ -96,7 +92,7 @@ export type Automation = {
 /** {name} placeholders steps can use. Filled when each step runs. */
 export const VARS: Record<string, string> = {
   teamA: "Team A on the scoreboard", teamB: "Team B on the scoreboard", score: "the score, e.g. 2-1",
-  game: "games played so far", nextGame: "the game about to be played",
+  game: "the game the trigger is about (otherwise games played so far)", nextGame: "the game after it", map: "that game's map",
   series: "the series on air, e.g. Match 3", seriesCode: "its code, e.g. M3",
   winner: "who won (the game or the series)", loser: "who lost",
   scene: "the scene on air", poll: "the id of the poll on stream", question: "the poll's question", answer: "the prediction's right answer",
@@ -105,7 +101,8 @@ export const VARS: Record<string, string> = {
 
 // What each action can cause, so an automation's own changes don't set off others.
 const CAUSES: Record<string, TriggerKind[]> = {
-  "game.record": ["game.won", "game.lineup", "game.result", "match.started", "match.decided", "poll.settled", "poll.closed"], "series.scoreboard": ["series.live"], "game.timer": ["series.done", "game.started", "game.ended"],
+  "game.record": ["game.won", "game.started", "game.ended", "match.started", "match.decided", "poll.settled", "poll.closed"], "series.scoreboard": ["series.live"],
+  "game.timer": ["series.done", "game.started", "game.ended", "match.started", "poll.closed"],
   "scene.go": ["scene.changed"], "replay.instant": ["scene.changed"], "replay.reel": ["scene.changed"], "replay.stop": ["scene.changed"], "replay.loop": ["scene.changed"], "replay.last": ["scene.changed"], "clips.winner": ["scene.changed"],
   "clips.vote": ["poll.opened"], "mvp.open": ["poll.opened"],
   "poll.open": ["poll.opened"], "poll.lock": ["poll.closed"], "poll.settle": ["poll.settled", "poll.closed"],
@@ -202,89 +199,65 @@ function fill(v: unknown, vars: Record<string, string>, missing: string[]) {
 export type Template = { key: string; name: string; why: string; trigger: Trigger; steps: Step[]; cooldown?: number };
 export const TEMPLATES: Template[] = [
   {
-    key: "draft-to-game", name: "Civ draft done → game setup",
-    why: "When the civ draft finishes: cut to Game, put the series on the scoreboard and open a who-wins prediction for 3 minutes.",
+    key: "draft-to-game", name: "Civ draft done → scoreboard and game 1 prediction",
+    why: "When the civ draft finishes: the series goes on the scoreboard and a who-wins-game-1 prediction opens for 3 minutes, before the game. Tied to game 1: its result pays out exactly this one.",
     trigger: { on: "draft.done", draft: "civs" },
     steps: [
       { do: "series.scoreboard", args: { code: "{seriesCode}" } },
       { wait: 2 },
-      { do: "scene.go", args: { scene: "Game" } },
-      { do: "poll.open", args: { kind: "predict", question: "Who wins game {nextGame}?", options: "{teamA} | {teamB}", voteSeconds: 180 } },
+      { do: "poll.open", args: { kind: "predict", question: "Who wins game {nextGame}?", options: "{teamA} | {teamB}", voteSeconds: 180, series: "{seriesCode}", game: "{nextGame}" } },
     ],
   },
   {
-    key: "game-start", name: "Game started → lock votes, cut to Game",
-    why: "When you press Start game: voting on the poll on stream locks, the lower third goes away and it cuts to the Game scene.",
+    key: "game-start", name: "Game started → Line-up, then Game",
+    why: "When a game's line-up is saved (that starts it): the lower third goes, the Line-up scene shows the matchup for 20 seconds, then it cuts to Game.",
     trigger: { on: "game.started" },
     steps: [
-      { do: "poll.lock", args: { poll: "{poll}" } },
       { do: "lowerthird.hide" },
+      { do: "scene.go", args: { scene: "Line-up" } },
+      { wait: 20 },
       { do: "scene.go", args: { scene: "Game" } },
     ],
     cooldown: 10,
   },
   {
-    key: "game-end", name: "Game ended → replay its last clip",
-    why: "When you press End game: after 3 seconds, the last clip saved in that game plays on the Replay scene, then it cuts back.",
+    key: "game-predict", name: "Game started → who-wins prediction",
+    why: "When a game starts: “Who wins game N?” opens for 3 minutes (the Dark Age), tied to that game, so saving its result pays out exactly this one. Never a second one for the same game.",
+    trigger: { on: "game.started" },
+    steps: [{ do: "poll.open", args: { kind: "predict", question: "Who wins game {game}?", options: "{teamA} | {teamB}", voteSeconds: 180, series: "{seriesCode}", game: "{game}" } }],
+    cooldown: 10,
+  },
+  {
+    key: "game-end", name: "Game over → replay, then its highlights",
+    why: "When a game is over (End game, or its result saved): after 3 seconds its last clip replays, then that game's clips loop until you cut away.",
     trigger: { on: "game.ended" },
-    steps: [
-      { wait: 3 },
-      { do: "replay.last", args: { game: "{game}" } },
-    ],
-    cooldown: 10,
-  },
-  {
-    key: "lineup-recorded", name: "Line-up recorded → Line-up scene and prediction",
-    why: "When you save a game's line-up (map and civs, no winner yet): the Line-up scene goes on air and a who-wins-this-game prediction opens for 3 minutes.",
-    trigger: { on: "game.lineup" },
-    steps: [
-      { do: "scene.go", args: { scene: "Line-up" } },
-      { do: "poll.open", args: { kind: "predict", question: "Who wins game {game}?", options: "{teamA} | {teamB}", voteSeconds: 180 } },
-    ],
-    cooldown: 10,
-  },
-  {
-    key: "lineup-start", name: "Line-up recorded → start the game",
-    why: "When you save a game's line-up: Start game N on the series timer (asks first). Starting a game locks its predictions, so use this one or the prediction one above, not both.",
-    trigger: { on: "game.lineup" },
-    steps: [{ do: "game.timer", args: { do: "start", series: "{seriesCode}", game: "{game}" } }],
-    cooldown: 10,
-  },
-  {
-    key: "match-started", name: "Match started → on the scoreboard",
-    why: "When the first game of a match is recorded: that match goes on the scoreboard (teams, colours, best-of).",
-    trigger: { on: "match.started" },
-    steps: [{ do: "series.scoreboard", args: { code: "{seriesCode}" } }],
-  },
-  {
-    key: "result-recorded", name: "Result recorded → replay, then the highlights",
-    why: "When a game's winner is saved: after 3 seconds its last clip replays, then that game's clips loop until you cut away.",
-    trigger: { on: "game.result" },
     steps: [{ wait: 3 }, { do: "replay.last", args: { game: "{game}" } }, { wait: 20 }, { do: "replay.loop", args: { game: "{game}" } }],
     cooldown: 20,
   },
   {
-    key: "match-decided", name: "Match decided → End series and MVP vote",
-    why: "When the result that wins the match is saved (2-0, 2-1, or 3 wins in the final): End series (asks first), then the MVP vote opens.",
+    key: "game-won", name: "Game won → winner's lower third",
+    why: "When a game's result is saved: a lower third with the winner and the series score. (Its prediction is paid out in the same save.)",
+    trigger: { on: "game.won" },
+    steps: [{ do: "lowerthird.show", args: { title: "{winner} take game {game}!", subtitle: "{teamA} {score} {teamB}", seconds: 8 } }],
+    cooldown: 10,
+  },
+  {
+    key: "match-started", name: "Match started → on the scoreboard",
+    why: "When a match's game 1 starts: that match goes on the scoreboard (teams, colours, best-of), if it isn't already.",
+    trigger: { on: "match.started" },
+    steps: [{ do: "series.scoreboard", args: { code: "{seriesCode}" } }],
+  },
+  {
+    key: "match-decided", name: "Match won → End series and MVP vote",
+    why: "When the result that wins the match is saved (2-0, 2-1, or 3 wins in the final): End series (asks first), then the MVP vote opens. Use it instead of “Series finished → MVP vote”.",
     trigger: { on: "match.decided" },
     steps: [{ wait: 3 }, { do: "game.timer", args: { do: "finish", series: "{seriesCode}" } }, { wait: 10 }, { do: "mvp.open", args: { series: "{seriesCode}" } }],
   },
   {
     key: "series-mvp", name: "Series finished → MVP vote",
-    why: "When a series is finished: spectators get an MVP vote with its six players (on stream; voting earns Indy Coins).",
+    why: "When you press End series: spectators get an MVP vote with its six players (on stream; voting earns Indy Coins).",
     trigger: { on: "series.done" },
     steps: [{ wait: 10 }, { do: "mvp.open", args: { series: "{seriesCode}" } }],
-  },
-  {
-    key: "game-won", name: "Game won → celebrate",
-    why: "When a game is won: the winner's lower third, then an instant replay. (The prediction is paid out when the game is saved.)",
-    trigger: { on: "game.won" },
-    steps: [
-      { do: "lowerthird.show", args: { title: "{winner} take game {game}!", subtitle: "{teamA} {score} {teamB}", seconds: 8 } },
-      { wait: 2 },
-      { do: "replay.instant", args: { seconds: 20 } },
-    ],
-    cooldown: 30,
   },
   {
     key: "series-wrap", name: "Series finished → standings",
@@ -331,12 +304,19 @@ export const TEMPLATES: Template[] = [
 
 // ---------------------------------------------------------------- data
 
-/** Triggers that watch the game log. */
-const LOG_TRIGGERS: TriggerKind[] = ["game.lineup", "game.result", "match.started", "match.decided"];
+const NONE = "00000000-0000-0000-0000-000000000000";
+/** Triggers that watch the series timer, and the game log (the timer ones read it too, for {map}). */
+const CLOCK_TRIGGERS: TriggerKind[] = ["game.started", "game.ended", "match.started"];
+const LOG_TRIGGERS: TriggerKind[] = [...CLOCK_TRIGGERS, "game.won", "match.decided"];
 
-/** The whole game log, live, only while a recipe needs it (null otherwise). */
+/** Every series' timer rows, live, only while a recipe needs them (null otherwise, or while loading). */
+function useClockWhen(on: boolean) {
+  const rows = useSeriesClock(on ? undefined : NONE);
+  return on ? rows : null;
+}
+/** The whole game log, live, only while a recipe needs it (null otherwise, or while loading). */
 function useGameLogWhen(on: boolean) {
-  const rows = useSeriesGames(on ? undefined : "00000000-0000-0000-0000-000000000000");
+  const rows = useSeriesGames(on ? undefined : NONE);
   return on ? rows : null;
 }
 
@@ -412,10 +392,16 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const wantsDraft = !!rows?.some((r) => r.enabled && r.trigger.on === "draft.done");
   const onAir = series?.find((x) => x.status === "live") ?? null;
   const drafts = useSeriesDraftPair(wantsDraft ? onAir?.id ?? null : null);
-  const wantsClock = !!rows?.some((r) => r.enabled && (r.trigger.on === "game.started" || r.trigger.on === "game.ended"));
-  const clock = useSeriesClock(wantsClock ? onAir?.id ?? null : null);
+  const wantsClock = !!rows?.some((r) => r.enabled && CLOCK_TRIGGERS.includes(r.trigger.on));
+  const clock = useClockWhen(wantsClock);
   const wantsLog = !!rows?.some((r) => r.enabled && LOG_TRIGGERS.includes(r.trigger.on));
   const gameLog = useGameLogWhen(wantsLog);
+  const logRef = useRef(gameLog);
+  logRef.current = gameLog;
+  const clockRef = useRef(clock);
+  clockRef.current = clock;
+  /** Series whose match.started has fired from this dashboard (the timer and the log can both see it). */
+  const matchStarted = useRef(new Set<string>());
 
   /** What {placeholders} mean right now. */
   const liveVars = useCallback((): Record<string, string> => {
@@ -530,41 +516,42 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
       fire(a, ev);
     }
   }, [ctx.enabled, fire]);
-  // a game won: the scoreboard went up by one on one side, same match
-  const sb = hub.state.scoreboard;
-  const prevScore = useRef<{ title: string; a: number; b: number; ta: string; tb: string } | null>(null);
-  useEffect(() => {
-    const p = prevScore.current;
-    prevScore.current = { title: sb.title, a: sb.scoreA, b: sb.scoreB, ta: sb.teamA, tb: sb.teamB };
-    if (!p || p.title !== sb.title || p.ta !== sb.teamA || p.tb !== sb.teamB) return;
-    const aWon = sb.scoreA === p.a + 1 && sb.scoreB === p.b, bWon = sb.scoreB === p.b + 1 && sb.scoreA === p.a;
-    if (!aWon && !bWon) return;
-    emit({ kind: "game.won", key: `game:${sb.title}:${sb.scoreA}-${sb.scoreB}`, vars: { winner: aWon ? sb.teamA : sb.teamB, loser: aWon ? sb.teamB : sb.teamA } });
-  }, [sb.title, sb.scoreA, sb.scoreB, sb.teamA, sb.teamB, emit]);
-
-  // a game starts / ends on the series timer (seen once first, so old games don't fire)
+  // The series timer: a game starts (its line-up saved, or Restart), a game is over, a match's
+  // game 1 starts. Every series, seen once first, so games that already ran don't fire.
   const prevClock = useRef<Map<string, { started: string; ended: string | null }> | null>(null);
   useEffect(() => {
-    if (!clock || !onAir) { prevClock.current = null; return; }
-    const games = clock.filter((r) => r.series_id === onAir.id && r.game > 0);
+    if (!clock || !series) { if (!clock) prevClock.current = null; return; }
+    const games = clock.filter((r) => r.game > 0);
     const p = prevClock.current;
     prevClock.current = new Map(games.map((r) => [`${r.series_id}:${r.game}`, { started: r.started_at, ended: r.ended_at }]));
     if (!p) return;
-    const base = { seriesCode: onAir.code, stage: onAir.stage };
     for (const r of games) {
+      const s = series.find((x) => x.id === r.series_id);
+      if (!s) continue;
       const was = p.get(`${r.series_id}:${r.game}`);
-      const vars = { game: String(r.game), nextGame: String(r.game + 1), series: onAir.label, seriesCode: onAir.code };
-      if (!r.ended_at && (!was || was.started !== r.started_at || was.ended)) emit({ kind: "game.started", key: `gstart:${r.series_id}:${r.game}:${r.started_at}`, vars, ...base });
+      const base = { seriesCode: s.code, stage: s.stage };
+      const g = logRef.current?.find((x) => x.series_id === s.id && x.game === r.game);
+      const vars = {
+        game: String(r.game), nextGame: String(r.game + 1), series: s.label, seriesCode: s.code,
+        teamA: sideName(s, "a", series, teams), teamB: sideName(s, "b", series, teams), map: g?.map ?? "",
+      };
+      if (!r.ended_at && (!was || was.started !== r.started_at || was.ended)) {
+        emit({ kind: "game.started", key: `gstart:${r.series_id}:${r.game}:${r.started_at}`, vars, ...base });
+        if (r.game === 1 && !was && !matchStarted.current.has(s.id)) {
+          matchStarted.current.add(s.id);
+          emit({ kind: "match.started", key: `mstart:${s.id}`, vars, ...base });
+        }
+      }
       if (r.ended_at && was && !was.ended) emit({ kind: "game.ended", key: `gend:${r.series_id}:${r.game}:${r.ended_at}`, vars, ...base });
     }
-  }, [clock, onAir, emit]);
+  }, [clock, series, teams, emit]);
 
-  // the game log: a line-up saved, a result saved, a match's first record, the deciding result
-  // (seen once first, so games already in the log don't fire)
+  // The game log: a result saved (game.won), the deciding result (match.decided), and a match
+  // whose game 1 result is saved without its timer ever starting (match.started).
+  // Seen once first, so games already in the log don't fire.
   const prevLog = useRef<Map<string, SeriesGame> | null>(null);
   useEffect(() => {
-    if (!gameLog) { prevLog.current = null; return; }
-    if (!series) return;
+    if (!gameLog || !series) { if (!gameLog) prevLog.current = null; return; }
     const p = prevLog.current;
     prevLog.current = new Map(gameLog.map((g) => [`${g.series_id}:${g.game}`, g]));
     if (!p) return;
@@ -575,6 +562,7 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
     };
     for (const g of gameLog) {
       const was = p.get(`${g.series_id}:${g.game}`);
+      if (!g.winner || was?.winner === g.winner) continue;
       const s = series.find((x) => x.id === g.series_id);
       if (!s) continue;
       const base = { seriesCode: s.code, stage: s.stage };
@@ -584,17 +572,17 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
         series: s.label, seriesCode: s.code, teamA, teamB, game: String(g.game), nextGame: String(g.game + 1), map: g.map ?? "",
         score: `${after.a}-${after.b}`,
       };
-      const firstOfMatch = !was && ![...p.values()].some((x) => x.series_id === s.id);
-      if (firstOfMatch) emit({ kind: "match.started", key: `mstart:${s.id}:${g.updated_at}`, vars, ...base });
-      if (!was && !g.winner) emit({ kind: "game.lineup", key: `lineup:${s.id}:${g.game}:${g.updated_at}`, vars, ...base });
-      if (g.winner && (!was || was.winner !== g.winner)) {
-        const winner = g.winner === "a" ? teamA : teamB, loser = g.winner === "a" ? teamB : teamA;
-        emit({ kind: "game.result", key: `result:${s.id}:${g.game}:${g.winner}:${g.updated_at}`, vars: { ...vars, winner, loser }, ...base });
-        const need = Math.ceil((s.best_of || 3) / 2);
-        const side = after.a >= need ? "a" : after.b >= need ? "b" : null;
-        if (side && before.a < need && before.b < need) {
-          emit({ kind: "match.decided", key: `mdecided:${s.id}:${after.a}-${after.b}`, vars: { ...vars, winner: side === "a" ? teamA : teamB, loser: side === "a" ? teamB : teamA }, ...base });
-        }
+      const timed = clockRef.current?.some((r) => r.series_id === s.id && r.game === 1);
+      if (g.game === 1 && clockRef.current && !timed && !matchStarted.current.has(s.id)) {
+        matchStarted.current.add(s.id);
+        emit({ kind: "match.started", key: `mstart:${s.id}`, vars, ...base });
+      }
+      const winner = g.winner === "a" ? teamA : teamB, loser = g.winner === "a" ? teamB : teamA;
+      emit({ kind: "game.won", key: `won:${s.id}:${g.game}:${g.winner}:${g.updated_at}`, vars: { ...vars, winner, loser }, ...base });
+      const need = Math.ceil((s.best_of || 3) / 2);
+      const side = after.a >= need ? "a" : after.b >= need ? "b" : null;
+      if (side && before.a < need && before.b < need) {
+        emit({ kind: "match.decided", key: `mdecided:${s.id}:${after.a}-${after.b}`, vars: { ...vars, winner: side === "a" ? teamA : teamB, loser: side === "a" ? teamB : teamA }, ...base });
       }
     }
   }, [gameLog, series, teams, emit]);

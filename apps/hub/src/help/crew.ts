@@ -74,7 +74,7 @@ Start with the **status pill** in the top bar ("All good" / "2 to check"): click
 The bar at the top of Live reads the **Schedule** tab: **On time** or **12 min behind**, what's on now and next, and a heads-up before a break runs over. **Push back 12 min** moves that set and the rest of today on the Schedule (asks first; Undo works; nothing changes on stream).
 
 ## Next step
-Says what to press next ("Start game 2", "Record game 1", "End series", "Open the MVP vote for M3") and why, with up to two handy extras. The buttons are the normal ones: big things ask first, Undo works. You can give it a key (? → Change keys → Do the next step).
+Says what to press next ("Start game 2" opens its line-up, "Record game 1", "End series", "Open the MVP vote for M3") and why, with up to two handy extras. The buttons are the normal ones: big things ask first, Undo works. You can give it a key (? → Change keys → Do the next step).
 
 ## Undo
 Every button that changes something shows **Undo** at the bottom for a few seconds; \`Ctrl\`+\`Z\` (when you're not typing) undoes the latest. **Recent** in the top bar keeps the last 8. Only two things can't be undone: deleting a poll and the tournament reset. Undo lives on the dashboard you're using.
@@ -130,19 +130,21 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
 5. **Polls & predictions → Who wins the series?**
 6. **Casters** scene for the build-up.
 
-## Before each game
-1. **Record game N**: fill in the map and each player's civ and flank/pocket, winner left on **Not played yet**, and save. The Versus and **Line-up** scenes then show the matchup (show the Line-up for 15–20 s).
-2. **Who wins this game?** prediction (it pops up on everyone's phone).
+## Starting each game: the line-up is the start
+1. As the game launches, press **Start game N** (series timer, or Next step). It opens game N's form: the map and each player's civ and flank/pocket (from game 2 it's filled in from the last game; fix what changed). Winner stays on **Not played yet**.
+2. **Save line-up and start game N**. That one save starts the game: its timer runs, clips belong to it, open predictions lock, and the "game starts" automations run. The Versus and **Line-up** scenes show the matchup (15–20 s).
+3. **Who wins game N?** prediction: open it for this game (the automation does it for you, tied to the game, so its result pays it out).
+- Know the line-up early? **Save, start later** keeps it without starting; press Start game N when it really begins and save again. From game 2, Start game only appears once the game before is recorded.
+- Lobby redone? **Restart** on the timer times it from now; **Cancel** removes a start made by mistake.
 
 ## During a game
-1. **Start game N** as it starts (clips now belong to it). From game 2, it only appears once the game before is recorded.
-2. **Game** scene; **Game + PiP**, **Team A/B** (their comms) and **Room Cam** for moments.
+1. **Game** scene; **Game + PiP**, **Team A/B** (their comms) and **Room Cam** for moments.
 3. Big fight? \`H\` to keep it, \`R\` to replay it now.
 
 ## After each game
 1. **End game N** (saving the winner also ends it). Ended too early? **Resume game N**.
-2. **Record game N**: from game 2 it's filled in from the last game; fix what changed and pick who **won**. A result needs the map and, for both teams, three civs, each with who played it and flank or pocket (one pocket, two flanks).
-3. Leave **Also pay out "Who wins this game?"** ticked: the same save pays the prediction.
+2. **Record game N**: the line-up is already there; pick who **won** (fix anything that changed). A result needs the map and, for both teams, three civs, each with who played it and flank or pocket (one pocket, two flanks).
+3. Leave **Also pay out "Who wins game N?"** ticked: the same save pays out that game's prediction (the one opened for it; otherwise the newest who-wins between the two teams).
 4. **Replay** the best moment, then **Casters** or **Break**. In the break, **Loop** that game's clips.
 
 ## After the set
@@ -168,7 +170,7 @@ With automations on, some steps happen by themselves; watch the strip under the 
 - **Poll** (MVP, best moment): voting earns ${VOTE_REWARD} coins. No right answer needed.
 - **Prediction** (who wins): viewers stake coins; when settled, the people who called it split the whole pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions). A "who wins" between the two teams is paid out when you save the game's result; others you settle by clicking the right option.
 - When you open one it **pops up on everyone's phone and PC** with the countdown. The window ("closes after 2 min") runs on the server's clock, so it's the same everywhere.
-- Every prediction has a window (3 min if you don't set one), and the ones about the live series **lock by themselves when you press Start game**. You can still lock earlier.
+- Every prediction has a window (3 min if you don't set one), and the ones about the live series **lock by themselves when a game starts** (its line-up is saved). You can still lock earlier.
 - **Players can't stake** on predictions about their own series (the database refuses it).
 - Clicked the wrong answer? Click it again to undo, then the right one: payouts are redone. **Reopen** takes the payouts back and lets people vote again.
 - **Show on stream** puts a poll in the corner of whatever scene is on air, and on the venue TVs. Hide it when you're done.
@@ -211,13 +213,24 @@ The **Copilot** button opens it on the right, on any tab. Write in plain words, 
 - **Straight away:** scenes, replays, the scoreboard, lower thirds, countdowns, polls, standings, the venue TVs.
 - **Asks first (Allow / Deny):** going live, ending the stream, paying out, finishing a series, recording a game, the game timer, undoing, automations, pushing the schedule back. Read the card before you press Allow.
 - **Never:** deleting anything, or teams, users, the fund, food & stay.
-- Try: "what now?", "are we on time?", "is the stream OK?", "are the mics working?", "start game 2", "loop game 1 highlights", "undo that", "show Ali's card", "make a results card for M3", "export everything", "today's recap for WhatsApp".
+- Try: "what now?", "are we on time?", "is the stream OK?", "are the mics working?", "game 2 line-up: ... and start it", "loop game 1 highlights", "undo that", "show Ali's card", "make a results card for M3", "export everything", "today's recap for WhatsApp".
 - Scene, replay and stream requests need **OBS connected on your dashboard**.
 
 ## Automations: "when this happens → do these steps"
-The **Automations** tab. Something can start one (a game starts or ends, a game is won, a series goes on air or finishes, a draft finishes, a scene change, a poll opens or closes, a payout, or every few minutes) and it does its steps in order.
-- **From the game log** (Record game N): **line-up recorded** (saved with the map and civs, no winner yet), **result recorded** (the winner saved), **match started** (game 1's first record) and **match decided** (the result that wins the match: 2 wins in a Bo3, 3 in the final, before End series).
-- Ready-made ones (added **Off**): civ draft done → game setup; game started → lock votes, cut to Game; game ended → replay its last clip; series finished → MVP vote; game won → celebrate; line-up recorded → Line-up scene and prediction (or → start the game); match started → on the scoreboard; result recorded → replay, then the highlights; match decided → End series and MVP vote; and more.
+The **Automations** tab. Something starts one and it does its steps in order. Each trigger means one thing:
+
+| Trigger | Fires when |
+|---|---|
+| Game started | Game N's line-up is saved with **Save line-up and start** (or Restart) |
+| Game over | End game, or its result saved while it was running (once per game) |
+| Game won | A game's winner is saved |
+| Match started | Game 1 of a match starts |
+| Match won | The result that wins the match is saved (before End series) |
+| Series on air / finished | Put on the scoreboard / **End series** |
+| Draft done, scene changed, poll opened / closed / paid out, every few minutes | As it says |
+
+- Each one carries the game it's about: its number, the teams, the map, the winner, the score. A prediction opened by an automation is **tied to that game**, so saving that game's result pays out exactly that prediction, and a second one for the same game is never opened.
+- Ready-made ones (added **Off**): civ draft done → scoreboard and game 1 prediction; game started → Line-up, then Game; game started → who-wins prediction; game over → replay, then its highlights; game won → winner's lower third; match started → on the scoreboard; match won → End series and MVP vote (instead of series finished → MVP vote); and more.
 - **Test** runs it once for real; watch Program. Happy? Switch it **On**.
 - Ask Copilot for new ones: "when we cut to Break, start a 5 minute countdown".
 - Going wrong? **Stop all automations** (strip under the top bar, or tell Copilot).
@@ -270,6 +283,7 @@ Shoot between games and during breaks, never while you're the only one at the st
 | Silent scene / wrong mics | Click the scene again. Still wrong: unmute in the Mixer. No game sound: **LOS6 Game Sound** needs the game/CaptureAge open. |
 | "Caster mics silent" blinking | Check the mic is on and unmuted, now. |
 | No "Start game N" | Record the game before it first. |
+| Saved the line-up but the game didn't start | It was saved with **Save, start later**: press Start game N and save again. |
 | Replay buttons greyed out | Replays → **Start** the replay buffer. |
 | Stuck on the Replay scene after a reload | **Back to Game** in the bar at the top, or click the Game scene. |
 | A camera is black | The phone slept or lost Wi-Fi. Wake it; reopen its camera link (Setup → Camera links). |

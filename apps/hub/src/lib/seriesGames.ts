@@ -22,6 +22,7 @@ export function useSeriesGames(seriesId?: string | null) {
   const [rows, setRows] = useState<SeriesGame[] | null>(null);
   useEffect(() => {
     let alive = true;
+    setRows(null); // another series (or all): nothing until it loads, never the last one's rows
     const load = () => {
       let q = supabase.from("series_games").select("*").order("game");
       if (seriesId) q = q.eq("series_id", seriesId);
@@ -154,25 +155,34 @@ export function gameProblems(g: { map: string | null; winner: Side | null; civs:
 
 // ---------------------------------------------------------------- paying out with the result
 
-type PollLike = { id: string; kind: string; question: string; options: string[]; answer: number | null; created_at: string; status: string; series_id?: string | null };
+type PollLike = { id: string; kind: string; question: string; options: string[]; answer: number | null; created_at: string; status: string; series_id?: string | null; game?: number | null };
 
 /**
- * The prediction a game's result settles: the newest unsettled "who wins" prediction of this series
- * (predictions are tied to the series that was live when they opened) whose options are the two
- * teams. A "game" question wins over others (e.g. "who wins the series?", settled by hand).
- * Returns it with the winner's option index.
+ * The prediction a game's result settles. First the one tied to exactly this series and game
+ * (polls.series_id + polls.game, set when it was opened for that game). Otherwise, for
+ * predictions opened without a game: the newest unsettled "who wins" prediction of this series
+ * whose options are the two teams, a "game" question first (not "who wins the series?", which
+ * is settled by hand). A prediction tied to another game is never picked.
+ * Returns it with the winner's option index (-1 = its options aren't the team names).
  */
-export function payoutFor<P extends PollLike>(polls: P[], names: Record<Side, string>, winner: Side | null, seriesId?: string) {
+export function payoutFor<P extends PollLike>(polls: P[], names: Record<Side, string>, winner: Side | null, seriesId?: string, game?: number) {
   if (!winner) return null;
   const norm = (s: string) => s.trim().toLowerCase();
-  const fits = [...polls].sort((x, y) => y.created_at.localeCompare(x.created_at)).filter((x) =>
-    x.kind === "predict" && x.answer === null && x.options.length === 2
+  const answerOf = (p: P) => ({ poll: p, answer: p.options.findIndex((o) => norm(o) === norm(names[winner])) });
+  const open = polls.filter((x) => x.kind === "predict" && x.answer === null);
+  const exact = seriesId && game ? open.find((x) => x.series_id === seriesId && x.game === game) : null;
+  if (exact) return answerOf(exact);
+  const fits = [...open].sort((x, y) => y.created_at.localeCompare(x.created_at)).filter((x) =>
+    x.options.length === 2 && x.game == null
     && (!seriesId || !x.series_id || x.series_id === seriesId)
     && x.options.some((o) => norm(o) === norm(names.a)) && x.options.some((o) => norm(o) === norm(names.b)));
-  const p = fits.find((x) => /game/i.test(x.question)) ?? fits.find((x) => !/series|tournament|final/i.test(x.question)) ?? null;
-  if (!p) return null;
-  return { poll: p, answer: p.options.findIndex((o) => norm(o) === norm(names[winner])) };
+  const p = fits.find((x) => /\bgame\b/i.test(x.question)) ?? fits.find((x) => !/series|tournament|final/i.test(x.question)) ?? null;
+  return p ? answerOf(p) : null;
 }
+
+/** The unsettled prediction already tied to this game, if any (so a second one isn't opened). */
+export const gamePrediction = <P extends PollLike>(polls: P[], seriesId: string, game: number) =>
+  polls.find((x) => x.kind === "predict" && x.answer === null && x.series_id === seriesId && x.game === game) ?? null;
 
 export async function settlePoll(pollId: string, answer: number) {
   const { error } = await supabase.from("polls").update({ answer, status: "closed", updated_at: new Date().toISOString() }).eq("id", pollId);

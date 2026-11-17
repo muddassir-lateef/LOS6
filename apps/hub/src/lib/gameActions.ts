@@ -12,7 +12,7 @@ import type { PublishedTeam } from "./publishedTeams";
 import { sideName, sideTeam, type Series } from "./series";
 import { clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
 import type { Poll } from "./series";
-import { cancelGame, clockState, elapsed, endGame, endSeries, recordedGames, restoreClock, resumeGame, startGame, startSeriesClock, type ClockRow } from "./seriesClock";
+import { cancelGame, clockState, decided, elapsed, endGame, endSeries, recordedGames, restoreClock, resumeGame, startGame, startGameRows, startSeriesClock, type ClockRow } from "./seriesClock";
 import { offerUndo } from "./undo";
 import { supabase } from "./auth";
 import type { useHubState } from "./state";
@@ -92,8 +92,12 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     const problems = gameProblems(row, names);
     if (problems.length) throw new Error(problems.join(" "));
     const t = tally([...games.filter((g) => g.series_id === s.id && g.game !== n), { ...row, updated_at: "" }]);
-    const pay = a.payout !== false && !prev?.winner ? payoutFor(polls, names, winner, s.id) : null;
-    return { s, n, names, row, prev, t, civsA, civsB, pay: pay && pay.answer >= 0 ? pay : null };
+    const pay = a.payout !== false && !prev?.winner ? payoutFor(polls, names, winner, s.id, n) : null;
+    // a line-up (no winner) for a game that hasn't started, with the games before it recorded: saving it starts it
+    const startable = !winner && a.start !== false && s.status !== "done" && !decided(s)
+      && !clock.some((r) => r.series_id === s.id && r.game === n)
+      && Array.from({ length: n - 1 }, (_, i) => i + 1).every((k) => recordedGames(games, s.id).includes(k));
+    return { s, n, names, row, prev, t, civsA, civsB, pay: pay && pay.answer >= 0 ? pay : null, start: startable };
   };
 
   /** What a game.timer call would do, without doing it. */
@@ -144,7 +148,8 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       id: "game.record", label: "Record a game in the game log", risk: "sensitive",
       description: "Save one game of a series. The game log is the ONLY way the score changes. Recording a winner needs the complete game: the map, and both teams' "
         + "3 civs, each with who played it and flank or pocket (one pocket, two flanks per team). If the person didn't say any of that, ask for it instead of guessing. "
-        + "Without a winner it saves a setup before the game (shown on the Versus scene). Only the fields given change; the rest stay as recorded. "
+        + "Without a winner it saves the line-up, and that STARTS the game (its timer, clips, predictions lock, the game.started automations) if it hasn't started and the games before it are recorded; start=false saves the line-up for later. "
+        + "Only the fields given change; the rest stay as recorded. "
         + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1 is Arabia unless said otherwise. "
         + "It also pays out the open who-wins prediction between the two teams, unless payout is false. The game log is in the LIVE CONTEXT under gameLog.",
       params: [
@@ -155,13 +160,14 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         { name: "civsA", type: "string", description: "Team A's civs with player and position (the first team in the series)", optional: true },
         { name: "civsB", type: "string", description: "Team B's civs with player and position", optional: true },
         { name: "payout", type: "boolean", description: "Also pay out the open who-wins prediction (default true)", optional: true },
+        { name: "start", type: "boolean", description: "Line-up only: start the game now (default true). false = save it for later", optional: true },
       ],
       preview: (a) => {
         try {
           const p = plan(a);
           const team = (side: Side, list: GameCiv[]) => `${p.names[side]}: ${list.length ? list.map(civText).join(", ") : "civs not set"}`;
           return `${p.s.label}, game ${p.n}${p.prev ? " (replaces what’s recorded)" : ""}: ${p.row.map ?? "map not set"}, `
-            + `${p.row.winner ? `${p.names[p.row.winner]} won` : "not played yet (setup only)"}. ${team("a", p.civsA)}. ${team("b", p.civsB)}.`
+            + `${p.row.winner ? `${p.names[p.row.winner]} won` : p.start ? `the line-up, and game ${p.n} STARTS now (its predictions lock)` : "line-up only (not started)"}. ${team("a", p.civsA)}. ${team("b", p.civsB)}.`
             + (p.row.winner || p.prev?.winner ? ` The score becomes ${p.names.a} ${p.t.a}–${p.t.b} ${p.names.b}.` : "")
             + (p.pay ? ` Pays out “${p.pay.poll.question}”: ${p.pay.poll.options[p.pay.answer]} was right.` : "");
         } catch (e) { return `This can’t be saved: ${(e as Error).message}`; }
@@ -170,20 +176,21 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const p = plan(a ?? {});
         const clock0 = (await supabase.from("series_clock").select("*").eq("series_id", p.s.id)).data as ClockRow[] | null;
         await saveGame(p.row);
+        if (p.start) await startGameRows(p.s, p.n);
         if (p.pay) await settlePoll(p.pay.poll.id, p.pay.answer);
         const was = p.prev, paid = p.pay ? { id: p.pay.poll.id, answer: p.pay.poll.answer, status: p.pay.poll.status } : null;
-        offerUndo(`${p.s.code} game ${p.n} ${p.row.winner ? "result" : "setup"} saved (Copilot)`, async () => {
+        offerUndo(`${p.s.code} game ${p.n} ${p.row.winner ? "result saved" : p.start ? "line-up saved, game started" : "line-up saved"} (Copilot)`, async () => {
           if (paid) { const r = await supabase.from("polls").update({ answer: paid.answer, status: paid.status, updated_at: new Date().toISOString() }).eq("id", paid.id); if (r.error) throw new Error(r.error.message); }
           if (was) await saveGame({ series_id: was.series_id, game: was.game, map: was.map, winner: was.winner, civs: was.civs }); else await clearGame(p.s.id, p.n);
           if (clock0) await restoreClock(p.s.id, clock0);
         });
-        return `Saved ${p.s.label} game ${p.n}: ${p.row.map ?? "no map"}, ${p.row.winner ? `${p.names[p.row.winner]} won` : "setup only"}, ${p.row.civs.length} civs.`
+        return `Saved ${p.s.label} game ${p.n}: ${p.row.map ?? "no map"}, ${p.row.winner ? `${p.names[p.row.winner]} won` : p.start ? "line-up, game started" : "line-up only"}, ${p.row.civs.length} civs.`
           + ` Score ${p.t.a}-${p.t.b} (the scoreboard and standings follow).` + (p.pay ? ` Paid out "${p.pay.poll.question}".` : "");
       },
     },
     {
       id: "game.timer", label: "Start or end a game (timer)", risk: "sensitive",
-      description: "The series timer, which tags clips with their game: start (a game), end (a game), resume (a game ended by mistake), cancel (a game started by mistake), "
+      description: "The series timer, which tags clips with their game. Normally a game starts by saving its line-up with game.record (no winner); use start here only to fix the timer or restart a game. start (a game), end (a game), resume (a game ended by mistake), cancel (a game started by mistake), "
         + "series (start the series' own timer; it also starts by itself with the official draft), or finish (End series: the set is over, e.g. after a 2-0 or a forfeit; "
         + "ends the timer and finishes the series, standings move). Game N+1 can only start once game N is recorded with game.record. Only times: the score still comes only from game.record. "
         + "Recording a winner ends that game by itself. Every change can be undone from the dashboard's undo bar. Current state: LIVE CONTEXT gameLog.timer.",

@@ -50,8 +50,8 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
 - [ ] **Go live** to an unlisted stream. Check sound on a phone with headphones.
 - [ ] Put **Match 1** on the scoreboard, run both **drafts** with two people as captains on their phones.
 - [ ] Open "who wins" with a 1-minute window; friends vote on their phones (the popup should appear).
-- [ ] **Start game 1**, play 10 minutes (or watch a recorded game), save clips with **H**, an instant replay with **R**, one at ½ speed, one with the corner.
-- [ ] **End game**, **Record game 1** with civs and players; the prediction pays out; the score moves.
+- [ ] **Start game 1** (fill in the line-up, **Save line-up and start**), play 10 minutes (or watch a recorded game), save clips with **H**, an instant replay with **R**, one at ½ speed, one with the corner.
+- [ ] **End game**, **Record game 1**: pick the winner; game 1's prediction pays out; the score moves.
 - [ ] **Loop** the game's clips in a break; check for any black flash.
 - [ ] Phone remote on a crew phone: replay from the phone.
 - [ ] Pull the network cable on the dashboard laptop for a minute: the **Offline** bar, then "held changes sent".

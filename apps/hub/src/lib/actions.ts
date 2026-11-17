@@ -248,6 +248,8 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         { name: "options", type: "string", description: `2 to ${TEXT.pollOptions} options separated by |, each up to ${TEXT.pollOption} characters, e.g. \"Team A | Team B\"` },
         { name: "voteSeconds", type: "number", description: "Voting closes after this many seconds (0 = until locked). Default: the crew's setting.", optional: true, min: 0, max: TIMING.voteSecs.max },
         { name: "showSeconds", type: "number", description: "Leaves the stream after this many seconds (0 = until hidden). Default: the crew's setting.", optional: true, min: 0, max: TIMING.pollSecs.max },
+        { name: "series", type: "string", description: "Predictions: the series it is about (code, e.g. M3). Empty = the one on air", optional: true },
+        { name: "game", type: "number", description: "Predictions: the game it is about. Then recording that game's result pays out exactly this prediction, and a second one for the same game isn't opened", optional: true, min: 1, max: 7 },
       ],
       run: async (a) => {
         const options = String(a?.options ?? "").split("|").map((o) => fit(o, TEXT.pollOption)).filter(Boolean).slice(0, TEXT.pollOptions);
@@ -256,8 +258,19 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         const vote = clampTiming("voteSecs", a?.voteSeconds ?? hub.state.timing.voteSecs);
         const show = clampTiming("pollSecs", a?.showSeconds ?? hub.state.timing.pollSecs);
         const kind = a?.kind === "poll" ? "poll" : "predict";
+        // a prediction about one game: tied to its series and game number (migration 0059)
+        const game = kind === "predict" && a?.game !== undefined && a?.game !== "" ? Number(a.game) : null;
+        let link: { series_id: string; game: number } | null = null;
+        if (game !== null) {
+          const s = a?.series ? findSeries(a.series) : live();
+          if (!s) throw new Error("Say which series the prediction is about (e.g. M3).");
+          if (!Number.isInteger(game) || game < 1 || game > s.best_of) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
+          const { data: have } = await supabase.from("polls").select("id, question").eq("kind", "predict").eq("series_id", s.id).eq("game", game).is("answer", null).limit(1);
+          if (have?.length) return `${s.label} game ${game} already has a prediction ("${have[0].question}"), so no second one was opened.`;
+          link = { series_id: s.id, game };
+        }
         // the database starts the voting window on its own clock (migration 0050)
-        const { data, error } = await supabase.from("polls").insert({ question, options, kind, vote_secs: vote > 0 ? vote : null }).select("id").single();
+        const { data, error } = await supabase.from("polls").insert({ question, options, kind, vote_secs: vote > 0 ? vote : null, ...(link ?? {}) }).select("id").single();
         if (error) throw new Error(error.message);
         const wasShown = { poll: hub.state.show.poll, pollUntil: hub.state.show.pollUntil };
         hub.patch({ show: { poll: data.id, pollUntil: untilFrom(show) } });

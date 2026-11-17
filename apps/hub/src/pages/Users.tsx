@@ -1,5 +1,6 @@
 import { RefreshCw, Search, Users as UsersIcon } from "lucide-react";
 import { ask } from "../lib/confirm";
+import { offerUndo } from "../lib/undo";
 import { useCallback, useEffect, useState } from "react";
 import { displayName, supabase, type Auth, type Profile, type Role } from "../lib/auth";
 import { Avatar } from "./Portal";
@@ -25,8 +26,17 @@ export function Users({ auth }: { auth: Auth }) {
     if (role === p.role) return;
     if (role === "admin" && !(await ask(`Make ${displayName(p)} an admin? They'll get the full dashboard: teams, sign-ups, the event fund and users.`))) return;
     const { error } = await supabase.from("profiles").update({ role }).eq("id", p.id);
-    if (error) setError(error.message);
-    else load();
+    if (error) {
+      // a role the database doesn't know yet means the migrations haven't been applied
+      setError(/enum|invalid input value/i.test(error.message)
+        ? `The database doesn't have the "${ROLE_NAME[role]}" role yet: run npm run migrate, then try again.`
+        : `Couldn't change ${displayName(p)}'s role: ${error.message}`);
+      return;
+    }
+    setError(null);
+    load();
+    const was = p.role;
+    offerUndo(`${displayName(p)} is now ${ROLE_NAME[role]}`, async () => { await supabase.from("profiles").update({ role: was }).eq("id", p.id); load(); });
   };
 
   const q = filter.trim().toLowerCase();

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BASE } from "./lib/site";
+import { selfUpdate } from "./lib/selfUpdate";
 
 // Overlays and the dashboard are separate bundles: overlay CSS makes the page
 // transparent for OBS and must never load into the dashboard. Overlays are
@@ -68,6 +69,8 @@ if (BASE) {
   }
 }
 const Page = PUBLIC[path] ?? (path === "/help" || path.startsWith("/help/") ? HelpPageRoute : App);
+// overlays and TV screens load a new deploy by themselves, when off air (lib/selfUpdate.ts)
+if (path.startsWith("/overlay/") || path === "/tv") selfUpdate();
 
 createRoot(document.getElementById("root")!).render(
   <Suspense fallback={null}>

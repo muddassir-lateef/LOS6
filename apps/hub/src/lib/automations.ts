@@ -16,6 +16,13 @@
 //   - sensitive steps (go live, pay out, finish a series) stop and ask Allow / Deny on
 //     the dashboard running it; no answer in 2 minutes = skipped
 //   - Stop all switches everything off and cancels whatever is running, on every dashboard
+//
+// A run survives a reload (migration 0060): its progress (the step it's on, the end of its wait,
+// the event with its {placeholders}) is in its row, and the tab running it keeps a heartbeat. A
+// reloaded tab takes its own run back at once and carries on from the step it was on; a run whose
+// tab was closed is taken over by another open dashboard once its heartbeat has been quiet for
+// 15 s (one with OBS first). The step that was under way when the tab went is done again (a
+// sensitive one asks again). With no dashboard open, nothing runs.
 
 import { toolOn } from "./features";
 import { useSeriesClock } from "./seriesClock";
@@ -26,6 +33,7 @@ import { logAction, type Mode } from "./assistant";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction, type ReplayControls } from "./actions";
 import type { HubConfig } from "./cameras";
 import type { Obs } from "./obs";
+import { serverNow } from "./serverTime";
 import { lahoreTime, pollOpen, sideName, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Series } from "./series";
 import { useSeriesDraftPair, useSeriesGames, type SeriesGame } from "./seriesGames";
 import type { useHubState } from "./state";
@@ -87,7 +95,20 @@ export type Automation = {
   last_event: string | null; last_run_at: string | null; runs: number;
   run_status: RunStatus; run_step: number | null; run_note: string | null; run_by: string | null;
   run_started_at: string | null; run_ended_at: string | null; cancel_at: string | null;
+  /** migration 0060: the tab running it, its heartbeat, the event that started it, the end of its wait */
+  run_tab?: string | null; run_heartbeat?: string | null; run_event?: Event | null; run_wait_until?: string | null;
 };
+
+// This browser tab's id. sessionStorage survives a reload, so after one PREV_TAB is the id the
+// tab had before, and its run is taken back at once. A fresh id each load means a duplicated tab
+// (which copies sessionStorage) can't take the same run twice.
+const TAB_KEY = "los6.automationTab";
+const PREV_TAB = (() => { try { return sessionStorage.getItem(TAB_KEY); } catch { return null; } })();
+const TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
+try { sessionStorage.setItem(TAB_KEY, TAB); } catch { /* private mode: a reload then waits 15 s */ }
+/** Heartbeat every 4 s; a run quiet for 15 s can be taken over (the database decides). */
+const BEAT_MS = 4000, QUIET_MS = 16000;
+const isoAt = (ms: number) => new Date(ms).toISOString();
 
 /** {name} placeholders steps can use. Filled when each step runs. */
 export const VARS: Record<string, string> = {
@@ -336,6 +357,8 @@ export function useAutomations() {
 }
 
 const setRow = (id: string, patch: Partial<Automation>) => supabase.from("automations").update(patch).eq("id", id).then(({ error }) => { if (error) console.warn("[automations]", error.message); });
+/** A run's progress, written only while this tab still runs it (another tab may have taken it over). */
+const setRun = (id: string, patch: Partial<Automation>) => supabase.from("automations").update(patch).eq("id", id).eq("run_tab", TAB).then(({ error }) => { if (error) console.warn("[automations]", error.message); });
 
 export async function saveAutomation(a: { id?: string; name: string; enabled: boolean; trigger: Trigger; steps: Step[]; cooldown_secs: number }) {
   const row = { name: a.name.trim().slice(0, 60) || "Automation", enabled: a.enabled, trigger: a.trigger, steps: a.steps, cooldown_secs: a.cooldown_secs, updated_at: new Date().toISOString() };
@@ -385,6 +408,8 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const live = useRef({ rows: rows ?? [], catalog, hub, series: series ?? [], teams, polls: polls ?? [], obs, connected });
   live.current = { rows: rows ?? [], catalog, hub, series: series ?? [], teams, polls: polls ?? [], obs, connected };
   const cancelled = useRef(new Set<string>());
+  /** Runs another tab took over from this one (the heartbeat found out): this tab just lets go. */
+  const lost = useRef(new Set<string>());
   const localRunsRef = useRef<string[]>([]);
   localRunsRef.current = localRuns;
 
@@ -418,24 +443,31 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   }, []);
 
   // ---- running one automation
-  const run = useCallback(async (a: Automation, ev: Event, started: string) => {
+  const run = useCallback(async (a: Automation, ev: Event, started: string, from?: { step: number; waitUntil: string | null }) => {
     cancelled.current.delete(a.id); // a Stop from an earlier run doesn't carry over
     setLocalRuns((r) => [...r, a.id]);
+    localRunsRef.current = [...localRunsRef.current, a.id];
     const stop = () => {
       if (cancelled.current.has(a.id)) return true;
       const row = live.current.rows.find((x) => x.id === a.id);
       return !!row?.cancel_at && Date.parse(row.cancel_at) > Date.parse(started);
     };
     const sleep = async (ms: number) => { const end = Date.now() + ms; while (Date.now() < end) { if (stop()) return; await new Promise((r) => setTimeout(r, Math.min(250, end - Date.now()))); } };
-    const notes: string[] = [];
+    const notes: string[] = from ? ["carried on after a reload"] : [];
     let failed = false;
     try {
-      for (let i = 0; i < a.steps.length; i++) {
+      for (let i = from?.step ?? 0; i < a.steps.length; i++) {
         if (stop()) break;
         const step = a.steps[i];
         const label = describeStep(step, live.current.catalog);
-        setRow(a.id, { run_status: "running", run_step: i, run_note: label });
-        if (isWait(step)) { await sleep(Math.min(step.wait, AUTO.maxWait) * 1000); continue; }
+        if (isWait(step)) {
+          // carrying on in the middle of a wait: only what's left of it
+          const until = from && i === from.step && from.waitUntil ? Date.parse(from.waitUntil) : serverNow() + Math.min(step.wait, AUTO.maxWait) * 1000;
+          await setRun(a.id, { run_status: "running", run_step: i, run_note: label, run_wait_until: isoAt(until) });
+          await sleep(Math.max(0, until - serverNow()));
+          continue;
+        }
+        await setRun(a.id, { run_status: "running", run_step: i, run_note: label, run_wait_until: null });
 
         const action = live.current.catalog.find((x) => x.id === step.do);
         if (!action) { notes.push(`${step.do}: not available`); failed = true; continue; }
@@ -446,7 +478,7 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
         const logArgs = { ...args, automation: a.name };
 
         if (action.risk === "sensitive") {
-          setRow(a.id, { run_status: "asking", run_note: `Waiting for an OK: ${label}` });
+          setRun(a.id, { run_status: "asking", run_note: `Waiting for an OK: ${label}` });
           const ok = await new Promise<boolean>((resolve) => {
             const t = setTimeout(() => resolve(false), AUTO.askSecs * 1000);
             const watch = setInterval(() => { if (stop()) { clearInterval(watch); clearTimeout(t); resolve(false); } }, 500);
@@ -455,11 +487,12 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
           setAsking(null);
           if (stop()) break;
           if (!ok) { notes.push(`${action.label}: not allowed`); logAction({ mode, action: action.id, args: logArgs, risk: action.risk, outcome: "denied" }); continue; }
-          setRow(a.id, { run_status: "running", run_note: label });
+          setRun(a.id, { run_status: "running", run_note: label });
         }
         try {
           await asSource("automation", () => action.run(args));
           logAction({ mode, action: action.id, args: logArgs, risk: action.risk, outcome: "done" });
+          await setRun(a.id, { run_step: i + 1 }); // done: a reload carries on after it
         } catch (e) {
           const err = (e as Error).message ?? String(e);
           failed = true;
@@ -472,16 +505,19 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
       const was = stop();
       cancelled.current.delete(a.id);
       setLocalRuns((r) => r.filter((x) => x !== a.id));
-      setRow(a.id, {
-        run_status: was ? "cancelled" : failed ? "failed" : "done", run_step: null,
-        run_note: was ? "Cancelled" : notes.join(" · ") || null, run_ended_at: new Date().toISOString(),
-      });
+      localRunsRef.current = localRunsRef.current.filter((x) => x !== a.id);
+      if (!lost.current.delete(a.id)) {
+        await setRun(a.id, {
+          run_status: was ? "cancelled" : failed ? "failed" : "done", run_step: null, run_wait_until: null,
+          run_note: was ? "Cancelled" : notes.join(" · ") || null, run_ended_at: new Date().toISOString(),
+        });
+      }
     }
   }, [liveVars, mode]);
 
   /** Claims and runs. */
   const fire = useCallback(async (a: Automation, ev: Event) => {
-    const { data, error } = await supabase.rpc("automation_claim", { p_id: a.id, p_event: ev.key });
+    const { data, error } = await supabase.rpc("automation_claim", { p_id: a.id, p_event: ev.key, p_tab: TAB, p_data: ev });
     if (error) { console.warn("[automations]", error.message); return false; }
     if (!data) return false;
     run(a, ev, data as string);
@@ -672,6 +708,53 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
     }, 1000);
     return () => clearInterval(t);
   }, [emit]);
+
+  // ---- surviving a reload
+  // the heartbeat of this tab's runs; a run another tab has taken over is let go
+  useEffect(() => {
+    const t = setInterval(() => {
+      for (const id of localRunsRef.current) {
+        supabase.from("automations").update({ run_heartbeat: isoAt(serverNow()) }).eq("id", id).eq("run_tab", TAB).select("id").then(({ data, error }) => {
+          if (error || data?.length || !localRunsRef.current.includes(id)) return;
+          lost.current.add(id);
+          cancelled.current.add(id);
+        });
+      }
+    }, BEAT_MS);
+    return () => clearInterval(t);
+  }, []);
+
+  // Carrying on a run: this tab's own from before a reload, at once; one whose tab went quiet,
+  // after QUIET_MS (a dashboard without OBS waits 10 s more, so one with OBS gets it first).
+  const tried = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!ctx.enabled) return;
+    const look = async () => {
+      for (const r of live.current.rows) {
+        if ((r.run_status !== "running" && r.run_status !== "asking") || !r.run_started_at || localRunsRef.current.includes(r.id)) continue;
+        const mine = !!PREV_TAB && r.run_tab === PREV_TAB;
+        const quiet = serverNow() - Date.parse(r.run_heartbeat ?? r.run_started_at) > QUIET_MS + (live.current.connected ? 0 : 10000);
+        if (!mine && !quiet) continue;
+        // just reloaded: give OBS a few seconds to reconnect first (scene and replay steps need it)
+        if (mine && !quiet && !live.current.connected && Date.now() - mounted.current < 8000) continue;
+        const k = `${r.id}:${r.run_started_at}`;
+        if (Date.now() - (tried.current.get(k) ?? 0) < 5000) continue;
+        tried.current.set(k, Date.now());
+        const { data, error } = await supabase.rpc("automation_takeover", { p_id: r.id, p_started: r.run_started_at, p_tab: TAB, p_from: PREV_TAB });
+        const row = data as Automation | null;
+        if (error) { console.warn("[automations]", error.message); continue; }
+        if (!row?.id) continue;
+        if (!row.run_event?.kind) {
+          await setRun(row.id, { run_status: "failed", run_step: null, run_note: "Couldn't carry on after a reload (started by an older version)", run_ended_at: new Date().toISOString() });
+          continue;
+        }
+        run(row, row.run_event, row.run_started_at!, { step: row.run_step ?? 0, waitUntil: row.run_wait_until ?? null });
+      }
+    };
+    look();
+    const t = setInterval(look, 3000);
+    return () => clearInterval(t);
+  }, [ctx.enabled, run, rows === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- controls
   const stopAll = useCallback(async () => {

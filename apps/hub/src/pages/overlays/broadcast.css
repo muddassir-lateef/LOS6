@@ -547,6 +547,8 @@
 
 /* ---------- the prize ceremony (PrizesOverlay.tsx) ---------- */
 .pzo { position: absolute; inset: 0; }
+/* dims the painted background so the prize pictures and names stand out (darker in the middle band) */
+.pzo-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 60% at 50% 52%, rgba(12, 6, 3, .62), rgba(12, 6, 3, .38) 70%, rgba(12, 6, 3, .55)); }
 .pzo-head { position: absolute; top: 46px; left: 0; right: 0; text-align: center; }
 .pzo-title { margin: 10px 0 0; font-family: var(--display); font-size: 68px; font-weight: 800; letter-spacing: .04em; text-shadow: 0 6px 30px rgba(0,0,0,.7); }
 .pzo-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 14px 16px; text-align: center; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)); }

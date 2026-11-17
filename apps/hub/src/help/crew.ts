@@ -235,6 +235,7 @@ The **Automations** tab. Something starts one and it does its steps in order. Ea
 - Ask Copilot for new ones: "when we cut to Break, start a 5 minute countdown".
 - Going wrong? **Stop all automations** (strip under the top bar, or tell Copilot).
 - They only run while a dashboard is open; with several open, each still fires once (the one with OBS gets it first).
+- Reloading mid-run is fine: the tab carries on from the step it was on (a wait only for what's left; a step that asks, asks again). Closed the tab? Another open dashboard takes it over after about 15 seconds.
 `,
   },
   {

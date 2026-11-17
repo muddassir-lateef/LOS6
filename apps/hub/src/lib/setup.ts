@@ -178,7 +178,7 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Map Pool", layers: [{ overlay: "backdrop3d" }, { overlay: "mappool" }] },
   { name: "Champions", layers: [{ overlay: "champions" }] },
   // the prize ceremony: awards, the draft board, the wheel (Dashboard → Prizes)
-  { name: "Prizes", layers: [{ overlay: "backdrop3d" }, { overlay: "prizes" }] },
+  { name: "Prizes", layers: [{ overlay: "prizes" }] }, // draws its own background
   { name: "BRB", layers: [{ overlay: "brb" }] },
   { name: "Ending", layers: [{ overlay: "ending" }] },
 ];

@@ -1,4 +1,4 @@
-// /overlay/prizes: the prize ceremony on stream (scene "Prizes", over the shared backdrop). Shows
+// /overlay/prizes: the prize ceremony on stream (scene "Prizes", its own painted background). Shows
 // what the admin picks in Dashboard → Prizes (state.show.prizeStage):
 //   awards: best caster, runner-up caster, coin champion, with their items;
 //   draft:  the draft items; taken ones dim with who picked them; the latest pick is announced;
@@ -12,6 +12,7 @@ import { prizeImage, type PrizePool } from "../../lib/prizes";
 import { usePrizePools } from "../../lib/prizePools";
 import { useSeries, useTeamsOrPlaceholders } from "../../lib/series";
 import { useHubState } from "../../lib/state";
+import { LahoreStage, sceneParam } from "./Lahore";
 import { Stage } from "./Overlays";
 import "./broadcast.css";
 
@@ -26,7 +27,11 @@ export function PrizesOverlay() {
   const awards = loaded ?? [];
   const byUnit = new Map(awards.map((a) => [a.unit, a]));
   return (
-    <Stage>
+    // its own calm background in both looks (the painted fort, dimmed), not the shared backdrop:
+    // v2's busy light beams fought with the prize pictures
+    <Stage solid>
+      <LahoreStage scene={sceneParam("fort")} />
+      <div className="pzo-shade" />
       <div className="pzo" key={stage}>
         <motion.div className="pzo-head" initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
           <Kicker>League of Shaheens VI · Prize ceremony</Kicker>

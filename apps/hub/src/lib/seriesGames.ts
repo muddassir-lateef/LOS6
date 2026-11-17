@@ -154,18 +154,22 @@ export function gameProblems(g: { map: string | null; winner: Side | null; civs:
 
 // ---------------------------------------------------------------- paying out with the result
 
-type PollLike = { id: string; kind: string; question: string; options: string[]; answer: number | null; created_at: string; status: string };
+type PollLike = { id: string; kind: string; question: string; options: string[]; answer: number | null; created_at: string; status: string; series_id?: string | null };
 
 /**
- * The prediction a game's result settles: the newest unsettled "who wins" prediction
- * whose options are the two teams. Returns it with the winner's option index.
+ * The prediction a game's result settles: the newest unsettled "who wins" prediction of this series
+ * (predictions are tied to the series that was live when they opened) whose options are the two
+ * teams. A "game" question wins over others (e.g. "who wins the series?", settled by hand).
+ * Returns it with the winner's option index.
  */
-export function payoutFor<P extends PollLike>(polls: P[], names: Record<Side, string>, winner: Side | null) {
+export function payoutFor<P extends PollLike>(polls: P[], names: Record<Side, string>, winner: Side | null, seriesId?: string) {
   if (!winner) return null;
   const norm = (s: string) => s.trim().toLowerCase();
-  const p = [...polls].sort((x, y) => y.created_at.localeCompare(x.created_at)).find((x) =>
+  const fits = [...polls].sort((x, y) => y.created_at.localeCompare(x.created_at)).filter((x) =>
     x.kind === "predict" && x.answer === null && x.options.length === 2
+    && (!seriesId || !x.series_id || x.series_id === seriesId)
     && x.options.some((o) => norm(o) === norm(names.a)) && x.options.some((o) => norm(o) === norm(names.b)));
+  const p = fits.find((x) => /game/i.test(x.question)) ?? fits.find((x) => !/series|tournament|final/i.test(x.question)) ?? null;
   if (!p) return null;
   return { poll: p, answer: p.options.findIndex((o) => norm(o) === norm(names[winner])) };
 }

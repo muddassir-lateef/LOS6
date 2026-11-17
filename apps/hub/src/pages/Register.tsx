@@ -9,6 +9,7 @@ import { displayName, type Auth } from "../lib/auth";
 import { dayLong, dayNum, dayShort, defaultHours, EVENT, minutesOfDay, weekday } from "../lib/event";
 import type { DayPlan, Registration } from "../lib/registration";
 import { useTheme } from "../lib/theme";
+import { closedMessage, useSignupAdmins, useSignupLocks } from "../lib/signupLocks";
 import { Avatar } from "./Portal";
 import "../styles/theme.css";
 import "./portal.css";
@@ -70,6 +71,11 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
     return start.attend_as === "player" ? { ...start, days: ALL_DAYS } : start;
   });
   const isPlayer = d.attend_as === "player";
+  // sign-up locks (admins close players and spectators separately): editing your own sign-up of the
+  // same kind still works; signing up as (or switching to) a closed kind doesn't
+  const locks = useSignupLocks();
+  const lockedNow = !editingFor && !!locks && (d.attend_as === "player" ? locks.players : locks.spectators) && existing?.attend_as !== d.attend_as;
+  const admins = useSignupAdmins(!!locks && (locks.players || locks.spectators));
   const [pledging, setPledging] = useState(() => !!existing?.pledge_amount);
   // Typed name instead of picked accounts (fallback when search can't find them).
   const [manualName, setManualName] = useState(() => !!existing?.aoe_name && !(existing?.aoe_accounts?.length));
@@ -146,7 +152,8 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
         notes: clean(d.notes),
       }, editingFor ? clean(nickname) : undefined);
     } catch (err: any) {
-      setError(err?.message ?? String(err));
+      const m = String(err?.message ?? err);
+      setError(closedMessage(m, admins) ?? m);
     } finally {
       setSaving(false);
     }
@@ -190,6 +197,9 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
             <Choice on={d.attend_as === "player"} onClick={() => chooseRole("player")} icon={Swords} art="/brand/unit-knight.webp" title="Player" sub="Competing in a 3v3 team" />
             <Choice on={d.attend_as === "spectator"} onClick={() => chooseRole("spectator")} icon={Users} art="/brand/unit-king.webp" title="Spectator" sub="Watching, cheering, predicting" />
           </div>
+          {lockedNow && (
+            <p className="reg-closed" role="alert"><Lock size={15} /> {d.attend_as === "player" ? "Player" : "Spectator"} sign-ups are closed right now. Ask {admins.length ? admins.join(", ") : "an admin"} to reopen them.</p>
+          )}
           <Reveal show={d.attend_as === "player"}>
             <div className="reg-fields">
               <div className="field">Your AoE2 account{d.aoe_accounts.length ? "s" : ""} *

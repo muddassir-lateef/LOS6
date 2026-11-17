@@ -92,7 +92,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     const problems = gameProblems(row, names);
     if (problems.length) throw new Error(problems.join(" "));
     const t = tally([...games.filter((g) => g.series_id === s.id && g.game !== n), { ...row, updated_at: "" }]);
-    const pay = a.payout !== false && !prev?.winner ? payoutFor(polls, names, winner) : null;
+    const pay = a.payout !== false && !prev?.winner ? payoutFor(polls, names, winner, s.id) : null;
     return { s, n, names, row, prev, t, civsA, civsB, pay: pay && pay.answer >= 0 ? pay : null };
   };
 

@@ -321,3 +321,15 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .fg-legend-item, .fg-n, .fg-day { min-height: 40px; min-width: 40px; }
   .rc-days button { min-height: 40px; }
 }
+
+/* best caster vote (components/BestCaster.tsx) */
+.bcv { display: flex; flex-direction: column; gap: 10px; }
+.bcv-h { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 18px; }
+.bcv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bcv-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bcv-row span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.bcv-row:disabled { cursor: default; opacity: .6; }
+.bcv-row.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bcv-row.is-result { cursor: default; }
+.bcv-tick { color: var(--accent); flex: none; }
+.bcv-count { margin: 0; padding-left: 20px; display: grid; gap: 4px; }

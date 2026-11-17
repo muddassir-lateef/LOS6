@@ -1,5 +1,5 @@
 // Help pages for spectators and players. Keep the words plain: most people read this on a phone.
-import { MIN_ODDS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
+import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
 import { EVENT } from "../lib/event.js";
 import type { HelpPage } from "./types.js";
 
@@ -52,7 +52,9 @@ Indie Coins are just for fun: they can't be bought or cashed out.
 - Everyone starts with **${START_COINS.toLocaleString()}** coins.
 - Voting in a **poll** earns **${VOTE_REWARD}** coins (once per poll).
 - A **prediction** takes a stake of at least **${MIN_STAKE}** coins. You can't stake more than you have.
-- When the result is in, everyone who called it **splits the whole pot**, in proportion to what they staked, and always gets at least **${MIN_ODDS}×** their stake back.
+- When the result is in, everyone who called it **splits the whole pot** in proportion to what they staked, plus **${HOUSE_BONUS}** coins from the house (each gets at most their stake again from that). Grand Final predictions get a **${FINAL_JACKPOT.toLocaleString()}** jackpot from the house.
+- Players can't stake on their own series.
+- Down to almost nothing? Once a day you're topped back up to **${COMEBACK}** coins, so you're never out.
 - Called it wrong? Your stake is gone.
 
 ## How to predict
@@ -63,8 +65,8 @@ Indie Coins are just for fun: they can't be bought or cashed out.
 5. Once the crew lock it (usually as the game starts) nothing can change. When they mark the result, winners are paid at once.
 
 ## Examples
-- 500 coins in the pot, 400 of them on the winner: that's 1.25×, so the ${MIN_ODDS}× minimum applies. Your 100 comes back as 150.
-- 1,000 in the pot, 400 on the winner: 2.5×. Your 100 comes back as 250.
+- 500 coins in the pot, 400 of them on the winner, plus the house's 100: the 400 share 500 + 100. Your 100 comes back as 150.
+- 1,000 in the pot, 400 on the winner, plus the house's 100: your 100 comes back as 275.
 - Nobody called it: nobody is paid; the stakes are gone.
 
 ## Mistakes and changes
@@ -174,7 +176,7 @@ See the [captain's guide](/help/captains) for the drafts.
 The poll may be **locked** (the crew lock it as the game starts) or its time is up ("Open · 0:00"). Predictions also need at least ${MIN_STAKE} free coins.
 
 ### Where did my coins go?
-Coins you've staked on open predictions aren't counted in your total until the result is in. If you called it wrong, the stake is gone; if right, you get a share of the pot (at least ${MIN_ODDS}× back). See [Predictions & Indie Coins](/help/predictions).
+Coins you've staked on open predictions aren't counted in your total until the result is in. If you called it wrong, the stake is gone; if right, you get your share of the pot plus the house top-up. See [Predictions & Indie Coins](/help/predictions).
 
 ### The popup keeps… / doesn't pop up
 It pops up once per poll while the app is open. After **Not now** or voting it won't ask again. It doesn't pop up on the tab where that poll already is.

@@ -29,6 +29,7 @@ import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollW
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, FitText, Stage } from "./Overlays";
 import { teamVideo, useLook, V2, VideoBg } from "./Look";
+import { casterPlaces, useCasterAward, useCasterResults, useCoinChampion } from "../../lib/casterVote";
 import "./broadcast.css";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
 
@@ -353,38 +354,88 @@ export function LineupOverlay() {
     return rest.length === 2 && pocket.length === 1 ? [rest[0], pocket[0], rest[1]] : l;
   };
   const map = demo ? "Arabia" : row?.map;
+  const kicker = `${live ? live.label : s.title} · Game ${n}${map ? ` · ${map}` : ""}`;
+  // one player: their cut-out (fading out at the bottom) or picture, the civ's emblem in front of it,
+  // name with flank/pocket, the civ, and their record on it
+  const playerRow = (c: GameCiv, j: number, k: number) => {
+    const r = rec(c.player, c.civ);
+    const photo = photoByName(teams, c.player);
+    return (
+      <motion.div key={c.civ + j} className="bc-lu-row" initial={{ opacity: 0, x: k ? 60 : -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + j * 0.15 + k * 0.1, type: "spring", stiffness: 150, damping: 20 }}>
+        <span className="bc-lu-art">
+          {photo ? <img className="bc-lu-face" src={photo} alt="" /> : <span className="bc-lu-ava">{(c.player || "?").slice(0, 1).toUpperCase()}</span>}
+          <img className="bc-lu-emblem" src={civEmblem(c.civ)} alt="" />
+        </span>
+        <div className="bc-lu-info">
+          <div className="bc-lu-player"><FitText text={c.player || "TBD"} className="bc-lu-pname" max={44} min={26} />{c.position && <span className="bc-lu-pos">{c.position === "pocket" ? "Pocket" : "Flank"}</span>}</div>
+          <div className="bc-lu-civname">{c.civ}</div>
+          <div className="bc-lu-rec">{r.civ}{r.all ? ` · ${r.all}` : ""}</div>
+        </div>
+      </motion.div>
+    );
+  };
+  const empty = <motion.div className="bc-lu-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>The line-up for game {n} isn’t set yet</motion.div>;
+
+  // v2: the split screen, like the Versus: each team over its own world, the map where they meet
+  if (useLook(state) === "v2") {
+    const fm = map ? findMap(map) : undefined;
+    return (
+      <Stage solid>
+        <div className="vx" key={`${live?.id}-${n}`}>
+          {(["a", "b"] as const).map((side, i) => {
+            const t = team(side);
+            const video = teamVideo(t.name);
+            return (
+              <motion.div key={"bg" + i} className={`vx-bg ${side}`} style={{ ["--c" as any]: t.color }}
+                initial={{ opacity: 0, x: i ? 120 : -120 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }}>
+                <VideoBg src={video ?? V2.hall} dim={0.45} />
+                <div className="vx-tint" />
+              </motion.div>
+            );
+          })}
+          <div className="vx-shade lx-shade" />
+          <motion.div className="vx-seam" initial={{ scaleY: 0, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }} transition={{ delay: 0.4, duration: 0.7, ease: "easeOut" }} />
+          <motion.div className="vx-kicker" initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }}>
+            <Kicker>{kicker}</Kicker>
+          </motion.div>
+          {civs.length === 0 ? empty : (["a", "b"] as const).map((side, k) => {
+            const t = team(side);
+            return (
+              <div key={side} className={`lx-team ${side}`} style={{ ["--c" as any]: t.color }}>
+                <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + k * 0.1 }}>
+                  <FitText text={t.name} className="lx-name" max={60} min={34} />
+                </motion.div>
+                {order(side).map((c, j) => playerRow(c, j, k))}
+              </div>
+            );
+          })}
+          {civs.length > 0 && (
+            <motion.div className="lx-map" initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1, type: "spring", stiffness: 200, damping: 16 }}>
+              {fm && <img src={mapIcon(fm.slug)} alt="" />}
+              <span className="lx-game">Game {n}</span>
+              {map && <b className="gold-text">{map}</b>}
+            </motion.div>
+          )}
+        </div>
+      </Stage>
+    );
+  }
+
   return (
     <Stage solid>
-      {useLook(state) === "v2" ? <VideoBg src={V2.teams} dim={0.45} /> : <BrandStage corners={false} />}
+      <BrandStage corners={false} />
       <div className="bc-lu" key={`${live?.id}-${n}`}>
         <motion.div className="bc-lu-kicker" initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <Kicker>{live ? live.label : s.title} · Game {n}{map ? ` · ${map}` : ""}</Kicker>
+          <Kicker>{kicker}</Kicker>
         </motion.div>
-        {civs.length === 0 ? (
-          <motion.div className="bc-lu-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>The line-up for game {n} isn’t set yet</motion.div>
-        ) : (["a", "b"] as const).map((side, k) => {
+        {civs.length === 0 ? empty : (["a", "b"] as const).map((side, k) => {
           const t = team(side);
           return (
             <div key={side} className={`bc-lu-team ${side}`} style={{ ["--c" as any]: t.color }}>
               <motion.div className="bc-lu-name" initial={{ opacity: 0, x: k ? 80 : -80 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, type: "spring", stiffness: 140, damping: 18 }}>
                 <TeamCrest name={t.name} className="bc-lu-crest" />{t.name}
               </motion.div>
-              {order(side).map((c, j) => {
-                const r = rec(c.player, c.civ);
-                return (
-                  <motion.div key={c.civ + j} className="bc-lu-row" initial={{ opacity: 0, x: k ? 60 : -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + j * 0.15 + k * 0.1, type: "spring", stiffness: 150, damping: 20 }}>
-                    <span className="bc-lu-art">
-                      <img className="bc-lu-civ" src={civPortrait(c.civ)} alt="" />
-                      {photoByName(teams, c.player) && <img className="bc-lu-face" src={photoByName(teams, c.player)!} alt="" />}
-                    </span>
-                    <div className="bc-lu-info">
-                      <div className="bc-lu-player">{c.player || "TBD"}{c.position && <span className="bc-lu-pos">{c.position === "pocket" ? "Pocket" : "Flank"}</span>}</div>
-                      <div className="bc-lu-civname">{c.civ}</div>
-                      <div className="bc-lu-rec">{r.civ}{r.all ? ` · ${r.all}` : ""}</div>
-                    </div>
-                  </motion.div>
-                );
-              })}
+              {order(side).map((c, j) => playerRow(c, j, k))}
             </div>
           );
         })}
@@ -878,21 +929,45 @@ export function MapPoolOverlay() {
 
 // ---------------------------------------------------------------- best predictor (Champions scene)
 
-/** The top of the Indie Coin leaderboard, crowned next to the champions. */
+/**
+ * Next to the champions: the coin champion (the top eligible Indie Coin holder: "leads the coin race"
+ * until the final whistle), then the best caster and runner-up once the crew reveal the vote.
+ */
 function BestPredictor({ playKey }: { playKey: number }) {
-  const board = useLeaderboard(1);
-  // ?demo shows a made-up one, to check the look before anyone has predicted
-  const top = new URLSearchParams(location.search).has("demo") ? { name: "Ali", coins: 4250, right_calls: 9 } : board?.[0];
-  if (!top) return null;
+  const { champ, final } = useCoinChampion();
+  const status = useCasterAward();
+  const results = useCasterResults(status);
+  // ?demo shows made-up ones, to check the look before anyone has played
+  const demo = new URLSearchParams(location.search).has("demo");
+  const top = demo ? { name: "Ali", coins: 4250, right_calls: 9 } : champ;
+  // the top two, or a tie shown as a tie (the crew decides who gets which award)
+  const pl = casterPlaces(results);
+  const casters = demo ? [{ name: "Shaheen", votes: 41 }, { name: "Saladin", votes: 23 }] : status !== "revealed" ? []
+    : pl.tieFor === 1 ? [{ name: pl.tie.map((t) => t.name).join(" & "), votes: pl.tie[0].votes }]
+    : [pl.first, pl.tieFor === 2 ? { name: pl.tie.map((t) => t.name).join(" & "), votes: pl.tie[0].votes } : pl.second].filter((x): x is { name: string; votes: number } => !!x);
   return (
-    <motion.div key={playKey} className="bc-oracle" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 4, duration: 0.8 }}>
-      <img src="/brand/coin-96.webp" alt="" />
-      <span>
-        <small>Best predictor</small>
-        <b>{top.name}</b>
-        <em className="mono">{coinFmt(top.coins)} coins · {top.right_calls} right call{top.right_calls === 1 ? "" : "s"}</em>
-      </span>
-    </motion.div>
+    <div className="bc-awards" key={playKey}>
+      {top && (
+        <motion.div className="bc-oracle" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 4, duration: 0.8 }}>
+          <img src="/brand/coin-96.webp" alt="" />
+          <span>
+            <small>{final || demo ? "Coin champion" : "Leads the coin race"}</small>
+            <b>{top.name}</b>
+            <em className="mono">{coinFmt(top.coins)} coins · {top.right_calls} right call{top.right_calls === 1 ? "" : "s"}</em>
+          </span>
+        </motion.div>
+      )}
+      {casters.map((c, i) => (
+        <motion.div key={c.name} className="bc-oracle" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 4.5 + i * 0.4, duration: 0.8 }}>
+          <span className="bc-oracle-mic" aria-hidden="true" />
+          <span>
+            <small>{pl.tieFor === 1 ? "Tied for best caster" : i === 0 ? "Best caster" : pl.tieFor === 2 ? "Tied runner-up casters" : "Runner-up caster"}</small>
+            <b>{c.name}</b>
+            <em className="mono">{c.votes} vote{c.votes === 1 ? "" : "s"}</em>
+          </span>
+        </motion.div>
+      ))}
+    </div>
   );
 }
 
@@ -1161,7 +1236,7 @@ export function PollOverlay() {
             {coins && (
               <div className="bc-poll-pot">
                 <img src="/brand/coin-96.webp" alt="" />
-                <span><b className="mono">{coinFmt(coins.total)}</b> Indie Coins in the pot</span>
+                <span><b className="mono">{coinFmt(coins.total)}</b> Indie Coins in the pot{p.house_bonus ? <> · +{coinFmt(p.house_bonus)} from the house</> : null}</span>
               </div>
             )}
             {settled && predict && (

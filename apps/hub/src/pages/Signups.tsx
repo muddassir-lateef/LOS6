@@ -1,6 +1,7 @@
-import { BedDouble, Car, Download, Mic, Pencil, RefreshCw, Search, Swords, Users } from "lucide-react";
+import { BedDouble, Car, Download, Lock, Mic, Pencil, RefreshCw, Search, Swords, Unlock, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { displayName, isFullAdmin, type Auth } from "../lib/auth";
+import { setSignupLock, useSignupLocks } from "../lib/signupLocks";
 import { dayShort, EVENT } from "../lib/event";
 import { adminSaveRegistration, loadAllRegistrations, type RegistrationRow } from "../lib/registration";
 const Register = lazy(() => import("./Register").then((m) => ({ default: m.Register })));
@@ -64,6 +65,7 @@ export function Signups({ auth }: { auth: Auth }) {
           <button className="btn btn-sm" onClick={load}><RefreshCw size={14} /> Refresh</button>
           <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCsv(rows, full)}><Download size={14} /> Export CSV</button>
         </div>
+        {full && <SignupLockBar me={auth.profile?.id ?? null} />}
         <div className="card-body">
           {error && <p className="error-text small" role="alert">{error}</p>}
           <div className="su-stats">
@@ -285,3 +287,27 @@ function downloadCsv(rows: RegistrationRow[], full: boolean) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/**
+ * Admins: close player sign-ups and spectator sign-ups separately (migration 0056). People trying to
+ * sign up as a closed kind are told to ask an admin; existing sign-ups can still be edited.
+ */
+function SignupLockBar({ me }: { me: string | null }) {
+  const locks = useSignupLocks();
+  const [err, setErr] = useState<string | null>(null);
+  if (!locks) return null;
+  const flip = (k: "players" | "spectators") => setSignupLock(k, !locks[k], me).then(() => setErr(null), (e) => setErr((e as Error).message));
+  return (
+    <div className="card-pad signup-locks">
+      {(["players", "spectators"] as const).map((k) => (
+        <label key={k} className="signup-lock">
+          <input type="checkbox" checked={locks[k]} onChange={() => flip(k)} />
+          {locks[k] ? <Lock size={14} /> : <Unlock size={14} />}
+          <span><b>{k === "players" ? "Player" : "Spectator"} sign-ups {locks[k] ? "closed" : "open"}</b><small className="muted"> {locks[k] ? "nobody new can sign up as one (editing still works)" : "anyone can sign up as one"}</small></span>
+        </label>
+      ))}
+      {err && <p className="error-text small" role="alert">{err}</p>}
+    </div>
+  );
+}
+

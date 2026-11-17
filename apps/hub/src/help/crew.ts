@@ -1,6 +1,6 @@
 // Help pages for the broadcast crew (also the dashboard's Crew guide tab, in this order).
 // Keep labels the same as on screen.
-import { MIN_ODDS, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
+import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
 import { EVENT } from "../lib/event.js";
 import type { HelpPage } from "./types.js";
 
@@ -166,12 +166,15 @@ With automations on, some steps happen by themselves; watch the strip under the 
     body: `
 - Everyone starts with **${START_COINS.toLocaleString()}** Indie Coins. Just for fun, never real money.
 - **Poll** (MVP, best moment): voting earns ${VOTE_REWARD} coins. No right answer needed.
-- **Prediction** (who wins): viewers stake coins; when settled, the people who called it split the whole pot by stake (at least ${MIN_ODDS}× back). A "who wins" between the two teams is paid out when you save the game's result; others you settle by clicking the right option.
+- **Prediction** (who wins): viewers stake coins; when settled, the people who called it split the whole pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions). A "who wins" between the two teams is paid out when you save the game's result; others you settle by clicking the right option.
 - When you open one it **pops up on everyone's phone and PC** with the countdown. The window ("closes after 2 min") runs on the server's clock, so it's the same everywhere.
-- **Lock votes** before the outcome is obvious (at the start of a game).
+- Every prediction has a window (3 min if you don't set one), and the ones about the live series **lock by themselves when you press Start game**. You can still lock earlier.
+- **Players can't stake** on predictions about their own series (the database refuses it).
 - Clicked the wrong answer? Click it again to undo, then the right one: payouts are redone. **Reopen** takes the payouts back and lets people vote again.
 - **Show on stream** puts a poll in the corner of whatever scene is on air, and on the venue TVs. Hide it when you're done.
-- Deleting a prediction gives everyone their stake back (and can't be undone).
+- Deleting a prediction gives everyone their stake back (and can't be undone). A **settled** one can't be deleted: Reopen it first (takes the payouts back), then delete.
+- **Final whistle** (Live → Match → Coin race): once every prediction is settled, it freezes the coins and names the coin champion. Prize rules: signed up for LOS6, not crew or admin, not excluded. Ties: more right calls, then who got there first.
+- Anyone under ${COMEBACK} coins gets topped back up to ${COMEBACK} once a day (comeback coins). The predictor of the day bonus is a fixed ${PREDICTOR_BONUS}.
 
 Viewers' side: [Predictions & Indie Coins](/help/predictions).
 `,

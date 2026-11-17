@@ -5,6 +5,7 @@ import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, Layout
 import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
 import { Crown, Flame, Gamepad2 } from "lucide-react";
 import { page } from "../lib/site";
+import { BestCasterCard } from "../components/BestCaster";
 import { PlayerCardDialog } from "../components/PlayerCard";
 import { playerCard } from "../lib/players";
 import { useStats } from "../lib/stats";
@@ -21,7 +22,7 @@ import { TeamCrest } from "../lib/teamLogos";
 import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
 import { displayName, isStaff, type Auth } from "../lib/auth";
-import { coinFmt, MIN_ODDS, MIN_STAKE, oddsFor, oddsLabel, START_COINS, useLeaderboard, useWallet, VOTE_REWARD, type Wallet } from "../lib/coins";
+import { coinFmt, HOUSE_BONUS, MIN_STAKE, oddsFor, oddsLabel, START_COINS, useLeaderboard, useWallet, VOTE_REWARD, type Wallet } from "../lib/coins";
 import { dayShort, defaultHours } from "../lib/event";
 import type { Registration } from "../lib/registration";
 import { useHubState, type Scoreboard } from "../lib/state";
@@ -193,6 +194,7 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens VI</p>
       <HomeHero hub={hub} />
       <LiveDraftCard />
+      <BestCasterCard me={me} />
       <NextMealCard onOpen={() => go("food")} />
       <nav className="sp-quick" aria-label="Event pages">
         <a className="card sp-info-link" href="/public#matches"><CalendarDays size={18} /><span><b>Schedule & results</b><span className="muted small">Every match and the table</span></span></a>
@@ -235,7 +237,7 @@ function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: stri
         <SectionHead icon={Coins} title="How Indie Coin works" img="/brand/coin-96.webp" />
         <ol className="card sp-steps">
           <li><span>1</span><div><b>Get coins</b><p>Everyone starts with {coinFmt(START_COINS)}. Every poll you vote in adds {VOTE_REWARD}.</p></div></li>
-          <li><span>2</span><div><b>Predict</b><p>Stake at least {MIN_STAKE} on a prediction before it locks. Right callers split the whole pot by stake, and always get at least {MIN_ODDS}× back.</p></div></li>
+          <li><span>2</span><div><b>Predict</b><p>Stake at least {MIN_STAKE} on a prediction before it locks. Right callers split the whole pot by stake, plus {HOUSE_BONUS} from the house. Players can't stake on their own series.</p></div></li>
           <li><span>3</span><div><b>Climb</b><p>The leaderboard is on stream and on the venue TVs. Top holders get crowned at the end.</p></div></li>
         </ol>
         <p className="muted xs sp-note">Indie Coins are just for fun. They can’t be bought or cashed out. <a href="/help/predictions">Full rules and examples</a></p>
@@ -302,7 +304,7 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
           if (mine !== undefined) place(p, mine, n);
         };
         const right = p.answer !== null && mine === p.answer;
-        const payout = right && predict ? Math.round(myStake * (oddsFor(p, p.answer!) ?? MIN_ODDS)) : 0;
+        const payout = right && predict ? Math.round(myStake * (oddsFor(p, p.answer!) ?? 1)) : 0;
         return (
           <div key={p.id} className={`card sp-poll is-${p.status}`}>
             <div className="sp-poll-top">

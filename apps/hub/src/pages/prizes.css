@@ -1,0 +1,22 @@
+/* Dashboard → Prizes (pages/Prizes.tsx) */
+.pz { display: flex; flex-direction: column; gap: 14px; }
+.pz-h { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.pz-warn { color: var(--warn); }
+.pz-places { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.pz-places li { border-left: 0; padding-left: 0; }
+.pz-places li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
+.pz-awards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pz-awards li { display: flex; align-items: center; gap: 12px; }
+.pz-awards li > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pz-awards li b { display: inline-flex; align-items: center; gap: 6px; }
+.pz-awards img, .pz-item img { width: 56px; height: 56px; object-fit: contain; flex: none; }
+.pz-turn { margin: 8px 0; padding: 10px 12px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.pz-turn-k { font-weight: 700; }
+.pz-items { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.pz-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pz-item span { display: flex; flex-direction: column; min-width: 0; }
+.pz-item b { font-size: 14px; }
+.pz-item:disabled { cursor: default; }
+.pz-item:not(:disabled):hover { border-color: var(--accent); }
+.pz-item.is-taken { opacity: .55; }
+.pz-entries { margin: 8px 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; }

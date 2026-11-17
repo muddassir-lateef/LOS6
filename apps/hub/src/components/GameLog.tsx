@@ -169,7 +169,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   const all = [...civs.a, ...civs.b];
   const used = useMemo(() => new Set(all.map((c) => c.civ).filter(Boolean)), [civs]); // eslint-disable-line react-hooks/exhaustive-deps
   const problems = gameProblems({ map: map || null, winner, civs: all }, names);
-  const payout = !g?.winner ? payoutFor(polls, names, winner) : null;
+  const payout = !g?.winner ? payoutFor(polls, names, winner, s.id) : null;
 
   const set = (side: Side, i: number, patch: Partial<GameCiv>) => setCivs((c) => ({ ...c, [side]: c[side].map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
 

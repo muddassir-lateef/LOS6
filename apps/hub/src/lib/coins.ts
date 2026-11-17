@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "./auth";
 import type { Poll } from "./series";
 
-import { MIN_ODDS, MIN_STAKE, START_COINS, VOTE_REWARD } from "./coinRules";
-export { MIN_ODDS, MIN_STAKE, START_COINS, VOTE_REWARD };
+import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, START_COINS, VOTE_REWARD } from "./coinRules";
+export { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, START_COINS, VOTE_REWARD };
 
 export type Wallet = { coins: number; staked: number; rank: number | null; players: number };
 export type LeaderRow = { rank: number; name: string; avatar_url: string | null; coins: number; right_calls: number; is_me: boolean };
@@ -21,12 +21,19 @@ export function pot(p: Poll) {
   return { total: per.reduce((a, b) => a + b, 0), per };
 }
 
-/** What 1 coin on option i pays if it's right, as things stand (the pot keeps moving until it locks). */
+/** The house's top-up on a prediction (100, or the Grand Final jackpot). */
+export const houseBonus = (p: Poll) => p.house_bonus ?? 0;
+
+/**
+ * What 1 coin on option i pays if it's right, as things stand (the pot keeps moving until it locks):
+ * a share of the whole pot by stake, plus a share of the house top-up of at most 1 more per coin
+ * (the database's rule, migration 0054).
+ */
 export function oddsFor(p: Poll, i: number, extraStake = 0) {
   const { total, per } = pot(p);
   const on = per[i] + extraStake;
   if (!on) return null;
-  return Math.max((total + extraStake) / on, MIN_ODDS);
+  return (total + extraStake) / on + Math.min(1, houseBonus(p) / on);
 }
 export const oddsLabel = (x: number | null) => (x === null ? "—" : `${x >= 10 ? Math.round(x) : x.toFixed(1)}×`);
 
@@ -54,6 +61,12 @@ export function useWallet(userId: string | undefined) {
     supabase.rpc("my_coins").then(({ data }) => data && setWallet(data as Wallet));
   };
   usePollDriven(load, 30_000, [userId]);
+  // comeback coins: once a day the database tops anyone under 100 back up (does nothing otherwise)
+  useEffect(() => {
+    if (!userId) return;
+    supabase.rpc("claim_comeback").then(({ data }) => { if (Number(data) > 0) load(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
   return { wallet, refresh: load };
 }
 

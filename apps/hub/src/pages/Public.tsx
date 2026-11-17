@@ -470,7 +470,7 @@ function PrizeCard({ p, big }: { p: Prize; big?: boolean }) {
         <h3>{p.name}</h3>
         {p.facts.length > 0 && <ul>{p.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
         <div className="pub-prize-foot">
-          <b>{cad(p.each)}{p.qty > 1 ? " each" : ""}</b>
+          <b>{cad(p.each)}{p.qty > 1 ? " each" : ""}{p.discontinued && <small className="muted"> launch price, now discontinued</small>}</b>
           <span>Donated by <i>{p.donor}</i></span>
         </div>
       </div>

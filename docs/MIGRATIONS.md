@@ -57,5 +57,9 @@ The Supabase schema, in order (`supabase/migrations`, applied with `npm run migr
 | `0051_remote_mute.sql` | Phone remote: the casters' mute. |
 | `0052_caster_role.sql` | A caster role: a normal signed-in person who also gets the phone remote (/remote) and the casting desk (/casting, who casts which series). |
 | `0053_casting.sql` | Casting: who casts each series, set up by the casters themselves at /casting. |
+| `0054_coin_fairness.sql` | Indie Coin, fair enough to carry a prize (the coin champion: most Indie Coins at the final whistle). |
+| `0055_best_caster.sql` | Best caster: everyone signed in votes once for the best caster of LOS6 (and can change their vote while it's open). |
+| `0056_signup_locks.sql` | Sign-ups: two locks (players, spectators) and deleting a user. |
+| `0057_prize_ceremony.sql` | The prize ceremony (dashboard → Prizes, overlay /overlay/prizes). |
 
 Add a line here with each new migration (see `docs/ARCHITECTURE.md` → Working on it).

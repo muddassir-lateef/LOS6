@@ -21,7 +21,7 @@ import {
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import { logActivity, offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
-import { CasterCuesCard, ChaptersCard, MvpCard, PhotosCard, PredictorCard } from "../components/ShowExtras";
+import { CasterCuesCard, ChaptersCard, CoinRaceCard, MvpCard, PhotosCard, PredictorCard } from "../components/ShowExtras";
 import { usePhotos } from "../lib/photos";
 import { restoreClock } from "../lib/seriesClock";
 import { HelpLink } from "../components/HelpDrawer";
@@ -96,6 +96,7 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
         badge={waiting ? <span className="pill pill-warn">{waiting} photo{waiting === 1 ? "" : "s"} waiting</span> : undefined}>
         {photosOn && <PhotosCard me={me} />}
         <PredictorCard hub={hub} crowning={predictorOn} />
+        <CoinRaceCard />
       </Group>
       <Group {...g} id="venue" icon={<Tv size={16} />} title="Venue & casters" hint="The venue TVs and the casters' tablet"
         badge={cue ? <span className="pill pill-accent">cue showing</span> : undefined}>
@@ -393,7 +394,10 @@ function PollsCard({ hub }: { hub: Hub }) {
                 </button>
                 {open
                   ? <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "locked" }, `Votes locked on “${p.question}”`)}><Lock size={14} /> Lock votes</button>
-                  : <button className="btn btn-sm btn-ghost" onClick={async () => (p.answer === null || (await ask("Reopen it? The payouts are taken back until you pick the answer again."))) && set(p, { status: "open", answer: null, vote_secs: tm.voteSecs > 0 ? tm.voteSecs : null, closes_at: null }, `“${p.question}” reopened`)}><Unlock size={14} /> Reopen</button>}
+                  : p.kind === "predict" && p.answer !== null
+                    // a settled prediction never reopens for votes (the result is known): this only takes the payouts back
+                    ? <button className="btn btn-sm btn-ghost" onClick={async () => (await ask("Take the payouts back? Voting stays closed (the result is known); pick the right answer again to pay out, or delete it to refund every stake.")) && set(p, { answer: null, status: "locked" }, `Payouts on “${p.question}” taken back`)}><Unlock size={14} /> Take back payouts</button>
+                    : <button className="btn btn-sm btn-ghost" onClick={() => set(p, { status: "open", answer: null, vote_secs: tm.voteSecs > 0 ? tm.voteSecs : null, closes_at: null }, `“${p.question}” reopened`)}><Unlock size={14} /> Reopen</button>}
                 <span className="spacer" />
                 <button className="btn btn-icon btn-sm btn-ghost" aria-label="Delete poll" onClick={() => remove(p)}><Trash2 size={14} /></button>
               </div>

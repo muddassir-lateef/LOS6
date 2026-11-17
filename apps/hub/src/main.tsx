@@ -33,6 +33,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/poll": bc("PollOverlay"),
   "/overlay/champions": bc("ChampionsOverlay"),
   "/overlay/backdrop3d": bc("Backdrop3DOverlay"),
+  "/overlay/prizes": lazy(() => import("./pages/overlays/PrizesOverlay").then((m) => ({ default: m.PrizesOverlay }))),
   "/tv": lazy(() => import("./pages/overlays/Tv").then((m) => ({ default: m.TvScreen }))),
   "/placeholder": ov("Placeholder"),
   "/guide": lazy(() => import("./pages/InfoPages").then((m) => ({ default: m.GuidePage }))),

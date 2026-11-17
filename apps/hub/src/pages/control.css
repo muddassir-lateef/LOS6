@@ -1125,3 +1125,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .monitor-switch > span:nth-child(2) { font-weight: 600; }
 .monitor-warn { color: var(--warn, #e0a32e); }
 
+/* Sign-ups: the two locks (players, spectators) */
+.signup-locks { display: flex; flex-wrap: wrap; gap: 10px 24px; padding-top: 10px; }
+.signup-lock { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.signup-lock input { width: 18px; height: 18px; accent-color: var(--accent); }
+.signup-lock small { font-size: 12px; }
+.users-actions { display: inline-flex; align-items: center; gap: 6px; }

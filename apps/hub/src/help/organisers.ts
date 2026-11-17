@@ -81,6 +81,31 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
 `,
   },
   {
+    slug: "org-awards", audience: "organisers", title: "Final day: coin champion, best caster, prize ceremony",
+    summary: "Final whistle, the best caster vote, and running the prize draft and wheel on stream.",
+    keywords: "prize ceremony draft wheel spin award coin champion final whistle best caster vote reveal casting desk sign-up lock delete user",
+    body: `
+## Before the event
+- **Casting desk** (dashboard → Casting, or /casting for casters): put casters on each series. Red = they play in it; amber = they play right before or after.
+- **Sign-ups**: lock **player** sign-ups once the teams are final (Sign-ups tab, admins). Spectator sign-ups can stay open. Someone who tries to sign up as a closed kind is told to ask you.
+- **Users**: give casters the **Caster** role (the phone remote and the casting desk). The bin button deletes someone for good (not admins).
+
+## Coin champion
+1. Settle every prediction (or delete the ones you can't settle: that refunds the stakes).
+2. Live → Match → **Coin race** → **Final whistle**. The coins freeze and the coin champion is decided (signed up, not crew or admin, not excluded; ties: right calls, then who got there first). Undo reopens the race.
+
+## Best caster
+Casting tab → **Best caster vote**: **Open the vote** after the Grand Final, **Close it**, then **Reveal**. The top two win (best caster, runner-up). The result shows in the app and on the Champions scene.
+
+## Prize ceremony (dashboard → Prizes, admins)
+1. Put the **Prizes** scene on air (rebuild the scenes in Setup once so it exists).
+2. **Awards**: show "Awards" on stream, then tap **Award to …** for best caster, runner-up caster and coin champion.
+3. **Draft board**: champions pick first, then runners-up, then 3rd place. Tap who in the team picks (captain first), then the item they choose. The stream greys it out with their name and announces the pick.
+4. **Wheel**: the players of the teams placed 4th to 6th, weighted (4th place 3 tickets, 5th 2, 6th 1, +1 per game won). **Spin** (the server picks and keeps the record), then tap the item the winner chooses. Winners leave the wheel.
+Every award can be undone; spins are recorded and can't be redone quietly. Which item goes where (draft, wheel, awards) is set in lib/prizes.ts.
+`,
+  },
+  {
     slug: "org-after", audience: "organisers", title: "After the event",
     summary: "Recap, export, clips, results cards, thank-yous.",
     keywords: "after end finish export recap clips backup results card thank you vod chapters",

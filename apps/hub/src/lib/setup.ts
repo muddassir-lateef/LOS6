@@ -30,7 +30,7 @@ const SLOTS: SlotDef[] = [
 ];
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
-  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "mappool" | "poll" | "champions" | "clock" | "lineup";
+  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -52,6 +52,7 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   champions: "/overlay/champions",
   clock: "/overlay/clock",
   lineup: "/overlay/lineup",
+  prizes: "/overlay/prizes",
 };
 const OVERLAY_NAME: Record<Overlay, string> = {
   backdrop: "LOS6 Overlay · Backdrop",
@@ -74,6 +75,7 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   champions: "LOS6 Overlay · Champions",
   clock: "LOS6 Overlay · Clock",
   lineup: "LOS6 Overlay · Line-up",
+  prizes: "LOS6 Overlay · Prizes",
 };
 
 // comms: that team's voice feed. It only exists in the scenes that list it, so OBS
@@ -175,6 +177,8 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Standings", layers: [{ overlay: "backdrop3d" }, { overlay: "standings" }] },
   { name: "Map Pool", layers: [{ overlay: "backdrop3d" }, { overlay: "mappool" }] },
   { name: "Champions", layers: [{ overlay: "champions" }] },
+  // the prize ceremony: awards, the draft board, the wheel (Dashboard → Prizes)
+  { name: "Prizes", layers: [{ overlay: "backdrop3d" }, { overlay: "prizes" }] },
   { name: "BRB", layers: [{ overlay: "brb" }] },
   { name: "Ending", layers: [{ overlay: "ending" }] },
 ];

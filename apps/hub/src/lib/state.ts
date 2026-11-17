@@ -60,6 +60,8 @@ export type Show = {
   look: "v1" | "v2";
   /** The casters muted themselves (phone remote / dashboard): scene audio presets keep them muted until unmuted. */
   castersMuted: boolean;
+  /** What the Prizes scene shows (prize ceremony, lib/prizeCeremony.ts): the awards, the draft board or the wheel. */
+  prizeStage: "awards" | "draft" | "wheel";
 };
 
 export type ClockCorner = "off" | "tl" | "tr" | "bl" | "br";
@@ -102,7 +104,7 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [] },
-  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false },
+  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards" },
   timing: DEFAULT_TIMING,
   cue: { text: "", at: null },
   features: ALL_ON,

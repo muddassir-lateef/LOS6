@@ -61,6 +61,43 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
+      id: "coins.race", label: "The coin race", risk: "safe", description: "Indie Coin standings for the coin champion prize: rank, prize rank (eligible only), coins, right calls, why someone can't win, and whether the final whistle has been blown. Read-only.",
+      run: async () => {
+        const rows = must(await supabase.rpc("coin_standings_staff", { n: 15 })) as unknown[];
+        const race = must(await supabase.from("coin_race").select("frozen_at").eq("id", 1).maybeSingle()) as { frozen_at: string | null } | null;
+        return out("Coin race", rows, { final_whistle: race?.frozen_at ?? null });
+      },
+    },
+    {
+      id: "castervote.read", label: "The best caster vote", risk: "safe", description: "Whether the best caster vote is closed, open or revealed, and the count so far. Read-only.",
+      run: async () => {
+        const st = must(await supabase.from("caster_award").select("status").eq("id", 1).maybeSingle()) as { status: string } | null;
+        return out("Best caster vote", must(await supabase.rpc("best_caster_results")) as unknown[], { status: st?.status ?? "closed" });
+      },
+    },
+    {
+      id: "castervote.set", label: "Open, close or reveal the best caster vote", risk: "sensitive", description: "open: everyone can vote; closed: voting stops; revealed: the result shows in the app and on the Champions scene.",
+      params: [{ name: "status", type: "string", description: "New state", enum: ["open", "closed", "revealed"] }],
+      run: async (a) => {
+        const s = ["open", "closed", "revealed"].includes(String(a?.status)) ? String(a?.status) : "closed";
+        must(await supabase.rpc("set_caster_award", { p_status: s }));
+        return `The best caster vote is ${s} now.`;
+      },
+    },
+    {
+      id: "prizes.read", label: "Who has won which prize", risk: "safe", description: "Prize ceremony awards so far: item, winner, how (draft, wheel, caster, caster2, coin) and the draft pick number. Read-only.",
+      run: async () => out("Prize awards", must(await supabase.from("prize_awards").select("unit, winner, category, pick_no, awarded_at").order("awarded_at")) as unknown[]),
+    },
+    {
+      id: "signups.lock", label: "Open or close sign-ups", risk: "sensitive", description: "Close or reopen player sign-ups or spectator sign-ups (separately). Closed: nobody new can sign up as that; editing an existing sign-up still works. Admins only.",
+      params: [{ name: "kind", type: "string", description: "Which sign-ups", enum: ["players", "spectators"] }, { name: "closed", type: "boolean", description: "true to close, false to reopen" }],
+      run: async (a) => {
+        const k = a?.kind === "spectators" ? "spectators" : "players";
+        must(await supabase.from("signup_locks").update({ [k]: a?.closed === true, updated_at: new Date().toISOString() }).eq("id", 1).select());
+        return `${k === "players" ? "Player" : "Spectator"} sign-ups are ${a?.closed === true ? "closed" : "open"} now.`;
+      },
+    },
+    {
       id: "casting.read", label: "Who casts which series", risk: "safe", description: "The casters set up for each series (casting desk), by series code. Read-only.",
       run: async () => {
         const rows = must(await supabase.from("series_casters_named").select("series_id, name, position").order("position")) as { series_id: string; name: string }[];

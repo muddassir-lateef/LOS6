@@ -7,10 +7,12 @@
 // Every change here can be undone (bottom bar / Ctrl+Z).
 
 import { ask } from "../lib/confirm";
-import { BellRing, Check, Clapperboard, Copy, Crown, ExternalLink, Image as ImageIcon, Trash2, Trophy, Undo2, X } from "lucide-react";
+import { BellRing, Check, Clapperboard, Coins, Copy, Crown, Flag, ExternalLink, Image as ImageIcon, Trash2, Trophy, Undo2, X } from "lucide-react";
 import { eventDay } from "../lib/event";
 import { crownPredictor, DEFAULT_BONUS, predictorLine, useDayPredictors } from "../lib/predictors";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/auth";
+import { coinFmt } from "../lib/coins";
 import { vodChapters } from "../lib/chapters";
 import { photoUrl, reviewPhoto, usePhotos, type Photo } from "../lib/photos";
 import { usePolls, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
@@ -144,7 +146,7 @@ export function ChaptersCard() {
 export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: boolean }) {
   const day = eventDay();
   const { rows, reload } = useDayPredictors(day, 5);
-  const [bonus, setBonus] = useState(DEFAULT_BONUS);
+  const bonus = DEFAULT_BONUS; // fixed (migration 0054): the crew doesn't choose the amount
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -168,10 +170,8 @@ export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: b
         </ol>
       )}
       <div className="row">
-        <label className="field" style={{ width: 120 }}>Bonus
-          <input className="input" type="number" min={0} max={1000} step={50} value={bonus} onChange={(e) => setBonus(Math.max(0, Math.min(1000, Number(e.target.value) || 0)))} />
-        </label>
-        <button className="btn btn-sm btn-primary" disabled={!rows?.length} onClick={crown} style={{ alignSelf: "flex-end" }}><Crown size={14} /> Crown {rows?.[0]?.name ?? "the top predictor"}</button>
+        <span className="muted small">Bonus: a fixed {bonus} Indie Coins</span>
+        <button className="btn btn-sm btn-primary" disabled={!rows?.length} onClick={crown}><Crown size={14} /> Crown {rows?.[0]?.name ?? "the top predictor"}</button>
       </div>
       {msg && <p className="muted small">{msg}</p>}
       {err && <p className="error-text small" role="alert">{err}</p>}
@@ -184,3 +184,75 @@ export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: b
     </div>
   );
 }
+
+type RaceRow = { user_id: string; rank: number; prize_rank: number | null; name: string; coins: number; right_calls: number; eligible: boolean; why: string | null };
+
+/**
+ * The coin race (the coin champion prize): standings with who can win it, excluding someone, and the
+ * final whistle that freezes the coins once every prediction is settled (migration 0054).
+ */
+export function CoinRaceCard() {
+  const [rows, setRows] = useState<RaceRow[] | null>(null);
+  const [frozen, setFrozen] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = () => {
+    supabase.rpc("coin_standings_staff", { n: 12 }).then(({ data, error }) => { if (error) setErr(error.message); else setRows(data as RaceRow[]); });
+    supabase.from("coin_race").select("frozen_at").eq("id", 1).maybeSingle().then(({ data }) => setFrozen((data as { frozen_at: string | null } | null)?.frozen_at ?? null));
+  };
+  useEffect(() => {
+    load();
+    const ch = supabase.channel("coin-race-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "coin_race" }, load)
+      .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, load)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, []);
+  const run = async (p: PromiseLike<{ error: { message: string } | null; data?: unknown }>, ok: string) => {
+    const { error } = await p;
+    if (error) { setErr(error.message); return false; }
+    setErr(null); setMsg(ok); load(); return true;
+  };
+  const exclude = async (r: RaceRow) => {
+    if (!(await ask(`Exclude ${r.name} from the coin champion prize? They stay on the leaderboard.`))) return;
+    if (await run(supabase.from("coin_ineligible").insert({ user_id: r.user_id, reason: "excluded by the crew" }), `${r.name} can't win the coin prize now.`))
+      offerUndo(`${r.name} excluded from the coin prize`, async () => { await supabase.from("coin_ineligible").delete().eq("user_id", r.user_id); load(); });
+  };
+  const include = (r: RaceRow) => run(supabase.from("coin_ineligible").delete().eq("user_id", r.user_id), `${r.name} can win the coin prize again.`);
+  const whistle = async () => {
+    if (!(await ask("Blow the final whistle? The coins freeze for good (no more stakes, payouts or bonuses) and the coin champion is decided. Every prediction with stakes must be settled or deleted first."))) return;
+    const { data, error } = await supabase.rpc("coin_final_whistle");
+    if (error) return setErr(error.message);
+    const r = data as { champion: string | null; coins: number | null };
+    setErr(null); setMsg(r.champion ? `Final whistle! Coin champion: ${r.champion} with ${coinFmt(r.coins ?? 0)} Indie Coins.` : "Final whistle. Nobody eligible has played.");
+    load();
+    offerUndo("Final whistle", async () => { await supabase.rpc("coin_reopen_race"); load(); });
+  };
+  const champ = rows?.find((r) => r.prize_rank === 1);
+  return (
+    <div className="ov-card">
+      <header><Coins size={16} /> Coin race {frozen ? <span className="pill pill-ok" style={{ marginLeft: 6 }}>Final</span> : null}</header>
+      <p className="muted xs">The coin champion prize: most Indie Coins at the final whistle. Can win: signed up for LOS6, not crew or admin, not excluded. Ties: more right calls, then who got there first.</p>
+      {rows === null ? <p className="muted small">Loading…</p> : !rows.length ? <p className="muted small">Nobody has played yet.</p> : (
+        <ol className="mvp-race">
+          {rows.map((r) => (
+            <li key={r.user_id}>
+              <b>{r.rank}. {r.name}</b> <span className="mono">{coinFmt(r.coins)}</span> <span className="muted xs">· {r.right_calls} right</span>{" "}
+              {r.eligible
+                ? <>{r.prize_rank === 1 && <span className="pill pill-ok"><Crown size={11} /> {frozen ? "champion" : "leads the prize"}</span>} {!frozen && <button className="btn btn-ghost btn-sm" onClick={() => exclude(r)}>Exclude</button>}</>
+                : <span className="muted xs">· can’t win ({r.why}){r.why === "excluded by the crew" && !frozen && <button className="btn btn-ghost btn-sm" onClick={() => include(r)}>Include</button>}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="row">
+        {frozen
+          ? <span className="muted small">Frozen {new Date(frozen).toLocaleString()}{champ ? ` · ${champ.name} is the coin champion` : ""}.</span>
+          : <button className="btn btn-sm btn-primary" onClick={whistle}><Flag size={14} /> Final whistle</button>}
+      </div>
+      {msg && <p className="muted small">{msg}</p>}
+      {err && <p className="error-text small" role="alert">{err}</p>}
+    </div>
+  );
+}
+

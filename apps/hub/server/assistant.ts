@@ -56,7 +56,7 @@ function eventFacts() {
 - Prizes: donated gaming gear handed out across the tournament, most to players, some to spectators: ${prizes}.
 - Money: there is no prize pool. Money collected is the "Event fund" and pays for the venue, seats and equipment.
 - The hub (this app): live scores, schedule, standings, polls, predictions, food plan, rules. Public page: /public. Venue TVs show /tv.
-- Indie Coin: a just-for-fun currency, never real money, can't be bought or cashed out. Everyone starts with 1,000. Voting in a poll earns 10. Predictions take a stake (at least 10); when the crew marks the right answer, the people who called it split the whole pot by stake and always get at least 1.5× back. The leaderboard is on the Ranks tab, on stream and on the venue TVs.`;
+- Indie Coin: a just-for-fun currency, never real money, can't be bought or cashed out. Everyone starts with 1,000. Voting in a poll earns 10. Predictions take a stake (at least 10); when the crew marks the right answer, the people who called it split the whole pot by stake, plus 100 from the house (2,000 on Grand Final predictions; each gets at most their stake again from it). Players can't stake on their own series. Anyone under 100 is topped back up to 100 once a day. The coin champion (most coins at the final whistle, signed-up non-crew only) wins a prize. The leaderboard is on the Ranks tab, on stream and on the venue TVs.`;
 }
 
 let pagesCache: { at: number; text: string } | null = null;

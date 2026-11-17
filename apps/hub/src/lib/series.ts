@@ -189,6 +189,8 @@ export type Poll = {
   counts: Record<string, number>;
   /** Indie Coins staked per option (predictions). */
   pots: Record<string, number>;
+  /** Indie Coins the house adds to a prediction's pot for its right callers (migration 0054). */
+  house_bonus?: number | null;
   /** Voting closes by itself at this time (null = until the crew locks it). */
   closes_at: string | null;
   /** voting window in seconds; the database sets closes_at from it when the poll opens (migration 0050) */

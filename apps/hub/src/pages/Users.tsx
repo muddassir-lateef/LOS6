@@ -1,4 +1,4 @@
-import { RefreshCw, Search, Users as UsersIcon } from "lucide-react";
+import { RefreshCw, Search, Trash2, Users as UsersIcon } from "lucide-react";
 import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
 import { useCallback, useEffect, useState } from "react";
@@ -37,6 +37,16 @@ export function Users({ auth }: { auth: Auth }) {
     load();
     const was = p.role;
     offerUndo(`${displayName(p)} is now ${ROLE_NAME[role]}`, async () => { await supabase.from("profiles").update({ role: was }).eq("id", p.id); load(); });
+  };
+
+  /** Deletes the person's login and everything of theirs (sign-up, votes, coins). Can't be undone. */
+  const remove = async (p: Profile) => {
+    const n = displayName(p);
+    if (!(await ask(`Delete ${n}? Their Discord login, sign-up, votes, Indie Coins and everything else of theirs is removed for good. This can't be undone. They can sign in again later as a new person.`, { title: "Delete user", ok: `Delete ${n}`, danger: true }))) return;
+    const { error } = await supabase.rpc("admin_delete_user", { target: p.id });
+    if (error) return setError(`Couldn't delete ${n}: ${error.message}`);
+    setError(null);
+    load();
   };
 
   const q = filter.trim().toLowerCase();
@@ -79,9 +89,12 @@ export function Users({ auth }: { auth: Auth }) {
                     {me ? (
                       <span className="muted small">can’t change your own role</span>
                     ) : (
-                      <select className="select users-role" value={p.role} aria-label={`Role of ${displayName(p)}`} onChange={(e) => setRole(p, e.target.value as Role)}>
-                        {(Object.keys(ROLE_NAME) as Role[]).map((r) => <option key={r} value={r}>{ROLE_NAME[r]}</option>)}
-                      </select>
+                      <span className="users-actions">
+                        <select className="select users-role" value={p.role} aria-label={`Role of ${displayName(p)}`} onChange={(e) => setRole(p, e.target.value as Role)}>
+                          {(Object.keys(ROLE_NAME) as Role[]).map((r) => <option key={r} value={r}>{ROLE_NAME[r]}</option>)}
+                        </select>
+                        {p.role !== "admin" && <button className="btn btn-ghost btn-icon btn-sm" title={`Delete ${displayName(p)}`} aria-label={`Delete ${displayName(p)}`} onClick={() => remove(p)}><Trash2 size={15} /></button>}
+                      </span>
                     )}
                   </td>
                 </tr>

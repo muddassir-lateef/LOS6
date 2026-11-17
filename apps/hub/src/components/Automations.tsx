@@ -4,7 +4,8 @@
 
 import { offerUndo } from "../lib/undo";
 import { supabase } from "../lib/auth";
-import { CircleAlert, Hand, Loader2, OctagonX, Play, ShieldQuestion, Trash2, Workflow } from "lucide-react";
+import { CircleAlert, Hand, Loader2, OctagonX, PenLine, Play, Plus, ShieldQuestion, Trash2, Workflow } from "lucide-react";
+import { AutomationBoard } from "./AutomationBoard";
 import { useEffect, useState } from "react";
 import {
   AUTO, deleteAutomation, describeStep, describeTrigger, saveAutomation, switchAutomation, TEMPLATES, normalize,
@@ -20,6 +21,8 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
   const { rows, catalog } = engine;
   const [err, setErr] = useState<string | null>(null);
   const [pick, setPick] = useState("");
+  /** the whiteboard: "new", or the automation being edited */
+  const [board, setBoard] = useState<"new" | string | null>(null);
   const list = rows ?? [];
   const on = list.filter((a) => a.enabled).length;
   const tryIt = (p: Promise<unknown>) => p.then(() => setErr(null), (e) => setErr((e as Error).message));
@@ -42,6 +45,9 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
         <HelpLink slug="copilot" label="Automations" />
         <span className={`pill ${on ? "pill-ok" : ""}`}>{on} on</span>
         <div className="auto-head-actions">
+          <button className="btn btn-sm btn-primary" onClick={() => setBoard("new")} disabled={list.length >= AUTO.max} title="Draw one on the whiteboard: triggers, checks and actions, linked up">
+            <Plus size={14} /> Draw a new one
+          </button>
           <label className="sr-only" htmlFor="auto-add">Add a ready-made automation</label>
           <select id="auto-add" className="select" value={pick} disabled={list.length >= AUTO.max}
             onChange={(e) => { setPick(e.target.value); addTemplate(e.target.value); }}>
@@ -57,20 +63,24 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
         <p className="muted xs">
           “When this happens → do these steps.” They run while a dashboard is open (the one connected to OBS goes first) and fire once,
           however many dashboards are open. What an automation changes never sets off another one. Steps that need your OK (going live,
-          paying out, finishing a series) stop and ask on the dashboard running it. New ones from the list start <b>off</b>: press Test, then switch on.
+          paying out, finishing a series) stop and ask on the dashboard running it. New ones start <b>off</b>: press Test, then switch on.
+          <b> Draw a new one</b> (or <b>Edit</b> any of them) opens the whiteboard: When cards, Do cards and Check cards with yes / no ways, linked up, with waits on the links.
           Or ask Copilot: “when a game is won, show the winner’s lower third”.
         </p>
         {err && <p className="error-text small" role="alert">{err}</p>}
         {!list.length && <p className="small muted">No automations yet. Add a ready-made one above, or describe one to Copilot.</p>}
         <ul className="auto-list">
-          {list.map((a) => <AutomationRow key={a.id} a={a} engine={engine} onError={setErr} />)}
+          {list.map((a) => <AutomationRow key={a.id} a={a} engine={engine} onError={setErr} onEdit={() => setBoard(a.id)} />)}
         </ul>
       </div>
+      {board && (
+        <AutomationBoard key={board} engine={engine} row={board === "new" ? null : list.find((a) => a.id === board) ?? null} onClose={() => setBoard(null)} />
+      )}
     </section>
   );
 }
 
-function AutomationRow({ a, engine, onError }: { a: Automation; engine: AutomationEngine; onError: (e: string | null) => void }) {
+function AutomationRow({ a, engine, onError, onEdit }: { a: Automation; engine: AutomationEngine; onError: (e: string | null) => void; onEdit: () => void }) {
   const running = isRunning(a);
   const tryIt = (p: Promise<unknown>) => p.then(() => onError(null), (e) => onError((e as Error).message));
   return (
@@ -83,6 +93,7 @@ function AutomationRow({ a, engine, onError }: { a: Automation; engine: Automati
           {running
             ? <button className="btn btn-sm btn-danger" onClick={() => tryIt(engine.cancel(a.id))}><Hand size={13} /> Cancel</button>
             : <button className="btn btn-sm" onClick={() => tryIt(engine.test(a.id))} title="Run it once now (its steps really happen)"><Play size={13} /> Test</button>}
+          <button className="btn btn-sm" onClick={onEdit} disabled={running} title={running ? "Wait for it to finish" : "Open it on the whiteboard"}><PenLine size={13} /> Edit</button>
           <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Delete ${a.name}`} title="Delete"
             onClick={() => tryIt(deleteAutomationUndoable(a))}><Trash2 size={14} /></button>
         </span>

@@ -367,7 +367,7 @@
 .bc-coins-a { margin-top: 10px; font-size: 26px; font-weight: 700; color: var(--gold-hi); }
 .bc-coins-pot { margin: 6px 0 4px; font-size: 18px; color: rgba(246,236,216,.7); }
 .bc-coins-empty { position: absolute; left: 460px; right: 460px; top: 330px; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 50px; text-align: center; font-size: 26px; }
-.bc-coins-empty img { width: 110px; height: 110px; }
+.bc-coins-empty > img { width: 110px; height: 110px; }
 .bc-coins-empty b { font-family: var(--display); font-size: 44px; }
 
 /* ---------- civ & map stats (Standings "stats" view; compact on the venue TV) ---------- */

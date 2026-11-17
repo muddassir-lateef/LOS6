@@ -41,7 +41,7 @@ import type { useHubState } from "./state";
 type Hub = ReturnType<typeof useHubState>;
 
 export const AUTO = {
-  max: 10, maxSteps: 10, maxWait: 60, maxTotalWait: 120, askSecs: 120,
+  max: 20, maxSteps: 24, maxTriggers: 5, maxWait: 60, maxTotalWait: 120, askSecs: 120,
   cooldown: { min: 5, max: 600, def: 10 }, everyMins: { min: 1, max: 120 },
 } as const;
 
@@ -61,7 +61,7 @@ export const TRIGGERS = {
   every: "every few minutes",
 } as const;
 export type TriggerKind = keyof typeof TRIGGERS;
-const TRIGGER_HELP: Record<TriggerKind, string> = {
+export const TRIGGER_HELP: Record<TriggerKind, string> = {
   "game.started": "game N's timer starts: its line-up (map, civs, players) is saved with \"Save line-up and start\" (Start game N opens that form), or Restart; any series; {game}, {teamA}, {teamB}, {map}, {seriesCode}",
   "game.ended": "a game is over: End game, or its result is saved while it was still running (fires once per game either way); {game}",
   "game.won": "a game's winner is saved in the game log (any series); {game}, {winner}, {loser}, {map}, {score} = the series score after it",
@@ -86,8 +86,18 @@ export type Trigger = {
   /** only for this series (code, e.g. GF) */
   series?: string;
   stage?: Series["stage"];
+  /** more triggers: any one of them starts it (the first trigger is this one) */
+  also?: Trigger[];
 };
-export type Step = { do: string; args?: Record<string, string | number | boolean> } | { wait: number };
+/** A check: {placeholder} op value. */
+export type Cond = { v: string; op: CondOp; value?: string };
+export type CondOp = "is" | "not" | "has" | "gt" | "lt" | "set" | "empty";
+export const COND_OPS: Record<CondOp, string> = { is: "is", not: "is not", has: "contains", gt: "is more than", lt: "is less than", set: "has a value", empty: "is empty" };
+export type ActionStep = { do: string; args?: Record<string, string | number | boolean> };
+/** Checks and jumps only go forward, so a run always ends and can carry on from its step number. */
+export type CheckStep = { if: Cond[]; any?: boolean; skip: number };
+export type SkipStep = { skip: number };
+export type Step = ActionStep | { wait: number } | CheckStep | SkipStep;
 export type RunStatus = "idle" | "running" | "asking" | "done" | "failed" | "cancelled";
 export type Automation = {
   id: string; name: string; enabled: boolean; trigger: Trigger; steps: Step[]; cooldown_secs: number;
@@ -97,6 +107,8 @@ export type Automation = {
   run_started_at: string | null; run_ended_at: string | null; cancel_at: string | null;
   /** migration 0060: the tab running it, its heartbeat, the event that started it, the end of its wait */
   run_tab?: string | null; run_heartbeat?: string | null; run_event?: Event | null; run_wait_until?: string | null;
+  /** migration 0061: the whiteboard drawing (components/AutomationBoard.tsx); the engine ignores it */
+  board?: unknown;
 };
 
 // This browser tab's id. sessionStorage survives a reload, so after one PREV_TAB is the id the
@@ -119,6 +131,32 @@ export const VARS: Record<string, string> = {
   scene: "the scene on air", poll: "the id of the poll on stream", question: "the poll's question", answer: "the prediction's right answer",
   draft: "map draft or civ draft",
 };
+/** What checks can look at: the placeholders, plus the stage and which trigger started it. */
+export const COND_VARS: Record<string, string> = { ...VARS, stage: "the stage: group, final or show", via: "which trigger started it (0 = the first)" };
+
+export const triggersOf = (t: Trigger): Trigger[] => [t, ...(t.also ?? [])];
+export const isAction = (s: Step): s is ActionStep => "do" in s;
+export const isCheck = (s: Step): s is CheckStep => "if" in s;
+export const isSkip = (s: Step): s is SkipStep => "skip" in s && !("if" in s);
+
+/** Whether a check passes, with the run's placeholders. */
+export function checkPasses(c: CheckStep, vars: Record<string, string>) {
+  const one = (x: Cond) => {
+    const v = String(vars[x.v] ?? "").trim().toLowerCase();
+    const w = String(x.value ?? "").trim().toLowerCase();
+    switch (x.op) {
+      case "is": return v === w;
+      case "not": return v !== w;
+      case "has": return !!w && v.includes(w);
+      case "gt": return v !== "" && Number(v) > Number(w);
+      case "lt": return v !== "" && Number(v) < Number(w);
+      case "set": return v !== "";
+      case "empty": return v === "";
+    }
+  };
+  if (!c.if.length) return true;
+  return c.any ? c.if.some(one) : c.if.every(one);
+}
 
 // What each action can cause, so an automation's own changes don't set off others.
 const CAUSES: Record<string, TriggerKind[]> = {
@@ -129,7 +167,7 @@ const CAUSES: Record<string, TriggerKind[]> = {
   "poll.open": ["poll.opened"], "poll.lock": ["poll.closed"], "poll.settle": ["poll.settled", "poll.closed"],
 };
 
-const isWait = (s: Step): s is { wait: number } => "wait" in s;
+export const isWait = (s: Step): s is { wait: number } => "wait" in s;
 
 // ---------------------------------------------------------------- checking a recipe
 
@@ -138,24 +176,47 @@ const isWait = (s: Step): s is { wait: number } => "wait" in s;
  * fit to show (or to hand back to Copilot) when it can't be used.
  */
 export function normalize(raw: { trigger?: unknown; steps?: unknown; cooldown?: unknown }, catalog: BroadcastAction[]): { trigger: Trigger; steps: Step[]; cooldown_secs: number } {
+  const normTrigger = (t: Record<string, unknown>): Trigger => {
+    const on = String(t.on ?? "") as TriggerKind;
+    if (!(on in TRIGGERS)) throw new Error(`Unknown trigger “${t.on}”. One of: ${Object.keys(TRIGGERS).join(", ")}.`);
+    const trigger: Trigger = { on };
+    if (t.series) trigger.series = String(t.series).trim().toUpperCase().slice(0, 8);
+    if (t.stage && ["group", "final", "show"].includes(String(t.stage))) trigger.stage = t.stage as Series["stage"];
+    if (on === "draft.done") trigger.draft = t.draft === "maps" || t.draft === "civs" ? t.draft : "any";
+    if (on === "scene.changed" || on === "every") {
+      const scene = sceneLabel(String(t.scene ?? "").trim()).slice(0, 40);
+      if (on === "scene.changed" && !scene) throw new Error("A scene.changed trigger needs a scene, e.g. Break.");
+      if (scene) trigger.scene = scene;
+    }
+    if (on === "every") trigger.minutes = clamp(Number(t.minutes), AUTO.everyMins.min, AUTO.everyMins.max, 5);
+    return trigger;
+  };
   const t = (raw.trigger ?? {}) as Record<string, unknown>;
-  const on = String(t.on ?? "") as TriggerKind;
-  if (!(on in TRIGGERS)) throw new Error(`Unknown trigger “${t.on}”. One of: ${Object.keys(TRIGGERS).join(", ")}.`);
-  const trigger: Trigger = { on };
-  if (t.series) trigger.series = String(t.series).trim().toUpperCase().slice(0, 8);
-  if (t.stage && ["group", "final", "show"].includes(String(t.stage))) trigger.stage = t.stage as Series["stage"];
-  if (on === "draft.done") trigger.draft = t.draft === "maps" || t.draft === "civs" ? t.draft : "any";
-  if (on === "scene.changed" || on === "every") {
-    const scene = sceneLabel(String(t.scene ?? "").trim()).slice(0, 40);
-    if (on === "scene.changed" && !scene) throw new Error("A scene.changed trigger needs a scene, e.g. Break.");
-    if (scene) trigger.scene = scene;
+  const trigger = normTrigger(t);
+  if (Array.isArray(t.also) && t.also.length) {
+    if (t.also.length + 1 > AUTO.maxTriggers) throw new Error(`At most ${AUTO.maxTriggers} triggers.`);
+    trigger.also = t.also.map((x) => normTrigger((x ?? {}) as Record<string, unknown>));
   }
-  if (on === "every") trigger.minutes = clamp(Number(t.minutes), AUTO.everyMins.min, AUTO.everyMins.max, 5);
 
   if (!Array.isArray(raw.steps) || !raw.steps.length) throw new Error("Add at least one step.");
   if (raw.steps.length > AUTO.maxSteps) throw new Error(`At most ${AUTO.maxSteps} steps.`);
   let waited = 0;
+  const n = raw.steps.length;
   const steps: Step[] = raw.steps.map((s: any, i: number) => {
+    if (s && typeof s === "object" && ("if" in s || "skip" in s)) {
+      const skip = Math.round(Number(s.skip));
+      if (!Number.isFinite(skip) || skip < 0 || i + skip > n - 1) throw new Error(`Step ${i + 1}: it skips past the end.`);
+      if (!("if" in s)) return { skip };
+      if (!Array.isArray(s.if)) throw new Error(`Step ${i + 1}: a check needs a list of conditions.`);
+      const conds: Cond[] = s.if.slice(0, 6).map((c: any) => {
+        const v = String(c?.v ?? "").replace(/[{}]/g, "");
+        if (!(v in COND_VARS)) throw new Error(`Step ${i + 1}: a check can't look at “${c?.v}”. One of: ${Object.keys(COND_VARS).join(", ")}.`);
+        const op = String(c?.op ?? "is") as CondOp;
+        if (!(op in COND_OPS)) throw new Error(`Step ${i + 1}: unknown comparison “${c?.op}”.`);
+        return op === "set" || op === "empty" ? { v, op } : { v, op, value: String(c?.value ?? "").slice(0, 60) };
+      });
+      return { if: conds, ...(s.any ? { any: true } : {}), skip };
+    }
     if (s && typeof s === "object" && "wait" in s) {
       const w = clamp(Number(s.wait), 1, AUTO.maxWait, 3);
       waited += w;
@@ -176,6 +237,7 @@ export function normalize(raw: { trigger?: unknown; steps?: unknown; cooldown?: 
     return { do: id, args };
   });
   if (waited > AUTO.maxTotalWait) throw new Error(`The waits add up to ${waited} s; the most is ${AUTO.maxTotalWait} s.`);
+  if (!steps.some(isAction)) throw new Error("Add at least one action.");
   return { trigger, steps, cooldown_secs: clamp(Number(raw.cooldown), AUTO.cooldown.min, AUTO.cooldown.max, AUTO.cooldown.def) };
 }
 
@@ -185,7 +247,8 @@ function clamp(n: number, min: number, max: number, def: number) {
 
 // ---------------------------------------------------------------- plain words
 
-export function describeTrigger(t: Trigger) {
+export function describeTrigger(t: Trigger): string {
+  if (t.also?.length) return [{ ...t, also: undefined }, ...t.also].map((x, i) => (i ? describeTrigger(x).replace(/^When /, "").replace(/^Every/, "every") : describeTrigger(x))).join(", or ");
   let s = t.on === "scene.changed" ? `the scene changes to ${t.scene}`
     : t.on === "every" ? `every ${t.minutes} min${t.scene ? ` while ${t.scene} is on air` : ""}`
     : t.on === "draft.done" && t.draft !== "any" ? `a ${t.draft === "maps" ? "map" : "civ"} draft is finished`
@@ -197,9 +260,16 @@ export function describeTrigger(t: Trigger) {
 
 export function describeStep(s: Step, catalog: BroadcastAction[]) {
   if (isWait(s)) return `wait ${s.wait} s`;
+  if (isCheck(s)) return `check: ${describeConds(s)}${s.skip ? ` (if not, skip the next ${s.skip} step${s.skip === 1 ? "" : "s"})` : ""}`;
+  if (isSkip(s)) return s.skip ? `skip the next ${s.skip} step${s.skip === 1 ? "" : "s"}` : "carry on";
   const a = catalog.find((x) => x.id === s.do);
   const args = Object.entries(s.args ?? {}).map(([k, v]) => (typeof v === "string" ? `“${v}”` : k === "seconds" ? `${v} s` : k === "minutes" ? `${v} min` : `${k} ${v}`));
   return `${a?.label ?? s.do}${args.length ? `: ${args.join(", ")}` : ""}${a?.risk === "sensitive" ? " (asks first)" : ""}`;
+}
+
+export function describeConds(c: { if: Cond[]; any?: boolean }) {
+  if (!c.if.length) return "always";
+  return c.if.map((x) => x.v === "via" ? `it was trigger ${Number(x.value) + 1}` : `{${x.v}} ${COND_OPS[x.op]}${x.op === "set" || x.op === "empty" ? "" : ` “${x.value ?? ""}”`}`).join(c.any ? " or " : " and ");
 }
 
 export const describe = (r: { trigger: Trigger; steps: Step[] }, catalog: BroadcastAction[]) =>
@@ -360,8 +430,11 @@ const setRow = (id: string, patch: Partial<Automation>) => supabase.from("automa
 /** A run's progress, written only while this tab still runs it (another tab may have taken it over). */
 const setRun = (id: string, patch: Partial<Automation>) => supabase.from("automations").update(patch).eq("id", id).eq("run_tab", TAB).then(({ error }) => { if (error) console.warn("[automations]", error.message); });
 
-export async function saveAutomation(a: { id?: string; name: string; enabled: boolean; trigger: Trigger; steps: Step[]; cooldown_secs: number }) {
-  const row = { name: a.name.trim().slice(0, 60) || "Automation", enabled: a.enabled, trigger: a.trigger, steps: a.steps, cooldown_secs: a.cooldown_secs, updated_at: new Date().toISOString() };
+export async function saveAutomation(a: { id?: string; name: string; enabled: boolean; trigger: Trigger; steps: Step[]; cooldown_secs: number; board?: unknown }) {
+  const row = {
+    name: a.name.trim().slice(0, 60) || "Automation", enabled: a.enabled, trigger: a.trigger, steps: a.steps, cooldown_secs: a.cooldown_secs, updated_at: new Date().toISOString(),
+    ...(a.board !== undefined ? { board: a.board } : {}),
+  };
   const q = a.id ? supabase.from("automations").update(row).eq("id", a.id) : supabase.from("automations").insert(row);
   const { data, error } = await q.select("id").single();
   if (error) throw new Error(error.message);
@@ -381,7 +454,11 @@ export async function deleteAutomation(id: string) {
 
 // ---------------------------------------------------------------- the engine
 
-type Event = { kind: TriggerKind; key: string; vars: Record<string, string>; seriesCode?: string; stage?: Series["stage"]; draft?: "maps" | "civs"; scene?: string };
+type Event = {
+  kind: TriggerKind; key: string; vars: Record<string, string>; seriesCode?: string; stage?: Series["stage"]; draft?: "maps" | "civs"; scene?: string;
+  /** only this automation (its own "every" timer), through its trigger number `via` */
+  only?: string; via?: number;
+};
 export type Asking = { automation: string; step: string; action: BroadcastAction; args: Record<string, unknown>; resolve: (ok: boolean) => void; until: number };
 
 /**
@@ -414,12 +491,13 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   localRunsRef.current = localRuns;
 
   // The drafts of the series on air, only watched when a recipe needs them.
-  const wantsDraft = !!rows?.some((r) => r.enabled && r.trigger.on === "draft.done");
+  const wants = (on: (k: TriggerKind) => boolean) => !!rows?.some((r) => r.enabled && triggersOf(r.trigger).some((t) => on(t.on)));
+  const wantsDraft = wants((k) => k === "draft.done");
   const onAir = series?.find((x) => x.status === "live") ?? null;
   const drafts = useSeriesDraftPair(wantsDraft ? onAir?.id ?? null : null);
-  const wantsClock = !!rows?.some((r) => r.enabled && CLOCK_TRIGGERS.includes(r.trigger.on));
+  const wantsClock = wants((k) => CLOCK_TRIGGERS.includes(k));
   const clock = useClockWhen(wantsClock);
-  const wantsLog = !!rows?.some((r) => r.enabled && LOG_TRIGGERS.includes(r.trigger.on));
+  const wantsLog = wants((k) => LOG_TRIGGERS.includes(k));
   const gameLog = useGameLogWhen(wantsLog);
   const logRef = useRef(gameLog);
   logRef.current = gameLog;
@@ -437,7 +515,7 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
     return {
       teamA: sb.teamA, teamB: sb.teamB, score: `${sb.scoreA}-${sb.scoreB}`,
       game: String(sb.scoreA + sb.scoreB), nextGame: String(sb.scoreA + sb.scoreB + 1),
-      series: s?.label ?? "", seriesCode: s?.code ?? "", scene: sceneLabel(o.info.program),
+      series: s?.label ?? "", seriesCode: s?.code ?? "", stage: s?.stage ?? "", scene: sceneLabel(o.info.program),
       poll: p?.id ?? "", question: p?.question ?? "",
     };
   }, []);
@@ -459,6 +537,9 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
       for (let i = from?.step ?? 0; i < a.steps.length; i++) {
         if (stop()) break;
         const step = a.steps[i];
+        // a check: when it fails, skip the steps of its "yes" branch; a jump: skip the "no" branch
+        if (isCheck(step)) { if (!checkPasses(step, { ...liveVars(), ...ev.vars })) i += step.skip; continue; }
+        if (isSkip(step)) { i += step.skip; continue; }
         const label = describeStep(step, live.current.catalog);
         if (isWait(step)) {
           // carrying on in the middle of a wait: only what's left of it
@@ -536,20 +617,26 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
     // an automation's own changes don't set off others (while it runs and 5 s after)
     const busy = all.some((r) => {
       const recent = r.run_status === "running" || r.run_status === "asking" || (r.run_ended_at && Date.now() - Date.parse(r.run_ended_at) < 5000);
-      return recent && r.steps.some((s) => !isWait(s) && CAUSES[s.do]?.includes(ev.kind));
-    }) || localRunsRef.current.some((id) => all.find((r) => r.id === id)?.steps.some((s) => !isWait(s) && CAUSES[s.do]?.includes(ev.kind)));
+      return recent && r.steps.some((s) => isAction(s) && CAUSES[s.do]?.includes(ev.kind));
+    }) || localRunsRef.current.some((id) => all.find((r) => r.id === id)?.steps.some((s) => isAction(s) && CAUSES[s.do]?.includes(ev.kind)));
     if (busy) return;
     const live_ = live.current.series.find((x) => x.status === "live");
+    const code = ev.seriesCode ?? live_?.code;
+    const stage = ev.stage ?? live_?.stage;
+    const matches = (t: Trigger) => {
+      if (t.on !== ev.kind) return false;
+      if (t.series && t.series !== code) return false;
+      if (t.stage && t.stage !== stage) return false;
+      if (t.on === "scene.changed" && t.scene?.toLowerCase() !== ev.scene?.toLowerCase()) return false;
+      if (t.on === "draft.done" && t.draft !== "any" && t.draft !== ev.draft) return false;
+      return true;
+    };
     for (const a of all) {
-      const t = a.trigger;
-      if (!a.enabled || t.on !== ev.kind) continue;
-      const code = ev.seriesCode ?? live_?.code;
-      const stage = ev.stage ?? live_?.stage;
-      if (t.series && t.series !== code) continue;
-      if (t.stage && t.stage !== stage) continue;
-      if (t.on === "scene.changed" && t.scene?.toLowerCase() !== ev.scene?.toLowerCase()) continue;
-      if (t.on === "draft.done" && t.draft !== "any" && t.draft !== ev.draft) continue;
-      fire(a, ev);
+      if (!a.enabled || (ev.only && ev.only !== a.id)) continue;
+      // the first of its triggers that matches; {via} tells the steps which one it was
+      const via = ev.via ?? triggersOf(a.trigger).findIndex(matches);
+      if (via < 0) continue;
+      fire(a, { ...ev, vars: { ...ev.vars, via: String(via) } });
     }
   }, [ctx.enabled, fire]);
   // The series timer: a game starts (its line-up saved, or Restart), a game is over, a match's
@@ -696,14 +783,18 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
       const n = Date.now();
       setNow(n);
       for (const a of live.current.rows) {
-        if (!a.enabled || a.trigger.on !== "every") continue;
-        const b = Math.floor(n / ((a.trigger.minutes ?? 5) * 60000));
-        const seen = buckets.current.get(a.id);
-        buckets.current.set(a.id, b);
-        if (seen === undefined || seen === b) continue;
-        if (a.trigger.scene && sceneLabel(live.current.obs.info.program).toLowerCase() !== a.trigger.scene.toLowerCase()) continue;
-        if (a.trigger.scene && !live.current.connected) continue;
-        emit({ kind: "every", key: `every:${a.id}:${b}`, vars: {} });
+        if (!a.enabled) continue;
+        triggersOf(a.trigger).forEach((t, via) => {
+          if (t.on !== "every") return;
+          const b = Math.floor(n / ((t.minutes ?? 5) * 60000));
+          const k = `${a.id}:${via}`;
+          const seen = buckets.current.get(k);
+          buckets.current.set(k, b);
+          if (seen === undefined || seen === b) return;
+          if (t.scene && sceneLabel(live.current.obs.info.program).toLowerCase() !== t.scene.toLowerCase()) return;
+          if (t.scene && !live.current.connected) return;
+          emit({ kind: "every", key: `every:${a.id}:${via}:${b}`, vars: {}, only: a.id, via });
+        });
       }
     }, 1000);
     return () => clearInterval(t);
@@ -775,11 +866,12 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
     const a = live.current.rows.find((x) => x.id === id);
     if (!a) throw new Error("No such automation.");
     const v = liveVars();
-    const ev: Event = { kind: a.trigger.on, key: `test:${Date.now()}`, vars: { winner: v.teamA, loser: v.teamB, answer: v.teamA, draft: "civ draft" } };
+    const ev: Event = { kind: a.trigger.on, key: `test:${Date.now()}`, vars: { winner: v.teamA, loser: v.teamB, answer: v.teamA, draft: "civ draft", via: "0" } };
     if (!(await fire(a, ev))) throw new Error("It’s already running. Wait for it to finish or cancel it.");
   }, [fire, liveVars]);
 
-  return { rows, catalog, asking, localRuns, stopAll, cancel, test, connected };
+  const scenes = useMemo(() => obs.info.scenes.map(sceneLabel), [obs.info.scenes]);
+  return { rows, catalog, asking, localRuns, stopAll, cancel, test, connected, scenes };
 }
 
 export type AutomationEngine = ReturnType<typeof useAutomationEngine>;
@@ -790,6 +882,8 @@ const RECIPE_HELP = (catalog: BroadcastAction[]) =>
   `Recipe as JSON: {"trigger": {"on": <trigger>, ...options}, "steps": [ {"do": <action id>, "args": {...}} or {"wait": seconds} ], "cooldown": seconds}. `
   + `Triggers: ${(Object.keys(TRIGGERS) as TriggerKind[]).map((k) => `${k} (${TRIGGER_HELP[k]})`).join("; ")}. `
   + `Any trigger can add "series": "GF" (only that series) or "stage": "group" | "final" | "show". `
+  + `More triggers: "also": [ {"on": ...}, ... ] in the trigger (any one starts it, at most ${AUTO.maxTriggers} in all); the placeholder {via} is which one (0 = the first). `
+  + `Branches: a step {"if": [ {"v": <placeholder name>, "op": ${Object.keys(COND_OPS).map((o) => `"${o}"`).join(" | ")}, "value": "..."} ], "any": true|false, "skip": n} skips the next n steps when the check fails (all conditions must hold, or any one with "any": true); {"skip": n} skips the next n steps (end a "yes" branch with it to jump over the "no" branch). Skips only go forward. Checks can also look at {stage} and {via}. `
   + `Step actions (same arguments as the tools): ${catalog.map((a) => `${a.id}${a.params?.length ? `(${a.params.map((p) => p.name + (p.optional ? "?" : "")).join(", ")})` : ""}${a.risk === "sensitive" ? " [asks first]" : ""}`).join(", ")}. `
   + `Text arguments can use {placeholders}, filled when the step runs: ${Object.entries(VARS).map(([k, v]) => `{${k}} ${v}`).join("; ")}. A step whose placeholder has no value is skipped. `
   + `Limits: ${AUTO.maxSteps} steps, waits 1–${AUTO.maxWait} s and ${AUTO.maxTotalWait} s in total, cooldown ${AUTO.cooldown.min}–${AUTO.cooldown.max} s (default ${AUTO.cooldown.def}).`;

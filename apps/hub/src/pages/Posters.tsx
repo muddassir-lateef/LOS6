@@ -548,7 +548,10 @@ const POSTERS: Poster[] = [
     id: "role-coin", name: "Indy Coin players: tips", group: "Roles",
     render: () => (
       <>
-        <Head kicker="Indy Coin · playing to win" title="Beat the Board" small />
+        <div className="ps-coin-hero">
+          <img src="/brand/coin-512.webp" alt="" />
+          <div><div className="ps-kicker">Indy Coin · playing to win</div><h1>Beat the Board</h1><p>Five habits of the coin champion.</p></div>
+        </div>
         <ol className="ps-steps">
           <li><b>1</b><span><strong>Be quick</strong>A prediction is open for about 3 minutes and locks when the game starts. Turn on the pop-ups.</span></li>
           <li><b>2</b><span><strong>Back the underdog</strong>Right callers split the whole pot by stake: a right call against the crowd pays far more.</span></li>

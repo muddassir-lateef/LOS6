@@ -31,6 +31,9 @@ import { lahoreTime, mmss, pollLeft, pollOpen, pollTotal, sideTeam, useMyVotes, 
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
 import { AskShaheen } from "../components/AskShaheen";
+import { coinShower, IndyCoin } from "../components/IndyCoin";
+import { fx, useCoinSound } from "../lib/coinFx";
+import { Volume2, VolumeX } from "lucide-react";
 import "../styles/theme.css";
 import "./portal.css";
 import "./spectator.css";
@@ -73,6 +76,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
   const coins = { wallet, refresh };
   const predicts = polls.filter((p) => p.kind === "predict");
   const plainPolls = polls.filter((p) => p.kind === "poll");
+  usePayoutCelebration(polls, my, auth.profile?.id);
 
   return (
     <div className="sp">
@@ -81,7 +85,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         <span className="spacer" />
         {wallet && (
           <button className="sp-wallet" onClick={() => go("ranks")} aria-label={`${coinFmt(wallet.coins)} Indy Coins. See the leaderboard`}>
-            <img src="/brand/coin-96.webp" alt="" width={22} height={22} />
+            <img key={wallet.coins} className="sp-wallet-coin" src="/brand/coin-96.webp" alt="" width={22} height={22} />
             <b className="mono">{coinFmt(wallet.coins)}</b>
           </button>
         )}
@@ -98,7 +102,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} predicts={predicts} polls={plainPolls} my={my} coins={coins} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
-            <img className="sp-coin-hero" src="/brand/coin-512.webp" alt="" width={84} height={84} aria-hidden="true" />
+            <IndyCoin className="sp-coin-hero" size={84} />
             {wallet && <WalletCard wallet={wallet} onRanks={() => go("ranks")} me={auth.profile?.id} predictor={featureOn(hub.state, "predictor")} />}
             {predicts.length ? <PollList polls={predicts} my={my} coins={coins} /> : (
               <Empty icon={Coins} title="No predictions open">
@@ -284,8 +288,15 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
     return () => clearInterval(t);
   }, [timed]);
   const bal = coins.wallet?.coins ?? START_COINS;
-  const place = (p: Poll, choice: number, stake: number) =>
-    my.vote(p.id, choice, stake).then(() => { setErr(null); coins.refresh(); }, (e) => setErr(e.message));
+  const place = (p: Poll, choice: number, stake: number) => {
+    const first = my.votes[p.id] === undefined;
+    return my.vote(p.id, choice, stake).then(() => {
+      setErr(null);
+      coins.refresh();
+      // the sound of it: coins on the pile (a stake), or +10 for a first vote on a poll
+      if (p.kind === "predict") fx.stake(); else if (first) fx.reward();
+    }, (e) => setErr(e.message));
+  };
   return (
     <div className="sp-polls">
       {polls.map((p) => {
@@ -409,9 +420,10 @@ function PollPopup({ polls, my, coins, tab, go }: { polls: Poll[]; my: MyVotes; 
 function WalletCard({ wallet, onRanks, me, predictor = true }: { wallet: Wallet; onRanks?: () => void; me?: string; predictor?: boolean }) {
   // refreshes when the balance changes (a prediction paid out)
   const st = useMyStreak(me, wallet.coins);
+  const [sound, setSound] = useCoinSound();
   return (
     <div className="card sp-walletcard">
-      <img src="/brand/coin-512.webp" alt="" width={48} height={48} />
+      <IndyCoin size={52} flipKey={wallet.coins} />
       <div>
         <b className="mono">{coinFmt(wallet.coins)}</b> <span className="muted small">Indy Coins</span>
         <div className="muted xs">
@@ -426,6 +438,10 @@ function WalletCard({ wallet, onRanks, me, predictor = true }: { wallet: Wallet;
         )}
       </div>
       {onRanks && <button className="btn btn-sm btn-ghost" onClick={onRanks}>Leaderboard</button>}
+      <button className="btn btn-sm btn-ghost sp-sound" onClick={() => setSound(!sound)} aria-pressed={sound}
+        aria-label={sound ? "Coin sounds on. Turn them off" : "Coin sounds off. Turn them on"} title={sound ? "Coin sounds on" : "Coin sounds off"}>
+        {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
+      </button>
     </div>
   );
 }
@@ -667,4 +683,31 @@ function RegistrationCard({ reg, onEdit }: { reg: Registration | null; onEdit: (
       </ul>
     </div>
   );
+}
+
+/**
+ * A prediction of yours paid out: coins thrown up the screen with "+payout" and the win sound; one
+ * that didn't come in gets a quiet dull clink. Each result is celebrated once per device. The first
+ * time this runs it only notes what's already settled, so nobody gets a shower for last week.
+ */
+function usePayoutCelebration(polls: Poll[], my: ReturnType<typeof useMyVotes>, me?: string) {
+  const ready = my.loaded && polls.length > 0;
+  useEffect(() => {
+    if (!ready || !me) return;
+    const key = "los6.coinSeen." + me;
+    let seen: string[] | null = null;
+    try { seen = JSON.parse(localStorage.getItem(key) ?? "null"); } catch { /* private mode */ }
+    const settled = polls.filter((p) => p.kind === "predict" && p.answer !== null && my.votes[p.id] !== undefined);
+    const fresh = seen ? settled.filter((p) => !seen!.includes(p.id)) : [];
+    const keep = [...new Set([...(seen ?? []), ...settled.map((p) => p.id)])].slice(-200);
+    try { localStorage.setItem(key, JSON.stringify(keep)); } catch { /* private mode */ }
+    let won = 0;
+    let lost = false;
+    for (const p of fresh) {
+      if (my.votes[p.id] === p.answer) won += Math.round((my.stakes[p.id] ?? 0) * (oddsFor(p, p.answer!) ?? 1));
+      else lost = true;
+    }
+    if (won > 0) coinShower(won);
+    else if (lost) fx.lose();
+  }, [ready, me, polls, my.votes]); // eslint-disable-line react-hooks/exhaustive-deps
 }

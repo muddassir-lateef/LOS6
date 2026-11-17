@@ -31,6 +31,7 @@ import { BrandStage, FitText, Stage } from "./Overlays";
 import { teamVideo, useLook, V2, VideoBg } from "./Look";
 import { casterPlaces, useCasterAward, useCasterResults, useCoinChampion } from "../../lib/casterVote";
 import "./broadcast.css";
+import { IndyCoin } from "../../components/IndyCoin";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
 
 const VersusBanners = lazy(() => import("./three/Banners").then((m) => ({ default: m.VersusBanners })));
@@ -1273,7 +1274,7 @@ function CoinBoard({ demo }: { demo?: boolean }) {
   const winners = usePollWinners(last, 3);
   if (!rows.length) return (
     <div className="bc-panel bc-coins bc-coins-empty">
-      <img src="/brand/coin-512.webp" alt="" />
+      <IndyCoin size={160} quiet />
       <b>The race hasn’t started</b>
       <span>Vote and predict at <span className="gold-text">{PUBLIC_SITE_HOST}/spectator</span> to get on the board</span>
     </div>

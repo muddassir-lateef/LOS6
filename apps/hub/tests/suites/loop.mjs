@@ -99,14 +99,17 @@ await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, de
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
 await ev(`localStorage.clear(); localStorage.setItem("los6.debugReplay","1"); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.config", JSON.stringify({ obs: { host: "127.0.0.1", port: 4466, password: "" } })); true`);
 
-async function loopOnce(name) {
-  await send("Page.navigate", { url: "http://localhost:5173/#live" }); await sleep(8000);
+async function loopOnce(name, ms = 16000) {
+  await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(8000);
   await ev(`[...document.querySelectorAll('.seg button')].find(b => /^All/.test(b.textContent))?.click(); true`); await sleep(800);
   const clicked = await ev(`(() => { const g = [...document.querySelectorAll('.hl-group')].find(x => x.textContent.includes('FN1 · Game 1')); const b = g && [...g.querySelectorAll('button')].find(b => /Loop/.test(b.textContent)); b?.click(); return !!b; })()`);
+  // what the dashboard showed when Loop was clicked (or wasn't found)
+  const shot = (await send("Page.captureScreenshot", { format: "png" })).result?.data;
+  if (shot) writeFileSync(join(OUT, `loop-${name}.png`), Buffer.from(shot, "base64"));
   const samples = [];
   const t0 = Date.now();
   let onAir = false;
-  while (Date.now() - t0 < 16000) {
+  while (Date.now() - t0 < ms) {
     const prog = (await obs.call("GetCurrentProgramScene")).currentProgramSceneName;
     if (prog === "LOS6 · Replay") onAir = true;
     const m = await mean();
@@ -138,7 +141,7 @@ ok("afterwards: player 1 back in place, player 2 off screen", (await pos(setup.R
 await obs.call("RemoveInput", { inputName: setup.REPLAY_PLAYER_B });
 for (let i = 0; i < 20; i++) { if (!(await obs.call("GetInputSettings", { inputName: setup.REPLAY_PLAYER_B }).then(() => true, () => false))) break; await sleep(250); }
 await obs.call("CreateScene", { sceneName: setup.REPLAY_PLAYER_B });
-const one = await loopOnce("one-player");
+const one = await loopOnce("one-player", 32000) /* the fallback to one player takes a few seconds to kick in */;
 console.log("one player (control):", JSON.stringify(one));
 ok("control (the old one-player way): the check does see black frames there", one.dark > 0, `${one.dark} dark samples`);
 

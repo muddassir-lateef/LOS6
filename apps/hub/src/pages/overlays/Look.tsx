@@ -45,3 +45,11 @@ export function VideoBg({ src, rate = 0.8, dim = 0.35 }: { src?: string; rate?: 
     </>
   );
 }
+
+const CITIES = ["lahore", "quetta", "multan", "islamabad", "karachi", "peshawar"];
+/** A team's own world for the v2 Versus (its banner, from the trailer kits), by the city in its name. */
+export function teamVideo(name: string | null | undefined): string | null {
+  const n = (name ?? "").toLowerCase();
+  const city = CITIES.find((c) => n.includes(c));
+  return city ? `/brand/v2/team-${city}.webm` : null;
+}

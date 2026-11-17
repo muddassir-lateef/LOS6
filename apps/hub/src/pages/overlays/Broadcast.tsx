@@ -28,7 +28,7 @@ import { featureOn } from "../../lib/features";
 import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollWinners, type LeaderRow } from "../../lib/coins";
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, FitText, Stage } from "./Overlays";
-import { useLook, V2, VideoBg } from "./Look";
+import { teamVideo, useLook, V2, VideoBg } from "./Look";
 import "./broadcast.css";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
 
@@ -192,6 +192,10 @@ export function VersusOverlay() {
   const logged = useSeriesGames(live?.id ?? null);
   const setup = (logged ?? []).filter((g) => g.series_id === live?.id && !g.winner && g.civs.length).sort((x, y) => x.game - y.game)[0] ?? null;
   const civOf = (player: string) => setup?.civs.find((c) => c.player && c.player.trim().toLowerCase() === player.trim().toLowerCase()) ?? null;
+  const kicker = [stage?.trim(), setup ? `Game ${setup.game}${setup.map ? ` · ${setup.map}` : ""}` : `Best of ${s.bestOf}`].filter(Boolean).join(" · ");
+
+  // v2: the split screen, each team in its own world
+  if (useLook(state) === "v2") return <VersusSplit sides={[A, B]} kicker={kicker} h2h={h2h} civOf={civOf} playKey={key} />;
 
   return (
     <Stage solid>
@@ -199,7 +203,7 @@ export function VersusOverlay() {
       <Suspense fallback={null}><VersusBanners colorA={A.color} colorB={B.color} logoA={teamLogo(A.name)} logoB={teamLogo(B.name)} playKey={key} /></Suspense>
       <div className="bc-vs" key={key}>
         <motion.div className="bc-vs-kicker" initial={{ opacity: 0, y: -30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }}>
-          <Kicker>{[stage?.trim(), setup ? `Game ${setup.game}${setup.map ? ` · ${setup.map}` : ""}` : `Best of ${s.bestOf}`].filter(Boolean).join(" · ")}</Kicker>
+          <Kicker>{kicker}</Kicker>
         </motion.div>
         {[A, B].map((t, i) => (
           <motion.div key={i} className={`bc-vs-team ${i ? "b" : "a"}`} style={{ ["--c" as any]: t.color }}
@@ -236,6 +240,66 @@ export function VersusOverlay() {
           <motion.div className="bc-vs-h2h" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.4 }}>
             Head to head <b>{h2h.a} – {h2h.b}</b>
           </motion.div>
+        )}
+      </div>
+    </Stage>
+  );
+}
+
+type VsSide = { name: string; color: string; players: PublishedTeam["players"]; record: string | null };
+
+/**
+ * Versus, v2 look: a split screen. Each team on its own side over its own world (its banner video,
+ * /brand/v2/team-<city>.webm), the two blending into each other across a glowing diagonal seam, and
+ * a big typeset VS where they meet. Same data as the v1 screen.
+ */
+function VersusSplit({ sides, kicker, h2h, civOf, playKey }: {
+  sides: [VsSide, VsSide]; kicker: string; h2h: { a: number; b: number }; civOf: (p: string) => GameCiv | null; playKey: number;
+}) {
+  return (
+    <Stage solid>
+      <div className="vx" key={playKey}>
+        {sides.map((t, i) => {
+          const video = teamVideo(t.name);
+          return (
+            <motion.div key={"bg" + i} className={`vx-bg ${i ? "b" : "a"}`} style={{ ["--c" as any]: t.color }}
+              initial={{ opacity: 0, x: i ? 120 : -120 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }}>
+              {video ? <VideoBg src={video} dim={0.25} /> : <VideoBg src={V2.hall} dim={0.3} />}
+              <div className="vx-tint" />
+            </motion.div>
+          );
+        })}
+        <div className="vx-shade" />
+        <motion.div className="vx-seam" initial={{ scaleY: 0, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }} transition={{ delay: 0.5, duration: 0.7, ease: "easeOut" }} />
+        <motion.div className="vx-kicker" initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.6 }}>
+          <Kicker>{kicker}</Kicker>
+        </motion.div>
+        {sides.map((t, i) => (
+          <motion.div key={i} className={`vx-team ${i ? "b" : "a"}`} style={{ ["--c" as any]: t.color }}
+            initial={{ opacity: 0, x: i ? 80 : -80 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8 + i * 0.12, type: "spring", stiffness: 120, damping: 18 }}>
+            {/* the big crest is on the banner behind; the small one only for a team without its own world */}
+            {!teamVideo(t.name) && <TeamCrest name={t.name} className="vx-crest" />}
+            <FitText text={t.name} className="vx-name" max={78} min={40} />
+            {t.record && <div className="vx-rec">{t.record}</div>}
+            {t.players.length > 0 && (
+              <div className="vx-players">
+                {t.players.map((p, j) => {
+                  const c = civOf(p.name);
+                  return (
+                    <motion.div key={p.user_id} className="vx-player" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6 + i * 0.2 + j * 0.08 }}>
+                      <span className="vx-ava"><Avatar url={p.avatar} photo={p.photo} name={p.name} size={128} />{c && <img className="vx-civ" src={civEmblem(c.civ)} alt="" />}</span>
+                      <span className="vx-pname">{p.name}</span>
+                      {c && <small className="vx-civname"><b>{c.civ}</b>{c.position ? (c.position === "pocket" ? " · Pocket" : " · Flank") : ""}</small>}
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
+          </motion.div>
+        ))}
+        <motion.div className="vx-vs gold-text" initial={{ opacity: 0, scale: 2.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1.2, type: "spring", stiffness: 260, damping: 16 }}>VS</motion.div>
+        {(h2h.a > 0 || h2h.b > 0) && (
+          <motion.div className="vx-h2h" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.4 }}>Head to head <b>{h2h.a} – {h2h.b}</b></motion.div>
         )}
       </div>
     </Stage>

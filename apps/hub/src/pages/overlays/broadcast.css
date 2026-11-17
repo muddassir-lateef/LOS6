@@ -474,3 +474,45 @@
 .bc-tw-art { display: flex; align-items: flex-end; justify-content: center; height: 76px; }
 .bc-next-empty { margin-top: 40px; font-family: var(--display); font-size: 54px; font-weight: 800; line-height: 1.1; letter-spacing: .03em; text-wrap: balance; }
 .bc-race-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 28px; text-wrap: balance; }
+
+/* ---------- Versus, v2 look: split screen (VersusSplit) ---------- */
+.vx { position: absolute; inset: 0; overflow: hidden; background: #0d0806; }
+/* each side a bit over half the screen; the overlap in the middle blends one world into the other */
+.vx-bg { position: absolute; top: 0; bottom: 0; width: 1152px; overflow: hidden; }
+.vx-bg.a { left: 0; -webkit-mask-image: linear-gradient(102deg, #000 62%, transparent 86%); mask-image: linear-gradient(102deg, #000 62%, transparent 86%); }
+.vx-bg.b { right: 0; -webkit-mask-image: linear-gradient(282deg, #000 62%, transparent 86%); mask-image: linear-gradient(282deg, #000 62%, transparent 86%); }
+/* the team's colour washing in from its outer edge */
+.vx-tint { position: absolute; inset: 0; mix-blend-mode: soft-light; }
+.vx-bg.a .vx-tint { background: linear-gradient(90deg, var(--c), transparent 70%); }
+.vx-bg.b .vx-tint { background: linear-gradient(270deg, var(--c), transparent 70%); }
+/* darker at the top (names) and bottom (players), and down the middle behind the VS */
+.vx-shade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(10,6,4,.7), transparent 26%, transparent 52%, rgba(10,6,4,.86) 92%),
+              radial-gradient(260px 520px at 50% 50%, rgba(10,6,4,.55), transparent 100%); }
+/* the cut: a glowing gold seam on the diagonal */
+.vx-seam { position: absolute; left: 50%; top: -8%; height: 116%; width: 4px; margin-left: -2px; transform-origin: 50% 50%; rotate: 12deg;
+  background: linear-gradient(180deg, transparent, var(--gold-hi) 18%, #fff4d6 50%, var(--gold-hi) 82%, transparent);
+  box-shadow: 0 0 18px 4px rgba(232,196,120,.65), 0 0 60px 14px rgba(232,140,60,.35); }
+.vx-kicker { position: absolute; top: 46px; left: 0; right: 0; z-index: 2; }
+.vx-team { position: absolute; z-index: 2; top: 150px; bottom: 90px; width: 780px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.vx-team.a { left: 60px; }
+.vx-team.b { right: 60px; }
+.vx-crest { height: 96px; width: auto; filter: drop-shadow(0 8px 20px rgba(0,0,0,.7)); }
+.vx-name { display: block; width: 100%; margin-top: 8px; font-family: var(--display); font-weight: 800; letter-spacing: .04em; line-height: 1.05; white-space: nowrap;
+  text-shadow: 0 6px 28px rgba(0,0,0,.85), 0 0 36px color-mix(in srgb, var(--c) 55%, transparent); }
+.vx-name::after { content: ""; display: block; height: 5px; width: 46%; margin: 12px auto 0; background: linear-gradient(90deg, transparent, var(--c), transparent); }
+.vx-rec { margin-top: 10px; font-size: 24px; font-weight: 600; letter-spacing: .12em; color: var(--gold-hi); text-shadow: 0 2px 10px #000; }
+.vx-players { margin-top: auto; display: flex; justify-content: center; gap: 30px; }
+.vx-player { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 210px; }
+.vx-ava { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; height: 186px; }
+.vx-ava .bc-cut { -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.vx-civ { position: absolute; right: 6px; bottom: 6px; width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 2px 4px #000); }
+.vx-pname { max-width: 206px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; font-weight: 700; text-shadow: 0 2px 6px #000, 0 0 16px #000; }
+.vx-civname { font-size: 15px; font-weight: 600; color: rgba(246,236,216,.75); text-shadow: 0 2px 6px #000; }
+.vx-civname b { color: var(--gold-hi); }
+/* our own VS: set in the display face, gold, with a warm glow where the worlds meet */
+.vx-vs { position: absolute; z-index: 3; left: 50%; top: 50%; width: 400px; margin: -130px 0 0 -200px; text-align: center;
+  font-family: var(--display); font-size: 210px; font-weight: 800; line-height: 1; letter-spacing: -.02em; font-style: italic;
+  filter: drop-shadow(0 0 22px rgba(232,170,80,.75)) drop-shadow(0 10px 30px rgba(0,0,0,.9)); }
+.vx-h2h { position: absolute; z-index: 3; bottom: 40px; left: 0; right: 0; text-align: center; font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 8px #000; }
+.vx-h2h b { color: var(--ink); margin-left: 10px; }

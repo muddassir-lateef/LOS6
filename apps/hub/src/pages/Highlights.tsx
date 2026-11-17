@@ -197,10 +197,12 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     const T0 = Date.now();
     const dbg = (...a: unknown[]) => { try { if (localStorage.getItem("los6.debugReplay") === "1") console.log("[replay]", Date.now() - T0, ...a); } catch {} };
     let pip: Awaited<ReturnType<typeof preparePip>> = null;
-    let wake: () => void = () => {};
+    // a Stop or the clip's end can come before the wait for it starts: remembered, never lost
+    let early = false;
+    let wake: () => void = () => { early = true; };
     // two players taking turns (lib/replayPlayers.ts): a clip only comes on screen once it shows a picture
     const ps = await ensurePlayers(obs).catch(() => null);
-    const two = !!ps?.b;
+    let two = !!ps?.b; // falls back to one player if the second one turns out broken
     let front: Player = ps?.a ?? { name: REPLAY_PLAYER, id: -1 };
     const other = (p: Player) => (ps?.b && p.name === ps.a.name ? ps.b : ps!.a);
     let ready: { h: Highlight; to: Player; done: Promise<boolean> } | null = null;
@@ -237,12 +239,22 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           pipShown.current = !!pip;
           await applySceneAudio(obs, cfgRef.current, "Replay", "before");
         }
-        if (two && ps) {
+        if (two && ps) twoPlayers: {
           // the clip loads off screen and only comes on once it shows a picture: never a black frame
           const to = other(front); // front starts as player A, so the first clip goes into B
           let lit = ready?.h === h && ready.to.name === to.name ? await ready.done : false;
           dbg("clip", i, "ready?", !!ready, "lit", lit);
-          if (!lit && alive()) lit = await startOffscreen(obs, to, h.file_path, h.seconds, slow, alive);
+          if (!lit && alive()) {
+            try { lit = await startOffscreen(obs, to, h.file_path, h.seconds, slow, alive); }
+            catch (e) {
+              // the second player isn't usable (removed, or not a media source): the one-player way from here on
+              if (to.name !== ps.b?.name) throw e;
+              console.warn("[replay] the second player failed, using one player:", e);
+              two = false;
+              front = ps.a;
+            }
+          }
+          if (!two) { ready = null; break twoPlayers; } // this clip goes the one-player way below
           dbg("clip", i, "on", to.name, "lit", lit);
           if (!alive()) break;
           // never put a clip with no picture on screen: skip it (the last clip holds its frame meanwhile)
@@ -261,6 +273,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           await show(obs, ps, to, first ? ps.a : front, !(first && pip?.shrink));
           dbg("shown", to.name);
           front = to;
+          early = false; // an end heard so far was the clip before's
           // the clip before holds its last frame until this one surely has a picture
           if (!first) await settle(obs, ps, to, was, alive);
           if (first) {
@@ -272,13 +285,16 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
             // a reload from here on would leave OBS on the Replay scene: the resume banner offers the way back
             notePlayback({ back, label: h.label || "Highlight" });
           }
-        } else {
+        }
+        if (!two) {
           // one player only (scenes built before the second one, and it couldn't be added)
+          const first = !started;
+          started = true;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: i > 0 && pipShown.current, corner: pipShown.current, out: false } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
           await obs.obs.call("SetInputMute", { inputName: front.name, inputMuted: true }).catch(() => {}); // replays are silent
-          if (i === 0) {
+          if (first) {
             if (plain()) { await cutTo(obs, REPLAY); cut = Promise.resolve(); }
             else {
               cut = transitionDone(obs);
@@ -286,6 +302,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
             }
             notePlayback({ back, label: h.label || "Highlight" });
           }
+          early = false; // a new clip in the one player: an end heard so far was the last one's
           await obs.obs.call("TriggerMediaInputAction", { inputName: front.name, mediaAction: "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART" });
           await seekToLast(obs, front, h.seconds);
         }
@@ -310,9 +327,11 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         } else ready = null;
         // Wait for the clip to end (or Stop); a cap in case OBS never reports the end.
         await new Promise<void>((r) => {
-          wake = r;
+          if (early || !alive()) { early = false; r(); return; }
+          wake = () => r();
           setTimeout(r, 5 * 60_000);
         });
+        wake = () => { early = true; };
         dbg("clip", i, "ended");
         }
         if (two && !shownThisPass && !stopped) throw new Error("none of the clips showed a picture; are the files still on the OBS PC?");

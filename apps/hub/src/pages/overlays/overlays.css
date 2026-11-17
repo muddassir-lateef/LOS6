@@ -281,7 +281,9 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .tv-ticker { position: absolute; left: 80px; right: 80px; bottom: 54px; height: 64px; display: flex; align-items: center; overflow: hidden; background: rgba(26, 17, 11, .85); box-shadow: var(--trim); }
 .tv-ticker.is-message { background: linear-gradient(90deg, #5e0f12, #8e1b1b 30%, #5e0f12); }
 .tv-ticker-tag { flex: none; z-index: 1; height: 100%; display: flex; align-items: center; padding: 0 26px; background: var(--gold); color: #1a110b; font-weight: 800; font-size: 20px; letter-spacing: .18em; text-transform: uppercase; }
-.tv-ticker-track { flex: 1; overflow: hidden; white-space: pre; font-size: 28px; font-weight: 600; color: var(--ink); }
+.tv-ticker-track { flex: 1; overflow: hidden; white-space: pre; font-size: 28px; font-weight: 600; color: var(--ink);
+  /* text fades in and out at the ends instead of being cut mid-letter */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 90px, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(90deg, transparent, #000 90px, #000 calc(100% - 90px), transparent); }
 .tv-ticker-track span { display: inline-block; padding-left: 40px; animation: tv-marquee 45s linear infinite; }
 @keyframes tv-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .tv-score { position: relative; isolation: isolate; }

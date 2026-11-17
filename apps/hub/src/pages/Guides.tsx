@@ -351,7 +351,6 @@ function Casters() {
 ## Good casting
 - Two casters: one calls the play, the other explains why. Hand over with a question.
 - Say team and player names often; viewers join halfway through.
-- Neutral and kind: no mocking players, they will watch this later.
 
 ## Best caster award
 - Everyone who casts a match is a **caster**, and is up for the **best caster** and **runner-up caster** awards.

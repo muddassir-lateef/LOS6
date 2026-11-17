@@ -14,7 +14,9 @@
 .gd-shot { margin: 0; display: flex; flex-direction: column; gap: 1.2mm; }
 .gd-shot img { width: 100%; display: block; border-radius: 2mm; box-shadow: 0 0 0 .5mm var(--gold), 0 1.5mm 4mm rgba(60,30,10,.3); }
 .gd-shot figcaption { font-size: 7.5pt; color: var(--mute); text-align: center; font-style: italic; }
-.gd-shot.phone img { border-radius: 4mm; box-shadow: 0 0 0 1.2mm #2b1d12, 0 0 0 1.6mm var(--gold), 0 2mm 5mm rgba(60,30,10,.35); }
+.gd-shot.phone { position: relative; }
+.gd-shot.phone img { border-radius: 5mm; border: 2mm solid #17100b; box-sizing: border-box; box-shadow: 0 0 0 .4mm #5a4636, 0 0 0 .8mm var(--gold), 0 3mm 7mm rgba(60,30,10,.4); }
+.gd-shot.phone::before { content: ""; position: absolute; top: 3.2mm; left: 50%; translate: -50% 0; width: 12mm; height: 2.2mm; border-radius: 2mm; background: #17100b; z-index: 1; }
 
 .gd-where { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 2mm 6mm; padding: 2.5mm 4mm; border-radius: 2mm; background: linear-gradient(135deg, #9b1c1f, #5e0f12); color: #f6ecd8; }
 .gd-where .hb-kicker { color: var(--gold-hi); }

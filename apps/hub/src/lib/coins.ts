@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { everyWhileShown } from "./net";
 import type { Poll } from "./series";
 
 import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, START_COINS, VOTE_REWARD } from "./coinRules";
@@ -54,8 +55,8 @@ function usePollDriven(load: () => void, ms: number, deps: unknown[]) {
     const ch = supabase.channel("coins-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, soon)
       .subscribe();
-    const t = setInterval(load, ms);
-    return () => { supabase.removeChannel(ch); clearInterval(t); if (pending) clearTimeout(pending); };
+    const stop = everyWhileShown(load, ms);
+    return () => { supabase.removeChannel(ch); stop(); if (pending) clearTimeout(pending); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }

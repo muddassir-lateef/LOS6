@@ -2,15 +2,17 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BASE } from "./lib/site";
 import { selfUpdate } from "./lib/selfUpdate";
+import { isChunkError, reloadForNewFiles, retryImport } from "./lib/lazyRetry";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 // Overlays and the dashboard are separate bundles: overlay CSS makes the page
 // transparent for OBS and must never load into the dashboard. Overlays are
 // public (OBS browser sources can't log in); everything else needs Discord login.
-const App = lazy(() => import("./App").then((m) => ({ default: m.App })));
+const App = lazy(() => retryImport(() => import("./App")).then((m) => ({ default: m.App })));
 const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder") =>
-  lazy(() => import("./pages/overlays/Overlays").then((m) => ({ default: m[name] })));
+  lazy(() => retryImport(() => import("./pages/overlays/Overlays")).then((m) => ({ default: m[name] })));
 const bc = (name: "LineupOverlay" | "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay") =>
-  lazy(() => import("./pages/overlays/Broadcast").then((m) => ({ default: m[name] })));
+  lazy(() => retryImport(() => import("./pages/overlays/Broadcast")).then((m) => ({ default: m[name] })));
 
 const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>> = {
   "/overlay/scoreboard": ov("ScoreboardOverlay"),
@@ -20,7 +22,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/backdrop": ov("BackdropOverlay"),
   "/overlay/comms": ov("CommsOverlay"),
   "/overlay/frame": ov("FrameOverlay"),
-  "/overlay/3d": lazy(() => import("./pages/overlays/three/Preview3D").then((m) => ({ default: m.Preview3D }))),
+  "/overlay/3d": lazy(() => retryImport(() => import("./pages/overlays/three/Preview3D")).then((m) => ({ default: m.Preview3D }))),
   "/overlay/replay": ov("ReplayOverlay"),
   "/overlay/stinger": ov("StingerOverlay"),
   "/overlay/clock": ov("ClockOverlay"),
@@ -33,25 +35,25 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/poll": bc("PollOverlay"),
   "/overlay/champions": bc("ChampionsOverlay"),
   "/overlay/backdrop3d": bc("Backdrop3DOverlay"),
-  "/overlay/prizes": lazy(() => import("./pages/overlays/PrizesOverlay").then((m) => ({ default: m.PrizesOverlay }))),
-  "/tv": lazy(() => import("./pages/overlays/Tv").then((m) => ({ default: m.TvScreen }))),
+  "/overlay/prizes": lazy(() => retryImport(() => import("./pages/overlays/PrizesOverlay")).then((m) => ({ default: m.PrizesOverlay }))),
+  "/tv": lazy(() => retryImport(() => import("./pages/overlays/Tv")).then((m) => ({ default: m.TvScreen }))),
   "/placeholder": ov("Placeholder"),
-  "/guide": lazy(() => import("./pages/InfoPages").then((m) => ({ default: m.GuidePage }))),
-  "/public": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
-  "/food": lazy(() => import("./pages/Public").then((m) => ({ default: m.PublicPage }))),
-  "/handbook": lazy(() => import("./pages/Handbook").then((m) => ({ default: m.HandbookPage }))),
-  "/guides": lazy(() => import("./pages/Guides").then((m) => ({ default: m.GuidesPage }))),
-  "/prize-plan": lazy(() => import("./pages/PrizePlan").then((m) => ({ default: m.PrizePlanPage }))),
-  "/draft": lazy(() => import("./pages/Draft").then((m) => ({ default: m.DraftPage }))),
-  "/casters": lazy(() => import("./pages/Casters").then((m) => ({ default: m.CastersPage }))),
-  "/remote": lazy(() => import("./pages/Remote").then((m) => ({ default: m.RemotePage }))),
-  "/overlays": lazy(() => import("./pages/OverlayGallery").then((m) => ({ default: m.OverlayGallery }))),
-  "/recap": lazy(() => import("./pages/Recap").then((m) => ({ default: m.RecapPage }))),
-  "/posters": lazy(() => import("./pages/Posters").then((m) => ({ default: m.PostersPage }))),
+  "/guide": lazy(() => retryImport(() => import("./pages/InfoPages")).then((m) => ({ default: m.GuidePage }))),
+  "/public": lazy(() => retryImport(() => import("./pages/Public")).then((m) => ({ default: m.PublicPage }))),
+  "/food": lazy(() => retryImport(() => import("./pages/Public")).then((m) => ({ default: m.PublicPage }))),
+  "/handbook": lazy(() => retryImport(() => import("./pages/Handbook")).then((m) => ({ default: m.HandbookPage }))),
+  "/guides": lazy(() => retryImport(() => import("./pages/Guides")).then((m) => ({ default: m.GuidesPage }))),
+  "/prize-plan": lazy(() => retryImport(() => import("./pages/PrizePlan")).then((m) => ({ default: m.PrizePlanPage }))),
+  "/draft": lazy(() => retryImport(() => import("./pages/Draft")).then((m) => ({ default: m.DraftPage }))),
+  "/casters": lazy(() => retryImport(() => import("./pages/Casters")).then((m) => ({ default: m.CastersPage }))),
+  "/remote": lazy(() => retryImport(() => import("./pages/Remote")).then((m) => ({ default: m.RemotePage }))),
+  "/overlays": lazy(() => retryImport(() => import("./pages/OverlayGallery")).then((m) => ({ default: m.OverlayGallery }))),
+  "/recap": lazy(() => retryImport(() => import("./pages/Recap")).then((m) => ({ default: m.RecapPage }))),
+  "/posters": lazy(() => retryImport(() => import("./pages/Posters")).then((m) => ({ default: m.PostersPage }))),
 };
 
 // the help wiki: /help and /help/<page>
-const HelpPageRoute = lazy(() => import("./pages/Help").then((m) => ({ default: m.HelpPageRoute })));
+const HelpPageRoute = lazy(() => retryImport(() => import("./pages/Help")).then((m) => ({ default: m.HelpPageRoute })));
 // On aoepak.com the hub lives under /los6 (lib/site.ts). Routing works on the path without the prefix,
 // and every in-app link / URL change gets the prefix added back, so pages keep using plain "/public" etc.
 const path = location.pathname.replace(/^\/los6(?=\/|$)/i, "").replace(/\/$/, "");
@@ -75,8 +77,17 @@ const Page = PUBLIC[path] ?? (path === "/help" || path.startsWith("/help/") ? He
 // overlays and TV screens load a new deploy by themselves, when off air (lib/selfUpdate.ts)
 if (path.startsWith("/overlay/") || path === "/tv") selfUpdate();
 
+// A file of the old deploy that's gone (Vite says so before a page's code runs): a fresh page has the new ones.
+addEventListener("vite:preloadError", (e) => {
+  if (isChunkError((e as Event & { payload?: unknown }).payload) && navigator.onLine !== false && reloadForNewFiles()) e.preventDefault();
+});
+
+// Overlays and TV screens never show an error on stream: they go blank and try again by themselves.
+const onAir = path.startsWith("/overlay/") || path === "/tv" || path === "/placeholder";
 createRoot(document.getElementById("root")!).render(
-  <Suspense fallback={null}>
-    <Page />
-  </Suspense>,
+  <ErrorBoundary mode={onAir ? "silent" : "page"} name={onAir ? path : undefined}>
+    <Suspense fallback={null}>
+      <Page />
+    </Suspense>
+  </ErrorBoundary>,
 );

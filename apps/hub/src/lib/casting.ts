@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { sideTeam, type Series } from "./series";
 import type { PublishedTeam } from "./publishedTeams";
 import { offerUndo } from "./undo";
@@ -34,7 +35,8 @@ export function useOnCastingDesk(userId: string | undefined) {
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!userId) return;
-    supabase.from("series_casters").select("series_id").eq("user_id", userId).limit(1).then(({ data }) => setOn(!!data?.length));
+    const load = () => supabase.from("series_casters").select("series_id").eq("user_id", userId).limit(1).then(({ data, error }) => { if (!readFailed(error, load)) setOn(!!data?.length); });
+    load();
   }, [userId]);
   return on;
 }
@@ -43,7 +45,8 @@ export function useOnCastingDesk(userId: string | undefined) {
 export function useCasterPeople() {
   const [people, setPeople] = useState<Person[] | null>(null);
   useEffect(() => {
-    supabase.rpc("caster_people").then(({ data }) => setPeople((data as Person[] | null) ?? []));
+    const load = () => supabase.rpc("caster_people").then(({ data, error }) => { if (!readFailed(error, load)) setPeople((data as Person[] | null) ?? []); });
+    load();
   }, []);
   return people;
 }

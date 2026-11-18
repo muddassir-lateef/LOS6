@@ -26,6 +26,7 @@ import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/auth";
+import { readFailed } from "../../lib/net";
 import { coinFmt, oddsFor, oddsLabel, pot, useLeaderboard } from "../../lib/coins";
 import { dayLong, EVENT } from "../../lib/event";
 import {
@@ -76,7 +77,7 @@ type Meal = { id: string; day: string | null; at: string | null; ends: string | 
 function useMeals() {
   const [meals, setMeals] = useState<Meal[]>([]);
   useEffect(() => {
-    const load = () => supabase.from("meals_public").select("id,day,at,ends,title,place,vendor,menu").then(({ data }) => data && setMeals(data as Meal[]));
+    const load = () => supabase.from("meals_public").select("id,day,at,ends,title,place,vendor,menu").then(({ data, error }) => !readFailed(error, load) && data && setMeals(data as Meal[]));
     load();
     const t = setInterval(load, 300_000);
     return () => clearInterval(t);

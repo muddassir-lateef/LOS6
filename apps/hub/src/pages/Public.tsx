@@ -9,6 +9,7 @@ import { castersOf, useSeriesCasters, type CasterRow } from "../lib/casting";
 import { Glyph, Wordmark } from "../components/Brand";
 import { PaperBackdrop } from "../components/Paper";
 import { supabase } from "../lib/auth";
+import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
 import { KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
 import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series } from "../lib/series";
@@ -207,7 +208,8 @@ type Item = { id: string; day: string; starts: string; ends: string | null; kind
 function ScheduleTab({ now, series, teams, go }: { now: Date; series: Series[]; teams: Teams; go: (t: Tab) => void }) {
   const [items, setItems] = useState<Item[] | null>(null);
   useEffect(() => {
-    supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data }) => setItems((data as Item[]) ?? []));
+    const load = () => supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data, error }) => { if (!readFailed(error, load)) setItems((data as Item[]) ?? []); });
+    load();
   }, []);
   const days = useMemo(() => [...new Set((items ?? []).map((i) => i.day))].filter((d) => d >= EVENT.days[0]), [items]);
   const today = lahoreDay(now);

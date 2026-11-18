@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { MotionRoot } from "./components/Motion";
 import { PaperBackdrop } from "./components/Paper";
 import { isCaster, isStaff, MISSING_CONFIG, useAuth } from "./lib/auth";
-import { CastingPage } from "./pages/Casting";
 import { useMyRegistration } from "./lib/registration";
-import { Control } from "./pages/Control";
 import { ConfigError, Loading, Login, NoAccess } from "./pages/Portal";
-import { Register } from "./pages/Register";
-import { Spectator } from "./pages/Spectator";
 import { appPath } from "./lib/site";
+import { lazyNamed } from "./lib/lazyRetry";
+
+// Each screen is its own download: a spectator's phone never loads the crew dashboard, and the other way round.
+const Control = lazyNamed(() => import("./pages/Control"), "Control");
+const Spectator = lazyNamed(() => import("./pages/Spectator"), "Spectator");
+const CastingPage = lazyNamed(() => import("./pages/Casting"), "CastingPage");
+const Register = lazyNamed(() => import("./pages/Register"), "Register");
 
 /**
  * Signed out → login. Admin → broadcast dashboard. Crew → the same dashboard minus users, event fund and food & stay.
@@ -19,7 +22,9 @@ export function App() {
   return (
     <MotionRoot>
       <PaperBackdrop />
-      <AppInner />
+      <Suspense fallback={<Loading />}>
+        <AppInner />
+      </Suspense>
     </MotionRoot>
   );
 }

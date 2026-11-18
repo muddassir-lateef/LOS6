@@ -55,7 +55,7 @@ export function RemotePage() {
       .then(({ data }) => { if (alive && data) setClips(data as Clip[]); });
     load();
     const ch = supabase.channel("remote-hl-" + Math.random().toString(36).slice(2))
-      .on("postgres_changes", { event: "*", schema: "public", table: "highlights" }, load).subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "highlights" }, load).subscribe((s) => s === "SUBSCRIBED" && load());
     return () => { alive = false; supabase.removeChannel(ch); };
   }, [staff]);
 

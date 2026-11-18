@@ -1,6 +1,6 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
-import { makeNetFetch } from "./net";
+import { isNetError, makeNetFetch } from "./net";
 import { appPath, SITE_URL } from "./site";
 
 // Baked in at build time (Vite). Missing on a host = env vars not set before the build.
@@ -99,9 +99,14 @@ export function useAuth(): Auth {
     let cancelled = false;
     (async () => {
       // The profile row is created by a trigger on sign-up; retry briefly in case we beat it.
-      for (let i = 0; i < 5 && !cancelled; i++) {
+      // A connection blip (venue wifi) is waited out too: 1 s, 2 s, 4 s, 8 s ... (about 30 s in all).
+      for (let i = 0, blips = 0; i < 5 && !cancelled; ) {
         const { data, error } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle();
         if (error) {
+          if (isNetError(error) && blips < 6) {
+            await new Promise((r) => setTimeout(r, Math.min(8000, 1000 * 2 ** blips++)));
+            continue;
+          }
           setError(error.message);
           break;
         }
@@ -109,6 +114,7 @@ export function useAuth(): Auth {
           setProfile(data as Profile);
           break;
         }
+        i++;
         await new Promise((r) => setTimeout(r, 400));
       }
       if (!cancelled) setLoading(false);

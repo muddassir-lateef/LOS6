@@ -31,6 +31,7 @@ import { lahoreTime, mmss, pollLeft, pollOpen, pollTotal, sideTeam, useMyVotes, 
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
 import { AskShaheen } from "../components/AskShaheen";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { coinShower, IndyCoin } from "../components/IndyCoin";
 import { fx, useCoinSound } from "../lib/coinFx";
 import { Volume2, VolumeX } from "lucide-react";
@@ -99,6 +100,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
 
       <main className="sp-main">
         <TabPanel id={tab} className="stagger">
+        <ErrorBoundary key={tab} name={TABS.find((t) => t.id === tab)?.label ?? "This page"}>
         {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} predicts={predicts} polls={plainPolls} my={my} coins={coins} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
@@ -142,11 +144,12 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
             <InfoView />
           </Page>
         )}
+        </ErrorBoundary>
         </TabPanel>
       </main>
 
-      <AskShaheen state={hub.state} wallet={wallet} name={name} />
-      <PollPopup polls={polls} my={my} coins={coins} tab={tab} go={go} />
+      <ErrorBoundary mode="silent" name="Ask Shaheen"><AskShaheen state={hub.state} wallet={wallet} name={name} /></ErrorBoundary>
+      <ErrorBoundary mode="silent" name="Poll popup"><PollPopup polls={polls} my={my} coins={coins} tab={tab} go={go} /></ErrorBoundary>
 
       <nav className="sp-nav" aria-label="Sections">
         {TABS.map(({ id, label, glyph }) => (

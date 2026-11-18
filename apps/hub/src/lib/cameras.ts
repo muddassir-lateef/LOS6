@@ -163,7 +163,14 @@ export function useConfig() {
         const remote = (msg.new as { config: Shared | null }).config;
         if (remote && stable(remote) !== lastSync.current) adopt(remote);
       })
-      .subscribe();
+      // back after a dropped connection: catch up on changes made meanwhile (as if they'd come in live)
+      .subscribe((st) => {
+        if (st !== "SUBSCRIBED" || !ready.current) return;
+        supabase.from("hub_config").select("config").eq("id", 1).maybeSingle().then(({ data, error }) => {
+          const remote = (data as { config: Shared | null } | null)?.config;
+          if (alive && !error && remote && stable(remote) !== lastSync.current) adopt(remote);
+        });
+      });
     return () => {
       alive = false;
       supabase.removeChannel(channel);

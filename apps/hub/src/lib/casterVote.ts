@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { everyWhileShown, readFailed } from "./net";
 import { offerUndo } from "./undo";
 
 export type AwardStatus = "closed" | "open" | "revealed";
@@ -23,7 +24,7 @@ export function useCasterAward() {
   const [status, setStatus] = useState<AwardStatus | null>(null);
   useEffect(() => {
     const load = () => supabase.from("caster_award").select("status").eq("id", 1).maybeSingle()
-      .then(({ data }) => setStatus(((data as { status: AwardStatus } | null)?.status) ?? "closed"));
+      .then(({ data, error }) => { if (!readFailed(error, load)) setStatus(((data as { status: AwardStatus } | null)?.status) ?? "closed"); });
     load();
     return live("caster_award", load);
   }, []);
@@ -33,7 +34,7 @@ export function useCasterAward() {
 export function useCandidates() {
   const [rows, setRows] = useState<Candidate[] | null>(null);
   useEffect(() => {
-    const load = () => supabase.rpc("caster_candidates").then(({ data }) => setRows((data as Candidate[] | null) ?? []));
+    const load = () => supabase.rpc("caster_candidates").then(({ data, error }) => { if (!readFailed(error, load)) setRows((data as Candidate[] | null) ?? []); });
     load();
     return live("series_casters", load);
   }, []);
@@ -44,7 +45,7 @@ export function useCandidates() {
 export function useCasterResults(status: AwardStatus | null) {
   const [rows, setRows] = useState<CasterResult[] | null>(null);
   useEffect(() => {
-    const load = () => supabase.rpc("best_caster_results").then(({ data }) => setRows((data as CasterResult[] | null) ?? []));
+    const load = () => supabase.rpc("best_caster_results").then(({ data, error }) => { if (!readFailed(error, load)) setRows((data as CasterResult[] | null) ?? []); });
     load();
     return live("caster_votes", load);
   }, [status]);
@@ -57,7 +58,7 @@ export function useMyCasterVote(userId: string | undefined) {
   useEffect(() => {
     if (!userId) return;
     const load = () => supabase.from("caster_votes").select("caster").eq("voter", userId).maybeSingle()
-      .then(({ data }) => setMine((data as { caster: string } | null)?.caster ?? null));
+      .then(({ data, error }) => { if (!readFailed(error, load)) setMine((data as { caster: string } | null)?.caster ?? null); });
     load();
     return live("caster_votes", load);
   }, [userId]);
@@ -116,9 +117,9 @@ export function useCoinChampion() {
       }
     };
     load();
-    const t = setInterval(load, 30_000);
+    const stop = everyWhileShown(load, 30_000);
     const off = live("coin_race", load);
-    return () => { clearInterval(t); off(); };
+    return () => { stop(); off(); };
   }, []);
   return { champ, final };
 }

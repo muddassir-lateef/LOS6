@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { createDraft } from "./cm";
 import type { CmKind } from "./cmPresets";
 
@@ -20,7 +21,7 @@ export function useSeriesDrafts() {
   useEffect(() => {
     let alive = true;
     const load = () => supabase.from("series_drafts").select("*").order("created_at", { ascending: false }).limit(200)
-      .then(({ data }) => { if (alive && data) setRows(data as SeriesDraft[]); });
+      .then(({ data, error }) => { if (readFailed(error, load)) return; if (alive && data) setRows(data as SeriesDraft[]); });
     load();
     const ch = supabase.channel("series_drafts-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "series_drafts" }, load)
@@ -37,11 +38,11 @@ export function useDraftRecord(draftId: string) {
     if (!draftId) return;
     let alive = true;
     const load = () => supabase.from("series_drafts").select("*").eq("draft_id", draftId).maybeSingle()
-      .then(({ data }) => { if (alive) setRow((data as SeriesDraft) ?? null); });
+      .then(({ data, error }) => { if (alive && !readFailed(error, load)) setRow((data as SeriesDraft) ?? null); });
     load();
     const ch = supabase.channel("series_draft-" + draftId + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "series_drafts", filter: `draft_id=eq.${draftId}` }, load)
-      .subscribe();
+      .subscribe((s) => s === "SUBSCRIBED" && load()); // and after a dropped connection: catch up
     return () => { alive = false; supabase.removeChannel(ch); };
   }, [draftId]);
   return row;

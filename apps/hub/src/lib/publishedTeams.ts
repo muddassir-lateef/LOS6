@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 
 /** photo: their cut-out (lib/people.ts); avatar: the Discord picture. name = Known as. */
 export type PublishedTeam = { name: string; color: string; players: { user_id: string; name: string; avatar: string | null; photo?: string | null }[] };
@@ -10,13 +11,14 @@ export function usePublishedTeams() {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      supabase.from("published_teams").select("data").eq("id", 1).maybeSingle().then(({ data }) => {
+      supabase.from("published_teams").select("data").eq("id", 1).maybeSingle().then(({ data, error }) => {
+        if (readFailed(error, load)) return;
         if (alive) setTeams(((data?.data as { teams?: PublishedTeam[] } | null)?.teams) ?? null);
       });
     load();
     const ch = supabase.channel("published_teams-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "published_teams" }, load)
-      .subscribe();
+      .subscribe((s) => s === "SUBSCRIBED" && load()); // and after a dropped connection: catch up
     return () => { alive = false; supabase.removeChannel(ch); };
   }, []);
   return teams;

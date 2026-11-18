@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { useAoeDraft, type LiveDraft } from "./draft";
 import { officialDraft, useSeriesDrafts, type SeriesDraft } from "./seriesDrafts";
 
@@ -26,7 +27,7 @@ export function useSeriesGames(seriesId?: string | null) {
     const load = () => {
       let q = supabase.from("series_games").select("*").order("game");
       if (seriesId) q = q.eq("series_id", seriesId);
-      q.then(({ data }) => { if (alive && data) setRows(data as SeriesGame[]); });
+      q.then(({ data, error }) => { if (readFailed(error, load)) return; if (alive && data) setRows(data as SeriesGame[]); });
     };
     load();
     const ch = supabase.channel("series_games-" + Math.random().toString(36).slice(2))

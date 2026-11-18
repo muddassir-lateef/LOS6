@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import type { BroadcastAction } from "./actions";
 import { supabase } from "./auth";
+import { everyWhileShown } from "./net";
 import { coinFmt } from "./coins";
 import type { useHubState } from "./state";
 import { offerUndo } from "./undo";
@@ -27,12 +28,13 @@ export function useDayPredictors(day = pkDay(), n = 10) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
-    const load = () => dayPredictors(day, n).then((r) => alive && setRows(r), () => alive && setRows([]));
+    // a failed read keeps what's shown (empty only if nothing came yet)
+    const load = () => dayPredictors(day, n).then((r) => alive && setRows(r), () => alive && setRows((x) => x ?? []));
     load();
     const ch = supabase.channel("dp-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "polls" }, load).subscribe();
-    const t = setInterval(load, 60_000);
-    return () => { alive = false; supabase.removeChannel(ch); clearInterval(t); };
+    const stop = everyWhileShown(load, 60_000);
+    return () => { alive = false; supabase.removeChannel(ch); stop(); };
   }, [day, n, tick]);
   return { rows, reload: () => setTick((x) => x + 1) };
 }

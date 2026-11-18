@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ALL_ON, type Features } from "./features";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { clampTiming, DEFAULT_TIMING, type Timing, type TimingKey } from "./limits";
 
 export type Scoreboard = {
@@ -150,7 +151,8 @@ export function useHubState(token?: string) {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      supabase.from("hub_state").select("state").eq("id", 1).maybeSingle().then(({ data }) => {
+      supabase.from("hub_state").select("state").eq("id", 1).maybeSingle().then(({ data, error }) => {
+        if (readFailed(error, load)) return; // a blip: tries again in a moment (an overlay never stays on the defaults)
         if (alive && data) setState(withDefaults(data.state ?? {}));
       });
     load();

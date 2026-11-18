@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { PRIZES, prizeUnits, type Prize, type PrizePool } from "./prizes";
 import type { PublishedTeam } from "./publishedTeams";
 import { sideTeam, standings, winnerOf, type Series } from "./series";
@@ -30,7 +31,7 @@ const live = (table: string, load: () => void) => {
 export function useAwards() {
   const [rows, setRows] = useState<Award[] | null>(null);
   useEffect(() => {
-    const load = () => supabase.from("prize_awards").select("*").order("awarded_at").then(({ data }) => data && setRows(data as Award[]));
+    const load = () => supabase.from("prize_awards").select("*").order("awarded_at").then(({ data, error }) => !readFailed(error, load) && data && setRows(data as Award[]));
     load();
     return live("prize_awards", load);
   }, []);
@@ -41,7 +42,7 @@ export function useAwards() {
 export function useLatestSpin() {
   const [spin, setSpin] = useState<Spin | null | undefined>(undefined);
   useEffect(() => {
-    const load = () => supabase.from("prize_spins").select("*").order("id", { ascending: false }).limit(1).maybeSingle().then(({ data }) => setSpin((data as Spin | null) ?? null));
+    const load = () => supabase.from("prize_spins").select("*").order("id", { ascending: false }).limit(1).maybeSingle().then(({ data, error }) => { if (!readFailed(error, load)) setSpin((data as Spin | null) ?? null); });
     load();
     return live("prize_spins", load);
   }, []);

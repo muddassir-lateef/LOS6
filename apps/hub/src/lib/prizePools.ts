@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { POOL_NAME, setPoolChoices, type PoolChoice } from "./prizes";
 import { offerUndo } from "./undo";
 
@@ -12,7 +13,8 @@ export function usePrizePools() {
   const [ready, setReady] = useState(false);
   const [, setTick] = useState(0);
   useEffect(() => {
-    const load = () => supabase.from("prize_pools").select("unit, pool").then(({ data }) => {
+    const load = () => supabase.from("prize_pools").select("unit, pool").then(({ data, error }) => {
+      if (readFailed(error, load)) return;
       setPoolChoices(Object.fromEntries(((data ?? []) as { unit: string; pool: PoolChoice }[]).map((r) => [r.unit, r.pool])));
       setReady(true);
       setTick((t) => t + 1); // re-render with the new pools

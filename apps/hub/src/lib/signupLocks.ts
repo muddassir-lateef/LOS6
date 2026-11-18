@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { offerUndo } from "./undo";
 
 export type SignupLocks = { players: boolean; spectators: boolean };
@@ -12,7 +13,7 @@ export function useSignupLocks() {
   const [locks, setLocks] = useState<SignupLocks | null>(null);
   useEffect(() => {
     const load = () => supabase.from("signup_locks").select("players, spectators").eq("id", 1).maybeSingle()
-      .then(({ data }) => setLocks((data as SignupLocks | null) ?? { players: false, spectators: false }));
+      .then(({ data, error }) => { if (!readFailed(error, load)) setLocks((data as SignupLocks | null) ?? { players: false, spectators: false }); });
     load();
     const ch = supabase.channel("signup_locks-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "signup_locks" }, load)

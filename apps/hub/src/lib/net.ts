@@ -122,3 +122,39 @@ export function makeNetFetch(url: string, apikey: string): typeof fetch {
   };
   return netFetch as typeof fetch;
 }
+
+// ---------- reads ----------
+
+/** The server couldn't be reached (as opposed to it answering "no"). */
+export const isNetError = (e: { code?: string; message?: string } | null | undefined) =>
+  !!e && !e.code && /fetch|network|load failed|timed? ?out|abort/i.test(e.message ?? "");
+
+const readTries = new WeakMap<object, number>();
+/**
+ * For a live read: true when it failed, so the caller keeps what's on screen instead of blanking it.
+ * A connection blip also tries `again` a little later (2 s, 4 s, 8 s ... up to 6 times).
+ *   .then(({ data, error }) => { if (readFailed(error, load)) return; setRows(data) })
+ */
+export function readFailed(error: { code?: string; message?: string } | null | undefined, again?: () => unknown): boolean {
+  if (!error) { if (again) readTries.delete(again); return false; }
+  if (again && isNetError(error)) {
+    const n = readTries.get(again) ?? 0;
+    if (n < 6) { readTries.set(again, n + 1); setTimeout(() => { void again(); }, Math.min(30_000, 2000 * 2 ** n)); }
+  }
+  return true;
+}
+
+/**
+ * setInterval(load, ms) that skips while the page is hidden (a phone in a pocket, a background tab) and
+ * catches up the moment it's shown again, so a hall full of phones doesn't keep asking for nothing.
+ * OBS browser sources never skip: what they show has to be current the moment they go on air.
+ */
+export function everyWhileShown(load: () => unknown, ms: number) {
+  const obs = typeof window !== "undefined" && "obsstudio" in window;
+  let last = Date.now();
+  const run = () => { last = Date.now(); void load(); };
+  const t = setInterval(() => { if (obs || !document.hidden) run(); }, ms);
+  const back = () => { if (!document.hidden && Date.now() - last >= ms) run(); };
+  document.addEventListener("visibilitychange", back);
+  return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); };
+}

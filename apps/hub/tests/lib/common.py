@@ -95,7 +95,11 @@ def cleanup(ids):
 def _cleanup(ids):
     ids = [str(i) for i in ids]
     q = lambda sql, *a: db.execute(sql, a).rowcount
-    q("delete from polls where question like 'FN %%'")
+    # a settled test prediction can only be deleted in a reset (polls_keep_settled, migration 0054);
+    # the switch lasts just this transaction and only FN test polls are deleted under it
+    with db.transaction():
+        db.execute("set local los6.resetting = 'on'")
+        db.execute("delete from polls where question like 'FN %%'")
     q("delete from series where code like 'FN%%'")
     q("delete from schedule_items where title like 'FN %%'")
     q("delete from checklist_items where category like 'FN %%'")

@@ -6,7 +6,10 @@
 //   only: browsers don't apply CORS to websockets, and aoe2cm's polling has no CORS.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { io, type Socket } from "socket.io-client";
+import type { Socket } from "socket.io-client";
+import { retryImport } from "./lazyRetry";
+// the socket library loads only on the draft page (not for every page that lists drafts)
+const loadIo = () => retryImport(() => import("socket.io-client")).then((m) => m.io);
 import { cmPreset, type CmKind } from "./cmPresets";
 
 const CM = "https://aoe2cm.net";
@@ -72,46 +75,53 @@ export function useCmRoom(id: string, want: Role) {
   useEffect(() => {
     setState(null); setMe("SPEC"); setClock(null); setError(null); setSeatTaken(false); setConn("connecting");
     if (!id) return;
-    const s = io(CM, { transports: ["websocket"], query: { draftId: id }, reconnectionDelayMax: 4000 });
-    sock.current = s;
-    const patch = (p: Partial<CmState>) => setState((x) => (x ? { ...x, ...p } : x));
-    s.on("connect", () => setConn("live"));
-    s.on("disconnect", () => setConn((c) => (c === "final" ? c : "lost")));
-    s.on("connect_error", () => setConn("lost"));
-    s.on("draft_state", (st: CmState & { yourPlayerType: Role }) => {
-      setState(st);
-      setMe(st.yourPlayerType);
-      if (want !== "SPEC" && st.yourPlayerType === "SPEC") {
-        s.emit("set_role", { name: want === "HOST" ? st.nameHost : st.nameGuest, role: want }, (cfg: CmState & { yourPlayerType: Role }) => {
-          setState(cfg);
-          setMe(cfg.yourPlayerType);
-          setSeatTaken(cfg.yourPlayerType !== want);
-          // Ready straight away, so the draft starts / carries on without anyone clicking.
-          if (cfg.yourPlayerType === want && !isDone(cfg)) {
-            s.emit("ready", {}, (r: CmState) => r && setState((x) => (x ? { ...x, hostReady: r.hostReady, guestReady: r.guestReady } : r)));
-          }
-        });
-      }
-    });
-    // A finished (or archived) draft: aoe2cm sends the record and closes the socket.
-    s.on("replay", (st: CmState) => { setState(st); setConn("final"); s.io.reconnection(false); });
-    s.on("player_set_role", (m: { playerType: Role }) => patch(m.playerType === "HOST" ? { hostConnected: true } : m.playerType === "GUEST" ? { guestConnected: true } : {}));
-    const beat = () => { live.current.beat = Date.now(); };
-    s.on("player_ready", (m: { playerType: Role }) => { beat(); patch(m.playerType === "HOST" ? { hostReady: true } : m.playerType === "GUEST" ? { guestReady: true } : {}); });
-    s.on("playerEvent", (e: CmEvent) => { beat(); setState((x) => (x ? { ...x, events: [...x.events, e] } : x)); });
-    s.on("adminEvent", (m: { events: CmEvent[] }) => patch({ events: m.events }));
-    s.on("countdown", (c: { value: number; display: boolean }) => { if (c.display) beat(); setClock(c.display ? c.value : null); });
-    s.on("message", (m: string) => setError(m));
-    // Spectators: a running draft whose clock stopped ticking means a captain left; re-join for the real state.
-    const watch = setInterval(() => {
-      const { state: st, beat: b, refreshed } = live.current;
-      if (want !== "SPEC" || !st || isDone(st) || !(st.hostReady && st.guestReady)) return;
-      if (Date.now() - b > 5000 && Date.now() - refreshed > 10000) {
-        live.current.refreshed = Date.now();
-        s.disconnect().connect();
-      }
-    }, 2000);
-    return () => { clearInterval(watch); s.removeAllListeners(); s.disconnect(); sock.current = null; };
+    let gone = false;
+    let s: Socket | null = null;
+    let watch: ReturnType<typeof setInterval> | undefined;
+    const start = (s2: Socket) => {
+      s = s2;
+      sock.current = s2;
+      const patch = (p: Partial<CmState>) => setState((x) => (x ? { ...x, ...p } : x));
+      s2.on("connect", () => setConn("live"));
+      s2.on("disconnect", () => setConn((c) => (c === "final" ? c : "lost")));
+      s2.on("connect_error", () => setConn("lost"));
+      s2.on("draft_state", (st: CmState & { yourPlayerType: Role }) => {
+        setState(st);
+        setMe(st.yourPlayerType);
+        if (want !== "SPEC" && st.yourPlayerType === "SPEC") {
+          s2.emit("set_role", { name: want === "HOST" ? st.nameHost : st.nameGuest, role: want }, (cfg: CmState & { yourPlayerType: Role }) => {
+            setState(cfg);
+            setMe(cfg.yourPlayerType);
+            setSeatTaken(cfg.yourPlayerType !== want);
+            // Ready straight away, so the draft starts / carries on without anyone clicking.
+            if (cfg.yourPlayerType === want && !isDone(cfg)) {
+              s2.emit("ready", {}, (r: CmState) => r && setState((x) => (x ? { ...x, hostReady: r.hostReady, guestReady: r.guestReady } : r)));
+            }
+          });
+        }
+      });
+      // A finished (or archived) draft: aoe2cm sends the record and closes the socket.
+      s2.on("replay", (st: CmState) => { setState(st); setConn("final"); s2.io.reconnection(false); });
+      s2.on("player_set_role", (m: { playerType: Role }) => patch(m.playerType === "HOST" ? { hostConnected: true } : m.playerType === "GUEST" ? { guestConnected: true } : {}));
+      const beat = () => { live.current.beat = Date.now(); };
+      s2.on("player_ready", (m: { playerType: Role }) => { beat(); patch(m.playerType === "HOST" ? { hostReady: true } : m.playerType === "GUEST" ? { guestReady: true } : {}); });
+      s2.on("playerEvent", (e: CmEvent) => { beat(); setState((x) => (x ? { ...x, events: [...x.events, e] } : x)); });
+      s2.on("adminEvent", (m: { events: CmEvent[] }) => patch({ events: m.events }));
+      s2.on("countdown", (c: { value: number; display: boolean }) => { if (c.display) beat(); setClock(c.display ? c.value : null); });
+      s2.on("message", (m: string) => setError(m));
+      // Spectators: a running draft whose clock stopped ticking means a captain left; re-join for the real state.
+      watch = setInterval(() => {
+        const { state: st, beat: b, refreshed } = live.current;
+        if (want !== "SPEC" || !st || isDone(st) || !(st.hostReady && st.guestReady)) return;
+        if (Date.now() - b > 5000 && Date.now() - refreshed > 10000) {
+          live.current.refreshed = Date.now();
+          s2.disconnect().connect();
+        }
+      }, 2000);
+    };
+    // (the socket library is a separate download: see loadIo)
+    loadIo().then((io) => { if (!gone) start(io(CM, { transports: ["websocket"], query: { draftId: id }, reconnectionDelayMax: 4000 })); }, () => { if (!gone) setConn("lost"); });
+    return () => { gone = true; clearInterval(watch); if (s) { s.removeAllListeners(); s.disconnect(); } sock.current = null; };
   }, [id, want]);
 
   const ready = useCallback(() => {

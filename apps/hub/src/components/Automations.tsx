@@ -5,8 +5,11 @@
 import { offerUndo } from "../lib/undo";
 import { supabase } from "../lib/auth";
 import { CircleAlert, Hand, Loader2, OctagonX, PenLine, Play, Plus, ShieldQuestion, Trash2, Workflow } from "lucide-react";
-import { AutomationBoard } from "./AutomationBoard";
-import { useEffect, useState } from "react";
+import { lazyNamed } from "../lib/lazyRetry";
+import { ErrorBoundary } from "./ErrorBoundary";
+// the whiteboard loads when first opened
+const AutomationBoard = lazyNamed(() => import("./AutomationBoard"), "AutomationBoard");
+import { Suspense, useEffect, useState } from "react";
 import {
   AUTO, deleteAutomation, describeStep, describeTrigger, saveAutomation, switchAutomation, TEMPLATES, normalize,
   type Automation, type AutomationEngine,
@@ -74,7 +77,11 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
         </ul>
       </div>
       {board && (
-        <AutomationBoard key={board} engine={engine} row={board === "new" ? null : list.find((a) => a.id === board) ?? null} onClose={() => setBoard(null)} />
+        <ErrorBoundary key={board} name="The whiteboard">
+          <Suspense fallback={null}>
+            <AutomationBoard engine={engine} row={board === "new" ? null : list.find((a) => a.id === board) ?? null} onClose={() => setBoard(null)} />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </section>
   );

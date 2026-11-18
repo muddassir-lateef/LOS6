@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed } from "./net";
 import { updateSeries, type Series } from "./series";
 import { offerUndo } from "./undo";
 
@@ -24,7 +25,7 @@ export function useSeriesClock(seriesId?: string | null) {
     const load = () => {
       let q = supabase.from("series_clock").select("*").order("game");
       if (seriesId) q = q.eq("series_id", seriesId);
-      q.then(({ data }) => { if (alive && data) setRows(data as ClockRow[]); });
+      q.then(({ data, error }) => { if (readFailed(error, load)) return; if (alive && data) setRows(data as ClockRow[]); });
     };
     load();
     const ch = supabase.channel("series_clock-" + Math.random().toString(36).slice(2))

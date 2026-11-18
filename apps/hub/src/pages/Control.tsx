@@ -6,7 +6,7 @@ import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
 import { setCastersMuted } from "../lib/actions";
 import { holdCasters } from "../lib/sceneProfiles";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
 import { displayName, isFullAdmin, type Auth } from "../lib/auth";
@@ -22,24 +22,10 @@ import { useSeries } from "../lib/series";
 import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from "../lib/obsHosts";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
-import { Setup } from "./Setup";
 import { HighlightsPanel, useHighlights } from "./Highlights";
-import { Donations } from "./Donations";
-import { Checklist } from "./Checklist";
-import { InfoEditor } from "./InfoPages";
-import { Signups } from "./Signups";
-import { Teams } from "./Teams";
-import { Schedule } from "./Schedule";
-import { CastingDesk } from "./Casting";
-import { BestCasterPanel } from "../components/BestCaster";
-import { PrizeCeremony } from "./Prizes";
-import { FoodStay } from "./FoodStay";
-import { Venue } from "./Venue";
-import { Users } from "./Users";
 import { GraphicsGroups, MatchPanel } from "./BroadcastControls";
 import { SceneDeck } from "./SceneDeck";
 import { Copilot } from "./Copilot";
-import { CrewGuide } from "./CrewGuide";
 import { AutomationsPanel, AutomationStrip } from "../components/Automations";
 import { GameLog } from "../components/GameLog";
 import { useKeepDraftResults } from "../lib/seriesGames";
@@ -65,6 +51,40 @@ import "./control.css";
 import { HelpLink } from "../components/HelpDrawer";
 import { HelpDrawer } from "../components/HelpDrawer";
 import { SITE_URL } from "../lib/site";
+import { lazyNamed, prefetchWhenIdle } from "../lib/lazyRetry";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+
+// The tabs other than Live load when first opened (and in the background a few seconds after the
+// dashboard opens), so the dashboard itself opens faster. Live, the automations, replays and OBS stay in here.
+const loadSetup = () => import("./Setup");
+const Setup = lazyNamed(loadSetup, "Setup");
+const loadDonations = () => import("./Donations");
+const Donations = lazyNamed(loadDonations, "Donations");
+const loadChecklist = () => import("./Checklist");
+const Checklist = lazyNamed(loadChecklist, "Checklist");
+const loadInfoEditor = () => import("./InfoPages");
+const InfoEditor = lazyNamed(loadInfoEditor, "InfoEditor");
+const loadSignups = () => import("./Signups");
+const Signups = lazyNamed(loadSignups, "Signups");
+const loadTeams = () => import("./Teams");
+const Teams = lazyNamed(loadTeams, "Teams");
+const loadSchedule = () => import("./Schedule");
+const Schedule = lazyNamed(loadSchedule, "Schedule");
+const loadCastingDesk = () => import("./Casting");
+const CastingDesk = lazyNamed(loadCastingDesk, "CastingDesk");
+const loadBestCasterPanel = () => import("../components/BestCaster");
+const BestCasterPanel = lazyNamed(loadBestCasterPanel, "BestCasterPanel");
+const loadPrizeCeremony = () => import("./Prizes");
+const PrizeCeremony = lazyNamed(loadPrizeCeremony, "PrizeCeremony");
+const loadFoodStay = () => import("./FoodStay");
+const FoodStay = lazyNamed(loadFoodStay, "FoodStay");
+const loadVenue = () => import("./Venue");
+const Venue = lazyNamed(loadVenue, "Venue");
+const loadUsers = () => import("./Users");
+const Users = lazyNamed(loadUsers, "Users");
+const loadCrewGuide = () => import("./CrewGuide");
+const CrewGuide = lazyNamed(loadCrewGuide, "CrewGuide");
+const TAB_CODE = [loadSetup, loadDonations, loadChecklist, loadInfoEditor, loadSignups, loadTeams, loadSchedule, loadCastingDesk, loadBestCasterPanel, loadPrizeCeremony, loadFoodStay, loadVenue, loadUsers, loadCrewGuide];
 
 type Hub = ReturnType<typeof useHubState>;
 type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "casting" | "prizes" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
@@ -137,6 +157,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [theme, setTheme] = useTheme("dark");
   const [settings, setSettings] = useState(false);
+  useEffect(() => prefetchWhenIdle(TAB_CODE), []);
   // Replays live here (not in the Live tab) so Copilot can use them from any tab.
   const hl = useHighlights(obs, hub, auth, config, setConfig);
   // the phone replay remote (/remote): this dashboard runs its commands while it has OBS
@@ -216,12 +237,12 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       </aside>
 
       <div className="dash-main">
-        <TopBar obs={obs} hub={hub} config={config} title={(nav.find((n) => n.id === tab) ?? NAV[0]).label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)}
+        <ErrorBoundary mode="panel" name="The top bar"><TopBar obs={obs} hub={hub} config={config} title={(nav.find((n) => n.id === tab) ?? NAV[0]).label} copilot={copilot} onCopilot={() => toggleCopilot(!copilot)}
           activity={activity} onActivity={() => setActivity((a) => !a)} onPalette={() => setPalette(true)}
-          go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} />
-        <NetBanner obsNote />
-        <ResumeBanner obs={obs} hub={hub} config={config} go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} />
-        <AutomationStrip engine={auto} />
+          go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} /></ErrorBoundary>
+        <ErrorBoundary mode="silent" name="Connection banner"><NetBanner obsNote /></ErrorBoundary>
+        <ErrorBoundary mode="silent" name="Resume banner"><ResumeBanner obs={obs} hub={hub} config={config} go={(part, record) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part, record } })), 0); }} /></ErrorBoundary>
+        <ErrorBoundary mode="silent" name="Automations bar"><AutomationStrip engine={auto} /></ErrorBoundary>
         <div className="dash-content">
           {reg === null && !nagHidden && (
             <div className="card dash-signup">
@@ -237,6 +258,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             </div>
           )}
           <TabPanel id={tab} className="dash-tab stagger">
+            <ErrorBoundary key={tab} name={(nav.find((n) => n.id === tab) ?? NAV[0]).label}>
+            <Suspense fallback={<TabLoading />}>
             {tab === "setup" && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
             {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl}  me={auth.profile?.id ?? null} />}
             {tab === "automations" && <AutomationsPanel engine={auto} />}
@@ -256,22 +279,28 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "checklist" && <Checklist auth={auth} />}
             {tab === "info" && <InfoEditor auth={auth} />}
             {tab === "users" && <Users auth={auth} />}
+            </Suspense>
+            </ErrorBoundary>
           </TabPanel>
         </div>
       </div>
-      <UndoBar />
-      {activity && <ActivityFeed onClose={() => setActivity(false)} />}
-      <CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
-        tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} />
-      <ShortcutSheet />
-      <HelpDrawer />
-      <Tour uid={auth.profile?.id ?? null} go={(part) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part } })), 0); }} />
-      <SettingsSheet open={settings} onClose={() => setSettings(false)} hub={hub} config={config} setConfig={setConfig}
+      <ErrorBoundary mode="silent" name="Undo bar"><UndoBar /></ErrorBoundary>
+      <ErrorBoundary mode="silent" name="Recent changes">{activity && <ActivityFeed onClose={() => setActivity(false)} />}</ErrorBoundary>
+      <ErrorBoundary mode="silent" name="Command palette"><CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
+        tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} /></ErrorBoundary>
+      <ErrorBoundary mode="silent" name="Shortcuts"><ShortcutSheet /></ErrorBoundary>
+      <ErrorBoundary mode="silent" name="Help"><HelpDrawer /></ErrorBoundary>
+      <ErrorBoundary mode="silent" name="Tour"><Tour uid={auth.profile?.id ?? null} go={(part) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part } })), 0); }} /></ErrorBoundary>
+      <ErrorBoundary mode="silent" name="Settings"><SettingsSheet open={settings} onClose={() => setSettings(false)} hub={hub} config={config} setConfig={setConfig}
         eventDay={eventDay} setEventDay={setEventDay} slow={hl.slow} setSlow={hl.setSlow} pipOn={hl.pipOn} setPip={(v) => { void hl.setPip(v); }}
-        theme={theme} setTheme={setTheme} goSetup={() => setTab("setup")} />
-      <Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} auto={auto} />
+        theme={theme} setTheme={setTheme} goSetup={() => setTab("setup")} /></ErrorBoundary>
+      <ErrorBoundary mode="panel" name="Copilot"><Copilot obs={obs} hub={hub} config={config} hl={hl} open={copilot} onClose={() => toggleCopilot(false)} admin={admin} meId={auth.profile?.id ?? null} auto={auto} /></ErrorBoundary>
     </div>
   );
+}
+
+function TabLoading() {
+  return <div className="muted small" role="status" style={{ padding: 24 }}>Loading…</div>;
 }
 
 function ThemeSwitch({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: ThemeMode) => void }) {

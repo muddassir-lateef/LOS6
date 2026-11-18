@@ -143,6 +143,7 @@ export function useVenueLayout() {
   const [status, setStatus] = useState<"loading" | "saved" | "saving" | "error">("loading");
   const last = useRef<string>("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const saving = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -160,7 +161,15 @@ export function useVenueLayout() {
         const s = JSON.stringify(remote);
         if (remote && s !== last.current) { last.current = s; setLocal(remote); }
       })
-      .subscribe();
+      // back after a dropped connection: catch up on changes made meanwhile (not while an edit here waits to save)
+      .subscribe((st) => {
+        if (st !== "SUBSCRIBED" || !last.current || saving.current) return;
+        supabase.from("venue_layout").select("layout").eq("id", 1).maybeSingle().then(({ data, error }) => {
+          const remote = (data?.layout as Layout | null) ?? null;
+          const s = JSON.stringify(remote);
+          if (alive && !error && remote && !saving.current && s !== last.current) { last.current = s; setLocal(remote); }
+        });
+      });
     return () => { alive = false; supabase.removeChannel(ch); };
   }, []);
 
@@ -168,13 +177,16 @@ export function useVenueLayout() {
     setLocal(l);
     clearTimeout(timer.current);
     setStatus("saving");
-    timer.current = setTimeout(async () => {
+    saving.current = true;
+    const t = setTimeout(async () => {
       const s = JSON.stringify(l);
       last.current = s;
       const { data: u } = await supabase.auth.getUser();
       const { error } = await supabase.from("venue_layout").update({ layout: l, updated_at: new Date().toISOString(), updated_by: u.user?.id ?? null }).eq("id", 1);
+      if (timer.current === t) saving.current = false; // (not if another edit is already waiting)
       setStatus(error ? "error" : "saved");
     }, 700);
+    timer.current = t;
   }, []);
 
   return { layout, setLayout, status };

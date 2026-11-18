@@ -8,6 +8,7 @@ import { getFontEmbedCSS, toPng } from "html-to-image";
 import { Download, Images, Loader2, Swords, Trophy, UtensilsCrossed } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/auth";
+import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
 import { KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import { cad, PRIZES, prizeImage, prizeTotals, prizeUnits, prizeValue, type PrizePool } from "../lib/prizes";
@@ -692,7 +693,10 @@ function useData(): Data | null {
   const teams = useTeamsOrPlaceholders(6);
   const { meals } = usePublicMeals();
   const [items, setItems] = useState<Item[] | null>(null);
-  useEffect(() => { supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data }) => setItems((data as Item[]) ?? [])); }, []);
+  useEffect(() => {
+    const load = () => supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data, error }) => { if (!readFailed(error, load)) setItems((data as Item[]) ?? []); });
+    load();
+  }, []);
   const casters = useSeriesCasters();
   const pools = usePrizePools(); // the admins' prize pools, before any prize poster renders
   // the join poster's QR code: the public hub page

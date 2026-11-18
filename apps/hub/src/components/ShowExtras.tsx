@@ -12,6 +12,7 @@ import { eventDay } from "../lib/event";
 import { crownPredictor, DEFAULT_BONUS, predictorLine, useDayPredictors } from "../lib/predictors";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/auth";
+import { readFailed } from "../lib/net";
 import { coinFmt } from "../lib/coins";
 import { vodChapters } from "../lib/chapters";
 import { photoUrl, reviewPhoto, usePhotos, type Photo } from "../lib/photos";
@@ -198,7 +199,7 @@ export function CoinRaceCard() {
   const [msg, setMsg] = useState<string | null>(null);
   const load = () => {
     supabase.rpc("coin_standings_staff", { n: 12 }).then(({ data, error }) => { if (error) setErr(error.message); else setRows(data as RaceRow[]); });
-    supabase.from("coin_race").select("frozen_at").eq("id", 1).maybeSingle().then(({ data }) => setFrozen((data as { frozen_at: string | null } | null)?.frozen_at ?? null));
+    supabase.from("coin_race").select("frozen_at").eq("id", 1).maybeSingle().then(({ data, error }) => !readFailed(error) && setFrozen((data as { frozen_at: string | null } | null)?.frozen_at ?? null));
   };
   useEffect(() => {
     load();
@@ -208,7 +209,7 @@ export function CoinRaceCard() {
     const ch = supabase.channel("coin-race-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "coin_race" }, load)
       .on("postgres_changes", { event: "*", schema: "public", table: "polls" }, soon)
-      .subscribe();
+      .subscribe((s) => s === "SUBSCRIBED" && load()); // and after a dropped connection: catch up
     return () => { supabase.removeChannel(ch); if (pending) clearTimeout(pending); };
   }, []);
   const run = async (p: PromiseLike<{ error: { message: string } | null; data?: unknown }>, ok: string) => {

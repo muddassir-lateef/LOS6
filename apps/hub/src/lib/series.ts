@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
+import { readFailed, everyWhileShown } from "./net";
 import { usePublishedTeams, type PublishedTeam } from "./publishedTeams";
 import { serverNow } from "./serverTime";
 
@@ -31,7 +32,8 @@ export function useSeries() {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      supabase.from("series").select("*").order("position").then(({ data }) => {
+      supabase.from("series").select("*").order("position").then(({ data, error }) => {
+        if (readFailed(error, load)) return;
         if (alive && data) setRows(data as Series[]);
       });
     load();
@@ -210,7 +212,8 @@ export function usePolls() {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      supabase.from("polls").select("*").order("created_at", { ascending: false }).limit(50).then(({ data }) => {
+      supabase.from("polls").select("*").order("created_at", { ascending: false }).limit(50).then(({ data, error }) => {
+        if (readFailed(error, load)) return;
         if (alive && data) setRows(data as Poll[]);
       });
     load();
@@ -265,8 +268,7 @@ export function useStreamDonors(refreshMs = 60_000) {
   useEffect(() => {
     const load = () => supabase.rpc("stream_donors").then(({ data }) => data && setNames(data as string[]));
     load();
-    const t = setInterval(load, refreshMs);
-    return () => clearInterval(t);
+    return everyWhileShown(load, refreshMs);
   }, [refreshMs]);
   return names;
 }

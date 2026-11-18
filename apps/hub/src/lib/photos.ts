@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import type { BroadcastAction } from "./actions";
 import { supabase } from "./auth";
+import { readFailed, everyWhileShown } from "./net";
 import { offerUndo } from "./undo";
 
 export type Photo = { id: string; user_id: string; path: string; caption: string | null; status: "pending" | "approved" | "rejected"; created_at: string; reviewed_at: string | null };
@@ -21,15 +22,15 @@ export function usePhotos(which: "approved" | "all" = "approved", limit = 60, us
       let q = supabase.from("crowd_photos").select("*").order("created_at", { ascending: false }).limit(limit);
       if (which === "approved") q = q.eq("status", "approved");
       if (userId) q = q.eq("user_id", userId);
-      q.then(({ data }) => { if (alive && data) setRows(data as Photo[]); });
+      q.then(({ data, error }) => { if (readFailed(error, load)) return; if (alive && data) setRows(data as Photo[]); });
     };
     load();
     const ch = supabase.channel("photos-" + Math.random().toString(36).slice(2))
       .on("postgres_changes", { event: "*", schema: "public", table: "crowd_photos" }, load)
       .subscribe((s) => s === "SUBSCRIBED" && load());
     // the TVs also re-read now and then, in case realtime missed one
-    const t = setInterval(load, 60_000);
-    return () => { alive = false; clearInterval(t); supabase.removeChannel(ch); };
+    const stop = everyWhileShown(load, 60_000);
+    return () => { alive = false; stop(); supabase.removeChannel(ch); };
   }, [which, limit, userId]);
   return rows;
 }

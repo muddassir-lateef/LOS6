@@ -124,6 +124,7 @@ export function NoAccess({ auth }: { auth: Auth }) {
         <Crest size={48} />
         <h1 className="display login-title small-title">Something went wrong</h1>
         <p className="error-text small">{auth.error ?? "Your profile couldn’t be loaded."}</p>
+        <button className="btn btn-primary btn-block" onClick={() => location.reload()}>Try again</button>
         <button className="btn btn-block" onClick={auth.signOut}>Sign out and try again</button>
       </div>
     </HeroShell>

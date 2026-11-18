@@ -8,6 +8,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Glyph } from "../components/Brand";
 import { installPaper } from "../components/Paper";
 import { supabase } from "../lib/auth";
+import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
 import { KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
@@ -59,7 +60,8 @@ export function HandbookPage() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [pages, setPages] = useState<SitePage[] | null>(null);
   useEffect(() => {
-    supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data }) => setItems((data as Item[]) ?? []));
+    const load = () => supabase.from("schedule_public").select("*").order("day").order("starts").then(({ data, error }) => { if (!readFailed(error, load)) setItems((data as Item[]) ?? []); });
+    load();
     loadPages().then(setPages, () => setPages([]));
   }, []);
   const qrPublic = useQr(`${SITE}/public`);

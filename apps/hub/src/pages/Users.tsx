@@ -1,9 +1,12 @@
-import { RefreshCw, Search, Trash2, Users as UsersIcon } from "lucide-react";
+import { Copy, Link2, MessageCircle, RefreshCw, Search, Trash2, UserPlus, Users as UsersIcon, X } from "lucide-react";
 import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
 import { useCallback, useEffect, useState } from "react";
 import { displayName, supabase, type Auth, type Profile, type Role } from "../lib/auth";
 import { Avatar } from "./Portal";
+import { cancelInvite, INVITE_HOURS, INVITE_ROLE, inviteState, inviteUrl, makeInvite, useInvites, type Invite, type InviteRole } from "../lib/invites";
+import { HelpLink } from "../components/HelpDrawer";
+import "../components/onboarding.css";
 
 const ROLE_NAME: Record<Role, string> = { spectator: "Spectator", caster: "Casting manager", crew: "Broadcast crew", admin: "Admin" };
 
@@ -55,13 +58,15 @@ export function Users({ auth }: { auth: Auth }) {
   const crew = rows.filter((r) => r.role === "crew").length;
 
   return (
+    <>
+    <Invites people={rows} />
     <section className="card">
       <div className="card-head">
         <h2 className="card-title"><UsersIcon size={16} /> Users</h2>
         <span className="muted xs">{rows.length} signed in · {crew} crew · {admins} admin{admins === 1 ? "" : "s"}</span>
       </div>
       <div className="card-body stack">
-        <p className="muted small"><b>Broadcast crew</b> get everything admins have except this Users page, the Event fund (and prizes) and Food &amp; stay. Ask them to sign in with Discord once, then pick their role here. <b>Casting managers</b> are like everyone else plus the casting desk (who casts which series) and the phone remote. The casters themselves are whoever they put on a series: no role needed.</p>
+        <p className="muted small"><b>Broadcast crew</b> get everything admins have except this Users page, the Event fund (and prizes) and Food &amp; stay. Easiest: send them an invite link (above). Already signed in? Pick their role here: their open app switches by itself. <b>Casting managers</b> are like everyone else plus the casting desk (who casts which series) and the phone remote. The casters themselves are whoever they put on a series: no role needed.</p>
         <div className="row">
           <label className="users-search">
             <Search size={15} aria-hidden="true" />
@@ -103,6 +108,88 @@ export function Users({ auth }: { auth: Auth }) {
           </tbody>
         </table>
         </div>
+      </div>
+    </section>
+    </>
+  );
+}
+
+/**
+ * Invite someone: a one-time link for a role (48 hours). Whoever opens it signs in with Discord and
+ * gets the role at once (lib/invites.ts, migration 0062). Making one offers Undo (cancels it);
+ * cancelling one offers Undo (brings it back).
+ */
+function Invites({ people }: { people: Profile[] }) {
+  const { rows } = useInvites();
+  const [role, setRole] = useState<InviteRole>("crew");
+  const [note, setNote] = useState("");
+  const [made, setMade] = useState<Invite | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const make = async () => {
+    setBusy(true); setError(null); setCopied(false);
+    try { setMade(await makeInvite(role, note)); setNote(""); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const copy = async (url: string) => {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setError("Couldn't copy: select the link and copy it."); }
+  };
+  const message = (i: Invite) => `You're invited to the LOS6 hub as ${INVITE_ROLE[i.role].toLowerCase()}. Open this link and press Continue with Discord (works once, for ${INVITE_HOURS} hours): ${inviteUrl(i.code)}`;
+  const who = (id: string | null) => { const p = people.find((x) => x.id === id); return p ? displayName(p) : "someone"; };
+  const when = (t: string) => new Date(t).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const shown = (rows ?? []).filter((i) => i.code !== made?.code || inviteState(i) !== "open");
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2 className="card-title"><UserPlus size={16} /> Invite someone</h2>
+        <HelpLink slug="org-people" />
+      </div>
+      <div className="card-body stack">
+        <p className="muted small">Make a link, send it to one person (WhatsApp is fine). They open it, press <b>Continue with Discord</b> and they're in with that role: no form, no Discord name to send you, no reload. Works once, for {INVITE_HOURS} hours. Players, spectators and casters need no link: they just sign in.</p>
+        <div className="inv-make">
+          <label className="field">Role
+            <select className="select" value={role} onChange={(e) => setRole(e.target.value as InviteRole)}>
+              {(Object.keys(INVITE_ROLE) as InviteRole[]).map((r) => <option key={r} value={r}>{INVITE_ROLE[r]}</option>)}
+            </select>
+          </label>
+          <label className="field">For (optional)
+            <input className="input" maxLength={80} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Ali, observer" />
+          </label>
+          <button className="btn btn-primary" disabled={busy} onClick={make}><Link2 size={15} /> {busy ? "Making…" : "Make invite link"}</button>
+        </div>
+        {error && <p className="error-text small" role="alert">{error}</p>}
+        {made && inviteState(made) === "open" && (
+          <div className="inv-new" role="status">
+            <b>{INVITE_ROLE[made.role]} invite{made.note ? ` for ${made.note}` : ""}: send it to them</b>
+            <code>{inviteUrl(made.code)}</code>
+            <span className="rw-actions">
+              <button className="btn btn-sm btn-primary" onClick={() => copy(inviteUrl(made.code))}><Copy size={14} /> {copied ? "Copied" : "Copy link"}</button>
+              <a className="btn btn-sm" href={`https://wa.me/?text=${encodeURIComponent(message(made))}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>
+              <button className="btn btn-sm btn-ghost" onClick={() => setMade(null)}>Done</button>
+            </span>
+          </div>
+        )}
+        {shown.length > 0 && (
+          <ul className="inv-list" aria-label="Invite links of the last two weeks">
+            {shown.map((i) => {
+              const st = inviteState(i);
+              return (
+                <li key={i.code}>
+                  <span className={`pill ${st === "used" ? "pill-ok" : st === "open" ? "pill-warn" : ""}`}>{st === "used" ? "Used" : st === "open" ? "Waiting" : "Expired"}</span>
+                  <b>{INVITE_ROLE[i.role]}</b>{i.note && <span className="muted">· {i.note}</span>}
+                  <span className="muted small">{st === "used" ? `${who(i.used_by)}, ${when(i.used_at!)}` : st === "open" ? `until ${when(i.expires_at)}` : `made ${when(i.created_at)}`}</span>
+                  <span className="spacer" />
+                  {st === "open" && <>
+                    <button className="btn btn-ghost btn-sm" onClick={() => copy(inviteUrl(i.code))}><Copy size={13} /> Copy</button>
+                    <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Cancel the ${INVITE_ROLE[i.role]} invite${i.note ? ` for ${i.note}` : ""}`} title="Cancel this link" onClick={() => cancelInvite(i).catch((e) => setError(e.message))}><X size={15} /></button>
+                  </>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </section>
   );

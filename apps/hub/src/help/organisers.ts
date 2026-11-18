@@ -1,8 +1,39 @@
-// The organiser's runbook: before, test day, each morning, after.
+// The organiser's runbook: getting people in, before, test day, each morning, the awards, the referee, after.
 import { EVENT } from "../lib/event.js";
 import type { HelpPage } from "./types.js";
+import { GUIDE } from "./roleGuides.js";
 
 export const ORGANISERS: HelpPage[] = [
+  {
+    slug: "org-people", audience: "organisers", title: "Getting people in: invite links and roles",
+    summary: "Send one link: whoever opens it signs in with Discord and gets their role. Who needs which role.",
+    keywords: "invite link join onboard new person add crew admin casting manager role users whatsapp promote access",
+    body: `
+## Invite links (the easy way)
+1. Dashboard → **Users** → **Invite someone**.
+2. Pick the role and, if you like, who it's for ("Ali, observer"). Press **Make invite link**.
+3. **Copy** it or press **WhatsApp**, and send it to that one person.
+4. They open it and press **Continue with Discord**. That's all: no form, no Discord name to send back, no reload. They land on the right screen (crew: the dashboard and its tour; casting manager: the app with the **Casting** button).
+
+Each link works **once**, for **48 hours**. Below the button, **Waiting** links can be cancelled (Undo brings them back), and used ones show who opened them. A link never lowers a role. Copilot can make links too ("make a crew invite for Ali").
+
+## Who needs which role
+| Person | Role | How |
+|---|---|---|
+| Spectators and players | none | They sign in and fill in the sign-up form. Share **{site}** and [Getting started](/help/start). |
+| Captains | none | Their team's draft shows on **Home** in their app when you start it. |
+| Casters | none | The casting manager puts them on matches; they see **You're casting** on Home. |
+| Casting manager | Casting manager | Invite link |
+| Broadcast crew | Broadcast crew | Invite link |
+| Co-organisers | Admin | Invite link (admins also get Users, the Event fund and Food & stay) |
+
+## Without a link
+Someone already signed in? Pick their role next to their name in **Users**. Their open app switches by itself.
+
+## What each person should read
+Send the page for their role (each opens with "Start here"): [spectators](/help/start), [players](/help/players), [captains](/help/captains), [casting manager and casters](/help/casting), [crew](/help/crew-job). Or just **{site}/help**: it asks who you are.
+`,
+  },
   {
     slug: "org-before", audience: "organisers", title: "Two weeks before",
     summary: "Sign-ups, teams, names and photos, schedule, the PCs, OBS and the help links to share.",
@@ -10,7 +41,7 @@ export const ORGANISERS: HelpPage[] = [
     body: `
 ## People
 - [ ] Share **{site}** in the WhatsApp groups with [Getting started](/help/start). Watch **Sign-ups** fill up.
-- [ ] **Users**: give the crew the **Broadcast crew** role (they sign in once first).
+- [ ] **Users → Invite someone**: send each crew member and the casting manager their invite link ([Getting people in](/help/org-people)).
 - [ ] **Teams**: rank players into tiers, balance, **Publish**, then **Lock** (official). Players see their team in the app.
 - [ ] **Teams → People**: set everyone's **Known as** name; collect face photos and make the cut-outs ([Names and photos](/help/people)).
 - [ ] Send captains the [captain's guide](/help/captains), and players [For players](/help/players).
@@ -89,7 +120,7 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
 - **[The Prize Plan (PDF)](/LOS6-Prize-Plan.pdf)**: the split, every prize with its donor and value, how each is won and why, and the safeguards. For the other admins and the donors. It reads the prize pools live: after changing them, re-print it (\`sh scripts/print-guides.sh\` with the dev server running) or open {site}/prize-plan and print from the browser.
 - **Casting desk** (dashboard → Casting, or /casting for the casting manager): put casters on each series. Anyone can be a caster; everyone put on a series is a candidate in the best caster vote and can use the phone remote (Mute casters). Red = they play in it; amber = they play right before or after.
 - **Sign-ups**: lock **player** sign-ups once the teams are final (Sign-ups tab, admins). Spectator sign-ups can stay open. Someone who tries to sign up as a closed kind is told to ask you.
-- **Users**: give whoever runs the casting the **Casting manager** role (the casting desk and the phone remote). The bin button deletes someone for good (not admins).
+- **Users**: whoever runs the casting needs the **Casting manager** role (the casting desk and the phone remote): send them an invite link, or pick the role next to their name. The bin button deletes someone for good (not admins).
 
 ## Coin champion
 1. Settle every prediction (or delete the ones you can't settle: that refunds the stakes).
@@ -105,6 +136,12 @@ Casting tab → **Best caster vote**: **Open the vote** after the Grand Final, *
 4. **Wheel**: the players of the teams placed 4th to 6th, weighted (4th place 3 tickets, 5th 2, 6th 1, +1 per game won). **Spin** (the server picks and keeps the record), then tap the item the winner chooses. Winners leave the wheel.
 Every award can be undone; spins are recorded and can't be redone quietly. Which item goes where (top 9 draft, wheel, best caster, runner-up caster, coin champion, or not handed out) is set at the top of the Prizes tab, under **Prize pools**: the ceremony, the stream and the posters follow it at once. An item already awarded is fixed until you undo that award.
 `,
+  },
+  {
+    slug: "org-referee", audience: "organisers", title: "Referee: lobbies, drops, slinging and drafts",
+    summary: "Hosting lobbies, a game started by mistake, drops and restores, early slings, and draft rulings.",
+    keywords: "referee admin lobby host drop restore pause sling rule dispute draft redo override",
+    body: GUIDE.admin(),
   },
   {
     slug: "org-after", audience: "organisers", title: "After the event",

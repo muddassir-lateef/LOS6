@@ -105,6 +105,7 @@ def _cleanup(ids):
     with db.transaction():
         db.execute("set local los6.resetting = 'on'")
         db.execute("delete from polls where question like 'FN %%'")
+    q("delete from invites where note like 'FN %%' or created_by = any(%s::uuid[]) or used_by = any(%s::uuid[])", ids, ids)
     q("delete from series where code like 'FN%%'")
     q("delete from schedule_items where title like 'FN %%'")
     q("delete from checklist_items where category like 'FN %%'")

@@ -31,6 +31,7 @@ import { lahoreTime, mmss, pollLeft, pollOpen, pollTotal, sideTeam, useMyVotes, 
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
 import { AskShaheen } from "../components/AskShaheen";
+import { CastingWelcome, YourDraft, YoureCasting } from "../components/RoleCards";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { coinShower, IndyCoin } from "../components/IndyCoin";
 import { fx, useCoinSound } from "../lib/coinFx";
@@ -101,7 +102,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
       <main className="sp-main">
         <TabPanel id={tab} className="stagger">
         <ErrorBoundary key={tab} name={TABS.find((t) => t.id === tab)?.label ?? "This page"}>
-        {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} predicts={predicts} polls={plainPolls} my={my} coins={coins} />}
+        {tab === "home" && <HomeTab name={name} hub={hub} go={go} me={auth.profile?.id} role={auth.profile?.role} predicts={predicts} polls={plainPolls} my={my} coins={coins} />}
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
             <IndyCoin className="sp-coin-hero" size={84} />
@@ -194,12 +195,18 @@ type MyVotes = ReturnType<typeof useMyVotes>;
 
 type Coins = { wallet: Wallet | null; refresh: () => void };
 
-function HomeTab({ name, hub, go, me, predicts, polls, my, coins }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes; coins: Coins }) {
+function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; role?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes; coins: Coins }) {
   const openPredict = predicts.filter((p) => pollOpen(p)).slice(0, 1);
   const openPoll = polls.filter((p) => pollOpen(p)).slice(0, 1);
   return (
     <>
       <p className="sp-hello">Welcome back, <b>{name}</b> · League of Shaheens VI</p>
+      {/* what this person's role means for them today (components/RoleCards.tsx) */}
+      <ErrorBoundary mode="silent" name="Role cards">
+        <CastingWelcome me={me} role={role} />
+        <YourDraft me={me} />
+        <YoureCasting me={me} />
+      </ErrorBoundary>
       <HomeHero hub={hub} />
       <LiveDraftCard />
       <BestCasterCard me={me} />
@@ -605,12 +612,8 @@ function MeTab({ auth, theme, setTheme, reg, onEdit, go }: { auth: Auth; theme: 
             ))}
           </div>
         </div>
-        <button className="sp-list-row sp-link" onClick={() => go("info")}>
-          <span className="row"><BookOpen size={18} /> Event info</span>
-          <span aria-hidden="true">›</span>
-        </button>
         <a className="sp-list-row sp-link" href="/help">
-          <span className="row"><BookOpen size={18} /> Help &amp; FAQ</span>
+          <span className="row"><BookOpen size={18} /> Help, event info &amp; FAQ</span>
           <span aria-hidden="true">›</span>
         </a>
         {isStaff(auth.profile) && (

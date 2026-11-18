@@ -44,6 +44,7 @@ Screenshots, downloads and logs go to `tests/.out/` (git-ignored).
 | `coins` | Indy Coin: 84 checks (votes, stakes, settling, corrections, rounding, leaderboard, crowning, cheating) | organiser + 5 spectators |
 | `popup` | The vote popup on a phone and a PC, Not now, the public page bar | organiser + 5 spectators |
 | `persona` | Seven personas on their own devices; prints what each screen's check found | 5 personas |
+| `invite` | Getting people in: invite links (made in Users, opened, used, expired, never lowering a role), a role change reaching an open app, the Home role cards, the shorter sign-up form, the help wiki's "I'm a…" front door and search | 5 personas |
 | `ui6` | With OBS: status pill, Graphics groups, player cards, recap | admin |
 | `e2e` | With OBS: stream health, mic warning, phone remote, line-up | admin |
 | `loop` | With OBS: no black frames between looped clips (with a control run) | admin |

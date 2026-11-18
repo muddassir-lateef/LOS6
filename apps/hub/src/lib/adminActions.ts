@@ -10,6 +10,7 @@ import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, nightlyFor,
 import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
 import { setAlias } from "./people";
+import { INVITE_HOURS, INVITE_ROLE, inviteUrl, makeInvite, type InviteRole } from "./invites";
 
 const MAX = 7000; // characters per tool result, so answers stay quick and cheap
 const out = (title: string, rows: unknown[], extra?: Record<string, unknown>) => {
@@ -427,7 +428,7 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "user.role", label: "Change someone's role", risk: "sensitive", description: "Make someone broadcast crew, the casting manager (runs the casting desk, gets the phone remote; its role value is caster) or a spectator. The casters themselves are set on the casting desk, not by role. Making admins isn't available here (Users tab only), and nobody can change their own role.",
+      id: "user.role", label: "Change someone's role", risk: "sensitive", description: "For someone already signed in (otherwise invite.make): make them broadcast crew, the casting manager (runs the casting desk, gets the phone remote; its role value is caster) or a spectator. The casters themselves are set on the casting desk, not by role. Making admins isn't available here (Users tab only), and nobody can change their own role.",
       params: [{ name: "user_id", type: "string", description: "From users.read" }, { name: "role", type: "string", description: "New role", enum: ["spectator", "caster", "crew"] }],
       run: async (a) => {
         if (a?.role !== "crew" && a?.role !== "spectator" && a?.role !== "caster") throw new Error("Only crew, caster or spectator can be set here. Admins are made in the Users tab.");
@@ -436,6 +437,29 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
         const r = must(await supabase.from("profiles").update({ role }).eq("id", String(a?.user_id)).neq("role", "admin").select("username, nickname, display_name").maybeSingle()) as { username: string | null; nickname: string | null; display_name: string | null } | null;
         if (!r) throw new Error("No change: that person is an admin (change admins in the Users tab) or wasn't found.");
         return `${r.nickname || r.display_name || (r.username ? "@" + r.username : "They")} is now ${role === "crew" ? "broadcast crew" : role === "caster" ? "a casting manager" : "a spectator"}.`;
+      },
+    },
+    {
+      id: "invites.read", label: "Look up invite links", risk: "safe", description: "Invite links of the last two weeks: role, who it's for, waiting / used (by whom) / expired. Read-only.",
+      run: async () => {
+        const since = new Date(Date.now() - 14 * 864e5).toISOString();
+        const rows = must(await supabase.from("invites").select("role, note, created_at, expires_at, used_at, used_by, profiles:used_by(nickname, display_name, username)").gte("created_at", since).order("created_at", { ascending: false })) as unknown[];
+        return out("Invite links", rows);
+      },
+    },
+    {
+      id: "invite.make", label: "Make an invite link", risk: "sensitive",
+      description: "A one-time link (48 hours) that gives whoever opens it a role when they sign in with Discord: casting manager (role value caster), broadcast crew or admin. Give the link back to the user to send. Players, spectators and casters need no link.",
+      params: [
+        { name: "role", type: "string", description: "Role the link gives", enum: ["caster", "crew", "admin"] },
+        { name: "note", type: "string", description: "Who it's for, e.g. \"Ali, observer\"", optional: true },
+      ],
+      preview: (a) => `Invite link: ${INVITE_ROLE[a?.role as InviteRole] ?? String(a?.role)}${a?.note ? ` for ${a.note}` : ""} (works once, ${INVITE_HOURS} hours)`,
+      run: async (a) => {
+        const role = a?.role;
+        if (role !== "caster" && role !== "crew" && role !== "admin") throw new Error("Role must be caster (casting manager), crew or admin.");
+        const inv = await makeInvite(role, a?.note ? String(a.note) : null);
+        return `Invite link (${INVITE_ROLE[role].toLowerCase()}${inv.note ? `, for ${inv.note}` : ""}; works once, ${INVITE_HOURS} hours): ${inviteUrl(inv.code)}`;
       },
     },
     {

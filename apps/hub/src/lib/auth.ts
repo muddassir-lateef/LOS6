@@ -49,6 +49,8 @@ export type Auth = {
   error: string | null;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Reads the profile again (e.g. after an invite link changed the role). */
+  refreshProfile: () => Promise<void>;
 };
 
 export function useAuth(): Auth {
@@ -124,9 +126,26 @@ export function useAuth(): Auth {
     };
   }, [uid]);
 
+  // A role change (an admin in Users, an invite link, Copilot) reaches the open app at once: no reload.
+  // Realtime only tells each person about their own row (RLS); a reconnect reads it again.
+  const refreshProfile = useCallback(async () => {
+    if (!uid) return;
+    const { data } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle();
+    if (data) setProfile(data as Profile);
+  }, [uid]);
+  useEffect(() => {
+    if (!uid) return;
+    let first = true;
+    const ch = supabase.channel("my-profile-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${uid}` },
+        (e) => setProfile((p) => (p ? { ...p, ...(e.new as Partial<Profile>) } : p)))
+      .subscribe((s) => { if (s === "SUBSCRIBED") { if (!first) void refreshProfile(); first = false; } });
+    return () => { supabase.removeChannel(ch); };
+  }, [uid, refreshProfile]);
+
   const signIn = useCallback(async () => {
     setError(null);
-    try { sessionStorage.setItem("los6.returnTo", location.pathname + location.hash); } catch {}
+    try { sessionStorage.setItem("los6.returnTo", location.pathname + location.search + location.hash); } catch {}
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
       // Always come back to the site root: Supabase only accepts redirect URLs on its
@@ -142,7 +161,7 @@ export function useAuth(): Auth {
     await supabase.auth.signOut();
   }, []);
 
-  return { loading, session, profile, error, signIn, signOut };
+  return { loading, session, profile, error, signIn, signOut, refreshProfile };
 }
 
 /** Names made only of spaces or invisible characters don't count. */

@@ -4,7 +4,7 @@ kinds:
   admin     one temp organiser (most suites; it gets email + password as arguments)
   people    admin, plus: snapshot the published teams and one real player, put them back exactly after
   users     an organiser + five spectators (PEOPLE env var): coins, popup
-  personas  five personas with their own roles and sign-ups (PERSONAS env var): persona
+  personas  five personas with their own roles and sign-ups (PERSONAS env var): persona, invite
 """
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))

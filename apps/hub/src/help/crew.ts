@@ -3,12 +3,13 @@
 import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
 import { EVENT } from "../lib/event.js";
 import type { HelpPage } from "./types.js";
+import { demote, GUIDE, TIMELINE, wikiLink } from "./roleGuides.js";
 
 export const CREW: HelpPage[] = [
   {
     slug: "crew-job", audience: "crew", title: "Your job and first sign-in",
     summary: "What the crew does, who can do what, and signing in for the first time.",
-    keywords: "role observer stream operator photographer crew admin sign in first time badge",
+    keywords: "role observer stream operator photographer crew admin sign in first time badge invite link join",
     body: `
 You run what the world sees of League of Shaheens VI: the stream, the replays, the screens at the venue, and the photos and videos. ${EVENT.days.length} days at ${EVENT.venue.name}, ${EVENT.city}.
 
@@ -23,10 +24,11 @@ Usually one of you sits at the streaming PC (observer + scenes) while the other 
 **You can** run the whole broadcast: scenes, replays, overlays, scores, drafts, polls, the venue TVs, OBS setup, teams, names and photos, schedule, sign-ups and the checklist. **Admins only:** Users (roles), the Event fund and prizes, Food & stay, and the tournament reset.
 
 ## First sign-in (once, before the event)
-1. Open **{site}** on your laptop and sign in with **Discord**.
-2. Fill in the short sign-up form if it asks (pick *Spectator*), so you're counted for food and seats. Not attending? Skip it; **Not attending, hide this** removes the reminder.
-3. Send your Discord name to the organiser. They set your role to **Broadcast crew**.
-4. Reload. You land on the dashboard with a green **Broadcast crew** badge, and a short **tour** shows you around (start it again from Settings or **?**).
+1. The organiser sends you an **invite link** (on WhatsApp). Open it on your laptop.
+2. Press **Continue with Discord**. You land on the dashboard straight away with a green **Broadcast crew** badge, and a short **tour** shows you around (start it again from Settings or **?**).
+3. Coming to the venue? Fill in your sign-up from the menu (**My sign-up**), so you're counted for food and seats. Not attending? **Not attending, hide this** removes the reminder.
+
+No link? Sign in at **{site}**, fill in the short form (pick *Spectator*) and send your Discord name to the organiser. When they set your role to **Broadcast crew**, the dashboard opens by itself: no need to reload.
 
 Use a laptop or PC. The dashboard works on a phone (Match and Graphics especially), but it's cramped.
 `,
@@ -301,25 +303,22 @@ Shoot between games and during breaks, never while you're the only one at the st
 `,
   },
   {
-    slug: "roles", audience: "crew", title: "Role guides (PDF): operator, observer, casters, casting, admin",
-    summary: "The setup, the run of show and one page per role, printable.",
-    keywords: "guide pdf print role observer caster casting manager operator admin referee setup run of show interview draft talk",
+    slug: "roles", audience: "crew", title: "Run of show, observer and the printed guides",
+    summary: "One match start to finish, the observer's job, the operator's flow, and the Show & Role Guides PDF.",
+    keywords: "guide pdf print role observer caster casting manager operator admin referee setup run of show interview draft talk camera captureage",
     body: `
-**[Download the Show & Role Guides (PDF)](/LOS6-Guides.pdf)**: the setup (who sees and hears what), the run of show for one match, and a page each for the overlay operator, observer, casters, casting manager, admin and referee, players and spectators. Also on screen at {site}/guides.
+**[Download the Show & Role Guides (PDF)](/LOS6-Guides.pdf)**: the same text as these help pages, laid out as one A4 page per role (also on screen at {site}/guides). Casters and the casting manager: [Casting manager and casters](/help/casting). Referee: [Referee](/help/org-referee).
 
-## The run of show, short
-1. **During the previous match**: the next teams' captains draft (30 s a turn, about 7 minutes at most).
-2. **Setup window** (15 min): interviews on stream while the next teams sit down.
-3. **Versus**, then the casters' **draft talk** (5 to 15 min), then the **Line-up**.
-4. **Each game**: instant replays (**R**) for big fights; **H** saves good moments (raids, comebacks) for the highlights.
-5. **After each game**: the best replay, the casters' recap, then **Loop** that game's clips (Clip sound off by default).
-6. **After the match**: End series, MVP vote, standings, interviews (winners first), then the next draft talk.
+## The run of show
+${TIMELINE.map(([when, what, d], n) => `${n + 1}. **${when}: ${what}.** ${d}`).join("\n")}
 
+${demote(GUIDE.clips())}
+## The setup
+${demote(GUIDE.setup(wikiLink))}
 ## Observer
-Spectate the lobby (in-game or CaptureAge); your screen is the **Game** feed. Follow the fight, then the reason for it. Listen to the casters. On a pause, look away from the bases until the game is restored.
-
-## Casting manager
-**{site}/casting**: put casters on every match. A caster who plays in that match is flagged; one who plays right before or after is warned. Everyone on the desk gets the phone remote and is up for the best caster vote.
+${demote(GUIDE.observer())}
+## Overlay operator, in short
+${demote(GUIDE.operator())}
 `,
   },
   {

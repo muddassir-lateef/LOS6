@@ -85,6 +85,10 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const name = displayName(editingFor ?? auth.profile);
   const [nickname, setNickname] = useState(editingFor?.nickname ?? "");
+  // Only "coming as" and the days are needed: the rest waits under "More (optional)", open when
+  // something in it is filled in already (or an admin is editing someone's sign-up).
+  const [more, setMore] = useState(() => !!editingFor || !!existing && !!(existing.can_cast || existing.needs_transport || existing.offers_transport
+    || existing.needs_accommodation || existing.phone || existing.notes || existing.pledge_amount));
 
   const chooseRole = (attend_as: Draft["attend_as"]) => set({ attend_as, ...(attend_as === "player" ? { days: ALL_DAYS } : {}) });
 
@@ -118,7 +122,8 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
       // take them to the part that needs fixing (on a phone the list is far below it)
       const p = problems[0];
       const n = /^Players:/.test(p) ? 1 : /day|leaving time/i.test(p) ? 2 : /^Casting/.test(p) ? 3 : /^(Ride|Offering|Accommodation)/.test(p) ? 4 : /^Pledge/.test(p) ? 6 : null;
-      if (n) document.getElementById(`reg-s${n}`)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (n && n >= 3) setMore(true);
+      if (n) setTimeout(() => document.getElementById(`reg-s${n}`)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }), n >= 3 ? 60 : 0);
       return;
     }
     setSaving(true);
@@ -268,6 +273,13 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
           </Reveal>
         </Section>
 
+        {!more && (
+          <button type="button" className="card reg-more" onClick={() => setMore(true)} aria-expanded={false}>
+            <span><b>More (optional)</b><span className="muted small">Help cast, share a ride, need a bed, your WhatsApp number{canPledge ? ", support the event" : ""}</span></span>
+            <span aria-hidden="true">›</span>
+          </button>
+        )}
+        {more && <>
         {/* 3. casting */}
         <Section n={3} icon={Mic} glyph="casting" title="Casting" hint="We’re building a casting team. Players can cast games they’re not in.">
           <Toggle on={d.can_cast} onChange={(v) => set({ can_cast: v, cast_sets: v ? d.cast_sets ?? 1 : null })} label="I’m available to help cast" />
@@ -405,6 +417,7 @@ export function Register({ auth, existing, onSave, onCancel, editingFor, canPled
             </div>
           </Reveal>
         </Section>}
+        </>}
 
         <div className="reg-submit">
           {tried && problems.length > 0 && (

@@ -74,3 +74,26 @@
 @keyframes help-in { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (pointer: coarse) { .help-link { width: 36px; height: 36px; } }
 @media (max-width: 760px) { .help-tools .help-print { display: none; } }
+
+/* the front door: I'm a… → Start here and the role's pages; event info and the printed versions */
+.help-who { margin-top: 18px; }
+.help-who h2, .help-every { font-family: var(--font-display); font-size: 21px; margin: 0; }
+.help-every { margin-top: 30px; }
+.help-roles { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.help-roles button { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px 14px; min-height: 44px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+.help-roles button small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.help-roles button:hover { border-color: var(--accent); }
+.help-roles button.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.help-role-pages { margin-top: 12px; display: grid; gap: 10px; }
+.help-start { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); border: 2px solid var(--accent); color: inherit; text-decoration: none; }
+.help-start b { font-size: 17px; }
+.help-start small { color: var(--muted); font-size: 13px; }
+.help-start-k { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.help-then { margin: 0; }
+.help-extra { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.help-extra-link { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); color: inherit; text-decoration: none; min-height: 44px; }
+.help-extra-link > svg { flex: none; margin-top: 2px; color: var(--accent-text); }
+.help-extra-link span { display: flex; flex-direction: column; gap: 2px; }
+.help-extra-link small { color: var(--muted); font-size: 13px; }
+.help-extra-link:hover { border-color: var(--accent); }
+.help-ask { margin-top: 14px; display: inline-flex; gap: 8px; align-items: center; max-width: 100%; overflow-wrap: anywhere; }

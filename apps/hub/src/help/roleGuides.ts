@@ -1,0 +1,231 @@
+// The role guides' text, kept once: the printed Show & Role Guides (/guides, pages/Guides.tsx) and the
+// help wiki (the casting page, the crew's role guides page, the referee page) both read it from here.
+// Each section is "## heading" + bullets. `link` turns a hub path into a link: the PDF prints the public
+// address, the wiki a link on this site. Pure (no browser imports): server/assistant.ts reads the wiki.
+import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
+
+export type Link = (path: string) => string;
+/** Wiki links: "{site}/casters", linked within the site. */
+export const wikiLink: Link = (p) => `[{site}${p}](${p})`;
+/** "## x" → "### x", so a guide's sections sit under a heading of their own in a wiki page. */
+export const demote = (md: string) => md.replace(/^## /gm, "### ");
+
+/** Who does what: [role, help page, what they do, where they work]. */
+export const ROLES: [string, string, string, string][] = [
+  ["Admin / referee", "org-referee", "Runs the event. Hosts lobbies, rules on disputes, handles drops and restores. Final word on everything.", "Dashboard (full)"],
+  ["Overlay operator", "on-air", "Drives OBS from the dashboard: scenes, graphics, replays, clips, polls, the game log.", "Dashboard → Live"],
+  ["Observer", "roles", "Moves the camera in the game (in-game spectating or CaptureAge) so viewers see the action.", "Observer PC"],
+  ["Casting manager", "casting", "Decides who casts each match, avoiding clashes with their own games.", "/casting"],
+  ["Casters", "casting", "Talk the viewers through the drafts and the games. Mute themselves when needed from the phone remote.", "/casters · /remote"],
+  ["Players and captains", "players", "Draft, play, report problems the right way. Captains run their team's draft.", "Your draft shows on Home in the app"],
+  ["Spectators", "start", "Follow the scores, vote in polls, share crowd photos, vote for the best caster.", "/public"],
+  ["Indy Coin players", "predictions", "Spectators who stake coins on predictions; the top one wins a prize.", "/public → Predictions"],
+];
+
+/** One match, start to finish: [when, what, details]. */
+export const TIMELINE: [string, string, string][] = [
+  ["During the previous match", "Drafts", "The next two teams' captains do the map and civ drafts on their phones (the draft shows on Home in the app for both teams). Strategy is planned before the draft starts: every turn is 30 s, the whole draft takes up to about 7 minutes."],
+  ["−15 min", "Setup window", "The previous match is over. Interviews on stream while the next teams sit down, log in and set up."],
+  ["0:00", "Versus, then the draft talk", "Versus scene, then the casters talk through the draft for 5 to 15 minutes (Draft scene, then the Line-up for game 1)."],
+  ["Game 1", "Live game", "Game scene. Instant replays of big fights; good moments saved as clips."],
+  ["After each game", "Replay and highlights", "The best moment as a replay, the casters' recap, then a loop of that game's highlights while the lobby is made for the next game. Line-up for the next game."],
+  ["Games 2 and 3", "Same again", "Game 3 only if it's 1–1. The Grand Final is a best of 5."],
+  ["After the match", "Result and interviews", "End series, MVP vote, standings. Interview the winning team, then the losing team, while the next teams set up. Then the next draft talk."],
+];
+
+export const GUIDE = {
+  setup: (link: Link) => `
+## Pictures
+- The **observer PC** spectates the live game; its screen is the **Game** source in OBS.
+- The **stream PC** runs OBS and the dashboard. The overlay operator puts scenes on air; overlays (scoreboard, versus, line-up, replays, polls) sit on top.
+- The casters' desk has a **screen with the live program feed** (what viewers see, in real time), so they talk about what is actually on air.
+
+## Sound
+- The **casters' mics** go into the stream PC's mixer, and from there to the stream.
+- The **crew headphones** (observer, operator, admin) hear the casters, so the observer can follow what they talk about and the operator knows when to cut.
+- **Players never hear the casters or see the stream.** Keep the speakers and the casters' screen out of the players' sight and earshot.
+
+## Small screens
+- **Casters' tablet**: ${link("/casters")} (no sign-in) shows the match, records and cues from the operator.
+- **Phone remote**: ${link("/remote")} for instant replays, clips and muting the casters' mics.
+- **Venue TVs**: ${link("/tv")} full screen, for the room.
+
+## Before the first match
+- OBS connected (status pill **All good**), replay buffer on, caster mics moving in the mixer.
+- Observer signed in to the game and able to join a lobby as a spectator.
+- The casters' screen shows the program, the tablet shows the match.
+`,
+
+  clips: () => `
+## Two kinds of clips
+- **Instant replay** (**R**, or the phone remote): the last 10, 20 or 30 seconds, played on stream right away, then back to the game. **Shift**+**R** for slow motion.
+- **Save a clip** (**H**): keeps a good moment (a raid, a big fight, a comeback) without showing it. Star the best ones: they make the after-game highlights loop and the end-of-day highlight reel.
+
+## Timing
+- A best of 3 takes about 2 hours, with a 30-minute break before the next match.
+- If the show runs late, the dashboard's **Run of show** bar says how far behind, and **Push back** moves the rest of the day on the schedule.
+- The draft is never what makes a match late: it is done during the previous one.
+`,
+
+  operator: () => `
+## Before each match
+- **Live → Match → Series → Put on scoreboard** for the next match.
+- **Starting Soon** or **Break** with a countdown, then **Versus** when the teams are ready.
+- Game ready to launch: **Start game N** opens the line-up form (map, every player's civ, flank or pocket). **Save line-up and start game N**: the game starts and the **Line-up** scene shows the matchup.
+- **Who wins the series?** prediction (pops up on every phone).
+
+## During a game
+- Saving the line-up started the game: predictions locked, clips belong to it.
+- **Game** scene; **Game + PiP**, **Team A/B** comms and **Room Cam** for moments.
+- **R** instant replay, **H** save a clip. Watch the monitors after every switch.
+
+## After a game
+- **Record game N** with the winner (pays out the game prediction). The score only changes through the game log.
+- Replay the best moment, then the **Casters** scene, then **Loop** that game's clips. **Clip sound** is off by default: the casters talk over the highlights.
+
+## After the match
+- **End series**, open the **MVP vote**, **Standings**.
+- **Room Cam** for the interviews (lower third with the name), winners first.
+- The **Next step** card always says what to press next.
+
+## Look and cues
+- The top bar switches the overlay look (**v1** classic, **v2** with the video backgrounds).
+- **Graphics → Caster cues** sends a line to the casters' tablet ("30 s to break").
+`,
+
+  observer: () => `
+## Setting up
+- Join each lobby as a **spectator** (the admin hosts). With **CaptureAge**, open the live game in it; either way your screen is the **Game** feed.
+- Full screen, game UI tidy: the stats bar visible, chat hidden, no personal overlays (Discord, notifications) on this PC.
+- Headphones on the **casters' audio**, not the game's own sound only: follow what they talk about.
+
+## While the game runs
+- Show the **fight**, then the **reason** for it (the raid, the push), then the result. Don't flick between bases every second.
+- In the Dark and Feudal Age, rotate between the three matchups (flank vs flank, pocket vs pocket). From Castle Age on, follow the army that moves.
+- Use the **player view / score panels** in calm moments, so the casters can talk about the economy.
+- When a casters' topic comes up ("look at his eco"), go there.
+
+## Replays and clips
+- Shout "**replay!**" to the operator after a big fight, or press **Instant replay** on the phone remote yourself.
+- Saw a good moment that's not worth a replay now (a clever raid, a comeback)? **Save a clip**: it goes into that game's highlights.
+
+## When a game pauses
+- On a drop or a pause, **look away from the bases**: the stream shows the casters or a break screen until the game is restored. Never show a restored map before the players have it.
+
+## Never
+- Talk to players about the game, or let them see your screen.
+- Leave the observer seat during a game without someone covering.
+`,
+
+  casters: (link: Link) => `
+## At the desk
+- The **screen** in front of you is the live program: talk about what viewers see.
+- The **tablet** (${link("/casters")}, no sign-in) has the match on air, both rosters with their records (tap a name for the player card), civ win rates, the series so far and **cues** from the operator.
+- Your **phone**: ${link("/remote")} (sign in). Instant replay, Save a clip, and **Mute casters** for a cough or an off-air word. Unmute when done: the dashboard shows "Casters muted" until you do.
+
+## The flow of a match
+- **Draft talk** (5 to 15 minutes): the map picks and bans, the civs, who plays what, what each team is likely to do.
+- **The game**: call the action; let the replays breathe; the observer listens to you.
+- **After each game**: a short recap over the replay and the highlights loop.
+- **After the match**: the interviews, winners then losers.
+
+## Good casting
+- Two casters: one calls the play, the other explains why. Hand over with a question.
+- Say team and player names often; viewers join halfway through.
+
+## Best caster award
+- Everyone who casts a match is a **caster**, and is up for the **best caster** and **runner-up caster** awards.
+- Every signed-up player and spectator can vote, once, and not for themselves. Results are shown at the prize ceremony.
+`,
+
+  castingManager: (link: Link) => `
+## The casting desk
+- Open ${link("/casting")} (signed in), or the **Casting** button at the top of the app. Every match is listed in running order, with its time and teams.
+- **Add a caster** from everyone who has signed in to the hub. Two per match is ideal; one works.
+- Remove one with the cross; **Undo** puts them back.
+
+## Conflicts
+- **Plays in this match**: that person is a player in it. Pick someone else.
+- **Plays right before / right after**: they would have to run from their station to the desk. Allowed, but avoid it when you can.
+- Conflicts update by themselves when teams are published or the schedule moves.
+
+## What it changes
+- The casters' names appear on the schedule, the match cards and the **caster names** overlay when the match goes on air.
+- Everyone on the desk gets the **phone remote**, sees their matches on Home in the app, and becomes a candidate for the best caster award.
+
+## Checklist
+- Every match has casters for the whole day by the morning.
+- The Grand Final gets your two strongest casters, and neither of them plays in it.
+- Tell each caster to be at the desk 15 minutes before; their matches are on Home in their app.
+`,
+
+  admin: () => `
+## Lobbies
+- Host every lobby with the settings from the rules; check every player's civ against the draft before launching.
+- The game starts on the dashboard when its line-up is saved: tell the operator the moment the lobby launches.
+
+## A game started by mistake
+- Lobby bug, a drop while loading, a wrong setting: on the dashboard's series clock, **Cancel** removes that game's start, **Restart** starts its timer again from now.
+- A game ended by mistake: **Resume game N**.
+- Remake the lobby with the same civs and positions. No penalty.
+
+## A drop mid-game
+- Everyone pauses at once. Go to the stations; nobody looks around the map while paused.
+- Close the game together, under your eye. The stream shows the casters or a break screen.
+- **Restore** from the save. Can't be restored? You decide who was clearly ahead (army, economy, score, map control). Neither clearly ahead: replay the game.
+- In the first 10 minutes, before any real fight: restart with the same civs and positions.
+
+## Slinging
+- Sending resources is only allowed once the **sending player is in the Imperial Age**.
+- An earlier sling: pause, then decide with **both captains**, by how much it changed the game (from no action to the game going to the other team).
+
+## Drafts
+- A pick is final: a wrong click, a random civ or a timed-out turn is **not redone, even if both teams agree**.
+- Restart a draft only for a technical failure of the draft site itself.
+
+## Override
+- Any rule can be overridden by the admins in special circumstances; anything the rules don't cover is your call. Write down what you decided and why.
+`,
+
+  players: () => `
+## Before your match
+- Be at your station **15 minutes before your match**: log in, plug in your gear, check your settings.
+- The **draft happens before that**, during the previous match. When it's ready, it shows on **Home** in the app for everyone on both teams: the captain opens it.
+
+## The draft (captains)
+- Open **your own** team's draft (not the other captain's). **Map draft** first: game 1 is always Arabia; ban, then pick. Then the **civ draft**: two bans each, three picks each, in a snake.
+- **30 seconds a turn.** If time runs out, the site picks at random and it stands.
+- **No redo** for a wrong click or a random civ, even if the other team agrees. Plan with your team before you start.
+- Before each game, tell the crew who plays which civ and who is pocket.
+
+## In the game
+- Sending resources to a teammate only once **you** are in the Imperial Age.
+- A drop: **everyone pauses**; hands off, eyes off the map; the admin restores the game.
+- Up to 5 minutes of pauses per team per game, for technical problems only.
+
+## Conduct
+- No stream, no casters, no outside help at your station.
+- Respect opponents, casters and staff. The admins have the final word.
+`,
+
+  spectators: (link: Link) => `
+## Following
+- ${link("/public")}: live score, schedule, standings, teams, the food plan.
+- Sign up in the hub to vote, predict and share crowd photos (approved photos go on the venue TVs).
+
+## Indy Coin
+- Everyone starts with **${START_COINS.toLocaleString()} Indy Coins**: just for fun, never real money.
+- **Polls** (MVP, best moment): voting earns ${VOTE_REWARD} coins.
+- **Predictions** (who wins): stake coins before the window closes (it locks when the game starts). If you called it, you split the whole pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions).
+- Below ${COMEBACK} coins? You are topped back up to ${COMEBACK} once a day.
+- The **predictor of the day** gets ${PREDICTOR_BONUS} bonus coins.
+- Players can't stake on their own matches.
+
+## The coin champion
+- At the final whistle the coins freeze; the top balance wins the **coin champion** prize. Ties: more right calls, then who got there first.
+- Open to signed-up spectators and players; not crew or admins.
+
+## Best caster
+- Vote once for the best caster of the event (not yourself). The top two win prizes at the ceremony.
+`,
+};

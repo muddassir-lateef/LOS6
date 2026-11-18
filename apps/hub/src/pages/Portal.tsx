@@ -6,6 +6,7 @@ import { useTheme } from "../lib/theme";
 import "../styles/theme.css";
 import "./portal.css";
 import { motion } from "../components/Motion";
+import { INVITE_ROLE, pendingInvite, useInviteInfo } from "../lib/invites";
 
 export function Avatar({ url, name, size = 32 }: { url: string | null | undefined; name: string; size?: number }) {
   // an old Discord picture can stop loading: show the first letter instead of a broken image
@@ -63,6 +64,7 @@ export function Login({ auth }: { auth: Auth }) {
         </motion.div>
         <h1 className="sr-only">League of Shaheens VI</h1>
         <p className="login-tag">17–20 December 2026 · Lahore</p>
+        <InviteLine />
         <span className="ornament" />
         <p className="login-place">Lahore · Age of Empires Pakistan · 3v3 LAN</p>
         <ul className="login-perks">
@@ -129,6 +131,17 @@ export function NoAccess({ auth }: { auth: Auth }) {
       </div>
     </HeroShell>
   );
+}
+
+/** Came with an invite link: which role it gives, or why it won't work (used, expired). */
+function InviteLine() {
+  const code = pendingInvite();
+  const info = useInviteInfo(code);
+  if (!code || !info) return null;
+  if (info.status === "ok" && info.role)
+    return <p className="login-invite" role="status">You’re invited as <b>{INVITE_ROLE[info.role].toLowerCase()}</b>. Continue with Discord to join: nothing else to fill in.</p>;
+  const why = info.status === "used" ? "has already been used" : info.status === "expired" ? "has expired" : "isn’t valid";
+  return <p className="login-invite is-bad" role="alert">This invite link {why}. Ask the organiser for a new one, or sign in as usual.</p>;
 }
 
 /** Gold manuscript corner ornaments for a card. */

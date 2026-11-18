@@ -2,6 +2,7 @@
 import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
 import { EVENT } from "../lib/event.js";
 import type { HelpPage } from "./types.js";
+import { demote, GUIDE, wikiLink } from "./roleGuides.js";
 
 const days = `${EVENT.days.length} days`;
 
@@ -123,7 +124,8 @@ Please only send photos of the event that are fine on a big screen, and ask peop
 Each series (a best of 3, or the best of 5 Grand Final) starts with two drafts, done **once per series**, before game 1: a **map draft** and a **civ draft**. Each team's **captain** does them.
 
 ## Before it starts
-- The crew send each captain **their own link** (or show a QR code). Open it on your phone or laptop. Don't share it: it lets whoever has it pick for your team.
+- When the crew start your team's draft, it shows on **Home** in the app for everyone on your team: **Your team's draft is ready**. The captain presses **Open as captain** on their phone or laptop; the others can **Watch**. Don't share the captain's link: it lets whoever has it pick for your team.
+- Not signed up in the app? The crew can still send you the link (or show a QR code).
 - **Arabia** is always game 1 (the admin pick). The other maps come from the draft.
 
 ## How it goes
@@ -167,7 +169,12 @@ The stream and the app use the name everyone knows you by (**Known as**), not ne
 Your **photo** appears on the Versus and Line-up scenes and your player card. Send the organiser a clear photo of your face (phone selfie is fine, facing the camera, good light); they'll turn it into a cut-out.
 
 ## Captains
-See the [captain's guide](/help/captains) for the drafts.
+When your team's draft is ready it shows on **Home** in the app. See the [captain's guide](/help/captains) for how the draft works.
+
+## Conduct
+- No stream, no casters, no outside help at your station.
+- Up to 5 minutes of pauses per team per game, for technical problems only.
+- Respect opponents, casters and staff. The admins have the final word.
 
 ## Rules to know by heart
 - Be at your station **15 minutes before your match**.
@@ -178,6 +185,21 @@ See the [captain's guide](/help/captains) for the drafts.
 
 ## Before you come
 [Event info](/guide) has what to bring, the rules and the venue.
+`,
+  },
+  {
+    slug: "casting", audience: "everyone", title: "Casting manager and casters",
+    summary: "Putting casters on every match, the casters' desk, the tablet and the phone remote.",
+    keywords: "caster casting manager desk mic commentary commentate remote tablet best caster assign who casts",
+    body: `
+**Casting manager**: you put casters on every match. The organiser sends you an **invite link**; open it, sign in with Discord, and the app shows a **Casting** button at the top (the casting desk) and **Remote** (the phone remote). The sign-up form is optional for you.
+
+**Casters**: no role or link needed. Once the casting manager puts you on a match, **Home** in the app shows **You're casting** with your matches, and the **Remote** button appears.
+
+## Casting manager
+${demote(GUIDE.castingManager(wikiLink))}
+## Casters
+${demote(GUIDE.casters(wikiLink))}
 `,
   },
   {

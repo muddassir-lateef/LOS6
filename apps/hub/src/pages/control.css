@@ -594,6 +594,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .crew-toc { display: flex; flex-wrap: wrap; gap: 6px; }
 .crew-toc a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 600; text-decoration: none; }
 .crew-toc a:hover { border-color: var(--accent); color: var(--text); }
+.crew-part { flex-basis: 100%; font-size: 14px; margin-top: 4px; }
+.crew-part .muted { font-weight: 400; margin-left: 6px; }
+.crew-part-h { font-size: 20px; margin: 14px 0 -4px; }
 .crew-toc a span, .crew-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; }
 .crew-sec { scroll-margin-top: 80px; }
 .crew-body { font-size: 14.5px; line-height: 1.6; }

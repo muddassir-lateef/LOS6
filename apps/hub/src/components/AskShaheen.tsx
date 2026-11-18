@@ -31,6 +31,18 @@ export function AskShaheen({ state, wallet, name }: { state: HubState; wallet: W
   const { meals } = usePublicMeals();
 
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-30))); } catch {} }, [msgs]);
+  // from the help wiki's "Ask Shaheen" (?ask=…): open with the question typed in, ready to send
+  useEffect(() => {
+    try {
+      const u = new URL(location.href);
+      const q = u.searchParams.get("ask");
+      if (!q) return;
+      setText(q.slice(0, 500));
+      setOpen(true);
+      u.searchParams.delete("ask");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch {}
+  }, []);
   useEffect(() => { if (open) end.current?.scrollIntoView({ block: "end" }); }, [msgs, busy, open]);
   useEffect(() => {
     if (!open) return;

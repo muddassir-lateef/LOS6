@@ -41,14 +41,14 @@ try:
         made = make_users({"org": ("FN Org", "admin"), "a": ("FN Asad", "spectator"), "b": ("FN Bushra", "spectator"),
                            "c": ("FN Kamran", "spectator"), "d": ("FN Dua", "spectator"), "e": ("FN Ehsan", "spectator")})
         ids = [v["id"] for v in made.values()]
-        for k in "abcde": register(made[k]["id"])
+        for k in "abcde": register(made[k]["id"], by=made["org"]["id"])
         rc = run_node(suite, (), {"PEOPLE": json.dumps(made)})
     elif kind == "personas":
         made = make_users({"sana": ("FN Sana", "spectator"), "bilal": ("FN Bilal", "spectator"), "hamza": ("FN Hamza", "spectator"),
                            "usman": ("FN Usman", "crew"), "org": ("FN Org", "admin")})
         ids = [v["id"] for v in made.values()]
-        register(made["bilal"]["id"], "spectator", ("2026-12-17", "2026-12-18"))
-        register(made["hamza"]["id"], "player", ("2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"), "FN Hamza")
+        register(made["bilal"]["id"], "spectator", ("2026-12-17", "2026-12-18"), by=made["org"]["id"])
+        register(made["hamza"]["id"], "player", ("2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"), "FN Hamza", by=made["org"]["id"])
         rc = run_node(suite, (), {"PERSONAS": json.dumps(made)})
     else:
         print("unknown kind", kind)

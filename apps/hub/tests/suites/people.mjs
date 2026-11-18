@@ -60,7 +60,7 @@ await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(500);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(me)}, "done"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/#teams" }); await sleep(7000);
+await send("Page.navigate", { url: "http://localhost:5173/los6/#teams" }); await sleep(7000);
 const row = `[...document.querySelectorAll('.ppl-row')].find(r => r.textContent.includes('Discord: FN Admin'))`;
 ok("Teams → People lists the players, with Known as and Photo", await ev(`!!document.querySelector('.ppl') && !!${row}?.querySelector('input.input') && /Photo/.test(${row}?.textContent ?? '')`));
 
@@ -132,8 +132,13 @@ if (!live) {
   const side = (k, t) => t.players.slice(0, 3).map((p, j) => ({ side: k, civ: [["Franks", "Huns", "Goths"], ["Mayans", "Aztecs", "Celts"]][k === "a" ? 0 : 1][j], player: p.name, position: j === 1 ? "pocket" : "flank" }));
   await api("series_games", "POST", { series_id: fnv.id, game: 1, map: "Arabia", winner: null, civs: [...side("a", teams[0]), ...side("b", teams[1])] });
   await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: "http://localhost:5173/overlay/versus" }); await sleep(7000);
-  ok("Versus scene: the player stands as a cut-out", await ev(`[...document.querySelectorAll('.bc-vs-player')].some(p => p.textContent.includes('FN Star') && p.querySelector('img.bc-cut')?.src === ${JSON.stringify(url)})`));
+  // the scene names its teams from the scoreboard (the dashboard sets it when a set goes on air): preview them instead
+  await send("Page.navigate", { url: `http://localhost:5173/overlay/versus?a=${encodeURIComponent(teams[0].name)}&b=${encodeURIComponent(teams[1].name)}` }); await sleep(7000);
+  // the scene builds up over a few seconds (and its 3D banners load first in dev): wait for the player
+  // .bc-vs-player in the v1 look, .vx-player in v2 (the shared look setting, whichever the crew has on)
+  const hasCut = `[...document.querySelectorAll('.bc-vs-player, .vx-player')].some(p => p.textContent.includes('FN Star') && p.querySelector('img.bc-cut')?.src === ${JSON.stringify(url)})`;
+  for (let i = 0; i < 30 && !(await ev(hasCut)); i++) await sleep(500);
+  ok("Versus scene: the player stands as a cut-out", await ev(hasCut));
   await shot("p-versus", false);
   await send("Page.navigate", { url: "http://localhost:5173/overlay/lineup" }); await sleep(6000);
   ok("Line-up scene: the photo in front of their civ", await ev(`[...document.querySelectorAll('.bc-lu-row')].some(r => r.textContent.includes('FN Star') && r.querySelector('img.bc-lu-face')?.src === ${JSON.stringify(url)})`));

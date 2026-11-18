@@ -130,9 +130,9 @@ const byText = (sel, re) => `[...document.querySelectorAll(${JSON.stringify(sel)
 // ================= Sana: first time, budget Android, opened the WhatsApp link =================
 who = "sana"; await use("android");
 await as(null);
-await step("landing, signed out", { url: "/", ready: "document.body.innerText.length > 50" });
+await step("landing, signed out", { url: "/los6/", ready: "document.body.innerText.length > 50" });
 await as("sana");
-await step("sign-up form (first time)", { url: "/", ready: "document.querySelector('.reg-card')", wait: 8000, full: true });
+await step("sign-up form (first time)", { url: "/los6/", ready: "document.querySelector('.reg-card')", wait: 8000, full: true });
 await click(byText(".reg-card", "/Spectator/"));
 await step("chose spectator", { wait: 800, full: true });
 await click(`document.querySelector('button.btn-primary.btn-lg')`);
@@ -155,13 +155,13 @@ await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', b
 // ================= Bilal: returning spectator at the venue, iPhone =================
 who = "bilal"; await use("iphone");
 await as("bilal");
-await step("home at the venue", { url: "/", ready: "document.querySelector('.sp-nav')", wait: 9000, full: true });
+await step("home at the venue", { url: "/los6/", ready: "document.querySelector('.sp-nav')", wait: 9000, full: true });
 await click(`document.querySelector('.pc-open')`);
 await step("tapped a player → card", { wait: 1500 });
 await ev(`document.querySelector('.pc-close')?.click(); true`);
 await click(`[...document.querySelectorAll('.sp-quick a, .sp-quick button')][0]`);
 await step("first quick link", { wait: 3500, full: true });
-await send("Page.navigate", { url: "http://localhost:5173/" }); await sleep(4000);
+await send("Page.navigate", { url: "http://localhost:5173/los6/" }); await sleep(4000);
 await click(`document.querySelector('.sp-photo-file')?.closest('section')?.querySelector('button, label')`);
 await step("share a photo card", { wait: 1200 });
 await step("recap page", { url: "/recap", ready: "document.querySelector('.rc-head')", wait: 8000, full: true });
@@ -171,7 +171,7 @@ await step("public info page", { url: "/public", wait: 5000, full: true });
 // ================= Hamza: player, Pixel =================
 who = "hamza"; await use("pixel");
 await as("hamza");
-await step("player home", { url: "/", ready: "document.querySelector('.sp-nav')", wait: 9000, full: true });
+await step("player home", { url: "/los6/", ready: "document.querySelector('.sp-nav')", wait: 9000, full: true });
 await click(byText(".sp-nav-item", "/Me/"));
 await step("Me tab", { wait: 2500, full: true });
 await click(byText("button, a", "/sign-up|Edit/i"));
@@ -189,7 +189,7 @@ await step("casters page (no sign-in)", { url: "/casters", wait: 6000, full: tru
 // ================= Usman: crew volunteer, first day, 1366×768 laptop =================
 who = "usman"; await use("laptop");
 await as("usman");
-await step("dashboard, first visit", { url: "/", ready: "document.querySelector('.dash-top')", wait: 10000 });
+await step("dashboard, first visit", { url: "/los6/", ready: "document.querySelector('.dash-top')", wait: 10000 });
 await sleep(2500);
 await step("the tour starts", { wait: 500 });
 for (let i = 0; i < 9; i++) { await click(byText(".tour-card button", "/Next|Done/")); await sleep(1300); }
@@ -223,7 +223,7 @@ await step("phone remote on the crew's phone", { url: "/remote", wait: 5000, act
 // ================= Org: organiser on a big screen =================
 who = "org"; await use("desktop");
 await as("org", `localStorage.setItem("los6.tour.v1." + ${JSON.stringify(P.org.id)}, "done")`);
-await step("dashboard", { url: "/", ready: "document.querySelector('.dash-top')", wait: 10000 });
+await step("dashboard", { url: "/los6/", ready: "document.querySelector('.dash-top')", wait: 10000 });
 for (const tab of ["Sign-ups", "Teams", "Schedule", "Event fund", "Checklist", "Users"]) {
   await click(byText(".dash-nav-item", `/^\\s*${tab}/`));
   await step(`tab ${tab}`, { wait: 3000 });

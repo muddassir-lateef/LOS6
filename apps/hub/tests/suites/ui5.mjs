@@ -61,7 +61,7 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const f 
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); localStorage.setItem("los6.livePart","match"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/#live" }); await sleep(5000);
+await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(5000);
 
 const scText = () => ev(`[...document.querySelectorAll('.sc')].map(e => e.textContent).join(' || ')`);
 let t1 = await scText();
@@ -88,7 +88,7 @@ ok("as soon as game 1 is recorded, “Start game 2” appears (live)", /Start ga
 await shot("timer-start-2", false);
 
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/#setup" }); await sleep(4500);
+await send("Page.navigate", { url: "http://localhost:5173/los6/#setup" }); await sleep(4500);
 const setupTxt = await ev(`document.body.textContent`);
 ok("Setup has the Caster mic & game sound card (plugged-in mic selected by default)", /Caster mic & game sound/.test(setupTxt) && await ev(`[...document.querySelectorAll('button[aria-pressed=true]')].some(b => b.textContent.includes('Plugged into the OBS PC'))`) && /LOS6 Game Sound/.test(setupTxt));
 await ev(`[...document.querySelectorAll('.card-title')].find(e => e.textContent.includes('Caster mic'))?.scrollIntoView({block:'start'}); true`); await sleep(300);

@@ -41,7 +41,7 @@ Screenshots, downloads and logs go to `tests/.out/` (git-ignored).
 | `ui7` | First-time tour, feature switches, phone layout | admin |
 | `ui8` | Run of show, resume after a reload, offline, shortcuts, export, results card, Activity | admin |
 | `people` | Known as names and cut-out photos, on the app and the Versus/Line-up scenes | admin + one borrowed player |
-| `coins` | Indie Coin: 84 checks (votes, stakes, settling, corrections, rounding, leaderboard, crowning, cheating) | organiser + 5 spectators |
+| `coins` | Indy Coin: 84 checks (votes, stakes, settling, corrections, rounding, leaderboard, crowning, cheating) | organiser + 5 spectators |
 | `popup` | The vote popup on a phone and a PC, Not now, the public page bar | organiser + 5 spectators |
 | `persona` | Seven personas on their own devices; prints what each screen's check found | 5 personas |
 | `ui6` | With OBS: status pill, Graphics groups, player cards, recap | admin |

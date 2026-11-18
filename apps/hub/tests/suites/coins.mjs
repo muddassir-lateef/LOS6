@@ -1,10 +1,12 @@
-// LOS6 test suite "coins": Indie Coin: 84 scenario checks with five spectators.
+// LOS6 test suite "coins": Indy Coin: 84 scenario checks with five spectators.
 // Run with: npm run test:ui -- coins   (see tests/README.md). Never touches the real OBS; test rows are named FN… and removed.
-// Indie Coin, end to end, as the app does it: five spectators vote and stake through their own
+// Indy Coin, end to end, as the app does it: five spectators vote and stake through their own
 // accounts; the organiser opens, locks, settles, corrects and reopens. After every step each
 // balance is checked against a reference model of the rules (start 1,000; +10 per poll voted;
-// stakes held; right callers split the pot by stake, at least 1.5× back; changing the answer
-// redoes payouts). Key numbers are also checked by hand.
+// stakes held; right callers split the pot by stake, plus the house's top-up shared the same way
+// but never more than their own stake (migration 0054); changing the answer redoes payouts).
+// Key numbers are also checked by hand. The test predictions set the usual house top-up of 100
+// (a Grand Final being live would otherwise make it 2,000).
 import { readFileSync } from "node:fs";
 const P = JSON.parse(process.env.PEOPLE);
 const env = Object.fromEntries(readFileSync((process.env.LOS6_ROOT + "/.env"), "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).replace(/^"|"$/g, "")]));
@@ -21,14 +23,14 @@ const NAMES = { a: "Asad", b: "Bushra", c: "Kamran", d: "Dua", e: "Ehsan" };
 const USERS = Object.keys(NAMES);
 
 // ---------- the app's calls
-const open = async (kind, question, options, extra = {}) => { const r = await call("org", "polls", "POST", { kind, question: "FN " + question, options, status: "open", ...extra }); if (!r.ok) throw new Error(r.msg); return r.data[0]; };
+const open = async (kind, question, options, extra = {}) => { const r = await call("org", "polls", "POST", { kind, question: "FN " + question, options, status: "open", ...(kind === "predict" ? { house_bonus: 100 } : {}), ...extra }); if (!r.ok) throw new Error(r.msg); return r.data[0]; };
 const setPoll = (id, patch) => call("org", `polls?id=eq.${id}`, "PATCH", { ...patch, updated_at: new Date().toISOString() });
 const vote = (who, poll, choice, stake = 0) => call(who, "poll_votes?on_conflict=poll_id,user_id", "POST", { poll_id: poll.id, user_id: P[who].id, choice, stake }, "resolution=merge-duplicates,return=minimal");
 const wallet = async (who) => (await call(who, "rpc/my_coins", "POST", {})).data;
 
 // ---------- reference model of the rules
 const model = { polls: {}, votes: {} }; // votes[pollId][user] = { choice, stake }
-const track = (p) => { model.polls[p.id] = { kind: p.kind, answer: null }; model.votes[p.id] = {}; };
+const track = (p) => { model.polls[p.id] = { kind: p.kind, answer: null, house: p.house_bonus ?? 0 }; model.votes[p.id] = {}; };
 const expected = (u) => {
   let bal = 1000;
   for (const [pid, vs] of Object.entries(model.votes)) {
@@ -38,7 +40,8 @@ const expected = (u) => {
     bal -= v.stake;
     if (pl.answer !== null) {
       const all = Object.values(vs), pot = all.reduce((s, x) => s + x.stake, 0), win = all.filter((x) => x.choice === pl.answer).reduce((s, x) => s + x.stake, 0);
-      if (v.choice === pl.answer && win > 0 && v.stake > 0) bal += Math.round(v.stake * Math.max(pot / win, 1.5));
+      // the pot by stake, plus a share of the house top-up, at most the stake again
+      if (v.choice === pl.answer && win > 0 && v.stake > 0) bal += Math.round(v.stake * pot / win + Math.min(v.stake, v.stake * pl.house / win));
     }
   }
   return bal;
@@ -104,27 +107,27 @@ ok("the pot: 100 on Lions, 400 on Falcons", q1r.pots["0"] === 100 && q1r.pots["1
 await setPoll(q1.id, { status: "locked" });
 await mustFail("a", q1, 1, 100, "after the lock, Asad can't switch sides");
 await settle(q1, 1, "the crew settles it: Falcons");
-let g = await check("Falcons won (pot 500 ÷ 400 = 1.25×, so the 1.5× minimum applies)");
-ok("by hand: Bushra 1,010 − 300 + 450 = 1,160; Kamran 1,000 − 100 + 150 = 1,050; Asad 1,010 − 100 = 910", g.b === 1160 && g.c === 1050 && g.a === 910);
+let g = await check("Falcons won (pot 500 ÷ 400 = 1.25×, plus the house's 100 shared by stake)");
+ok("by hand: Bushra 1,010 − 300 + 375 + 75 = 1,160; Kamran 1,000 − 100 + 125 + 25 = 1,050; Asad 1,010 − 100 = 910", g.b === 1160 && g.c === 1050 && g.a === 910);
 const win = (await call("a", "rpc/poll_winners", "POST", { p_poll: q1.id, n: 5 })).data;
 ok("the winners list (shown on stream): Bushra +450, Kamran +150", win?.[0]?.payout === 450 && win?.[1]?.payout === 150, JSON.stringify(win?.map((w) => [w.name, w.payout])));
 await settle(q1, 0, "oops, it was Lions: the crew corrects the answer");
-g = await check("corrected to Lions (Asad alone: the whole pot of 500)");
-ok("by hand: Asad 910 + 500 = 1,410; Bushra and Kamran back to 710 and 900", g.a === 1410 && g.b === 710 && g.c === 900);
+g = await check("corrected to Lions (Asad alone: the whole pot of 500, and the house's 100)");
+ok("by hand: Asad 910 + 500 + 100 = 1,510; Bushra and Kamran back to 710 and 900", g.a === 1510 && g.b === 710 && g.c === 900);
 await settle(q1, null, "Reopen: the answer is cleared");
 g = await check("reopened: payouts taken back, stakes still held");
 ok("…and the stake shows as riding again", (await wallet("a")).staked === 100);
 await settle(q1, 1, "settled again: Falcons");
 await check("settled again");
 
-console.log("\n— 4. A bigger split (more than 1.5×)");
+console.log("\n— 4. A bigger split");
 const q2 = await open("predict", "Game length over 40 min?", ["Over", "Under"]); track(q2);
 await mustVote("a", q2, 0, 100, "Asad 100 on Over");
 await mustVote("d", q2, 0, 300, "Dua 300 on Over");
 await mustVote("e", q2, 1, 600, "Ehsan 600 on Under");
 await settle(q2, 0, "Over it is");
-g = await check("pot 1,000 ÷ 400 = 2.5×");
-ok("by hand: Asad +250, Dua +750 (1,010 − 300 + 750 = 1,460, she also voted in a poll), Ehsan 1,000 − 600 = 400", g.d === 1460 && g.e === 400);
+g = await check("pot 1,000 ÷ 400 = 2.5×, plus the house's 100 by stake");
+ok("by hand: Asad +250 + 25, Dua +750 + 75 (1,010 − 300 + 825 = 1,535, she also voted in a poll), Ehsan 1,000 − 600 = 400", g.d === 1535 && g.e === 400);
 
 console.log("\n— 5. Nobody called it");
 const q3 = await open("predict", "First castle by?", ["Lions", "Falcons", "Nobody"]); track(q3);
@@ -141,7 +144,7 @@ await mustVote("b", q4, 1, 76, "Bushra 76 on Falcons");
 const before4 = { a: (await wallet("a")).coins, d: (await wallet("d")).coins };
 await settle(q4, 0, "Lions");
 const after4 = { a: (await wallet("a")).coins, d: (await wallet("d")).coins };
-ok("pot 146 ÷ 70 = 2.086×: Asad 30 → 63 (62.57 rounded), Dua 40 → 83 (83.43 rounded); together 146, the whole pot", after4.a - before4.a === 63 && after4.d - before4.d === 83, JSON.stringify({ asad: after4.a - before4.a, dua: after4.d - before4.d }));
+ok("pot 146 ÷ 70 = 2.086×, and the house's 100 capped at each stake: Asad 30 → 62.57 + 30 = 93, Dua 40 → 83.43 + 40 = 123 (rounded)", after4.a - before4.a === 93 && after4.d - before4.d === 123, JSON.stringify({ asad: after4.a - before4.a, dua: after4.d - before4.d }));
 await check("after rounding");
 
 console.log("\n— 7. All in, never below zero");

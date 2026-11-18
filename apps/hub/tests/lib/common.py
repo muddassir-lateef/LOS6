@@ -75,9 +75,14 @@ def make_users(spec):
     return made
 
 
-def register(uid, attend_as="spectator", days=("2026-12-17",), aoe_name=None):
-    db.execute("insert into registrations (user_id, attend_as, aoe_name, days) values (%s, %s, %s, %s::jsonb)",
-               (uid, attend_as, aoe_name, json.dumps([{"date": d, "from": "", "to": ""} for d in days])))
+def register(uid, attend_as="spectator", days=("2026-12-17",), aoe_name=None, by=None):
+    """Signs a test account up. by: the run's own (temporary) admin, who may add people while sign-ups are
+    closed, as the crew can in the app (registrations_locked, migration 0056): the real lock is never touched."""
+    with db.transaction():
+        if by:
+            db.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps({"sub": str(by), "role": "authenticated"}),))
+        db.execute("insert into registrations (user_id, attend_as, aoe_name, days) values (%s, %s, %s, %s::jsonb)",
+                   (uid, attend_as, aoe_name, json.dumps([{"date": d, "from": "", "to": ""} for d in days])))
 
 
 def run_node(suite, args=(), extra_env=None):

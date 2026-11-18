@@ -107,7 +107,9 @@ ok("its file is served by public URL", img.ok && (img.headers.get("content-type"
 await U.undoLatest(); await sleep(300);
 ok("undo approve → pending again", (await supabase.from("crowd_photos").select("status").eq("id", ins.data.id).single()).data.status === "pending");
 const pr = await P.photoActions(me).find((a) => a.id === "photos.read").run();
-ok("Copilot photos.read counts the waiting one", /^1 waiting/.test(pr) && /FN crowd/.test(pr), pr);
+// (other people's photos may be waiting too: count them all, ours among them)
+const { count: waiting } = await supabase.from("crowd_photos").select("id", { count: "exact", head: true }).eq("status", "pending");
+ok("Copilot photos.read counts the waiting ones, ours among them", waiting >= 1 && pr.startsWith(`${waiting} waiting`) && /FN crowd/.test(pr), pr);
 await supabase.from("crowd_photos").delete().eq("id", ins.data.id);
 await supabase.storage.from("crowd").remove([path]);
 

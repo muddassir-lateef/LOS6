@@ -63,7 +63,7 @@ await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); localStorage.setItem("los6.livePart","match"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/" }); await sleep(4500);
+await send("Page.navigate", { url: "http://localhost:5173/los6/" }); await sleep(4500);
 
 ok("status pill in the top bar", await ev(`/All good|to check|problem/.test(document.querySelector('.status-pill')?.textContent ?? '')`), await ev(`document.querySelector('.status-pill')?.textContent`));
 await ev(`document.querySelector('.status-pill').click(); true`); await sleep(1500);
@@ -101,7 +101,7 @@ await ev(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escap
 ok("…and switching it off brings them back", await ev(`[...document.querySelectorAll('.dash-nav-item')].some(b=>b.textContent.includes('Setup'))`));
 
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/" }); await sleep(4500);
+await send("Page.navigate", { url: "http://localhost:5173/los6/" }); await sleep(4500);
 await ev(`(() => { const s = document.querySelector('#gl-series'); const o = [...s.options].find(o => o.textContent.startsWith('FN test series')); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(1500);
 console.log("DEBUG series opts:", await ev(`[...(document.querySelector('#gl-series')?.options ?? [])].map(o => o.textContent).slice(-4).join(' | ')`), "rows:", await ev(`[...document.querySelectorAll('.gl-row')].map(r => r.textContent.slice(0,40)).join(' || ')`));
 await ev(`[...document.querySelectorAll('.gl-row')][1].click(); true`); await sleep(1000);

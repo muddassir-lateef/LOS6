@@ -119,11 +119,11 @@ const top = after[0];
 if (top?.is_me && (after[1]?.right_calls ?? 0) < top.right_calls && !after.some((x) => x.crowned)) {
   const hub = { state: { ...DEFAULT_STATE }, patch: (p) => { Object.assign(hub.state, p); } };
   const bal0 = (await supabase.from("coin_ledger").select("delta").eq("user_id", me)).data.reduce((a, b) => a + b.delta, 0);
-  const msg = await P.crownPredictor(hub, today, 300);
+  const msg = await P.crownPredictor(hub, today); // the bonus is fixed at 250 (migration 0054)
   const bal1 = (await supabase.from("coin_ledger").select("delta").eq("user_id", me)).data.reduce((a, b) => a + b.delta, 0);
-  ok("crown: +300 bonus, lower third on", bal1 - bal0 === 300 && hub.state.lowerThird.visible && /Predictor of the day: FN Admin/.test(hub.state.lowerThird.title), msg);
+  ok("crown: +250 bonus (fixed), lower third on", bal1 - bal0 === 250 && hub.state.lowerThird.visible && /Predictor of the day: FN Admin/.test(hub.state.lowerThird.title), msg);
   const c2 = (await P.dayPredictors(today, 5)).find((x) => x.is_me);
-  ok("…shows as crowned with its bonus", c2?.crowned && c2.bonus === 300);
+  ok("…shows as crowned with its bonus", c2?.crowned && c2.bonus === 250);
   await U.undoLatest(); await sleep(800);
   const bal2 = (await supabase.from("coin_ledger").select("delta").eq("user_id", me)).data.reduce((a, b) => a + b.delta, 0);
   const c3 = (await P.dayPredictors(today, 5)).find((x) => x.is_me);

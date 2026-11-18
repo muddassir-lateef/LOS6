@@ -73,7 +73,10 @@ await api("series_games", "POST", [1, 2].map((g) => ({ series_id: fn2.id, game: 
   ...["Franks", "Britons", "Huns"].map((civ, i) => ({ side: "a", civ, player: `FN A${i + 1}`, position: i === 1 ? "pocket" : "flank" })),
   ...["Mayans", "Aztecs", "Goths"].map((civ, i) => ({ side: "b", civ, player: `FN B${i + 1}`, position: i === 1 ? "pocket" : "flank" })),
 ] })));
-const item = (title, kind, a, b) => ({ day: DAY, starts: pk(now + a * 60_000).hm, ends: pk(now + b * 60_000).hm, title, kind });
+// each item on the schedule day of its own start (times before 06:00 belong to the day before, lib/runOfShow.ts
+// planAt), so a run near 6 am doesn't put the break on the wrong day
+const at = (a, b) => ({ day: dayOf(now + a * 60_000), starts: pk(now + a * 60_000).hm, ends: pk(now + b * 60_000).hm });
+const item = (title, kind, a, b) => ({ ...at(a, b), title, kind });
 const [brk, mt] = await api("schedule_items", "POST", [item("FN Buffer: next teams set up", "break", -25, 3), item("FN Match 1 — Test A vs Test B", "match", 3, 120)]);
 
 await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
@@ -82,7 +85,7 @@ await send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: DL.rep
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(500);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/#live" }); await sleep(7000);
+await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(7000);
 const txt = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? ''`);
 
 // ---- Activity (froze the page before: it re-rendered forever)
@@ -100,8 +103,8 @@ ok("run of show: now = the break, next = FN Match 1, on time", /Now.*FN Buffer/.
 ok("…and a heads-up before the break runs over", /Break ends in \d+ min: FN1/.test(ros), ros.match(/Break ends[^·]*/)?.[0]);
 await shot("u8-ros-ontime", false);
 // the break ran over: FN1 should have started 12 min ago
-await api(`schedule_items?id=eq.${brk.id}`, "PATCH", { starts: pk(now - 40 * 60_000).hm, ends: pk(now - 12 * 60_000).hm });
-await api(`schedule_items?id=eq.${mt.id}`, "PATCH", { starts: pk(now - 12 * 60_000).hm, ends: pk(now + 100 * 60_000).hm });
+await api(`schedule_items?id=eq.${brk.id}`, "PATCH", at(-40, -12));
+await api(`schedule_items?id=eq.${mt.id}`, "PATCH", at(-12, 100));
 const mtStart = pk(now - 12 * 60_000).hm;
 await ev(`dispatchEvent(new Event('los6:plan')); true`); await sleep(2500);
 ros = await txt(".ros");
@@ -134,7 +137,7 @@ const pickMap = await ev(`(() => { const s = document.querySelector('.gl-edit .g
 await sleep(500);
 ok("Record form: an unsaved change is kept in this browser", !!pickMap && await ev(`!!localStorage.getItem('los6.resume.record.' + ${JSON.stringify(fn1.id)} + '.1')`), pickMap);
 await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/#live" }); await sleep(6000);
+await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(6000);
 const res = await txt(".resume");
 ok("after a reload: “You were recording FN1 game 1”", /recording FN1 game 1/.test(res), res.slice(0, 100));
 await shot("u8-resume", false);
@@ -174,7 +177,7 @@ z = zipfile.ZipFile(sys.argv[1]); bad = z.testzip()
 names = z.namelist()
 print(json.dumps({"bad": bad, "names": names, "results": z.read("results.csv").decode("utf-8-sig"), "games": z.read("games.csv").decode("utf-8-sig"), "readme": z.read("README.txt").decode()}))`, join(DL, zipName)], { encoding: "utf8" });
   const z = JSON.parse(py.stdout || "{}");
-  const want = ["results.csv", "games.csv", "standings.csv", "teams.csv", "players.csv", "civs.csv", "maps.csv", "mvps.csv", "clips.csv", "predictors.csv", "indie-coins.csv", "recap.txt", "README.txt"];
+  const want = ["results.csv", "games.csv", "standings.csv", "teams.csv", "players.csv", "civs.csv", "maps.csv", "mvps.csv", "clips.csv", "predictors.csv", "indy-coins.csv", "recap.txt", "README.txt"];
   ok("…a valid zip with all 13 files", z.bad === null && want.every((w) => z.names?.includes(w)), py.stderr || JSON.stringify(z.names));
   const row = z.results?.split(/\r?\n/).find((l) => l.startsWith("FN2,"));
   ok("…results.csv has FN2 at 2–0 with its winner", !!row && /,2,0,/.test(row) && row.split(",")[7] === row.split(",")[3], row);
@@ -227,7 +230,7 @@ ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('
 // ---- phone: the run-of-show bar fits
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await ev(`localStorage.setItem("los6.livePart","air"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/#live" }); await sleep(6000);
+await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(6000);
 ok("phone: the run-of-show bar shows", /Run of show/.test(await txt(".ros")));
 ok("phone: no sideways scrolling", await ev(`(() => { const y = scrollY; scrollTo(500, y); const moved = scrollX > 0; scrollTo(0, y); return !moved; })()`));
 await shot("u8-phone", false);

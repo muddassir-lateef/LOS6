@@ -42,7 +42,7 @@ const B = await browser(9362, { width: 1440, height: 900, deviceScaleFactor: 1, 
 for (const [b, k] of [[A, "a"], [B, "b"]]) {
   await b.go("/__blank"); await sleep(400);
   await b.ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess[k]))}); true`);
-  await b.go("/");
+  await b.go("/los6/");
 }
 await until(A, "document.querySelector('.sp-nav')"); await until(B, "document.querySelector('.sp-nav')");
 await sleep(1500);
@@ -64,9 +64,9 @@ ok("…and closes by itself", (await until(A, "!document.querySelector('.sp-pop'
 ok("his coins went up by 10", Number((await A.ev(`document.querySelector('.sp-wallet b')?.textContent`)).replace(/,/g, "")) === Number(before.replace(/,/g, "")) + 10, `${before} → ${await A.ev(`document.querySelector('.sp-wallet b')?.textContent`)}`);
 await B.ev(`[...document.querySelectorAll('.sp-pop button')].find(b => /Not now/.test(b.textContent)).click(); true`); await sleep(500);
 ok("Bushra taps Not now: it goes away", await B.ev(`!document.querySelector('.sp-pop')`));
-await B.go("/"); await until(B, "document.querySelector('.sp-nav')"); await sleep(3000);
+await B.go("/los6/"); await until(B, "document.querySelector('.sp-nav')"); await sleep(3000);
 ok("…and doesn't come back after a reload", await B.ev(`!document.querySelector('.sp-pop')`));
-await A.go("/"); await until(A, "document.querySelector('.sp-nav')"); await sleep(3000);
+await A.go("/los6/"); await until(A, "document.querySelector('.sp-nav')"); await sleep(3000);
 ok("Asad (already voted) isn't asked again after a reload", await A.ev(`!document.querySelector('.sp-pop')`));
 
 // ---------- a prediction opens while Bushra is on the Predict tab and Asad on Polls

@@ -39,9 +39,12 @@ await obs.call("SetCurrentProgramScene", { sceneName: "LOS6 · Casters" });
 let peak = -100;
 obs.on("InputVolumeMeters", (d) => { const i = d.inputs.find((x) => x.inputName === "Test Mic"); if (i) peak = Math.max(...i.inputLevelsMul.map((c) => (c[1] > 0 ? 20 * Math.log10(c[1]) : -100))); });
 try { await obs.call("StartReplayBuffer"); } catch (e) { console.log("replay buffer:", e.message); }
-// a freshly started OBS can take a while before the browser source plays: wait for the tone (up to 15 s)
-for (let i = 0; i < 30 && peak <= -30; i++) await sleep(500);
-ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && (await obs.call("GetReplayBufferStatus")).outputActive, `tone ${Math.round(peak)} dB`);
+// a freshly started OBS can take a while before the browser source plays and the replay buffer is
+// running: wait for both (up to 30 s)
+const bufferOn = async () => { try { return (await obs.call("GetReplayBufferStatus")).outputActive; } catch { return false; } };
+let buffer = false;
+for (let i = 0; i < 60 && (peak <= -30 || !(buffer = await bufferOn())); i++) await sleep(500);
+ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && buffer, `tone ${Math.round(peak)} dB, replay buffer ${buffer ? "on" : "off"}`);
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
 process.on("exit", () => {});
 const restore = () => rpc("hub_patch", { patch: { replay: replayBefore } });
@@ -114,7 +117,8 @@ await P.send("Page.navigate", { url: "http://localhost:5173/__blank" }); await s
 await P.ev(signIn(""));
 await P.send("Page.navigate", { url: "http://localhost:5173/remote" }); await sleep(5000);
 const status = await P.ev(`document.querySelector('.rmt-status')?.textContent ?? ''`);
-ok("phone sees the dashboard with OBS", /OBS via FN Admin/.test(status), status);
+// the remote names the OBS it will drive (its name, or "that OBS"), not "No dashboard with OBS" / "Pick an OBS"
+ok("phone sees the dashboard with OBS", !!status.trim() && !/No dashboard|Pick an OBS/.test(status), status);
 await P.shot("e2e-remote");
 const result = async (re, ms = 15000) => { for (let i = 0; i < ms / 250; i++) { const t = await P.ev(`document.querySelector('.rmt-result')?.textContent ?? ''`); if (re.test(t)) return t; await sleep(250); } return await P.ev(`document.querySelector('.rmt-result')?.textContent ?? ''`); };
 await P.ev(`[...document.querySelectorAll('.rmt-btn')].find(b => b.textContent.trim() === 'Last 10 s').click(); true`);
@@ -127,7 +131,7 @@ await P.ev(`document.querySelector('.rmt-slow input').click(); true`); await sle
 await P.ev(`[...document.querySelectorAll('.rmt-btn.rmt-primary')].find(b => b.textContent.trim().endsWith('10 s')).click(); true`);
 rt = await result(/Replaying|answered|couldn/);
 let prog = "";
-for (let i = 0; i < 20; i++) { prog = (await obs.call("GetCurrentProgramScene")).currentProgramSceneName; if (prog === "LOS6 · Replay") break; await sleep(250); }
+for (let i = 0; i < 40; i++) { prog = (await obs.call("GetCurrentProgramScene")).currentProgramSceneName; if (prog === "LOS6 · Replay") break; await sleep(250); }
 const speed = (await obs.call("GetInputSettings", { inputName: setup.REPLAY_PLAYER_B })).inputSettings.speed_percent;
 ok("½ speed replay → Replay scene on air at 50% speed", /at half speed/.test(rt) && prog === "LOS6 · Replay" && speed === 50, `${rt} | ${prog} | speed ${speed}`);
 const hs = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay;

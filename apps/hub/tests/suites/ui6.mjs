@@ -39,9 +39,12 @@ await obs.call("SetCurrentProgramScene", { sceneName: "LOS6 · Casters" });
 let peak = -100;
 obs.on("InputVolumeMeters", (d) => { const i = d.inputs.find((x) => x.inputName === "Test Mic"); if (i) peak = Math.max(...i.inputLevelsMul.map((c) => (c[1] > 0 ? 20 * Math.log10(c[1]) : -100))); });
 try { await obs.call("StartReplayBuffer"); } catch (e) { console.log("replay buffer:", e.message); }
-// a freshly started OBS can take a while before the browser source plays: wait for the tone (up to 15 s)
-for (let i = 0; i < 30 && peak <= -30; i++) await sleep(500);
-ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && (await obs.call("GetReplayBufferStatus")).outputActive, `tone ${Math.round(peak)} dB`);
+// a freshly started OBS can take a while before the browser source plays and the replay buffer is
+// running: wait for both (up to 30 s)
+const bufferOn = async () => { try { return (await obs.call("GetReplayBufferStatus")).outputActive; } catch { return false; } };
+let buffer = false;
+for (let i = 0; i < 60 && (peak <= -30 || !(buffer = await bufferOn())); i++) await sleep(500);
+ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && buffer, `tone ${Math.round(peak)} dB, replay buffer ${buffer ? "on" : "off"}`);
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
 process.on("exit", () => {});
 const restore = () => rpc("hub_patch", { patch: { replay: replayBefore } });

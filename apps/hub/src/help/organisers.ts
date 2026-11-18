@@ -142,7 +142,7 @@ Every award can be undone; spins are recorded and can't be redone quietly. Which
     summary: "Two teams of four signed-up spectators, a best of 3 with a captains' draft, Friday 6 pm.",
     keywords: "show match showmatch spectators 4v4 pick teams captain exhibition fun match friday",
     body: `
-Spectators play the show match: **4v4, best of 3**, with a captains' map and civ draft and the usual Indy Coin predictions. It's on the schedule for **Friday at 6 pm**, before the barbeque.
+Spectators play the show match: **4v4, best of 3**, with a captains' map and civ draft and the usual Indy Coin predictions. It's on the schedule for **Friday at 6 pm**, before dinner at Yasir Broast.
 
 ## Picking the teams (Dashboard → Show match)
 1. **Spectators to pick from** lists everyone signed up as a spectator (tournament players aren't listed). Leave **Only those at the venue** ticked: it uses the days and hours from their sign-up. Anyone who might miss part of it says so.

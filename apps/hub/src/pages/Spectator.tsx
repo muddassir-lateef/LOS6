@@ -103,6 +103,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
         {tab === "predict" && (
           <Page title="Predictions" icon={Coins}>
             <IndyCoin className="sp-coin-hero" size={84} />
+            {new URLSearchParams(location.search).has("cointest") && <CoinTest />}
             {wallet && <WalletCard wallet={wallet} onRanks={() => go("ranks")} me={auth.profile?.id} predictor={featureOn(hub.state, "predictor")} />}
             {predicts.length ? <PollList polls={predicts} my={my} coins={coins} /> : (
               <Empty icon={Coins} title="No predictions open">
@@ -690,6 +691,19 @@ function RegistrationCard({ reg, onEdit }: { reg: Registration | null; onEdit: (
  * that didn't come in gets a quiet dull clink. Each result is celebrated once per device. The first
  * time this runs it only notes what's already settled, so nobody gets a shower for last week.
  */
+/** Open the Predict tab with ?cointest in the address to try every coin animation and sound. Changes nothing. */
+function CoinTest() {
+  return (
+    <div className="sp-coin-test" role="group" aria-label="Coin test">
+      <button className="btn btn-sm" onClick={() => fx.stake()}>Stake sound</button>
+      <button className="btn btn-sm" onClick={() => fx.reward()}>Vote +10 sound</button>
+      <button className="btn btn-sm btn-primary" onClick={() => coinShower(640)}>Payout shower</button>
+      <button className="btn btn-sm" onClick={() => coinShower(25, "Small win")}>Small shower</button>
+      <button className="btn btn-sm" onClick={() => fx.lose()}>Loss sound</button>
+    </div>
+  );
+}
+
 function usePayoutCelebration(polls: Poll[], my: ReturnType<typeof useMyVotes>, me?: string) {
   const ready = my.loaded && polls.length > 0;
   useEffect(() => {

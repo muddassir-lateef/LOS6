@@ -296,3 +296,5 @@
 .sp-teamcard .pc-open .avatar { flex: none; box-shadow: 0 0 0 1.5px var(--c); }
 .sp-pname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-photo { padding: 16px; }
+
+.sp-coin-test { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 12px; }

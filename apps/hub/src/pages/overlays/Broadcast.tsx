@@ -2,6 +2,7 @@
 // standings/bracket, live poll, champions reveal and the 3D backdrop.
 // The three.js parts load lazily from ./three so the plain overlays stay light.
 
+import { SHOW_BASE, useShowTeams } from "../../lib/showTeams";
 import { mvpTally } from "../../lib/votes";
 import { eventDay } from "../../lib/event";
 import { predictorLine, useDayPredictors } from "../../lib/predictors";
@@ -15,10 +16,7 @@ import { draftId, type DraftAction, type DraftEntry, type LiveDraft } from "../.
 import { useStats, winRate, type Stats, minutes } from "../../lib/stats";
 import { played, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type PlayedCiv, type PlayedMap, type SeriesGame } from "../../lib/seriesGames";
 import { ADMIN_MAP, CIVS, civEmblem, civPortrait, cmPreset } from "../../lib/cmPresets";
-import {
-  currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries,
-  useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow,
-} from "../../lib/series";
+import { currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries, useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow, teamAt } from "../../lib/series";
 import { usePublishedTeams, type PublishedTeam } from "../../lib/publishedTeams";
 import { photoByName } from "../../lib/people";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
@@ -70,7 +68,7 @@ type Side = { team: number | null; name: string; color: string; players: Publish
 function sidesOf(s: Series, all: Series[], teams: PublishedTeam[]): [Side, Side] {
   const one = (side: "a" | "b"): Side => {
     const t = sideTeam(s, side, all, teams.length);
-    const team = t !== null ? teams[t] : undefined;
+    const team = teamAt(teams, t);
     return team
       ? { team: t, name: team.name, color: team.color, players: team.players }
       : { team: null, name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: NEUTRAL, players: [] };
@@ -172,13 +170,16 @@ export function VersusOverlay() {
   const { state } = useHubState();
   const s = state.scoreboard;
   const teams = useTeamsOrPlaceholders();
+  const showTeams = useShowTeams();
   const series = useSeries() ?? [];
   const key = usePlayKey(state.show.introKey);
   const live = currentSeries(series);
   // ?a=…&b=… previews a matchup without touching the live scoreboard
   const q = new URLSearchParams(location.search);
   const nameA = q.get("a") ?? s.teamA, nameB = q.get("b") ?? s.teamB;
-  const ia = findTeam(teams, nameA), ib = findTeam(teams, nameB);
+  // a tournament team (0-5), or a show match team (100, 101: lib/showTeams.ts)
+  const find = (name: string) => { const i = findTeam(teams, name); if (i >= 0) return i; const k = findTeam(showTeams, name); return k >= 0 ? SHOW_BASE + k : -1; };
+  const ia = find(nameA), ib = find(nameB);
   const rows = standings(series, teams.length);
   const rec = (i: number) => {
     const at = rows.findIndex((r) => r.team === i);
@@ -186,9 +187,9 @@ export function VersusOverlay() {
     return r && r.played ? `${r.points} pts · ${r.wins}–${r.losses} · ${ordinal(at + 1)}` : null;
   };
   const h2h = ia >= 0 && ib >= 0 ? headToHead(series, ia, ib, teams.length) : { a: 0, b: 0 };
-  const side = (name: string, color: string, i: number) => ({ name, color, players: i >= 0 ? teams[i].players : [], record: i >= 0 ? rec(i) : null });
-  const A = side(ia >= 0 ? teams[ia].name : nameA, ia >= 0 && q.has("a") ? teams[ia].color : s.colorA, ia);
-  const B = side(ib >= 0 ? teams[ib].name : nameB, ib >= 0 && q.has("b") ? teams[ib].color : s.colorB, ib);
+  const side = (name: string, color: string, i: number) => ({ name, color, players: teamAt(teams, i >= 0 ? i : null)?.players ?? [], record: i >= 0 && i < SHOW_BASE ? rec(i) : null });
+  const A = side(teamAt(teams, ia >= 0 ? ia : null)?.name ?? nameA, ia >= 0 && q.has("a") ? teamAt(teams, ia)!.color : s.colorA, ia);
+  const B = side(teamAt(teams, ib >= 0 ? ib : null)?.name ?? nameB, ib >= 0 && q.has("b") ? teamAt(teams, ib)!.color : s.colorB, ib);
   const stage = live ? `${live.stage === "group" ? `${STAGE_LABEL.group} · ${live.label}` : live.label}` : s.title;
   // The next game, if the crew has set it up in the game log (map and civs, no winner yet).
   const logged = useSeriesGames(live?.id ?? null);
@@ -341,7 +342,7 @@ export function LineupOverlay() {
   const team = (side: "a" | "b") => {
     const i = side === "a" ? ta : tb;
     const fallback = side === "a" ? s.teamA : s.teamB;
-    return { name: i !== null ? teams[i]?.name ?? fallback : fallback, color: side === "a" ? s.colorA : s.colorB };
+    return { name: teamAt(teams, i)?.name ?? fallback, color: side === "a" ? s.colorA : s.colorB };
   };
   const rec = (player?: string | null, civ?: string) => {
     const p = player ? stats?.players.find((x) => x.player.toLowerCase() === player.toLowerCase()) : null;

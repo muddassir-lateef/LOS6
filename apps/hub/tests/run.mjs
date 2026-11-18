@@ -10,7 +10,7 @@ const TESTS = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(TESTS, "../../..");
 const KIND = {
   feat: "admin", feat2: "admin", timer: "admin", help: "admin", ui4: "admin", ui5: "admin", ui7: "admin", ui8: "admin",
-  people: "people", coins: "users", popup: "users", persona: "personas", invite: "personas",
+  people: "people", coins: "users", popup: "users", persona: "personas", invite: "personas", showmatch: "personas",
   ui6: "admin", e2e: "admin", loop: "admin",
 };
 const OBS = new Set(["ui6", "e2e", "loop"]);

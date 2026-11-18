@@ -15,9 +15,7 @@ import { fit, TEXT, untilFrom } from "../lib/limits";
 import { TimingField } from "../components/TimingField";
 import type { LiveDraft } from "../lib/draft";
 import { useSeriesDraftPair } from "../lib/seriesGames";
-import {
-  mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
-} from "../lib/series";
+import { mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, updateSeries, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series, teamAt } from "../lib/series";
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import { logActivity, offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
@@ -122,7 +120,7 @@ function SeriesCard({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: string, 
   const all = series;
   const nameOf = (s: Series, side: "a" | "b") => {
     const t = sideTeam(s, side, all, teams.length);
-    return t !== null ? teams[t]?.name : (side === "a" ? s.seed_a : s.seed_b) ?? "TBD";
+    return t !== null ? teamAt(teams, t)?.name ?? "TBD" : (side === "a" ? s.seed_a : s.seed_b) ?? "TBD";
   };
 
   const goLive = async (s: Series) => {

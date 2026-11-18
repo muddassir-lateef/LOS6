@@ -54,9 +54,22 @@ def restore_people():
     print("RESTORED the published teams and", s["name"])
 
 
+SHOW_SNAPSHOT = os.path.join(OUT, "show_teams_snapshot.json")
+
+
+def restore_show():
+    """Put back the show match teams from the snapshot the showmatch suite saved first, if any."""
+    if not os.path.exists(SHOW_SNAPSHOT): return
+    data = json.load(open(SHOW_SNAPSHOT, encoding="utf-8"))
+    retry(lambda: db.execute("update show_teams set data=%s where id=1", (json.dumps(data),)))
+    os.remove(SHOW_SNAPSHOT)
+    print("RESTORED the show match teams")
+
+
 def sweep():
-    """Before a run: anything an interrupted earlier run left (test accounts, FN rows, a borrowed player)."""
+    """Before a run: anything an interrupted earlier run left (test accounts, FN rows, a borrowed player, the show teams)."""
     restore_people()
+    restore_show()
     old = [str(r[0]) for r in db.execute("select id from profiles where display_name like 'FN %%'").fetchall()]
     if old:
         print(f"(removing {len(old)} test account(s) left by an interrupted run)")

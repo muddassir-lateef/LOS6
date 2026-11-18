@@ -17,7 +17,7 @@ import { usePrizePools } from "../lib/prizePools";
 import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../lib/site";
 import QRCode from "qrcode";
-import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, type Series, teamAt } from "../lib/series";
 import { teamLogo } from "../lib/teamLogos";
 import { usePublicMeals, type PublicMeal } from "./FoodGuide";
 import "../styles/theme.css";
@@ -45,7 +45,8 @@ const city = (n: string) => n.split(" ")[0];
 
 function sideOf(s: Series, k: "a" | "b", d: Data) {
   const i = sideTeam(s, k, d.series, d.teams.length);
-  return i !== null && d.teams[i] ? { i, name: d.teams[i].name, color: d.teams[i].color } : { i: null, name: (k === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#8a6a3a" };
+  const t = teamAt(d.teams, i);
+  return t ? { i, name: t.name, color: t.color } : { i: null, name: (k === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#8a6a3a" };
 }
 function Crest({ name, size }: { name: string; size: number }) {
   const src = teamLogo(name);

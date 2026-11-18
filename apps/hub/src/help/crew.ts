@@ -145,7 +145,7 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
 
 ## After each game
 1. **End game N** (saving the winner also ends it). Ended too early? **Resume game N**.
-2. **Record game N**: the line-up is already there; pick who **won** (fix anything that changed). A result needs the map and, for both teams, three civs, each with who played it and flank or pocket (one pocket, two flanks).
+2. **Record game N**: the line-up is already there; pick who **won** (fix anything that changed). A result needs the map and, for both teams, three civs, each with who played it and flank or pocket (one pocket, two flanks). The [show match](/help/org-showmatch) is 4v4: four civs a team, two pockets and two flanks.
 3. Leave **Also pay out "Who wins game N?"** ticked: the same save pays out that game's prediction (the one opened for it; otherwise the newest who-wins between the two teams).
 4. **Replay** the best moment, then **Casters** or **Break**. In the break, **Loop** that game's clips.
 

@@ -10,6 +10,7 @@ import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, nightlyFor,
 import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
 import { setAlias } from "./people";
+import { showTeamsNow } from "./showTeams";
 import { INVITE_HOURS, INVITE_ROLE, inviteUrl, makeInvite, type InviteRole } from "./invites";
 
 const MAX = 7000; // characters per tool result, so answers stay quick and cheap
@@ -124,7 +125,8 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
         }
         const teams = (must(await supabase.from("published_teams").select("data").eq("id", 1).maybeSingle()) as { data: { teams?: { players: { user_id: string }[] }[] } | null } | null)?.data?.teams ?? [];
         const full = must(await supabase.from("series").select("*").eq("id", ser.id).maybeSingle()) as { team_a: number | null; team_b: number | null } | null;
-        if ([full?.team_a, full?.team_b].some((t) => t !== null && t !== undefined && teams[t]?.players.some((p) => p.user_id === uid))) throw new Error(`They play in ${ser.code}, so they can't cast it.`);
+        const showPlayers = (full as { stage?: string; team_a: number | null } | null)?.stage === "show" && (full?.team_a ?? 100) >= 100 ? showTeamsNow().flatMap((t) => t.players.map((p) => p.user_id)) : [];
+        if (showPlayers.includes(uid) || [full?.team_a, full?.team_b].some((t) => t !== null && t !== undefined && t < 100 && teams[t]?.players.some((p) => p.user_id === uid))) throw new Error(`They play in ${ser.code}, so they can't cast it.`);
         const pos = (must(await supabase.from("series_casters").select("position").eq("series_id", ser.id)) as { position: number }[]).reduce((m, r) => Math.max(m, r.position + 1), 0);
         must(await supabase.from("series_casters").insert({ series_id: ser.id, user_id: uid, position: pos }).select());
         return `Added to ${ser.code}. Check the casting desk for "plays right before/after" warnings.`;

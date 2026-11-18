@@ -47,7 +47,7 @@ for (let i = 0; i < 60 && (peak <= -30 || !(buffer = await bufferOn())); i++) aw
 ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && buffer, `tone ${Math.round(peak)} dB, replay buffer ${buffer ? "on" : "off"}`);
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
 process.on("exit", () => {});
-const restore = () => rpc("hub_patch", { patch: { replay: replayBefore } });
+const restore = () => rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
 process.on("uncaughtException", async (e) => { console.log("CRASH", e.message); await restore(); process.exit(1); });
 
 // ---------- Chrome
@@ -155,7 +155,7 @@ ok("recap page renders with day buttons and Share", await P.ev(`!!document.query
 await P.shot("e2e-recap");
 
 // ---------- put things back
-await rpc("hub_patch", { patch: { replay: replayBefore } });
+await rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
 const real = errors.filter((e) => !/4455|ws:\/\/|ERR_CONNECTION_REFUSED|favicon/i.test(e));
 ok("no page errors", !real.length, real.join(" | "));
 console.log(`\n${pass} passed, ${fail} failed`);

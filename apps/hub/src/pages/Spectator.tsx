@@ -27,11 +27,11 @@ import { coinFmt, HOUSE_BONUS, MIN_STAKE, oddsFor, oddsLabel, START_COINS, useLe
 import { dayShort, defaultHours } from "../lib/event";
 import type { Registration } from "../lib/registration";
 import { useHubState, type Scoreboard } from "../lib/state";
-import { lahoreTime, mmss, pollLeft, pollOpen, pollTotal, sideTeam, useMyVotes, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series } from "../lib/series";
+import { lahoreTime, mmss, pollLeft, pollOpen, pollTotal, sideTeam, useMyVotes, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series, teamAt } from "../lib/series";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { Avatar } from "./Portal";
 import { AskShaheen } from "../components/AskShaheen";
-import { CastingWelcome, YourDraft, YoureCasting } from "../components/RoleCards";
+import { CastingWelcome, YourDraft, YoureCasting, YourShowMatch } from "../components/RoleCards";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { coinShower, IndyCoin } from "../components/IndyCoin";
 import { fx, useCoinSound } from "../lib/coinFx";
@@ -205,6 +205,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
       <ErrorBoundary mode="silent" name="Role cards">
         <CastingWelcome me={me} role={role} />
         <YourDraft me={me} />
+        <YourShowMatch me={me} />
         <YoureCasting me={me} />
       </ErrorBoundary>
       <HomeHero hub={hub} />
@@ -519,7 +520,7 @@ function HomeHero({ hub }: { hub: ReturnType<typeof useHubState> }) {
   if (!show) return null;
   const side = (k: "a" | "b") => {
     const i = sideTeam(show, k, series, teams.length);
-    return i !== null ? teams[i] : { name: (k === "a" ? show.seed_a : show.seed_b) ?? "TBD", color: "#8a7a64" };
+    return teamAt(teams, i) ?? { name: (k === "a" ? show.seed_a : show.seed_b) ?? "TBD", color: "#8a7a64" };
   };
   const A = side("a"), B = side("b");
   const sb: Scoreboard = {

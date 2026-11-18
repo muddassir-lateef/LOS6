@@ -38,7 +38,7 @@ const items = (await obs.call("GetSceneItemList", { sceneName: "LOS6 · Replay" 
 ok("Rebuild makes the second replay player, just above the first", items.indexOf(setup.REPLAY_PLAYER_B) === items.indexOf(setup.REPLAY_PLAYER) + 1, items.join(" | "));
 await obs.call("StartReplayBuffer").catch(() => {});
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
-const restore = () => rpc("hub_patch", { patch: { replay: replayBefore } });
+const restore = () => rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
 process.on("uncaughtException", async (e) => { console.log("CRASH", e.stack); await restore(); process.exit(1); });
 
 // three clips: the last 3 s of each is one solid colour

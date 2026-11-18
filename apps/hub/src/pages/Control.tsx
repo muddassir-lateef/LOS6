@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -78,16 +78,18 @@ const loadPrizeCeremony = () => import("./Prizes");
 const PrizeCeremony = lazyNamed(loadPrizeCeremony, "PrizeCeremony");
 const loadFoodStay = () => import("./FoodStay");
 const FoodStay = lazyNamed(loadFoodStay, "FoodStay");
+const loadShowMatch = () => import("./ShowMatch");
+const ShowMatch = lazyNamed(loadShowMatch, "ShowMatch");
 const loadVenue = () => import("./Venue");
 const Venue = lazyNamed(loadVenue, "Venue");
 const loadUsers = () => import("./Users");
 const Users = lazyNamed(loadUsers, "Users");
 const loadCrewGuide = () => import("./CrewGuide");
 const CrewGuide = lazyNamed(loadCrewGuide, "CrewGuide");
-const TAB_CODE = [loadSetup, loadDonations, loadChecklist, loadInfoEditor, loadSignups, loadTeams, loadSchedule, loadCastingDesk, loadBestCasterPanel, loadPrizeCeremony, loadFoodStay, loadVenue, loadUsers, loadCrewGuide];
+const TAB_CODE = [loadSetup, loadDonations, loadChecklist, loadInfoEditor, loadSignups, loadTeams, loadSchedule, loadCastingDesk, loadShowMatch, loadBestCasterPanel, loadPrizeCeremony, loadFoodStay, loadVenue, loadUsers, loadCrewGuide];
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "casting" | "prizes" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "casting" | "showmatch" | "prizes" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
 
 // adminOnly: hidden from the broadcast crew (and the database refuses them too).
 // setupOnly: hidden in event-day mode (the sidebar switch), so the crew sees what they need on the day.
@@ -100,6 +102,7 @@ const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true; setup
   { id: "teams", label: "Teams", icon: Flag, setupOnly: true },
   { id: "schedule", label: "Schedule", icon: Hourglass },
   { id: "casting", label: "Casting", icon: Mic },
+  { id: "showmatch", label: "Show match", icon: Swords },
   { id: "prizes", label: "Prizes", icon: Gift, adminOnly: true },
   { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed, adminOnly: true },
   { id: "venue", label: "Venue plan", icon: MapIcon, setupOnly: true },
@@ -272,6 +275,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
               <section className="card card-pad"><h2 className="display">Casting desk</h2><CastingDesk /></section>
               <BestCasterPanel />
             </>}
+            {tab === "showmatch" && <ShowMatch />}
             {tab === "prizes" && <PrizeCeremony hub={hub} />}
             {tab === "foodstay" && <FoodStay />}
             {tab === "venue" && <Venue />}

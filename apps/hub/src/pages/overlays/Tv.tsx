@@ -29,9 +29,7 @@ import { supabase } from "../../lib/auth";
 import { readFailed } from "../../lib/net";
 import { coinFmt, oddsFor, oddsLabel, pot, useLeaderboard } from "../../lib/coins";
 import { dayLong, EVENT } from "../../lib/event";
-import {
-  FINALISTS, mmss, pollLeft, pollOpen, pollTotal, sideTeam, standings, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series,
-} from "../../lib/series";
+import { FINALISTS, mmss, pollLeft, pollOpen, pollTotal, sideTeam, standings, usePolls, useSeries, useTeamsOrPlaceholders, winnerOf, type Poll, type Series, teamAt } from "../../lib/series";
 import { TV_PANELS, useHubState, type HubState, type TvPanel } from "../../lib/state";
 import { clampTiming } from "../../lib/limits";
 import { TeamCrest } from "../../lib/teamLogos";
@@ -161,7 +159,7 @@ export function TvScreen() {
 
   const nameOf = (s: Series, side: "a" | "b") => {
     const i = sideTeam(s, side, series, teams.length);
-    return i !== null ? teams[i] : { name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a45", players: [] };
+    return teamAt(teams, i) ?? { name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a45", players: [] };
   };
 
   return (

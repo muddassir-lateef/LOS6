@@ -12,7 +12,7 @@ import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
 import { KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
-import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series } from "../lib/series";
+import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series, teamAt } from "../lib/series";
 import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
 import { TeamCrest, teamLogo } from "../lib/teamLogos";
 import { FoodGuide } from "./FoodGuide";
@@ -184,7 +184,8 @@ export function PublicPage() {
 type Teams = ReturnType<typeof useTeamsOrPlaceholders>;
 const teamOf = (s: Series, side: "a" | "b", all: Series[], teams: Teams) => {
   const i = sideTeam(s, side, all, teams.length);
-  return i !== null && teams[i] ? { i, name: teams[i].name, color: teams[i].color } : { i: null, name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a48" };
+  const t = teamAt(teams, i);
+  return t ? { i, name: t.name, color: t.color } : { i: null, name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a48" };
 };
 function liveLine(s: Series, all: Series[], teams: Teams) {
   const a = teamOf(s, "a", all, teams), b = teamOf(s, "b", all, teams);

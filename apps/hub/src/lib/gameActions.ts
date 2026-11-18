@@ -9,7 +9,7 @@ import type { BroadcastAction } from "./actions";
 import { ADMIN_MAP, CIVS } from "./cmPresets";
 import { MAP_POOL } from "./maps";
 import type { PublishedTeam } from "./publishedTeams";
-import { sideName, sideTeam, type Series } from "./series";
+import { sideName, sideTeam, type Series, teamAt, teamSize } from "./series";
 import { clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
 import type { Poll } from "./series";
 import { cancelGame, clockState, decided, elapsed, endGame, endSeries, recordedGames, restoreClock, resumeGame, startGame, startGameRows, startSeriesClock, type ClockRow } from "./seriesClock";
@@ -66,7 +66,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
   const plan = (a: Record<string, unknown>) => {
     const s = findSeries(a.series);
     const names = { a: sideName(s, "a", series, teams), b: sideName(s, "b", series, teams) };
-    const roster = (side: Side) => { const i = sideTeam(s, side, series, teams.length); return i === null ? [] : teams[i]?.players.map((p) => p.name) ?? []; };
+    const roster = (side: Side) => teamAt(teams, sideTeam(s, side, series, teams.length))?.players.map((p) => p.name) ?? [];
     const n = Number(a.game);
     if (!Number.isInteger(n) || n < 1 || n > s.best_of) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
     const prev = games.find((g) => g.series_id === s.id && g.game === n) ?? null;
@@ -89,7 +89,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     const clash = civsA.find((x) => civsB.some((y) => y.civ === x.civ));
     if (clash) throw new Error(`${clash.civ} is on both teams; civs can’t be mirrored.`);
     const row = { series_id: s.id, game: n, map, winner, civs: [...civsA, ...civsB] };
-    const problems = gameProblems(row, names);
+    const problems = gameProblems(row, names, teamSize(s));
     if (problems.length) throw new Error(problems.join(" "));
     const t = tally([...games.filter((g) => g.series_id === s.id && g.game !== n), { ...row, updated_at: "" }]);
     const pay = a.payout !== false && !prev?.winner ? payoutFor(polls, names, winner, s.id, n) : null;
@@ -147,7 +147,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     {
       id: "game.record", label: "Record a game in the game log", risk: "sensitive",
       description: "Save one game of a series. The game log is the ONLY way the score changes. Recording a winner needs the complete game: the map, and both teams' "
-        + "3 civs, each with who played it and flank or pocket (one pocket, two flanks per team). If the person didn't say any of that, ask for it instead of guessing. "
+        + "3 civs, each with who played it and flank or pocket (one pocket, two flanks per team; the show match is 4v4: 4 civs, two pockets and two flanks). If the person didn't say any of that, ask for it instead of guessing. "
         + "Without a winner it saves the line-up, and that STARTS the game (its timer, clips, predictions lock, the game.started automations) if it hasn't started and the games before it are recorded; start=false saves the line-up for later. "
         + "Only the fields given change; the rest stay as recorded. "
         + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1 is Arabia unless said otherwise. "

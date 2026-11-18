@@ -47,7 +47,7 @@ for (let i = 0; i < 60 && (peak <= -30 || !(buffer = await bufferOn())); i++) aw
 ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && buffer, `tone ${Math.round(peak)} dB, replay buffer ${buffer ? "on" : "off"}`);
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
 process.on("exit", () => {});
-const restore = () => rpc("hub_patch", { patch: { replay: replayBefore } });
+const restore = () => rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
 process.on("uncaughtException", async (e) => { console.log("CRASH", e.message); await restore(); process.exit(1); });
 
 // ---------- Chrome

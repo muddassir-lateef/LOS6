@@ -8,7 +8,7 @@
 import { supabase } from "./auth";
 import { fit, TEXT, untilFrom } from "./limits";
 import type { PublishedTeam } from "./publishedTeams";
-import { sideTeam, type Poll, type Series } from "./series";
+import { sideTeam, type Poll, type Series, teamAt } from "./series";
 import type { useHubState } from "./state";
 import { offerUndo } from "./undo";
 
@@ -19,7 +19,7 @@ export function seriesPlayers(s: Series, all: Series[], teams: PublishedTeam[]) 
   const out: string[] = [];
   for (const side of ["a", "b"] as const) {
     const i = sideTeam(s, side, all, teams.length);
-    if (i !== null) out.push(...(teams[i]?.players ?? []).map((p) => p.name));
+    out.push(...(teamAt(teams, i)?.players ?? []).map((p) => p.name));
   }
   return [...new Set(out)].slice(0, TEXT.pollOptions);
 }

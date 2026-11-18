@@ -4,8 +4,8 @@
 // Map draft (once per set): Arabia is the admin map (game 1) and isn't drafted.
 //   Bo3: A bans, B bans, B picks, A picks (snake). Three maps in total.
 //   Bo5 (Grand Final): A bans, B bans, B picks, A picks, A picks, B picks. Five maps.
-// Civ draft (once per set): two bans each, then three picks each,
-//   all in a snake: bans A B B A, picks A B B A A B. Bans and picks are global, so a
+// Civ draft (once per set): two bans each, then three picks each (four in the 4v4 show match),
+//   all in a snake: bans A B B A, picks A B B A A B (A B B A A B B A). Bans and picks are global, so a
 //   civ banned or taken by one team is gone for both: no mirror civs.
 // Team A is aoe2cm's "host", team B its "guest". aoe2cm gives each turn 30 seconds,
 // then picks at random.
@@ -16,7 +16,7 @@ export type CmKind = "maps" | "civs";
 export const PRESET_IDS: Record<CmKind, string> = { maps: "SPxZO", civs: "PSqdq" };
 /** The Bo5 (Grand Final) map draft. */
 export const MAPS_BO5_PRESET_ID = "qeRwT";
-export const presetId = (kind: CmKind, bestOf = 3) => (kind === "maps" && bestOf >= 5 ? MAPS_BO5_PRESET_ID : PRESET_IDS[kind]);
+export const presetId = (kind: CmKind, bestOf = 3, size = 3) => (kind === "maps" && bestOf >= 5 ? MAPS_BO5_PRESET_ID : kind === "civs" && size !== 3 ? "" : PRESET_IDS[kind]);
 
 /** The admin map: always game 1, never drafted. */
 export const ADMIN_MAP = "Arabia";
@@ -51,8 +51,9 @@ const mapOption = (name: string) => {
   return { id: mapId(name), name, imageUrls: { unit: u, emblem: u, animated_left: u, animated_right: u }, i18nPrefix: "", category: "default" };
 };
 
-export function cmPreset(kind: CmKind, bestOf = 3) {
-  const id = presetId(kind, bestOf) || undefined;
+/** size: players per team (3; 4 in the show match), so the civ draft has one pick per player. */
+export function cmPreset(kind: CmKind, bestOf = 3, size = 3) {
+  const id = presetId(kind, bestOf, size) || undefined;
   if (kind === "maps") {
     const bo5 = bestOf >= 5;
     return {
@@ -66,9 +67,9 @@ export function cmPreset(kind: CmKind, bestOf = 3) {
     };
   }
   const bans = snake("HOST", 4).map((p, i) => turn(p, "BAN", i + 1));
-  const picks = snake("HOST", 6).map((p, i) => turn(p, "PICK", i + 5));
+  const picks = snake("HOST", size * 2).map((p, i) => turn(p, "PICK", i + 5));
   return {
-    name: "LOS6 · Civ draft (3v3)", presetId: id,
+    name: `LOS6 · Civ draft (${size}v${size})`, presetId: id,
     pools: [{ id: "default", name: "Default", encodedCivilisations: ALL_ACTIVE_CIVS }],
     turns: [...bans, ...picks],
     categoryLimits: { pick: {}, ban: {} },

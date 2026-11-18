@@ -7,7 +7,7 @@ import { featureOn, toolOn } from "../lib/features";
 import { BellRing, Clock, Crown, Swords, Timer, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { civEmblem } from "../lib/cmPresets";
-import { headToHead, lahoreTime, nextSeries, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { headToHead, lahoreTime, nextSeries, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Series, teamAt } from "../lib/series";
 import { clockState, elapsed, useSeriesClock } from "../lib/seriesClock";
 import { useSeriesGames } from "../lib/seriesGames";
 import { useHubState } from "../lib/state";
@@ -47,7 +47,7 @@ export function CastersPage() {
   const focus = live ?? next;
   const ta = focus ? sideTeam(focus, "a", series, teams.length) : null, tb = focus ? sideTeam(focus, "b", series, teams.length) : null;
   const h2h = ta !== null && tb !== null ? headToHead(series.filter((s) => s.id !== focus?.id), ta, tb, teams.length) : null;
-  const side = (i: number | null, fallback: string, color: string) => (i !== null ? teams[i] : { name: fallback, color, players: [] });
+  const side = (i: number | null, fallback: string, color: string) => teamAt(teams, i) ?? { name: fallback, color, players: [] };
   const A = side(ta, sb.teamA, sb.colorA), B = side(tb, sb.teamB, sb.colorB);
   const [card, setCard] = useState<string | null>(null);
   const playerStat = (name: string) => stats?.players.find((p) => p.player.toLowerCase() === name.toLowerCase());

@@ -1,6 +1,6 @@
 // Match → Game log: the only place a series' score comes from (migration 0040 recounts
 // it from these games). After each game the crew records the map, the winner and each
-// team's three civs with who played them and flank/pocket: all required once there's a
+// team's three civs (four in the show match) with who played them and flank/pocket: all required once there's a
 // winner. A game starts with its line-up (map and civs, no winner): Start game N opens this form
 // and "Save line-up and start game N" starts its timer in the same save ("Save, start later" for a
 // line-up known early). Saving a result pays out that game's prediction in the same step.
@@ -13,7 +13,7 @@ import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
 import { coinFmt, pot } from "../lib/coins";
 import type { LiveDraft } from "../lib/draft";
 import { MAP_POOL } from "../lib/maps";
-import { sideName, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series } from "../lib/series";
+import { sideName, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series, teamAt, teamSize } from "../lib/series";
 import {
   clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, useSeriesDraftPair, useSeriesGames,
   type GameCiv, type Position, type SeriesGame, type Side,
@@ -24,7 +24,6 @@ import { decided, restoreClock, startGameRows, useSeriesClock, type ClockRow } f
 import { offerUndo } from "../lib/undo";
 import { HelpLink } from "./HelpDrawer";
 
-const PER_TEAM = 3;
 
 /** The draft's picks for one side (host = Team A). */
 const draftPicks = (d: LiveDraft | null, side: Side) =>
@@ -73,8 +72,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
   const t = tally(mine);
   const names = { a: sideName(sel, "a", series, teams), b: sideName(sel, "b", series, teams) };
   const roster = (side: Side) => {
-    const i = sideTeam(sel, side, series, teams.length);
-    return i === null ? [] : teams[i]?.players.map((p) => p.name) ?? [];
+    return teamAt(teams, sideTeam(sel, side, series, teams.length))?.players.map((p) => p.name) ?? [];
   };
   const next = Math.min(sel.best_of, mine.filter((g) => g.winner).reduce((n, g) => Math.max(n, g.game), 0) + 1);
   const timer = (clock ?? []).filter((r) => r.series_id === sel.id && r.game > 0);
@@ -95,7 +93,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
       </div>
       <div className="card-body stack">
         <p className="muted xs">
-          The score comes only from here. To record a winner you need the <b>map</b> and each team’s <b>three civs</b>, each with <b>who played it</b> and <b>flank or pocket</b>.
+          The score comes only from here. To record a winner you need the <b>map</b> and each team’s <b>{teamSize(sel) === 3 ? "three" : "four"} civs</b>, each with <b>who played it</b> and <b>flank or pocket</b>.
           You can fill in the map and civs before the game starts (no winner yet): the Versus scene then shows the matchup.
         </p>
         <ol className="gl-list">
@@ -143,7 +141,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   const blank = (side: Side): GameCiv[] => {
     const before = prev?.civs.filter((c) => c.side === side) ?? [];
     const civsLeft = fresh(side);
-    return Array.from({ length: PER_TEAM }, (_, i) => ({ side, civ: civsLeft[i] ?? "", player: before[i]?.player ?? null, position: before[i]?.position ?? null }));
+    return Array.from({ length: teamSize(s) }, (_, i) => ({ side, civ: civsLeft[i] ?? "", player: before[i]?.player ?? null, position: before[i]?.position ?? null }));
   };
   const prefilled = !g?.civs.length && !!prev;
   const [showPrefill, setShowPrefill] = useState(prefilled);
@@ -153,7 +151,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   };
   const fromSaved = (side: Side): GameCiv[] => {
     const have = g?.civs.filter((c) => c.side === side) ?? [];
-    return have.length ? [...have, ...blank(side).map((c) => ({ ...c, civ: "" }))].slice(0, PER_TEAM) : blank(side);
+    return have.length ? [...have, ...blank(side).map((c) => ({ ...c, civ: "" }))].slice(0, teamSize(s)) : blank(side);
   };
   // what the form starts with; unsaved changes are kept in this browser, so a reload fills them back in
   const base = useRef({ map: g?.map ?? (n === 1 ? ADMIN_MAP : ""), winner: g?.winner ?? null, civs: { a: fromSaved("a"), b: fromSaved("b") } as Record<Side, GameCiv[]> }).current;
@@ -176,7 +174,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   const [tried, setTried] = useState(false);
   const all = [...civs.a, ...civs.b];
   const used = useMemo(() => new Set(all.map((c) => c.civ).filter(Boolean)), [civs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const problems = gameProblems({ map: map || null, winner, civs: all }, names);
+  const problems = gameProblems({ map: map || null, winner, civs: all }, names, teamSize(s));
   const payout = !g?.winner ? payoutFor(polls, names, winner, s.id, n) : null;
 
   const set = (side: Side, i: number, patch: Partial<GameCiv>) => setCivs((c) => ({ ...c, [side]: c[side].map((x, j) => (j === i ? { ...x, ...patch } : x)) }));

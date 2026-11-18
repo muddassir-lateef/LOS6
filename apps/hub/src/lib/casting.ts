@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
 import { readFailed } from "./net";
-import { sideTeam, type Series } from "./series";
+import { sideTeam, type Series, teamAt } from "./series";
 import type { PublishedTeam } from "./publishedTeams";
 import { offerUndo } from "./undo";
 
@@ -73,7 +73,7 @@ function playersOf(s: Series, all: Series[], teams: PublishedTeam[]) {
   const ids = new Set<string>();
   for (const side of ["a", "b"] as const) {
     const t = sideTeam(s, side, all, teams.length);
-    if (t !== null) for (const p of teams[t]?.players ?? []) ids.add(p.user_id);
+    for (const p of teamAt(teams, t)?.players ?? []) ids.add(p.user_id);
   }
   return ids;
 }

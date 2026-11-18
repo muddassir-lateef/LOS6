@@ -135,7 +135,7 @@ export function useKeepDraftResults(seriesId: string | null, canEdit: boolean) {
  * before the game starts) anything goes, except the same civ twice.
  * Mirrors series_games_check (migration 0040), which has the final say.
  */
-export function gameProblems(g: { map: string | null; winner: Side | null; civs: GameCiv[] }, names: Record<Side, string>): string[] {
+export function gameProblems(g: { map: string | null; winner: Side | null; civs: GameCiv[] }, names: Record<Side, string>, size = 3): string[] {
   const out: string[] = [];
   const civs = g.civs.filter((c) => c.civ);
   const dup = civs.find((c, i) => civs.findIndex((x) => x.civ === c.civ) !== i);
@@ -144,10 +144,10 @@ export function gameProblems(g: { map: string | null; winner: Side | null; civs:
   if (!g.map) out.push("Pick the map.");
   for (const side of ["a", "b"] as const) {
     const mine = civs.filter((c) => c.side === side);
-    if (mine.length !== 3) { out.push(`${names[side]}: pick all 3 civs, each with who played it and flank or pocket.`); continue; }
+    if (mine.length !== size) { out.push(`${names[side]}: pick all ${size} civs, each with who played it and flank or pocket.`); continue; }
     if (mine.some((c) => !c.player)) out.push(`${names[side]}: say who played each civ.`);
     if (mine.some((c) => !c.position)) out.push(`${names[side]}: set flank or pocket for each civ.`);
-    else if (mine.filter((c) => c.position === "pocket").length !== 1) out.push(`${names[side]}: one pocket and two flanks.`);
+    else if (mine.filter((c) => c.position === "pocket").length !== size - 2) out.push(`${names[side]}: ${size === 3 ? "one pocket" : `${size - 2} pockets`} and two flanks.`);
     const players = mine.map((c) => c.player?.trim().toLowerCase()).filter(Boolean);
     if (new Set(players).size !== players.length) out.push(`${names[side]}: the same player is in twice.`);
   }

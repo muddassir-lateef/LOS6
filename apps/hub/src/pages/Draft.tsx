@@ -6,14 +6,15 @@
 // Captain and watch links are public: captains open them on any PC at the venue, no
 // sign-in. Starting, practice drafts and resets are for admins (lib/seriesDrafts.ts).
 
+import { SHOW_SIZE, useShowTeams } from "../lib/showTeams";
 import { ask } from "../lib/confirm";
 import QRCode from "qrcode";
 import { Check, ChevronLeft, Copy, Crown, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
-import { ADMIN_MAP, CIVS, civEmblem, civPortrait, DRAFT_MAPS, mapId, presetId, type CmKind } from "../lib/cmPresets";
+import { ADMIN_MAP, CIVS, civEmblem, civPortrait, DRAFT_MAPS, mapId, presetId, type CmKind, PRESET_IDS } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
-import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSeriesDraft, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
@@ -63,6 +64,8 @@ function Lobby() {
   const isAdmin = isStaff(auth.profile);
   const series = useSeries();
   const teams = useTeamsOrPlaceholders(6);
+  const show = useShowTeams();
+  const showReady = show.every((t) => t.players.length === SHOW_SIZE);
   const drafts = useSeriesDrafts();
   const [kind, setKind] = useState<CmKind>("maps");
   const [pick, setPick] = useState<string | null>(null);
@@ -73,9 +76,10 @@ function Lobby() {
 
   const rows = useMemo(() => {
     if (!series) return [];
-    const name = (s: Series, side: "a" | "b") => { const t = sideTeam(s, side, series, teams.length); return t === null ? null : teams[t]?.name ?? null; };
-    return series.filter((s) => s.stage !== "show").map((s) => ({ s, a: name(s, "a"), b: name(s, "b") }));
-  }, [series, teams]);
+    const name = (s: Series, side: "a" | "b") => teamAt(teams, sideTeam(s, side, series, teams.length))?.name ?? null;
+    // the show match too (4v4: four civ picks a team), once both show teams have their four players
+    return series.filter((s) => s.stage !== "show" || (isShowMatch(s) && showReady)).map((s) => ({ s, a: name(s, "a"), b: name(s, "b") }));
+  }, [series, teams, showReady]);
   const open = rows.filter((r) => r.s.status !== "done");
   const sel = rows.find((r) => r.s.id === pick) ?? null;
   const ready = !!sel?.a && !!sel?.b;
@@ -86,7 +90,7 @@ function Lobby() {
     if (!sel?.a || !sel.b) return;
     setBusy(true); setErr(null);
     try {
-      const row = await startSeriesDraft({ seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null });
+      const row = await startSeriesDraft({ seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, size: teamSize(sel.s), host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null });
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -96,7 +100,7 @@ function Lobby() {
     if (!(await ask(`Reset the ${sel.s.code} ${draftLabel(kind)}?\n\nThe current draft stops counting and a fresh one replaces it. Captains still on the old links are sent to the new one, and the stream switches to it.`))) return;
     setBusy(true); setErr(null);
     try {
-      const row = await redraft(official, { seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });
+      const row = await redraft(official, { seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, size: teamSize(sel.s), host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -124,7 +128,7 @@ function Lobby() {
 
   return (
     <>
-      <TopBar><a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of)}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a></TopBar>
+      <TopBar><a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of, teamSize(sel?.s)) || PRESET_IDS[kind]}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a></TopBar>
       <main className="cm-lobby">
         <section className="cm-hero">
           <p className="cm-kicker">Start a draft</p>
@@ -140,8 +144,8 @@ function Lobby() {
           </button>
           <button role="radio" aria-checked={kind === "civs"} className="cm-kind orn" onClick={() => setKind("civs")}>
             <b>Civ draft</b>
-            <span>Once per set. Two bans each, then three picks each. No mirrors.</span>
-            <em><Shield size={13} /> 2 bans · <Crown size={13} /> 3 picks each</em>
+            <span>Once per set. Two bans each, then a pick per player ({isShowMatch(sel?.s) ? "four in the 4v4 show match" : "three each"}). No mirrors.</span>
+            <em><Shield size={13} /> 2 bans · <Crown size={13} /> {sel ? teamSize(sel.s) : 3} picks each</em>
           </button>
         </div>
 
@@ -310,7 +314,8 @@ function Room({ id, want }: { id: string; want: Role }) {
   const started = !!state && state.hostReady && state.guestReady;
   const captain = me !== "SPEC";
   const myTurn = !!turn && started && captain && turn.executingPlayer === me;
-  const color = (name?: string) => teams.find((t) => t.name === name)?.color;
+  const showTeams = useShowTeams();
+  const color = (name?: string) => [...teams, ...showTeams].find((t) => t.name === name)?.color;
 
   if (!state) return (<><TopBar /><div className="cm-wait">{conn === "lost" ? <><WifiOff /> Can't reach aoe2cm.net. Retrying…</> : <><Loader2 className="spin" /> Joining the draft…</>}</div></>);
 

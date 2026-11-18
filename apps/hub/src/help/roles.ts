@@ -9,7 +9,7 @@ export const HELP_ROLES: { id: HelpRole; label: string; hint: string; start: str
   { id: "player", label: "Player or captain", hint: "Your team, where to be, the draft, the rules", start: "players", pages: ["captains", "start", "predictions", "faq"] },
   { id: "casting", label: "Casting manager or caster", hint: "Who casts what, the desk, the tablet, the phone remote", start: "casting", pages: ["roles", "faq"] },
   { id: "crew", label: "Broadcast crew", hint: "The dashboard, running a match, replays, the TVs", start: "crew-job", pages: ["crew-morning", "dashboard", "match", "on-air", "trouble", "rules"] },
-  { id: "organiser", label: "Organiser", hint: "Getting people in, the runbook, the referee, the awards", start: "org-people", pages: ["org-before", "org-test-day", "org-morning", "org-referee", "org-awards", "org-after"] },
+  { id: "organiser", label: "Organiser", hint: "Getting people in, the runbook, the referee, the awards", start: "org-people", pages: ["org-before", "org-test-day", "org-morning", "org-showmatch", "org-referee", "org-awards", "org-after"] },
 ];
 
 /** The crew guide in two parts: read once before day 1, then the pages to keep open on the day. */

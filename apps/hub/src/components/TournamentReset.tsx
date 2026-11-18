@@ -48,7 +48,7 @@ export function TournamentReset() {
           <div>
             <b className="small">Stays as it is</b>
             <ul className="small">
-              <li>Teams and the team lock, sign-ups, schedule</li>
+              <li>Teams and the team lock, the show match teams, sign-ups, schedule</li>
               <li>Broadcast settings: timings, cameras, audio, OBS scenes</li>
               <li>Users, the Event fund, food &amp; stay</li>
             </ul>

@@ -138,6 +138,31 @@ Every award can be undone; spins are recorded and can't be redone quietly. Which
 `,
   },
   {
+    slug: "org-showmatch", audience: "organisers", title: "The show match: picking the spectator teams",
+    summary: "Two teams of four signed-up spectators, a best of 3 with a captains' draft, Friday 6 pm.",
+    keywords: "show match showmatch spectators 4v4 pick teams captain exhibition fun match friday",
+    body: `
+Spectators play the show match: **4v4, best of 3**, with a captains' map and civ draft and the usual Indy Coin predictions. It's on the schedule for **Friday at 6 pm**, before the barbeque.
+
+## Picking the teams (Dashboard → Show match)
+1. **Spectators to pick from** lists everyone signed up as a spectator (tournament players aren't listed). Leave **Only those at the venue** ticked: it uses the days and hours from their sign-up. Anyone who might miss part of it says so.
+2. Press **+ Show team 1** or **+ Show team 2** next to a name. Four each.
+3. Name each team and pick its colour (the scoreboard, versus and line-up use them).
+4. **Make captain** on one player per team: the captain opens the draft.
+5. Every change saves at once; **Undo** takes it back. Copilot can do it too ("put Ali, Sara, Bilal and Omar on show team 1, Ali captain").
+
+The players see **You're in the show match** on Home in their app, with their team, the captain and the time. **Tell the players** has a ready message for the WhatsApp group.
+
+## Before it starts
+- [ ] Both teams have four players and a captain (the checklist at the top of the tab turns green).
+- [ ] Casters on it: the Casting tab, or the casting manager at /casting. A show player can't cast it.
+- [ ] During Match 6, start the **map draft** and the **civ draft** for SHOW at /draft (four civ picks a team). The captains get **Open as captain** on Home.
+
+## On the day
+It runs like any match: **Live → Match → Put on scoreboard**, then **Start game 1**: the line-up form has four civs a team (two flanks, two pockets). Predictions, the MVP vote, replays and the game log work as usual. Show players can't stake Indy Coins on it. The show match doesn't count in the standings.
+`,
+  },
+  {
     slug: "org-referee", audience: "organisers", title: "Referee: lobbies, drops, slinging and drafts",
     summary: "Hosting lobbies, a game started by mistake, drops and restores, early slings, and draft rulings.",
     keywords: "referee admin lobby host drop restore pause sling rule dispute draft redo override",

@@ -4,7 +4,7 @@ kinds:
   admin     one temp organiser (most suites; it gets email + password as arguments)
   people    admin, plus: snapshot the published teams and one real player, put them back exactly after
   users     an organiser + five spectators (PEOPLE env var): coins, popup
-  personas  five personas with their own roles and sign-ups (PERSONAS env var): persona, invite
+  personas  five personas with their own roles and sign-ups (PERSONAS env var): persona, invite, showmatch
 """
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -49,7 +49,13 @@ try:
         ids = [v["id"] for v in made.values()]
         register(made["bilal"]["id"], "spectator", ("2026-12-17", "2026-12-18"), by=made["org"]["id"])
         register(made["hamza"]["id"], "player", ("2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"), "FN Hamza", by=made["org"]["id"])
-        rc = run_node(suite, (), {"PERSONAS": json.dumps(made)})
+        if suite == "showmatch":
+            # the show teams are one real row: saved to disk first, put back afterwards (and by sweep())
+            json.dump(common.db.execute("select data from show_teams where id=1").fetchone()[0], open(common.SHOW_SNAPSHOT, "w", encoding="utf-8"))
+        try:
+            rc = run_node(suite, (), {"PERSONAS": json.dumps(made)})
+        finally:
+            if suite == "showmatch": common.restore_show()
     else:
         print("unknown kind", kind)
 finally:

@@ -1,0 +1,21 @@
+/* Dashboard → Show match */
+.shm-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.shm-steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.shm-steps li > svg { flex: none; margin-top: 2px; color: var(--warn); }
+.shm-steps li.is-ok > svg { color: var(--ok); }
+.shm-steps span { display: flex; flex-direction: column; gap: 1px; }
+.shm-steps small { color: var(--muted); font-size: 13px; }
+.shm-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.shm-team .card-head { gap: 8px; }
+.shm-name { flex: 1; min-width: 0; font-weight: 700; font-size: 16px; border-color: var(--c, var(--line)); }
+.shm-color { width: 40px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; flex: none; }
+.shm-slots { list-style: none; margin: 0; padding: 4px 14px 14px; display: grid; gap: 6px; }
+.shm-slots li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); flex-wrap: wrap; }
+.shm-slots li .spacer, .shm-pool li .spacer { flex: 1; }
+.shm-slots .shm-empty { color: var(--muted); font-size: 13px; border: 1px dashed var(--line-strong); background: none; padding-left: 12px; }
+.shm-filter { flex-wrap: wrap; gap: 12px; align-items: center; }
+.shm-pool { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 520px; overflow: auto; }
+.shm-pool li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.shm-who { display: flex; flex-direction: column; min-width: 0; }
+.shm-who small { font-size: 12px; }
+.shm-msg { margin: 0; padding: 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); white-space: pre-wrap; font-size: 13px; font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }

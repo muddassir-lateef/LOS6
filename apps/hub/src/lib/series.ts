@@ -6,6 +6,23 @@ import { supabase } from "./auth";
 import { readFailed, everyWhileShown } from "./net";
 import { usePublishedTeams, type PublishedTeam } from "./publishedTeams";
 import { serverNow } from "./serverTime";
+import { SHOW_BASE, showTeam, SHOW_SIZE, useShowTeams } from "./showTeams";
+
+/**
+ * A team by its number: 0-5 are the published (tournament) teams, 100 and 101 the show match's
+ * teams (lib/showTeams.ts). Use this instead of teams[i] wherever a series' side is looked up.
+ */
+export function teamAt(teams: PublishedTeam[], i: number | null | undefined): PublishedTeam | null {
+  if (i === null || i === undefined) return null;
+  return i >= SHOW_BASE ? showTeam(i) : teams[i] ?? null;
+}
+/**
+ * The spectators' show match: a show-stage series whose sides are the show teams (not set, or 100/101).
+ * A show-stage series between tournament teams (0-5) is an exhibition of the usual 3v3 kind.
+ */
+export const isShowMatch = (s: Pick<Series, "stage" | "team_a"> | null | undefined) => s?.stage === "show" && (s.team_a ?? SHOW_BASE) >= SHOW_BASE;
+/** Players per team in a series: 4 in the show match (4v4), otherwise 3. */
+export const teamSize = (s: Pick<Series, "stage" | "team_a"> | null | undefined) => (isShowMatch(s) ? SHOW_SIZE : 3);
 
 export type Series = {
   id: string;
@@ -53,7 +70,7 @@ export async function updateSeries(id: string, patch: Partial<Series>) {
 /** A side's display name: the team, or its seed ("1st", "TBD") until it's known. */
 export function sideName(s: Series, side: "a" | "b", all: Series[], teams: PublishedTeam[]) {
   const t = sideTeam(s, side, all, teams.length);
-  return t !== null ? teams[t]?.name ?? "TBD" : (side === "a" ? s.seed_a : s.seed_b) ?? "TBD";
+  return t !== null ? teamAt(teams, t)?.name ?? "TBD" : (side === "a" ? s.seed_a : s.seed_b) ?? "TBD";
 }
 
 /**
@@ -70,7 +87,7 @@ export async function putOnScoreboard(
   const ta = sideTeam(s, "a", all, teams.length), tb = sideTeam(s, "b", all, teams.length);
   // lock in the teams a seed resolved to, so later results can't move them
   await updateSeries(s.id, { status: "live", team_a: ta, team_b: tb });
-  const A = ta !== null ? teams[ta] : null, B = tb !== null ? teams[tb] : null;
+  const A = teamAt(teams, ta), B = teamAt(teams, tb);
   // the casters set up for this series at /casting become the caster names on stream
   const { data: cast } = await supabase.from("series_casters_named").select("name, position").eq("series_id", s.id).order("position");
   const names = ((cast ?? []) as { name: string | null }[]).map((c) => c.name ?? "").filter(Boolean);
@@ -89,6 +106,7 @@ const FALLBACK_COLORS = ["#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7", 
 
 /** Published teams, or Team A–F placeholders until teams are published. */
 export function useTeamsOrPlaceholders(count = 6): PublishedTeam[] {
+  useShowTeams(); // re-render when the show teams change (teamAt reads them)
   const teams = usePublishedTeams();
   if (teams?.length) return teams;
   return Array.from({ length: count }, (_, i) => ({ name: `Team ${String.fromCharCode(65 + i)}`, color: FALLBACK_COLORS[i], players: [] }));
@@ -138,6 +156,8 @@ export const winnerOf = (s: Series): number | null =>
 export function sideTeam(s: Series, side: "a" | "b", all: Series[], teamCount: number): number | null {
   const set = side === "a" ? s.team_a : s.team_b;
   if (set !== null) return set;
+  // the show match: always show team 1 against show team 2
+  if (s.stage === "show") return SHOW_BASE + (side === "a" ? 0 : 1);
   const seed = (side === "a" ? s.seed_a : s.seed_b) ?? "";
   const place = /^(\d)(st|nd|rd|th)$/.exec(seed);
   if (place) {

@@ -205,13 +205,44 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The tab strip: on a phone it's one row that swipes. A mouse wheel scrolls it sideways, the edges
+  // fade where there are more tabs, and the open tab is scrolled into sight.
+  const tabStripRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = tabStripRef.current;
+    if (!nav) return;
+    const edges = () => {
+      const more = nav.scrollWidth - nav.clientWidth > 2;
+      nav.classList.toggle("more-left", more && nav.scrollLeft > 2);
+      nav.classList.toggle("more-right", more && nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 2);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (nav.scrollWidth - nav.clientWidth <= 2 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      nav.scrollLeft += e.deltaY;
+    };
+    edges();
+    const ro = new ResizeObserver(edges);
+    ro.observe(nav);
+    nav.addEventListener("scroll", edges, { passive: true });
+    nav.addEventListener("wheel", wheel, { passive: false });
+    return () => { ro.disconnect(); nav.removeEventListener("scroll", edges); nav.removeEventListener("wheel", wheel); };
+  }, []);
+  useEffect(() => {
+    const nav = tabStripRef.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !item || nav.scrollWidth - nav.clientWidth <= 2) return;
+    const l = item.offsetLeft - nav.offsetLeft, r = l + item.offsetWidth;
+    if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth) nav.scrollTo({ left: l - 24, behavior: "smooth" });
+  }, [tab]);
+
   return (
     <div className={`dash${copilot ? " with-copilot" : ""}`}>
       <aside className="dash-side">
         <div className="dash-brand">
           <Wordmark size={20} sub />
         </div>
-        <nav className="dash-nav" aria-label="Dashboard">
+        <nav className="dash-nav" aria-label="Dashboard" ref={tabStripRef}>
           {!admin && <span className="pill pill-ok dash-crew-pill">Broadcast crew</span>}
           {nav.map(({ id, label, icon: Icon }) => (
             <button key={id} className="dash-nav-item" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>

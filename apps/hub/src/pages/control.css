@@ -142,9 +142,16 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
   .dash { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .dash-side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 10px 14px; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
   .dash-brand { border: 0; padding: 0; flex-direction: row; align-items: center; gap: 10px; }
-  .dash-nav { flex-direction: row; overflow-x: auto; order: 3; width: 100%; min-width: 0; scrollbar-width: none; margin: 0 -4px; }
-  .dash-nav-item { white-space: nowrap; }
-  .dash-side-foot { margin: 0 0 0 auto; flex-direction: row; align-items: center; border: 0; padding: 0; }
+  /* every tab stays in sight: the strip wraps onto a second row instead of hiding tabs off the edge */
+  .dash-nav { flex-direction: row; flex-wrap: wrap; order: 3; width: 100%; min-width: 0; gap: 2px 4px; margin: 0 -4px; }
+  .dash-nav-item { white-space: nowrap; min-height: 36px; padding: 0 10px; gap: 8px; }
+  .dash-side-foot { margin: 0 0 0 auto; flex-direction: row; align-items: center; border: 0; padding: 0; max-width: 100%; }
+  /* the account keeps its name on one line (cut with … if long) and the sign-out button in sight */
+  .dash-side-foot .dash-settings-btn { width: auto; }
+  .dash-side-foot .user-menu { flex: 0 1 auto; }
+  .dash-side-foot .user-name { min-width: 48px; }
+  .dash-side-foot .user-name { white-space: nowrap; max-width: 140px; }
+  .dash-side-foot .user-name, .dash-side-foot .user-name small { overflow: hidden; text-overflow: ellipsis; }
   .dash-top { position: static; }
   .monitors { grid-template-columns: 1fr; }
   .xfade { flex-direction: row; flex-wrap: wrap; }
@@ -157,6 +164,11 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
   .dash-actions { margin-left: 0; width: 100%; }
   .dash-actions .btn { flex: 1; }
   .dash-brand-sub { display: none; }
+  /* phones: one row that swipes (a mouse wheel scrolls it too), with a fade at the edge that has more */
+  .dash-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .dash-nav.more-right { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
+  .dash-nav.more-left { -webkit-mask-image: linear-gradient(to left, #000 85%, transparent); mask-image: linear-gradient(to left, #000 85%, transparent); }
+  .dash-nav.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent); mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent); }
 }
 
 .users-search { position: relative; flex: 1; max-width: 340px; display: flex; align-items: center; }

@@ -97,6 +97,16 @@ await ev(`[...document.querySelectorAll('.set-row')].find(r => r.textContent.inc
 ok("switched back on", (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.features?.remote !== false);
 await restore();
 
+// a mid-sized window (a laptop with the browser not maximised): every tab can be reached
+await send("Emulation.setDeviceMetricsOverride", { width: 854, height: 600, deviceScaleFactor: 1, mobile: false });
+await ev(`localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); true`);
+await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
+await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(6000);
+await shot("ui7-854", false);
+const mid = await ev(`(() => { const W = document.documentElement.clientWidth; const items = [...document.querySelectorAll('.dash-nav .dash-nav-item')]; const cut = items.filter(e => { const r = e.getBoundingClientRect(); return r.right > W + 1 || r.left < -1; }).map(e => e.textContent.trim()); const out = [...document.querySelectorAll('.dash-side-foot button, .dash-side-foot .user-name')].filter(e => e.getBoundingClientRect().right > W + 1).length; const nm = document.querySelector('.dash-side-foot .user-name'); const small = nm?.querySelector('small'); const nameOk = !!nm && !!small && nm.getBoundingClientRect().width >= 48 && small.getBoundingClientRect().top >= nm.getBoundingClientRect().top + 10; return { items: items.length, cut, out, nameOk, sideways: document.documentElement.scrollWidth > W + 1, W }; })()`);
+ok("854 px window: every dashboard tab is on screen (none hidden off the edge)", mid && mid.items > 8 && !mid.cut.length, JSON.stringify(mid));
+ok("854 px window: settings, theme, account name and sign-out fit, no sideways scrolling", mid && !mid.out && mid.nameOk && !mid.sideways, JSON.stringify(mid));
+
 // phone pass
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await ev(`localStorage.setItem("los6.livePart","match"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); true`);
@@ -109,6 +119,8 @@ ok("phone: series list teams get the full width", rows > 85, `${rows}%`);
 await ev(`[...document.querySelectorAll('.gl-row')][0]?.click(); true`); await sleep(1000);
 const civ = await ev(`(() => { const row = document.querySelector('.gl-edit .gl-civ:not(.gl-civ-head)'); if (!row) return null; const s = row.querySelectorAll('select'); return { civ: Math.round(s[0].getBoundingClientRect().width), player: Math.round(s[1].getBoundingClientRect().width), sameRow: Math.abs(s[1].getBoundingClientRect().top - s[2].getBoundingClientRect().top) < 4 }; })()`);
 ok("phone: record form = civ full width, then player and position side by side", civ && civ.civ > civ.player * 1.7 && civ.sameRow, JSON.stringify(civ));
+const strip = await ev(`(async () => { const n = document.querySelector('.dash-nav'); const before = n.scrollLeft; n.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 300)); return { scrolls: n.scrollWidth > n.clientWidth, moved: n.scrollLeft > before, fade: n.classList.contains('more-right') || n.classList.contains('more-left') }; })()`);
+ok("phone: the tab row swipes, a mouse wheel scrolls it, and the edge fades where there are more tabs", strip && strip.scrolls && strip.moved && strip.fade, JSON.stringify(strip));
 const overflow = await ev(`(() => { const y = scrollY; scrollTo(500, y); const moved = scrollX > 0; scrollTo(0, y); return !moved; })()`);
 ok("phone: no sideways scrolling", overflow);
 

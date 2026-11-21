@@ -139,10 +139,10 @@ Every award can be undone; spins are recorded and can't be redone quietly. Which
   },
   {
     slug: "org-showmatch", audience: "organisers", title: "The show match: picking the spectator teams",
-    summary: "Two teams of four signed-up spectators, a best of 3 with a captains' draft, Friday 6 pm.",
+    summary: "Two teams of four signed-up spectators, a best of 3 with a captains' draft, Friday 10:30 pm.",
     keywords: "show match showmatch spectators 4v4 pick teams captain exhibition fun match friday",
     body: `
-Spectators play the show match: **4v4, best of 3**, with a captains' map and civ draft and the usual Indy Coin predictions. It's on the schedule for **Friday at 6 pm**, before dinner at Yasir Broast.
+Spectators play the show match: **4v4, best of 3**, with a captains' map and civ draft and the usual Indy Coin predictions. It's on the schedule for **Friday at 10:30 pm**, after dinner at Yasir Broast.
 
 ## Picking the teams (Dashboard → Show match)
 1. **Spectators to pick from** lists everyone signed up as a spectator (tournament players aren't listed). Leave **Only those at the venue** ticked: it uses the days and hours from their sign-up. Anyone who might miss part of it says so.

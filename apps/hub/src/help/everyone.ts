@@ -226,7 +226,7 @@ Use the Discord account you signed up with. On a shared phone, sign out from **M
 Pull down to refresh, or close and reopen it. If a red **Offline** bar shows, your internet dropped; it catches up by itself.
 
 ### Can I play in the show match?
-The show match (Friday 6 pm, 4v4, best of 3) is played by spectators. The organiser picks the teams from everyone **signed up as a spectator** who's at the venue then, so keep your days and hours in **Me → Your sign-up** right. If you're picked, **Home** shows **You're in the show match**.
+The show match (Friday 10:30 pm, 4v4, best of 3) is played by spectators. The organiser picks the teams from everyone **signed up as a spectator** who's at the venue then, so keep your days and hours in **Me → Your sign-up** right. If you're picked, **Home** shows **You're in the show match**.
 
 ### Who do I ask?
 **Ask** (bottom right) answers most questions. For anything else, the crew at the stream desk or the organiser.

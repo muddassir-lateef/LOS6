@@ -70,7 +70,7 @@ try {
   await B.as("org", "/los6/#showmatch");
   ok("the dashboard has a Show match tab", await until(B, "[...document.querySelectorAll('.card-title')].some(t => /Show match/.test(t.textContent))", 20000) !== null);
   const head = await B.ev(`[...document.querySelectorAll('.card-head')].find(h => /Show match/.test(h.textContent))?.textContent ?? ''`);
-  ok("…the real show match: Friday 6 pm, best of 3, 4v4", /Fri/.test(head) && /6 ?pm/i.test(head) && /best of 3/.test(head) && /4v4/.test(head), head);
+  ok("…the real show match: Friday 10:30 pm, best of 3, 4v4", /Fri/.test(head) && /10:30 ?pm/i.test(head) && /best of 3/.test(head) && /4v4/.test(head), head);
   ok("…with the checklist (players, captains, casters, drafts)", await B.ev(`document.querySelectorAll('.shm-steps li').length`) === 4);
   await until(B, "[...document.querySelectorAll('.shm-pool li')].some(l => /FN Bilal/.test(l.textContent))", 10000);
   const pool = await B.ev(`[...document.querySelectorAll('.shm-pool li')].map(l => l.querySelector('b')?.textContent)`);

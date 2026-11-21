@@ -133,7 +133,7 @@ try {
   await B.go("/draft"); await until(B, "[...document.querySelectorAll('.cm-ser-code')].some(c => /^SHOW/.test(c.textContent))", 15000);
   ok("…then it does, with both show teams", await B.ev(`(() => { const b = [...document.querySelectorAll('.cm-ser')].find(b => /^SHOW/.test(b.querySelector('.cm-ser-code').textContent)); return !!b && /FN Falcons/.test(b.textContent) && /FN Lions/.test(b.textContent); })()`));
   await B.ev(`[...document.querySelectorAll('.cm-kind')][1].click(); [...document.querySelectorAll('.cm-ser')].find(b => /^SHOW/.test(b.querySelector('.cm-ser-code').textContent)).click(); true`); await sleep(400);
-  ok("…and its civ draft has four picks a team", /4 picks each/.test(await B.ev(`[...document.querySelectorAll('.cm-kind')][1].textContent`)));
+  ok("…and its civ draft has twelve picks a team (4 players x 3 games)", /12 picks each/.test(await B.ev(`[...document.querySelectorAll('.cm-kind')][1].textContent`)));
   await B.shot("showmatch-draft");
   ok("the casting desk lists the show match", await (async () => { await B.as("org", "/los6/#casting"); return (await until(B, "/Show match/.test(document.querySelector('.cst-desk')?.textContent ?? '')", 15000)) !== null; })());
 } finally {

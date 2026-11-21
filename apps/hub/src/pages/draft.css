@@ -101,11 +101,6 @@
 .cm-clock b { font-family: var(--font-display); font-size: 32px; line-height: 1; }
 .cm-clock.low { background: radial-gradient(closest-side, #1a110b 82%, transparent 83%), conic-gradient(var(--ban) var(--p), rgba(224, 87, 74, .15) 0); }
 .cm-clock.low b { color: #ff8f80; }
-.cm-track { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; padding: 0; }
-.cm-track li { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: rgba(0, 0, 0, .35); border: 1px solid rgba(240, 212, 143, .18); color: var(--dim); }
-.cm-track li.a { border-bottom: 3px solid var(--a); } .cm-track li.b { border-bottom: 3px solid var(--b); }
-.cm-track li.past { opacity: .45; }
-.cm-track li.now { color: #2b1d12; background: var(--gold); transform: scale(1.15); }
 
 .cm-gate { margin: 18px auto; max-width: 560px; padding: 18px; border-radius: 16px; background: var(--panel); border: 1px solid var(--edge); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .cm-gate-row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
@@ -152,11 +147,11 @@
 .md.map .md-img { inset: 9%; width: 82%; height: 82%; border-radius: 0; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
 .md-badge { position: absolute; right: -8%; bottom: -8%; width: 40%; height: 40%; object-fit: contain; filter: drop-shadow(0 2px 3px #000); }
 .md-q { width: 38%; height: 38%; color: rgba(240, 212, 143, .3); }
-.md.empty .md-disc { background: rgba(0, 0, 0, .3); box-shadow: none; border: 2px dashed rgba(240, 212, 143, .25); }
-.md.full .md-disc { animation: cm-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
-.md.pick.full .md-disc { box-shadow: 0 0 0 2px #f0d48f, 0 0 0 4px #120c08, 0 0 0 6px var(--team, #c49a4a), 0 0 26px -6px var(--team, #c49a4a), 0 10px 20px -8px #000; }
-.md.ban.full .md-img { filter: grayscale(1) brightness(.5); }
-.md.ban.full .md-disc { box-shadow: 0 0 0 2px var(--ban), 0 0 0 4px #120c08, 0 10px 20px -8px #000; }
+.md.md-empty .md-disc { background: rgba(0, 0, 0, .3); box-shadow: none; border: 2px dashed rgba(240, 212, 143, .25); }
+.md.md-full .md-disc { animation: cm-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+.md.pick.md-full .md-disc { box-shadow: 0 0 0 2px #f0d48f, 0 0 0 4px #120c08, 0 0 0 6px var(--team, #c49a4a), 0 0 26px -6px var(--team, #c49a4a), 0 10px 20px -8px #000; }
+.md.ban.md-full .md-img { filter: grayscale(1) brightness(.5); }
+.md.ban.md-full .md-disc { box-shadow: 0 0 0 2px var(--ban), 0 0 0 4px #120c08, 0 10px 20px -8px #000; }
 .md-x { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(45deg, transparent 46.5%, var(--ban) 46.5% 53.5%, transparent 53.5%); }
 .md-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 700; line-height: 1.15; text-align: center; }
 .md-name i { font-style: normal; font-weight: 400; color: var(--dim); }
@@ -329,15 +324,10 @@
 
 /* bans: the oxblood seal stamped on a greyed portrait */
 .md-seal { position: absolute; width: 58%; height: 58%; left: 21%; top: 21%; object-fit: contain; transform: rotate(-12deg); filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .7)); }
-.md.ban.full .md-disc { box-shadow: 0 0 0 2px #6e2a22, 0 0 0 4px #120c08, 0 10px 20px -8px #000; }
-.md.ban.full .md-badge { display: none; }
-.md.pick.full .md-disc { box-shadow: 0 0 0 2px #f0d48f, 0 0 0 4px #120c08, 0 0 0 5px var(--team, #c49a4a), 0 10px 20px -8px #000; }
+.md.ban.md-full .md-disc { box-shadow: 0 0 0 2px #6e2a22, 0 0 0 4px #120c08, 0 10px 20px -8px #000; }
+.md.ban.md-full .md-badge { display: none; }
+.md.pick.md-full .md-disc { box-shadow: 0 0 0 2px #f0d48f, 0 0 0 4px #120c08, 0 0 0 5px var(--team, #c49a4a), 0 10px 20px -8px #000; }
 
-/* turn track: small coins */
-.cm-track li { border-radius: 50%; border: 1px solid rgba(226, 187, 103, .25); background: #1a120d; }
-.cm-track li.a { border-bottom: 1px solid rgba(226, 187, 103, .25); box-shadow: inset 0 -2px 0 var(--a); }
-.cm-track li.b { border-bottom: 1px solid rgba(226, 187, 103, .25); box-shadow: inset 0 -2px 0 var(--b); }
-.cm-track li.now { background: #e2bb67; color: #2b1d12; box-shadow: none; }
 
 .cm-reset { background: #2a1210; }
 .dr-sitin { background: #241a10; border-color: rgba(255, 179, 92, .5); }
@@ -368,3 +358,63 @@
 
 /* long team names wrap instead of being cut */
 .cm-ser-team, .cm-ser-team > span, .dr-team-head b { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; }
+
+/* ===================================================================== whose turn, in words
+   Captains get a full-width banner: their turn to BAN (red) or PICK (green), or who they wait
+   for and when their next turn is. The turn order is a short list of words, not icons. */
+.dr-turn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 14px; width: calc(100% - 32px); max-width: 1500px; margin: 2px auto 6px; padding: 10px 16px;
+  border-radius: 12px; text-align: center; background: var(--panel); border: 1px solid var(--edge); flex: none; }
+.dr-turn b { font-size: 20px; font-weight: 800; letter-spacing: .02em; }
+.dr-turn span { font-size: 14px; color: var(--dim); }
+.dr-turn.mine.pick { background: #12301a; border: 2px solid #4fbf6a; }
+.dr-turn.mine.pick b { color: #8ff0a4; }
+.dr-turn.mine.ban { background: #3a1412; border: 2px solid #e0574a; }
+.dr-turn.mine.ban b { color: #ffaaa0; }
+.dr-turn.mine span { color: var(--ink); }
+.dr-turn.mine { animation: dr-turn-in .35s ease-out; }
+@keyframes dr-turn-in { from { transform: scale(.98); opacity: .4; } to { transform: none; opacity: 1; } }
+
+.dr-steps { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.dr-steps-n { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.dr-steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.dr-steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 34px; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 8px; font-size: 12.5px; text-align: left; color: var(--dim); }
+.dr-steps li em { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.dr-steps-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr-steps-who::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--a); vertical-align: 0; }
+.dr-steps li.b .dr-steps-who::before { background: var(--b); }
+.dr-steps li b { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; text-align: right; }
+.dr-steps li.ban b { color: #ff9f93; } .dr-steps li.pick b { color: #8ff0a4; }
+.dr-steps li.now { background: rgba(226, 187, 103, .12); color: var(--ink); font-weight: 700; font-size: 13.5px; }
+.dr-steps li.now em { color: var(--gold-2); }
+
+/* the pool on your turn: each option says what a click does */
+.dr-opt-act { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.dr-pool.act-ban .dr-opt-act { background: #e0574a; color: #fff; }
+.dr-pool.act-pick .dr-opt-act { background: #4fbf6a; color: #0b1a0f; }
+.dr-pool.armed .dr-opt:hover .dr-opt-act, .dr-pool.armed .dr-opt:focus-visible .dr-opt-act { opacity: 1; }
+.dr-pool.act-ban .dr-opt:not(:disabled):hover, .dr-pool.act-ban .dr-opt:not(:disabled):focus-visible { background: rgba(224, 87, 74, .16); }
+.dr-pool.act-pick .dr-opt:not(:disabled):hover, .dr-pool.act-pick .dr-opt:not(:disabled):focus-visible { background: rgba(79, 191, 106, .16); }
+@media (hover: none) { .dr-pool.armed .dr-opt:not(:disabled) .dr-opt-act { opacity: .9; } }
+
+/* team slots: a count next to each row; many picks (a pick per player per game) wrap */
+.dr-slot-l i { display: block; font-style: normal; font-size: 11px; letter-spacing: 0; color: var(--ink); }
+.dr-slot-list { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; min-width: 0; }
+.dr-team.b .dr-slot-list { flex-direction: row-reverse; }
+.dr-team.many { --md-size: 40px; }
+.dr-team.many .dr-slot-row.picks .md-name { display: none; }
+.dr-team.compact .dr-slot-l { display: block; width: auto; min-width: 34px; font-size: 9.5px; }
+.dr-team.compact .dr-slot-row { align-items: center; gap: 6px; }
+.dr-team.compact .dr-slot-list { gap: 3px; }
+.dr-team.compact.many { --md-size: 30px; }
+.dr-team.compact.many .dr-slots { flex-direction: column; gap: 4px; }
+.dr-team.compact.many .dr-slot-list { max-width: calc(10 * (var(--md-size) + 17px)); }
+.dr-team.compact.many .md { width: calc(var(--m) + 4px); }
+
+/* spectators: up to 15 picks a team */
+.dr-col-head b i { font-style: normal; font-size: 15px; color: var(--dim); }
+.dr-col.many .dr-col-picks { --md-size: clamp(56px, 6vw, 88px); gap: 10px 12px; }
+.dr-col.lots .dr-col-picks { --md-size: clamp(48px, 4.6vw, 72px); gap: 8px 10px; }
+.dr-col.many .dr-col-picks .md-name, .dr-col.lots .dr-col-picks .md-name { font-size: 12px; }
+.dr-col.many .dr-col-picks .md, .dr-col.lots .dr-col-picks .md { width: calc(var(--md-size) + 24px); }
+.dr.captain.maps .dr-pool { --md-size: clamp(84px, 15vh, 140px); }

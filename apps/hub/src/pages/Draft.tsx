@@ -3,6 +3,8 @@
 //   /draft?d=ID&as=a     team A's captain (aoe2cm's host)
 //   /draft?d=ID&as=b     team B's captain (guest)
 //   /draft?d=ID          spectate (and what the broadcast's Draft scene reads)
+//   /draft?demo=civs     a made-up draft to preview the screens (no aoe2cm): &bo=3|5 &size=3|4
+//                        &step=N (turns already played) &as=a|b (a captain's view)
 // Captain and watch links are public: captains open them on any PC at the venue, no
 // sign-in. Starting, practice drafts and resets are for admins (lib/seriesDrafts.ts).
 
@@ -12,7 +14,7 @@ import QRCode from "qrcode";
 import { Check, ChevronLeft, Copy, Crown, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
-import { ADMIN_MAP, CIVS, civEmblem, civPortrait, DRAFT_MAPS, mapId, presetId, type CmKind, PRESET_IDS } from "../lib/cmPresets";
+import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, mapId, presetId, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
@@ -38,7 +40,7 @@ export function DraftPage() {
   return (
     <div className="cm">
       <div className="cm-bg" aria-hidden />
-      {id ? <Room id={id} want={role} /> : <Lobby />}
+      {id || q.get("demo") ? <Room id={id} want={role} /> : <Lobby />}
     </div>
   );
 }
@@ -128,7 +130,7 @@ function Lobby() {
 
   return (
     <>
-      <TopBar><a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of, teamSize(sel?.s)) || PRESET_IDS[kind]}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a></TopBar>
+      <TopBar>{presetId(kind, sel?.s.best_of) && <a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of)}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a>}</TopBar>
       <main className="cm-lobby">
         <section className="cm-hero">
           <p className="cm-kicker">Start a draft</p>
@@ -144,8 +146,8 @@ function Lobby() {
           </button>
           <button role="radio" aria-checked={kind === "civs"} className="cm-kind orn" onClick={() => setKind("civs")}>
             <b>Civ draft</b>
-            <span>Once per set. Two bans each, then a pick per player ({isShowMatch(sel?.s) ? "four in the 4v4 show match" : "three each"}). No mirrors.</span>
-            <em><Shield size={13} /> 2 bans · <Crown size={13} /> {sel ? teamSize(sel.s) : 3} picks each</em>
+            <span>Once per set. Two bans each, then a civ for every player in every game, so nobody plays the same civ twice in the set{sel ? ` (${teamSize(sel.s)} players × ${sel.s.best_of} games)` : " (3v3 Bo3: 9, Bo5 final: 15, 4v4 show match: 12)"}. No mirrors.</span>
+            <em><Shield size={13} /> 2 bans · <Crown size={13} /> {sel ? civPicks(sel.s.best_of, teamSize(sel.s)) : 9} picks each</em>
           </button>
         </div>
 
@@ -287,7 +289,7 @@ const verb = (a?: string) => ((a ?? "").toLowerCase() === "ban" ? "ban" : "pick"
 /** A round medallion for a civ or map. */
 function Medal({ o, isMaps, kind, label = true, random }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; label?: boolean; random?: boolean }) {
   return (
-    <span className={`md ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "full" : "empty"}`}>
+    <span className={`md ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "md-full" : "md-empty"}`}>
       <span className="md-disc">
         {o ? <img className="md-img" src={o.img} alt="" /> : kind === "ban" ? <Shield className="md-q" /> : <Crown className="md-q" />}
         {o?.badge && <img className="md-badge" src={o.badge} alt="" />}
@@ -298,9 +300,25 @@ function Medal({ o, isMaps, kind, label = true, random }: { o: Opt | null; isMap
   );
 }
 
+/** ?demo: a made-up draft at a fixed moment, to preview the screens without aoe2cm. */
+function demoState(): CmState | null {
+  const kind = q.get("demo");
+  if (kind !== "civs" && kind !== "maps") return null;
+  const bo = Number(q.get("bo")) || 3, size = Number(q.get("size")) || 3;
+  const preset = { ...cmPreset(kind, bo, size), name: `LOS6 M1 · ${kind === "maps" ? "Map" : "Civ"} draft · demo` } as unknown as CmState["preset"];
+  const pool = kind === "maps" ? DRAFT_MAPS.map(mapId) : [...CIVS].sort((x, y) => ((x.length * 7 + x.charCodeAt(1)) % 13) - ((y.length * 7 + y.charCodeAt(1)) % 13));
+  const step = Math.min(preset.turns.length, Math.max(0, Number(q.get("step") ?? 5)));
+  const events: CmEvent[] = preset.turns.slice(0, step).map((t, i) => ({ player: t.player, executingPlayer: t.player, actionType: t.action.toLowerCase(), chosenOptionId: pool[i], isRandomlyChosen: i === 7 }));
+  return { nameHost: "Lahore Samurai", nameGuest: "Peshawar Huskarls", hostConnected: true, guestConnected: true, hostReady: true, guestReady: true, events, preset };
+}
+
 function Room({ id, want }: { id: string; want: Role }) {
-  const room = useCmRoom(id, want);
-  const { state, me, clock, conn } = room;
+  const demo = useMemo(demoState, []);
+  const room = useCmRoom(demo ? "" : id, want);
+  const state = demo ?? room.state;
+  const me: Role = demo ? want : room.me;
+  const clock = demo ? 21 : room.clock;
+  const conn = demo ? "live" : room.conn;
   const auth = useAuth();
   const isAdmin = isStaff(auth.profile);
   const teams = useTeamsOrPlaceholders(6);
@@ -337,7 +355,14 @@ function Room({ id, want }: { id: string; want: Role }) {
   const status = done ? <span className="dr-status done"><Check size={16} /> Draft complete</span>
     : !started ? <span className="dr-status">{state.events.length ? "Paused" : "Starting"}: waiting for {missing.map((s) => names[s]).join(" and ")}</span>
     : myTurn ? <span className="dr-status mine">Your turn: <b>{verb(turn!.action)}</b> a {isMaps ? "map" : "civ"}</span>
-    : <span className="dr-status"><b>{whoTurn}</b> {verb(turn!.action)}s{captain ? "…" : ""}</span>;
+    : <span className="dr-status"><b>{whoTurn}</b> {verb(turn!.action) === "ban" ? "is banning" : "is picking"}</span>;
+  const thing = isMaps ? "map" : "civ";
+  // a captain's own count: "pick 4 of 9"
+  const mine = (k: "ban" | "pick") => {
+    const all = state.preset.turns.map((t, i) => ({ t, i })).filter(({ t }) => t.player === me && verb(t.action) === k);
+    return { n: all.filter(({ i }) => i < state.events.length).length + 1, of: all.length };
+  };
+  const myNext = captain && turn ? state.preset.turns.findIndex((t, i) => i >= state.events.length && t.player === me) : -1;
 
   return (
     <div className={`dr ${captain && !done ? "captain" : "watch"} ${isMaps ? "maps" : "civs"}`}>
@@ -360,8 +385,8 @@ function Room({ id, want }: { id: string; want: Role }) {
           {!(captain && !done) && <img className="dr-vs" src="/brand/vs.webp" alt="versus" />}
           <span className="dr-title">{state.preset.name.replace(/^LOS6 /, "").split(" · ").slice(0, 2).join(" · ")}{rec?.practice && <span className="cm-practice-tag">Practice</span>}</span>
           {started && !done && <Clock value={clock} />}
-          {status}
-          <Track state={state} />
+          {!(captain && !done) && status}
+          <Steps state={state} names={names} me={captain ? me : null} />
         </div>
         <TeamPanel side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={!!turn && started && sideOf(turn.player) === "b"} compact={captain && !done} />
       </section>
@@ -375,8 +400,17 @@ function Room({ id, want }: { id: string; want: Role }) {
         </div>
       )}
 
+      {captain && !done && (
+        <div className={`dr-turn ${!started ? "wait" : myTurn ? `mine ${verb(turn!.action)}` : "theirs"}`} role="status" aria-live="polite">
+          {!started ? <><b>Not started yet</b><span>Waiting for {missing.map((s) => names[s]).join(" and ")} to join. It starts by itself.</span></>
+            : myTurn && verb(turn!.action) === "ban" ? <><b>Your turn: BAN a {thing}</b><span>Ban {mine("ban").n} of {mine("ban").of}. A banned {thing} is gone for both teams. Click one below.</span></>
+            : myTurn ? <><b>Your turn: PICK a {thing}</b><span>{isMaps ? `Pick ${mine("pick").n} of ${mine("pick").of}: your team's map for a game.` : `Pick ${mine("pick").n} of ${mine("pick").of} for your team: a civ for each player in each game. A taken civ is gone for the other team.`} Click one below.</span></>
+            : <><b>Wait: {whoTurn} {verb(turn!.action) === "ban" ? "is banning" : "is picking"} a {thing}</b><span>{myNext < 0 ? "You have no turns left." : myNext === state.events.length + 1 ? `You're next: ${verb(state.preset.turns[myNext].action)}.` : `Your next turn (${verb(state.preset.turns[myNext].action)}) is in ${myNext - state.events.length} turns.`}</span></>}
+        </div>
+      )}
+
       {captain && !done ? (
-        <section className={`dr-pool ${myTurn ? "armed" : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
+        <section className={`dr-pool ${myTurn ? `armed act-${verb(turn!.action)}` : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
           {isMaps && (
             <div className="dr-opt admin" aria-disabled>
               <Medal o={{ id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia") }} isMaps label={false} />
@@ -392,6 +426,7 @@ function Room({ id, want }: { id: string; want: Role }) {
                 <Medal o={o} isMaps={isMaps} kind={t ? verb(t.actionType) : undefined} label={false} />
                 <b>{o.name}</b>
                 {o.sub && <em>{o.sub}</em>}
+                {myTurn && !t && <span className="dr-opt-act">{verb(turn!.action) === "ban" ? "Ban" : "Pick"}</span>}
                 {sending === o.id && <Loader2 className="spin dr-spin" size={16} />}
               </button>
             );
@@ -424,15 +459,24 @@ function Clock({ value }: { value: number | null }) {
   );
 }
 
-function Track({ state }: { state: CmState }) {
+/** The turn order in words: this turn and the next two ("Lahore Samurai · Ban"), and how far along. */
+function Steps({ state, names, me }: { state: CmState; names: { a: string; b: string }; me: Role | null }) {
+  const at = state.events.length, all = state.preset.turns;
+  if (at >= all.length) return <p className="dr-steps-n">All {all.length} turns done</p>;
+  const next = all.slice(at, at + 3);
   return (
-    <ol className="cm-track" aria-label="Turn order">
-      {state.preset.turns.map((t, i) => (
-        <li key={t.id} className={`${sideOf(t.player)} ${verb(t.action)} ${i < state.events.length ? "past" : i === state.events.length ? "now" : ""}`} title={`${t.player === "HOST" ? "A" : "B"} ${verb(t.action)}`}>
-          {verb(t.action) === "ban" ? <Shield size={11} /> : <Crown size={11} />}
-        </li>
-      ))}
-    </ol>
+    <div className="dr-steps">
+      <p className="dr-steps-n">Turn {at + 1} of {all.length}</p>
+      <ol aria-label="Next turns">
+        {next.map((t, k) => (
+          <li key={t.id} className={`${sideOf(t.player)} ${verb(t.action)}${k === 0 ? " now" : ""}`}>
+            <em>{k === 0 ? "Now" : k === 1 ? "Next" : "Then"}</em>
+            <span className="dr-steps-who">{me === t.player ? "You" : names[sideOf(t.player)]}</span>
+            <b>{verb(t.action) === "ban" ? "Ban" : "Pick"}</b>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -445,15 +489,17 @@ function TeamPanel({ side, name, color, state, isMaps, active, compact }: { side
   const row = (k: "ban" | "pick") => slots.filter(({ t }) => verb(t.action) === k).map(({ e }, i) => (
     <Medal key={k + i} o={e?.chosenOptionId ? optOf(isMaps, e.chosenOptionId) : null} isMaps={isMaps} kind={k} label={!compact || !!e} random={e?.isRandomlyChosen} />
   ));
+  const count = (k: "ban" | "pick") => { const l = slots.filter(({ t }) => verb(t.action) === k); return `${l.filter(({ e }) => e).length}/${l.length}`; };
+  const nPicks = slots.filter(({ t }) => verb(t.action) === "pick").length;
   return (
-    <div className={`dr-team orn ${side} ${active ? "active" : ""} ${compact ? "compact" : ""}`} style={color ? ({ "--team": color } as React.CSSProperties) : undefined}>
+    <div className={`dr-team orn ${side} ${active ? "active" : ""} ${compact ? "compact" : ""} ${nPicks > 6 ? "many" : ""}`} style={color ? ({ "--team": color } as React.CSSProperties) : undefined}>
       <div className="dr-team-head">
         <TeamCrest name={name} className="dr-crest" />
         <div><em>Team {side.toUpperCase()}</em><b>{name}</b><span className={`cm-dot ${ready ? "ready" : online ? "on" : ""}`}>{ready ? "Captain ready" : online ? "Captain joining" : "Captain not here"}</span></div>
       </div>
       <div className="dr-slots">
-        <div className="dr-slot-row bans"><span className="dr-slot-l">Bans</span>{row("ban")}</div>
-        <div className="dr-slot-row picks"><span className="dr-slot-l">Picks</span>{row("pick")}</div>
+        <div className="dr-slot-row bans"><span className="dr-slot-l">Bans <i>{count("ban")}</i></span><span className="dr-slot-list">{row("ban")}</span></div>
+        <div className="dr-slot-row picks"><span className="dr-slot-l">Picks <i>{count("pick")}</i></span><span className="dr-slot-list">{row("pick")}</span></div>
       </div>
     </div>
   );
@@ -492,10 +538,11 @@ function Stage({ state, isMaps, color, done, active }: { state: CmState; isMaps:
       {(["HOST", "GUEST"] as const).map((p) => {
         const side = sideOf(p);
         const slots = state.preset.turns.map((t, i) => ({ t, e: state.events[i] })).filter(({ t }) => t.player === p);
+        const picks = slots.filter(({ t }) => verb(t.action) === "pick");
         return (
-          <div key={p} className={`dr-col orn ${side} ${active === side ? "active" : ""}`} style={color(names[p]) ? ({ "--team": color(names[p]) } as React.CSSProperties) : undefined}>
-            <div className="dr-col-head"><span>{names[p]}</span><b>Picks</b></div>
-            <div className="dr-col-picks">{slots.filter(({ t }) => verb(t.action) === "pick").map(({ e }, i) => <Medal key={i} o={e?.chosenOptionId ? optOf(false, e.chosenOptionId) : null} isMaps={false} kind="pick" random={e?.isRandomlyChosen} />)}</div>
+          <div key={p} className={`dr-col orn ${side} ${active === side ? "active" : ""} ${picks.length > 9 ? "lots" : picks.length > 4 ? "many" : ""}`} style={color(names[p]) ? ({ "--team": color(names[p]) } as React.CSSProperties) : undefined}>
+            <div className="dr-col-head"><span>{names[p]}</span><b>Picks <i>{picks.filter(({ e }) => e).length}/{picks.length}</i></b></div>
+            <div className="dr-col-picks">{picks.map(({ e }, i) => <Medal key={i} o={e?.chosenOptionId ? optOf(false, e.chosenOptionId) : null} isMaps={false} kind="pick" random={e?.isRandomlyChosen} />)}</div>
             <div className="dr-col-bans"><span className="dr-bans-l">Bans</span>{slots.filter(({ t }) => verb(t.action) === "ban").map(({ e }, i) => <Medal key={i} o={e?.chosenOptionId ? optOf(false, e.chosenOptionId) : null} isMaps={false} kind="ban" />)}</div>
           </div>
         );

@@ -15,8 +15,8 @@ import { Crown } from "lucide-react";
 import { draftId, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
 import { useStats, winRate, type Stats, minutes } from "../../lib/stats";
 import { played, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type PlayedCiv, type PlayedMap, type SeriesGame } from "../../lib/seriesGames";
-import { ADMIN_MAP, CIVS, civEmblem, civPortrait, cmPreset } from "../../lib/cmPresets";
-import { currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries, useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow, teamAt } from "../../lib/series";
+import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset } from "../../lib/cmPresets";
+import { currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries, useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow, teamAt, teamSize } from "../../lib/series";
 import { usePublishedTeams, type PublishedTeam } from "../../lib/publishedTeams";
 import { photoByName } from "../../lib/people";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
@@ -465,21 +465,24 @@ const ordinal = (n: number) => {
  * Maps and civs already used in a game (the crew's game log) are marked as played.
  * The centre shows whose turn it is in the draft that's running, and the games so far.
  * ?draft=<link or id> shows a draft set by hand; ?demo plays a made-up set
- * (add &step=N, 0-16, to hold one moment).
+ * (add &step=N to hold one moment, &bo=5 or &size=4 for the final or the 4v4 show match).
+ * The civ draft has a pick per player per game (3v3 Bo3: 9 a team, Bo5: 15, 4v4 Bo3: 12).
  */
 export function DraftOverlay() {
   const { state } = useHubState();
   const s = state.scoreboard;
   const q = new URLSearchParams(location.search);
-  const demo = useDemoSet(q.has("demo"), q.get("step"));
   const series = useSeries() ?? [];
   const live = currentSeries(series);
+  const demoBo = Number(q.get("bo")) || 3, demoSize = Number(q.get("size")) || 3;
+  const demo = useDemoSet(q.has("demo"), q.get("step"), demoBo, demoSize);
   const pair = useSeriesDraftPair(demo ? null : live?.id ?? null, demo ? "" : draftId(q.get("draft") ?? ""));
   const allGames = useSeriesGames();
   const maps = demo ? demo.maps : pair.maps;
   const civs = demo ? demo.civs : pair.civs;
   const games = demo ? demo.games : (allGames ?? []).filter((g) => g.series_id === live?.id);
-  const bestOf = live?.best_of ?? 3;
+  const bestOf = demo ? demoBo : live?.best_of ?? 3;
+  const size = demo ? demoSize : teamSize(live ?? undefined);
   const names = { a: demo ? "Falcons" : s.teamA, b: demo ? "Lions" : s.teamB };
   const playedIn = played(games);
   // the draft being played right now: maps first, then civs
@@ -496,7 +499,7 @@ export function DraftOverlay() {
         </header>
         <div className="bc-dcam" aria-hidden />
         {(["a", "b"] as const).map((side) => (
-          <DraftSide key={side} side={side} name={names[side]} maps={maps} civs={civs} bestOf={bestOf} active={active}
+          <DraftSide key={side} side={side} name={names[side]} maps={maps} civs={civs} bestOf={bestOf} size={size} active={active}
             playedIn={playedIn} winnerName={(w) => names[w]} />
         ))}
         <DraftCentre active={active} maps={maps} civs={civs} games={games} bestOf={bestOf} names={names} message={message} />
@@ -533,12 +536,14 @@ function slots(d: LiveDraft | null, side: "a" | "b", fallback: { picks: number; 
   };
 }
 
-function DraftSide({ side, name, maps, civs, bestOf, active, playedIn, winnerName }: {
-  side: "a" | "b"; name: string; maps: LiveDraft | null; civs: LiveDraft | null; bestOf: number; active: LiveDraft | null;
+function DraftSide({ side, name, maps, civs, bestOf, size, active, playedIn, winnerName }: {
+  side: "a" | "b"; name: string; maps: LiveDraft | null; civs: LiveDraft | null; bestOf: number; size: number; active: LiveDraft | null;
   playedIn: ReturnType<typeof played>; winnerName: (s: "a" | "b") => string;
 }) {
   const m = slots(maps, side, { picks: bestOf >= 5 ? 2 : 1, bans: 1 }, active);
-  const c = slots(civs, side, { picks: 3, bans: 2 }, active);
+  const c = slots(civs, side, { picks: civPicks(bestOf, size), bans: 2 }, active);
+  // a pick per player per game: 3 big portraits (old drafts), else a tighter grid (9, 12 or 15)
+  const grid = c.nPicks <= 3 ? "" : c.nPicks <= 10 ? " g5" : c.nPicks <= 12 ? " g6" : " g5 rows3";
   const now = active?.turns[active.next];
   const myTurn = !!now && now.side !== "none" && sideOf(now.side as "host" | "guest") === side;
   const crest = teamLogo(name);
@@ -569,8 +574,8 @@ function DraftSide({ side, name, maps, civs, bestOf, active, playedIn, winnerNam
           : <div key={`mb${i}`} className={`bc-mt is-ban is-empty${m.nextBan && i === m.bans.length ? " is-next" : ""}`}><div className="bc-mt-art" /></div>)}
       </div>
 
-      <h3 className="bc-ds-h">Civs</h3>
-      <div className="bc-ds-civs">
+      <h3 className="bc-ds-h">Civs{c.nPicks > 3 && <b>{c.picks.length}/{c.nPicks}</b>}</h3>
+      <div className={`bc-ds-civs${grid}`}>
         {Array.from({ length: c.nPicks }, (_, i) => c.picks[i]
           ? <CivTile key={`cp${i}${c.picks[i].name}`} e={c.picks[i]} games={playedIn.civ(c.picks[i].name)} />
           : <div key={`cp${i}`} className={`bc-ct is-empty${c.nextPick && i === c.picks.length ? " is-next" : ""}`}><div className="bc-ct-art" /></div>)}
@@ -660,7 +665,7 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
       </div>
 
       {active && (
-        <ol className="bc-dc-track" aria-label="Turn order">
+        <ol className={`bc-dc-track${active.turns.length > 12 ? " is-long" : ""}`} aria-label="Turn order">
           {active.turns.map((t, i) => {
             const e = active.entries[i];
             const art = e ? optionArt(e.name, e.image) : null;
@@ -699,28 +704,34 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
 }
 
 /** A made-up set for previews: map draft, then civ draft, then two games logged. */
-function useDemoSet(on: boolean, step: string | null) {
+function useDemoSet(on: boolean, step: string | null, bo = 3, size = 3) {
   const fixed = step === null ? null : Number(step);
+  const nMaps = cmPreset("maps", bo, size).turns.length, nCivs = cmPreset("civs", bo, size).turns.length;
+  const end = nMaps + nCivs + 4;
   const [n, setN] = useState(fixed ?? 0);
   useEffect(() => {
     if (!on || fixed !== null) return;
-    const t = setInterval(() => setN((x) => (x >= 20 ? 0 : x + 1)), 1600);
+    const t = setInterval(() => setN((x) => (x >= end ? 0 : x + 1)), 1200);
     return () => clearInterval(t);
-  }, [on, fixed]);
+  }, [on, fixed, end]);
   if (!on) return null;
   const k = fixed ?? n;
   const make = (kind: "maps" | "civs", count: number, sample: string[]): LiveDraft => {
-    const turns: LiveDraft["turns"] = cmPreset(kind).turns.map((t) => ({ side: t.player === "HOST" ? "host" : "guest", action: t.action === "BAN" ? "ban" : "pick", hidden: false }));
+    const turns: LiveDraft["turns"] = cmPreset(kind, bo, size).turns.map((t) => ({ side: t.player === "HOST" ? "host" : "guest", action: t.action === "BAN" ? "ban" : "pick", hidden: false }));
     const c = Math.max(0, Math.min(count, turns.length));
     const entries: DraftEntry[] = turns.slice(0, c).map((t, i) => ({ side: t.side as "host" | "guest", action: t.action, option: sample[i], name: sample[i], image: null, random: kind === "civs" && i === 5 }));
     return { title: "Demo", host: "Falcons", guest: "Lions", entries, turns, next: c, done: c >= turns.length, isMaps: kind === "maps" };
   };
-  const maps = make("maps", k, ["Hideout", "Black Forest", "Lombardia", "Arena"]);
-  const civs = k >= 4 ? make("civs", k - 4, ["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines"]) : null;
+  const maps = make("maps", k, ["Hideout", "Black Forest", "Lombardia", "Arena", "Land Nomad", "Front Line"]);
+  // bans first, then picks: game 1's civs (below) are the first picks of each team
+  const civOrder = ["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines",
+    ...CIVS.filter((c) => !["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines"].includes(c))];
+  const civs = k >= nMaps ? make("civs", k - nMaps, civOrder) : null;
+  const g1 = nMaps + nCivs + 1;
   const team = (side: "a" | "b", list: string[], players: string[]): GameCiv[] => list.map((civ, i) => ({ side, civ, player: players[i], position: i === 1 ? "pocket" : "flank" }));
   const games: SeriesGame[] = [];
-  if (k >= 15) games.push({ series_id: "demo", game: 1, map: "Arabia", winner: "a", updated_at: "", civs: [...team("a", ["Lithuanians", "Persians", "Chinese"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Mayans", "Huns", "Byzantines"], ["Zain", "Omar", "Saad"])] });
-  if (k >= 16) games.push({ series_id: "demo", game: 2, map: "Lombardia", winner: "b", updated_at: "", civs: [...team("a", ["Chinese", "Lithuanians", "Persians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Huns", "Byzantines", "Mayans"], ["Zain", "Omar", "Saad"])] });
+  if (k >= g1) games.push({ series_id: "demo", game: 1, map: "Arabia", winner: "a", updated_at: "", civs: [...team("a", ["Lithuanians", "Persians", "Chinese"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Mayans", "Huns", "Byzantines"], ["Zain", "Omar", "Saad"])] });
+  if (k >= g1 + 1) games.push({ series_id: "demo", game: 2, map: "Lombardia", winner: "b", updated_at: "", civs: [...team("a", ["Chinese", "Lithuanians", "Persians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Huns", "Byzantines", "Mayans"], ["Zain", "Omar", "Saad"])] });
   return { maps, civs, games };
 }
 

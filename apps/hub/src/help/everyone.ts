@@ -127,15 +127,16 @@ Each series (a best of 3, or the best of 5 Grand Final) starts with two drafts, 
 - When the crew start your team's draft, it shows on **Home** in the app for everyone on your team: **Your team's draft is ready**. The captain presses **Open as captain** on their phone or laptop; the others can **Watch**. Don't share the captain's link: it lets whoever has it pick for your team.
 - Not signed up in the app? The crew can still send you the link (or show a QR code).
 - **Arabia** is always game 1 (the admin pick). The other maps come from the draft.
+- The civ draft gives your team **a civ for every player in every game**, so nobody plays the same civ twice in the series: **9 picks** in a best of 3 (3 players x 3 games), **15** in the best of 5 Grand Final, **12** in the 4v4 show match. Each team also bans **two** civs first. A civ banned or picked by either team is gone for both: no mirrors.
 
 ## How it goes
-1. Open your link. It says whose turn it is and how long is left.
-2. On your turn, tap a map (or civ) and confirm **Pick** or **Ban**, as the draft says.
-3. The other captain does the same. The draft shows live on stream and on the venue TVs.
+1. Open your link. A bar across the screen tells you what to do: **Your turn: BAN** (red), **Your turn: PICK** (green), or **Wait** with who's choosing and when your next turn is. Next to the clock is the turn order in words (Now, Next, Then).
+2. On your turn, tap a map (or civ). One tap locks it in, so check the bar says Ban or Pick first.
+3. The other captain does the same. The draft shows live on stream and on the venue TVs as each turn is played.
 4. After the map draft comes the civ draft, the same way.
 
 ## The timer
-Each turn has **30 seconds**; the whole draft takes about 7 minutes at most. If a captain doesn't choose in time, the draft **picks at random for them** and carries on, so don't leave your team to chance. Plan with your team **before** the draft starts.
+Each turn has **30 seconds**. The map draft takes 2 to 3 minutes at most; the civ draft about 11 minutes (best of 3), 14 (show match) or 17 (Grand Final). If a captain doesn't choose in time, the draft **picks at random for them** and carries on, so don't leave your team to chance. Plan with your team **before** the draft starts.
 
 ## A pick is final
 A wrong click, a random civ or a timed-out turn **stands**: it is not redone, **even if the other team agrees**. Only a technical failure of the draft site itself gets a new draft (the admin decides).

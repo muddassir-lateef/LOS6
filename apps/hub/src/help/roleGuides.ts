@@ -24,7 +24,7 @@ export const ROLES: [string, string, string, string][] = [
 
 /** One match, start to finish: [when, what, details]. */
 export const TIMELINE: [string, string, string][] = [
-  ["During the previous match", "Drafts", "The next two teams' captains do the map and civ drafts on their phones (the draft shows on Home in the app for both teams). Strategy is planned before the draft starts: every turn is 30 s, the whole draft takes up to about 7 minutes."],
+  ["During the previous match", "Drafts", "The next two teams' captains do the map and civ drafts on their phones (the draft shows on Home in the app for both teams). Strategy is planned before the draft starts: every turn is 30 s; the map draft takes up to 3 minutes and the civ draft up to about 11 (17 in the Grand Final)."],
   ["−15 min", "Setup window", "The previous match is over. Interviews on stream while the next teams sit down, log in and set up."],
   ["0:00", "Versus, then the draft talk", "Versus scene, then the casters talk through the draft for 5 to 15 minutes (Draft scene, then the Line-up for game 1)."],
   ["Game 1", "Live game", "Game scene. Instant replays of big fights; good moments saved as clips."],
@@ -193,7 +193,7 @@ export const GUIDE = {
 - The **draft happens before that**, during the previous match. When it's ready, it shows on **Home** in the app for everyone on both teams: the captain opens it.
 
 ## The draft (captains)
-- Open **your own** team's draft (not the other captain's). **Map draft** first: game 1 is always Arabia; ban, then pick. Then the **civ draft**: two bans each, three picks each, in a snake.
+- Open **your own** team's draft (not the other captain's). **Map draft** first: game 1 is always Arabia; ban, then pick. Then the **civ draft**: two bans each, then a pick for every player in every game (9 each in a best of 3, 15 in the final, 12 in the 4v4 show match), in a snake.
 - **30 seconds a turn.** If time runs out, the site picks at random and it stands.
 - **No redo** for a wrong click or a random civ, even if the other team agrees. Plan with your team before you start.
 - Before each game, tell the crew who plays which civ and who is pocket.

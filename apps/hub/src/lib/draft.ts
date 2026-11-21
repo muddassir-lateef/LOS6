@@ -1,7 +1,11 @@
-// Live civ/map draft from aoe2cm.net (Captains Mode). Its public API answers
-// with CORS *, so the overlay reads it straight from the browser source.
+// Live civ/map draft from aoe2cm.net (Captains Mode), for the Draft scene, the TV and the
+// dashboard. aoe2cm's REST API (CORS *) only knows a draft once it's finished: while one runs
+// it answers 404. So a running draft is watched over aoe2cm's socket as a spectator (lib/cm.ts,
+// the same connection the /draft page uses), which also sends the finished record. The REST
+// API stays as the fallback for when the socket can't connect.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useCmRoom } from "./cm";
 
 /** "https://aoe2cm.net/draft/rePSr", ".../spectate/rePSr", our "/draft?d=_rePSr" or a bare id → the id. */
 export function draftId(input: string) {
@@ -32,7 +36,7 @@ const act = (a: string): DraftAction => {
 const sideOf = (p: string) => (p === "HOST" ? "host" : p === "GUEST" ? "guest" : "none");
 const pretty = (id: string) => id.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-function parse(d: any): LiveDraft {
+export function parse(d: any): LiveDraft {
   const preset = d.preset ?? {};
   const options = new Map<string, { name: string; image: string | null }>();
   let isMaps = false;
@@ -72,8 +76,27 @@ function parse(d: any): LiveDraft {
   };
 }
 
-/** Polls the draft every 2 s while it runs, every 20 s once it's finished. */
+/**
+ * One aoe2cm draft, live: every ban and pick shows as it happens (socket), finished or not.
+ * If the socket has nothing after 6 s, the REST API is polled instead (finished drafts only).
+ */
 export function useAoeDraft(id: string) {
+  const room = useCmRoom(id, "SPEC");
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!id || room.state) return;
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [id, !!room.state]);
+  const live = useMemo(() => (room.state ? parse(room.state) : null), [room.state]);
+  const rest = useRestDraft(slow && !room.state ? id : "");
+  if (live) return { draft: live, error: null };
+  return { draft: rest.draft, error: slow ? rest.error ?? (room.conn === "lost" ? "Can't reach aoe2cm.net" : null) : null };
+}
+
+/** Polls aoe2cm's REST API every 2 s while the draft runs, every 20 s once it's finished. */
+function useRestDraft(id: string) {
   const [draft, setDraft] = useState<LiveDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

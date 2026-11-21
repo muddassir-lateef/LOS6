@@ -585,3 +585,25 @@
 .pzo-side { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); align-content: center; gap: 10px; }
 .pzo-tickets { grid-column: 1 / -1; margin: 16px 0 0; text-align: center; font-size: 20px; letter-spacing: .08em; color: rgba(246,236,216,.75); text-shadow: 0 2px 8px #000; }
 
+
+/* civ draft with a pick per player per game: 9 (5 a row), 12 (6 a row) or 15 (5 a row, 3 rows) */
+.bc-ds-civs.g5, .bc-ds-civs.g6 { gap: 12px 10px; }
+.bc-ds-civs.g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.bc-ds-civs.g6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bc-ds-civs.g6 .bc-ct-name { font-size: 14px !important; }
+.bc-ds-civs.g5 .bc-ct-art { height: 104px; border-radius: 10px; }
+.bc-ds-civs.g6 .bc-ct-art { height: 92px; border-radius: 10px; }
+.bc-ds-civs.rows3 .bc-ct-art { height: 78px; }
+.bc-ds-civs.g5 .bc-ct-emblem, .bc-ds-civs.g6 .bc-ct-emblem { top: 74px; left: auto; right: 4px; width: 26px; height: 26px; margin: 0; }
+.bc-ds-civs.g6 .bc-ct-emblem { top: 62px; }
+.bc-ds-civs.rows3 .bc-ct-emblem { top: 48px; }
+.bc-ds-civs.g5 .bc-ct-name, .bc-ds-civs.g6 .bc-ct-name { margin-top: 6px; font-size: 15px !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.bc-ds-civs.g5 .bc-ct-who, .bc-ds-civs.g6 .bc-ct-who { font-size: 12px; margin-top: 1px; }
+.bc-ds-civs.rows3 .bc-ct-who { display: none; }
+.bc-ds-civs.g5 .bc-ct-games, .bc-ds-civs.g6 .bc-ct-games { top: 4px; left: 4px; right: 4px; gap: 2px; }
+.bc-ds-civs.g5 .bc-ct-games b, .bc-ds-civs.g6 .bc-ct-games b { padding: 1px 5px; font-size: 11px; }
+.bc-ds-civs.g5 .bc-tag, .bc-ds-civs.g6 .bc-tag { font-size: 10px; }
+/* long drafts: the turn track wraps in smaller steps */
+.bc-dc-track.is-long { flex-wrap: wrap; gap: 5px; max-width: 520px; }
+.bc-dc-track.is-long li { width: 26px; height: 26px; font-size: 10px; }
+.bc-dc-track.is-long li img { width: 22px; height: 22px; }

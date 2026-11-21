@@ -5,6 +5,7 @@
 // phone remote in a second tab (save a clip + undo, slow-motion replay, stop). Automation claims
 // are blocked in this browser so it can never take one of the real automations. The live
 // hub_state.replay the replay touches is put back at the end.
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +32,7 @@ const setup = await vite.ssrLoadModule("/src/lib/setup.ts");
 const cams = await vite.ssrLoadModule("/src/lib/cameras.ts");
 const obs = new OBSWebSocket();
 await obs.connect("ws://127.0.0.1:4466", undefined, { eventSubscriptions: EventSubscription.All | EventSubscription.InputVolumeMeters });
-const cfg = { cameras: cams.LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" })), comms: cams.DEFAULT_COMMS, monitor: { enabled: false, streamId: "x" }, vdoPassword: "fntest", overlayBase: "http://localhost:5173", obs: { host: "127.0.0.1", port: 4466, password: "" } };
+const cfg = { cameras: cams.LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" })), comms: cams.DEFAULT_COMMS, monitor: { enabled: false, streamId: "x" }, vdoPassword: "fntest", overlayBase: at(""), obs: { host: "127.0.0.1", port: 4466, password: "" } };
 await setup.setupObs(obs, cfg, () => {});
 const tone = "data:text/html,<script>const c=new AudioContext();const o=c.createOscillator();o.frequency.value=330;const g=c.createGain();g.gain.value=0.25;o.connect(g).connect(c.destination);o.start();</script>";
 await obs.call("CreateInput", { sceneName: "LOS6 · Casters", inputName: "Test Mic", inputKind: "browser_source", inputSettings: { url: tone, width: 64, height: 64, reroute_audio: true, shutdown: false }, sceneItemEnabled: true });
@@ -47,7 +48,7 @@ for (let i = 0; i < 60 && (peak <= -30 || !(buffer = await bufferOn())); i++) aw
 ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && buffer, `tone ${Math.round(peak)} dB, replay buffer ${buffer ? "on" : "off"}`);
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
 process.on("exit", () => {});
-const restore = () => rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
+const restore = () => rpc("hub_patch", { patch: { replay: { ...replayBefore, out: false } } });
 process.on("uncaughtException", async (e) => { console.log("CRASH", e.message); await restore(); process.exit(1); });
 
 // ---------- Chrome
@@ -82,9 +83,9 @@ const signIn = (extra) => `localStorage.clear(); localStorage.setItem(${JSON.str
 const D = await tab();
 await D.send("Page.addScriptToEvaluateOnNewDocument", { source: blockAutomations });
 await D.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await D.send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
+await D.send("Page.navigate", { url: at("/__blank") }); await sleep(600);
 await D.ev(signIn(`localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.config", JSON.stringify({ obs: { host: "127.0.0.1", port: 4466, password: "" } }))`));
-await D.send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(8000);
+await D.send("Page.navigate", { url: at("/los6/#live") }); await sleep(8000);
 const top = await D.ev(`document.querySelector('.dash-status')?.textContent ?? ''`);
 ok("one status pill instead of OBS / Overlays / Ready / Stream pills", /All good|to check|problem/.test(top) && !/OBS connected|Overlays synced|Ready \d/.test(top), top);
 await D.ev(`document.querySelector('.status-pill').click(); true`); await sleep(800);
@@ -123,8 +124,8 @@ await D.ev(`[...document.querySelectorAll('.live-part')].find(b => b.textContent
 const groups = await D.ev(`[...document.querySelectorAll('details.gfx-group')].map(d => d.querySelector('.card-title').textContent.trim() + (d.open ? '' : ' (shut)')).join('|')`);
 ok("Graphics: On stream / Audience / Venue & casters", groups === "On stream|Audience|Venue & casters", groups);
 await D.ev(`[...document.querySelectorAll('details.gfx-group')][2].querySelector('summary').click(); true`); await sleep(300);
-await D.send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await D.send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(5000);
+await D.send("Page.navigate", { url: at("/__blank") }); await sleep(300);
+await D.send("Page.navigate", { url: at("/los6/#live") }); await sleep(5000);
 ok("a closed group stays closed after a reload", await D.ev(`(() => { const d = [...document.querySelectorAll('details.gfx-group')]; return d.length === 3 && d[0].open && !d[2].open; })()`));
 await D.ev(`[...document.querySelectorAll('details.gfx-group')][2].querySelector('summary').click(); true`); await sleep(200);
 await D.shot("u6-graphics");
@@ -146,7 +147,7 @@ ok("Check pictures loads every civ, map and crest picture", /Check pictures agai
 await D.ev(`[...document.querySelectorAll('.card-title')].find(e => e.textContent.includes('Data check'))?.scrollIntoView({block:'start'}); true`); await sleep(300);
 await D.shot("u6-datacheck");
 
-await D.send("Page.navigate", { url: "http://localhost:5173/overlays" }); await sleep(3000);
+await D.send("Page.navigate", { url: at("/overlays") }); await sleep(3000);
 ok("/overlays lists every overlay with Copy URL", await D.ev(`document.querySelectorAll('.gl-card').length >= 24 && !!document.querySelector('.gl-actions button')`), await D.ev(`document.querySelectorAll('.gl-card').length`));
 await D.ev(`[...document.querySelectorAll('.gl-card')].find(c => c.textContent.includes('/overlay/lineup')).querySelector('.gl-load').click(); true`); await sleep(4000);
 ok("Preview loads it (line-up, demo)", await D.ev(`!!document.querySelector('.gl-card iframe')`));
@@ -154,12 +155,12 @@ await D.shot("u6-gallery");
 
 const P = await tab();
 await P.send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
-await P.send("Page.navigate", { url: "http://localhost:5173/casters" }); await sleep(4500);
+await P.send("Page.navigate", { url: at("/casters") }); await sleep(4500);
 await P.ev(`document.querySelector('.cst-players .pc-open')?.click(); true`); await sleep(800);
 ok("/casters: tap a player → their card", await P.ev(`!!document.querySelector('.pc h2') && /Record/.test(document.querySelector('.pc').textContent)`), await P.ev(`document.querySelector('.pc')?.textContent.slice(0, 100)`));
 await P.shot("u6-playercard");
 await P.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-await P.send("Page.navigate", { url: "http://localhost:5173/recap?day=all" }); await sleep(5000);
+await P.send("Page.navigate", { url: at("/recap?day=all") }); await sleep(5000);
 ok("/recap?day=all: the whole event", await P.ev(`[...document.querySelectorAll('.rc-days button')].some(b => b.textContent === 'Whole event' && b.getAttribute('aria-pressed') === 'true') && /whole event/i.test(document.querySelector('.rc-head h1').textContent) && /Every result/.test(document.body.textContent)`));
 await P.shot("u6-recap-all");
 

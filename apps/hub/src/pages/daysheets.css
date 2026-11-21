@@ -1,0 +1,35 @@
+/* /daysheets: one A4 page per day for the crew. Builds on handbook.css (paper, frame, titles). */
+.ds-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr; gap: 5mm; margin-top: 2mm; }
+.ds-run, .ds-side { display: flex; flex-direction: column; gap: 3mm; min-width: 0; }
+
+.ds-tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ds-row { display: grid; grid-template-columns: 17mm 1fr; gap: 3mm; padding: 1.6mm 0; border-bottom: .25mm solid var(--line); break-inside: avoid; }
+.ds-row:last-child { border-bottom: 0; }
+.ds-time { font-weight: 800; font-size: 9.5pt; color: var(--ox); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ds-time i { display: block; font-style: normal; font-weight: 600; font-size: 7.5pt; color: var(--mute); }
+.ds-what { display: flex; flex-direction: column; gap: .4mm; font-size: 9pt; line-height: 1.3; min-width: 0; }
+.ds-what > b { font-size: 9.5pt; }
+.ds-place { font-size: 7.5pt; color: var(--mute); }
+.ds-row.k-match .ds-what > b { font-family: var(--font-display); font-size: 11pt; color: var(--ox); }
+.ds-row.is-final .ds-what > b { color: #8a6420; }
+.ds-bo { font-family: var(--font-body, inherit); font-size: 7.5pt; font-weight: 700; letter-spacing: .08em; color: var(--mute); }
+.ds-teams { font-weight: 700; }
+.ds-teams em, .ds-sub em { font-style: normal; color: var(--mute); font-weight: 600; padding: 0 1mm; }
+.ds-sub { font-size: 8pt; color: var(--text-2, #4a3a2a); }
+.ds-todo { color: #9b1c1f; font-weight: 700; }
+.ds-after { margin: 1mm 0 0; font-size: 8.5pt; color: var(--text-2, #4a3a2a); }
+
+.ds-card { border-radius: 2.5mm; background: rgba(255,252,244,.6); border: .3mm solid var(--line); padding: 3mm 3.5mm; display: flex; flex-direction: column; gap: 2mm; }
+.ds-meal { display: grid; grid-template-columns: 15mm 1fr; gap: 3mm; align-items: center; }
+.ds-meal img, .ds-meal-noqr { width: 15mm; height: 15mm; }
+.ds-meal > div { display: flex; flex-direction: column; gap: .3mm; font-size: 8.5pt; line-height: 1.25; }
+.ds-meal small { font-size: 7pt; color: var(--mute); }
+.ds-checks .hb-md h3 { font-size: 10pt; margin: 0 0 1.5mm; }
+.ds-checks .hb-md p { font-size: 8.5pt; margin: 0 0 1.2mm; }
+.ds-steps { margin: 0; padding-left: 4mm; display: flex; flex-direction: column; gap: 1mm; font-size: 8pt; line-height: 1.3; }
+.ds-steps b { color: var(--ox); }
+
+.ds-foot { display: flex; align-items: center; gap: 4mm; margin-top: 3mm; padding-top: 2.5mm; border-top: .3mm solid var(--line); font-size: 8pt; color: var(--text-2, #4a3a2a); line-height: 1.35; }
+.ds-foot img { width: 14mm; height: 14mm; flex: none; }
+.ds-foot i { color: var(--mute); }
+.ds-notes { flex: 1; min-height: 30mm; background-image: repeating-linear-gradient(transparent 0 7.5mm, var(--line) 7.5mm calc(7.5mm + .25mm)); background-position: 0 9mm; background-origin: content-box; }

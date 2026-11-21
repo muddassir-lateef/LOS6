@@ -5,6 +5,7 @@
 // and the Replay scene's picture is sampled as fast as OBS allows through every switch. Then the
 // same with the second player broken (the old one-player way) as a control, to show the check can
 // see a flash at all. hub_state.replay is put back; FN rows are removed by run_clock.py.
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,13 +33,13 @@ const setup = await vite.ssrLoadModule("/src/lib/setup.ts");
 const cams = await vite.ssrLoadModule("/src/lib/cameras.ts");
 const obs = new OBSWebSocket();
 await obs.connect("ws://127.0.0.1:4466", undefined, { eventSubscriptions: EventSubscription.All });
-const cfg = { cameras: cams.LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" })), comms: cams.DEFAULT_COMMS, monitor: { enabled: false, streamId: "x" }, vdoPassword: "fntest", overlayBase: "http://localhost:5173", obs: { host: "127.0.0.1", port: 4466, password: "" } };
+const cfg = { cameras: cams.LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" })), comms: cams.DEFAULT_COMMS, monitor: { enabled: false, streamId: "x" }, vdoPassword: "fntest", overlayBase: at(""), obs: { host: "127.0.0.1", port: 4466, password: "" } };
 await setup.setupObs(obs, cfg, () => {});
 const items = (await obs.call("GetSceneItemList", { sceneName: "LOS6 · Replay" })).sceneItems.map((i) => i.sourceName);
 ok("Rebuild makes the second replay player, just above the first", items.indexOf(setup.REPLAY_PLAYER_B) === items.indexOf(setup.REPLAY_PLAYER) + 1, items.join(" | "));
 await obs.call("StartReplayBuffer").catch(() => {});
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
-const restore = () => rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
+const restore = () => rpc("hub_patch", { patch: { replay: { ...replayBefore, out: false } } });
 process.on("uncaughtException", async (e) => { console.log("CRASH", e.stack); await restore(); process.exit(1); });
 
 // three clips: the last 3 s of each is one solid colour
@@ -96,11 +97,11 @@ const ev = async (expr) => (await send("Runtime.evaluate", { expression: expr, a
 await send("Page.enable"); await send("Runtime.enable");
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const f = window.fetch; window.fetch = async (...a) => { const u = String(a[0]?.url ?? a[0]); if (u.includes("/rpc/automation_claim")) return new Response("null", { status: 200, headers: { "Content-Type": "application/json" } }); return f(...a); }; })();` });
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(600);
 await ev(`localStorage.clear(); localStorage.setItem("los6.debugReplay","1"); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.config", JSON.stringify({ obs: { host: "127.0.0.1", port: 4466, password: "" } })); true`);
 
 async function loopOnce(name, ms = 16000) {
-  await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(8000);
+  await send("Page.navigate", { url: at("/los6/#live") }); await sleep(8000);
   await ev(`[...document.querySelectorAll('.seg button')].find(b => /^All/.test(b.textContent))?.click(); true`); await sleep(800);
   const clicked = await ev(`(() => { const g = [...document.querySelectorAll('.hl-group')].find(x => x.textContent.includes('FN1 · Game 1')); const b = g && [...g.querySelectorAll('button')].find(b => /Loop/.test(b.textContent)); b?.click(); return !!b; })()`);
   // what the dashboard showed when Loop was clicked (or wasn't found)

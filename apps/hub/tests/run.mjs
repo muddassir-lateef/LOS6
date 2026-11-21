@@ -20,6 +20,10 @@ const GROUPS = {
   obs: [...OBS],
 };
 
+// --site=https://www.aoepak.com: drive the live site instead of the dev server (same as LOS6_SITE)
+const siteArg = process.argv.slice(2).find((a) => a.startsWith("--site="));
+if (siteArg) process.env.LOS6_SITE = siteArg.slice(7);
+const { SITE, at } = await import("./lib/site.mjs");
 const asked = process.argv.slice(2).filter((a) => !a.startsWith("-"));
 if (!asked.length) {
   console.log(`Usage: npm run test:ui -- <suite…|quick|all|obs>\n\nSuites: ${Object.keys(KIND).join(", ")}\nGroups: quick (${GROUPS.quick.join(", ")}), all (everything without OBS), obs (${GROUPS.obs.join(", ")}: starts a throwaway OBS)`);
@@ -32,10 +36,13 @@ if (unknown.length) { console.error("Unknown suite:", unknown.join(", ")); proce
 const python = process.env.LOS6_PYTHON
   ?? [join(ROOT, "services/replays/.venv/Scripts/python.exe"), join(ROOT, "services/replays/.venv/bin/python")].find(existsSync)
   ?? "python";
-try { await fetch("http://localhost:5173/"); } catch {
-  console.error("The dev site isn't running: start it with `npm run dev` (http://localhost:5173), then run the tests.");
+try { await fetch(at("/")); } catch {
+  console.error(process.env.LOS6_SITE
+    ? `Can't reach ${SITE}: check the address and your connection.`
+    : "The dev site isn't running: start it with `npm run dev` (http://localhost:5173), then run the tests.");
   process.exit(2);
 }
+console.log(`Site: ${at("/")}`);
 const OUT = join(TESTS, ".out");
 mkdirSync(OUT, { recursive: true });
 const env = { ...process.env, LOS6_ROOT: ROOT, LOS6_TEST_OUT: OUT, LOS6_PYTHON: python };

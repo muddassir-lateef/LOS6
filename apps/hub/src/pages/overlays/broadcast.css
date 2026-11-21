@@ -531,6 +531,11 @@
   linear-gradient(180deg, rgba(10,6,4,.6), transparent 22%, transparent 78%, rgba(10,6,4,.6)); }
 .lx-team { position: absolute; z-index: 2; top: 128px; width: 760px; display: flex; flex-direction: column; gap: 46px; }
 .lx-team.a { left: 70px; }
+/* the show match: four a team, so the rows sit closer and a little smaller to stay inside the safe area */
+.lx-team.n4 { top: 116px; gap: 20px; }
+.lx-team.n4 .bc-lu-art { width: 150px; height: 150px; }
+.lx-team.n4 .bc-lu-face { height: 158px; max-width: 176px; }
+.lx-team.n4 .bc-lu-ava { width: 124px; height: 124px; font-size: 52px; }
 .lx-team.b { right: 70px; align-items: flex-end; text-align: right; }
 .lx-team.b .bc-lu-row { flex-direction: row-reverse; }
 .lx-team.b .bc-lu-player { flex-direction: row-reverse; }

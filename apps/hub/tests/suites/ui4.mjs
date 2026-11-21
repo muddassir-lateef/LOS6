@@ -3,6 +3,7 @@
 // Event fund → Money in / Money out in headless Chrome as a temp admin: screenshots, then types a
 // one-off purchase and a deal with a first payment through the real UI (Tab / Enter), and checks
 // they landed. Only touches rows named "FN …" (the runner deletes those afterwards).
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,7 +54,7 @@ const [fx] = await post("series", { code: "FNX", label: "FN test series", stage:
 const civ = (side, civs, r) => civs.map((c, i) => ({ side, civ: c, player: r[i] ?? `P${i}`, position: i === 1 ? "pocket" : "flank" }));
 await post("series_games", { series_id: fx.id, game: 1, map: "Arabia", winner: "a", civs: [...civ("a", ["Franks", "Britons", "Mongols"], rosterA), ...civ("b", ["Huns", "Aztecs", "Mayans"], rosterB)] });
 const uid = sess.user.id;
-const img = await (await fetch("http://localhost:5173/brand/logo-icon-192.webp")).arrayBuffer();
+const img = await (await fetch(at("/brand/logo-icon-192.webp"))).arrayBuffer();
 const ppath = `${uid}/FN-ui.webp`;
 await fetch(`${env.SUPABASE_URL}/storage/v1/object/crowd/${ppath}`, { method: "POST", headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${sess.access_token}`, "Content-Type": "image/webp" }, body: img });
 const [ph] = await post("crowd_photos", { path: ppath, caption: "FN test photo" });
@@ -61,9 +62,9 @@ await post(`crowd_photos?id=eq.${ph.id}`, { status: "approved" }, "PATCH");
 
 await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(600);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); localStorage.setItem("los6.livePart","match"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/los6/" }); await sleep(4500);
+await send("Page.navigate", { url: at("/los6/") }); await sleep(4500);
 
 ok("status pill in the top bar", await ev(`/All good|to check|problem/.test(document.querySelector('.status-pill')?.textContent ?? '')`), await ev(`document.querySelector('.status-pill')?.textContent`));
 await ev(`document.querySelector('.status-pill').click(); true`); await sleep(1500);
@@ -100,8 +101,8 @@ await ev(`[...document.querySelectorAll('.set-row')].find(r => r.textContent.inc
 await ev(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await sleep(300);
 ok("…and switching it off brings them back", await ev(`[...document.querySelectorAll('.dash-nav-item')].some(b=>b.textContent.includes('Setup'))`));
 
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/los6/" }); await sleep(4500);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(300);
+await send("Page.navigate", { url: at("/los6/") }); await sleep(4500);
 await ev(`(() => { const s = document.querySelector('#gl-series'); const o = [...s.options].find(o => o.textContent.startsWith('FN test series')); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(1500);
 console.log("DEBUG series opts:", await ev(`[...(document.querySelector('#gl-series')?.options ?? [])].map(o => o.textContent).slice(-4).join(' | ')`), "rows:", await ev(`[...document.querySelectorAll('.gl-row')].map(r => r.textContent.slice(0,40)).join(' || ')`));
 await ev(`[...document.querySelectorAll('.gl-row')][1].click(); true`); await sleep(1000);
@@ -116,14 +117,14 @@ await ev(`[...document.querySelectorAll('.gl-prefill button')][0].click(); true`
 ok("“Clear players & positions” empties them", await ev(`[...document.querySelectorAll('.gl-edit select')].filter(s => /-p$|-pos$/.test(s.id)).every(s => !s.value)`));
 ok("Match shows MVP votes and YouTube chapters cards", await ev(`document.body.textContent.includes('MVP votes') && document.body.textContent.includes('YouTube chapters')`));
 
-await send("Page.navigate", { url: "http://localhost:5173/casters" }); await sleep(4000);
+await send("Page.navigate", { url: at("/casters") }); await sleep(4000);
 ok("/casters renders", await ev(`!!document.querySelector('.cst-top') && !!document.querySelector('.cst-grid')`));
 await shot("casters", false);
 await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: "http://localhost:5173/tv?panels=photos&stinger=0" }); await sleep(5000);
+await send("Page.navigate", { url: at("/tv?panels=photos&stinger=0") }); await sleep(5000);
 ok("/tv photos panel shows the approved photo", await ev(`!!document.querySelector('.tv-photo-grid img') && document.body.textContent.includes('FN test photo')`));
 await shot("tv-photos", false);
-await send("Page.navigate", { url: "http://localhost:5173/overlay/break" }); await sleep(4000);
+await send("Page.navigate", { url: at("/overlay/break") }); await sleep(4000);
 ok("break screen corner renders", await ev(`!!document.querySelector('.bc-corner')`));
 await sleep(12500);
 ok("…and takes turns (crowd photo after 12 s)", await ev(`!!document.querySelector('.bc-crowd img')`), await ev(`document.querySelector('.bc-corner')?.textContent.slice(0,60)`));

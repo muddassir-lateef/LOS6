@@ -2,6 +2,7 @@
 // Run with: npm run test:ui -- popup   (see tests/README.md). Never touches the real OBS; test rows are named FN… and removed.
 // The vote popup with real browsers: Asad on a phone, Bushra on a PC (separate browsers, separate
 // sign-ins). The organiser opens a poll, then a prediction; both screens should pop up within seconds.
+import { at, bare } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +33,7 @@ async function browser(port, device) {
   await send("Emulation.setDeviceMetricsOverride", device);
   if (device.mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   const shot = async (name) => { const s = await send("Page.captureScreenshot", { format: "jpeg", quality: 70 }); if (s.result?.data) writeFileSync(join(OUT, name + ".jpg"), Buffer.from(s.result.data, "base64")); };
-  const go = async (url) => { await send("Page.navigate", { url: "http://localhost:5173" + url }); };
+  const go = async (url) => { await send("Page.navigate", { url: at(url) }); };
   return { chrome, send, ev, shot, go, errors };
 }
 const until = async (b, expr, ms = 12000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await b.ev(`!!(${expr})`)) return Date.now() - t0; await sleep(200); } return null; };
@@ -86,8 +87,10 @@ ok("…and 100 is taken from his coins", Number((await A.ev(`document.querySelec
 
 // ---------- people without the app: the public page shows a bar while something is open
 const C = await browser(9363, { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-await C.go("/public"); await sleep(6000);
-ok("the public schedule page shows “Prediction open … Vote in the app”", /open/.test(await C.ev(`document.querySelector('.poll-nudge')?.textContent ?? ''`)) && await C.ev(`document.querySelector('.poll-nudge a')?.getAttribute('href') === '/'`));
+await C.go("/public"); await sleep(3000);
+// a fresh browser downloads the whole page first (slower on the live site): wait for the bar, up to 20 s
+for (let i = 0; i < 40 && !(await C.ev(`!!document.querySelector('.poll-nudge a')`)); i++) await sleep(500);
+ok("the public schedule page shows “Prediction open … Vote in the app”", /open/.test(await C.ev(`document.querySelector('.poll-nudge')?.textContent ?? ''`)) && bare(await C.ev(`document.querySelector('.poll-nudge a')?.getAttribute('href')`)) === "/");
 await C.shot("pop-public-bar");
 await org(`polls?id=eq.${poll.id}`, "PATCH", { status: "locked" });
 await org(`polls?id=eq.${pred.id}`, "PATCH", { status: "locked" });

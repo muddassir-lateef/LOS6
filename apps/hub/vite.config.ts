@@ -61,6 +61,8 @@ export default defineConfig(({ mode }) => {
     // Listen on the LAN so OBS / TVs on other machines can load overlays.
     server: {
       host: true, port: 5173,
+      // test output (screenshots, the throwaway OBS's settings) changes constantly during test runs
+      watch: { ignored: ["**/tests/.out/**"] },
       // Same as the /cm-api rewrite in vercel.json: aoe2cm.net's API for creating drafts.
       proxy: {
         "/cm-api": {

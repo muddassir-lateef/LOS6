@@ -3,6 +3,7 @@
 
 
 
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,9 +59,9 @@ await api("registrations", "POST", { user_id: me, attend_as: "player" });
 
 await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(500);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(500);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(me)}, "done"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#teams" }); await sleep(7000);
+await send("Page.navigate", { url: at("/los6/#teams") }); await sleep(7000);
 const row = `[...document.querySelectorAll('.ppl-row')].find(r => r.textContent.includes('Discord: FN Admin'))`;
 ok("Teams → People lists the players, with Known as and Photo", await ev(`!!document.querySelector('.ppl') && !!${row}?.querySelector('input.input') && /Photo/.test(${row}?.textContent ?? '')`));
 
@@ -116,7 +117,7 @@ await api("rpc/admin_set_alias", "POST", { target: TARGET.user_id, alias: "FN St
 await api("rpc/admin_set_photo", "POST", { target: TARGET.user_id, url });
 const pub = (await rest("published_teams?id=eq.1&select=data"))[0].data.teams.flatMap((t) => t.players).find((p) => p.user_id === TARGET.user_id);
 ok("a published player: the teams carry the new name and photo (teams are locked)", pub?.name === "FN Star" && pub?.photo === url, JSON.stringify(pub));
-await send("Page.navigate", { url: "http://localhost:5173/spectator" }); await sleep(6000);
+await send("Page.navigate", { url: at("/spectator") }); await sleep(6000);
 await ev(`[...document.querySelectorAll('.pc-open')].find(b => b.textContent.includes('FN Star'))?.scrollIntoView({ block: 'center' }); true`);
 const listed = await ev(`(() => { const b = [...document.querySelectorAll('.pc-open')].find(b => b.textContent.includes('FN Star')); return b ? b.querySelector('img')?.src ?? 'no img' : null; })()`);
 ok("the app's team list shows the new name with the photo", listed === url, listed);
@@ -133,14 +134,14 @@ if (!live) {
   await api("series_games", "POST", { series_id: fnv.id, game: 1, map: "Arabia", winner: null, civs: [...side("a", teams[0]), ...side("b", teams[1])] });
   await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   // the scene names its teams from the scoreboard (the dashboard sets it when a set goes on air): preview them instead
-  await send("Page.navigate", { url: `http://localhost:5173/overlay/versus?a=${encodeURIComponent(teams[0].name)}&b=${encodeURIComponent(teams[1].name)}` }); await sleep(7000);
+  await send("Page.navigate", { url: at(`/overlay/versus?a=${encodeURIComponent(teams[0].name)}&b=${encodeURIComponent(teams[1].name)}`) }); await sleep(7000);
   // the scene builds up over a few seconds (and its 3D banners load first in dev): wait for the player
   // .bc-vs-player in the v1 look, .vx-player in v2 (the shared look setting, whichever the crew has on)
   const hasCut = `[...document.querySelectorAll('.bc-vs-player, .vx-player')].some(p => p.textContent.includes('FN Star') && p.querySelector('img.bc-cut')?.src === ${JSON.stringify(url)})`;
   for (let i = 0; i < 30 && !(await ev(hasCut)); i++) await sleep(500);
   ok("Versus scene: the player stands as a cut-out", await ev(hasCut));
   await shot("p-versus", false);
-  await send("Page.navigate", { url: "http://localhost:5173/overlay/lineup" }); await sleep(6000);
+  await send("Page.navigate", { url: at("/overlay/lineup") }); await sleep(6000);
   ok("Line-up scene: the photo in front of their civ", await ev(`[...document.querySelectorAll('.bc-lu-row')].some(r => r.textContent.includes('FN Star') && r.querySelector('img.bc-lu-face')?.src === ${JSON.stringify(url)})`));
   await shot("p-lineup", false);
   await api(`series?id=eq.${fnv.id}`, "DELETE");

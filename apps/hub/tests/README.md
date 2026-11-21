@@ -9,7 +9,13 @@ npm run test:ui -- quick            # coins, ui8, popup (~5 min)
 npm run test:ui -- all              # every suite that doesn't need OBS (~20 min)
 npm run test:ui -- obs              # ui6, e2e, loop with a throwaway OBS (~10 min)
 npm run test:ui -- coins people     # any suites by name
+npm run test:ui -- --site=https://www.aoepak.com all   # the same, against the live site
 ```
+
+By default the suites drive the dev server. `--site=` (or `LOS6_SITE`) points them at another copy,
+such as the live site after a deploy: they open its `/los6/...` pages (`lib/site.mjs`). The database is
+the same real project either way. Leave the OBS suites on the dev server: they point the throwaway
+OBS at the overlays of whichever site you give.
 
 Screenshots, downloads and logs go to `tests/.out/` (git-ignored).
 
@@ -54,5 +60,6 @@ Screenshots, downloads and logs go to `tests/.out/` (git-ignored).
 - `run.mjs`: the entry point (`npm run test:ui`).
 - `lib/runners.py`: makes the accounts a suite needs, runs it, cleans up. `lib/common.py`: shared bits.
 - `lib/obs_portable.py start|stop`: the throwaway OBS.
+- `lib/site.mjs`: which site the suites open (`at("/x")` is that site's `/los6/x`).
 - `suites/*.mjs`: one file per suite. They read `LOS6_ROOT`, `LOS6_TEST_OUT` and `LOS6_PYTHON` from
   the runner, and the accounts from their arguments (`admin`) or `PEOPLE` / `PERSONAS` (JSON).

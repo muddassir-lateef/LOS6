@@ -3,6 +3,7 @@
 
 
 
+import { at as page } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,9 +84,9 @@ await send("Page.enable"); await send("Runtime.enable"); await send("Network.ena
 const DL = join(OUT, "dl"); rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
 await send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: DL.replace(/\//g, "\\") });
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(500);
+await send("Page.navigate", { url: page("/__blank") }); await sleep(500);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(7000);
+await send("Page.navigate", { url: page("/los6/#live") }); await sleep(7000);
 const txt = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? ''`);
 
 // ---- Activity (froze the page before: it re-rendered forever)
@@ -136,8 +137,8 @@ await ev(`dispatchEvent(new CustomEvent('los6:go', { detail: { part: 'match', re
 const pickMap = await ev(`(() => { const s = document.querySelector('.gl-edit .gl-top select'); if (!s) return null; const v = [...s.options].map(o => o.value).filter(Boolean)[3]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, v); s.dispatchEvent(new Event('change', { bubbles: true })); return v; })()`);
 await sleep(500);
 ok("Record form: an unsaved change is kept in this browser", !!pickMap && await ev(`!!localStorage.getItem('los6.resume.record.' + ${JSON.stringify(fn1.id)} + '.1')`), pickMap);
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(6000);
+await send("Page.navigate", { url: page("/__blank") }); await sleep(300);
+await send("Page.navigate", { url: page("/los6/#live") }); await sleep(6000);
 const res = await txt(".resume");
 ok("after a reload: “You were recording FN1 game 1”", /recording FN1 game 1/.test(res), res.slice(0, 100));
 await shot("u8-resume", false);
@@ -224,13 +225,13 @@ await press("F13", "F13", 124);
 ok("pressing F13 presses the Next step button", await ev(`window.__ns`) === 1);
 
 // ---- recap page: a Picture button on each result
-await send("Page.navigate", { url: `http://localhost:5173/recap?day=${DAY}` }); await sleep(5000);
+await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);
 ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('.rc-series')].some(a => a.textContent.includes('FN2') && a.querySelector('.rc-card-btn'))`));
 
 // ---- phone: the run-of-show bar fits
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await ev(`localStorage.setItem("los6.livePart","air"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(6000);
+await send("Page.navigate", { url: page("/los6/#live") }); await sleep(6000);
 ok("phone: the run-of-show bar shows", /Run of show/.test(await txt(".ros")));
 ok("phone: no sideways scrolling", await ev(`(() => { const y = scrollY; scrollTo(500, y); const moved = scrollX > 0; scrollTo(0, y); return !moved; })()`));
 await shot("u8-phone", false);

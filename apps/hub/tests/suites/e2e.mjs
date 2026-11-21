@@ -5,6 +5,7 @@
 // phone remote in a second tab (save a clip + undo, slow-motion replay, stop). Automation claims
 // are blocked in this browser so it can never take one of the real automations. The live
 // hub_state.replay the replay touches is put back at the end.
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +32,7 @@ const setup = await vite.ssrLoadModule("/src/lib/setup.ts");
 const cams = await vite.ssrLoadModule("/src/lib/cameras.ts");
 const obs = new OBSWebSocket();
 await obs.connect("ws://127.0.0.1:4466", undefined, { eventSubscriptions: EventSubscription.All | EventSubscription.InputVolumeMeters });
-const cfg = { cameras: cams.LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" })), comms: cams.DEFAULT_COMMS, monitor: { enabled: false, streamId: "x" }, vdoPassword: "fntest", overlayBase: "http://localhost:5173", obs: { host: "127.0.0.1", port: 4466, password: "" } };
+const cfg = { cameras: cams.LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" })), comms: cams.DEFAULT_COMMS, monitor: { enabled: false, streamId: "x" }, vdoPassword: "fntest", overlayBase: at(""), obs: { host: "127.0.0.1", port: 4466, password: "" } };
 await setup.setupObs(obs, cfg, () => {});
 const tone = "data:text/html,<script>const c=new AudioContext();const o=c.createOscillator();o.frequency.value=330;const g=c.createGain();g.gain.value=0.25;o.connect(g).connect(c.destination);o.start();</script>";
 await obs.call("CreateInput", { sceneName: "LOS6 · Casters", inputName: "Test Mic", inputKind: "browser_source", inputSettings: { url: tone, width: 64, height: 64, reroute_audio: true, shutdown: false }, sceneItemEnabled: true });
@@ -47,7 +48,7 @@ for (let i = 0; i < 60 && (peak <= -30 || !(buffer = await bufferOn())); i++) aw
 ok("throwaway OBS ready: scenes built, test tone audible, replay buffer on", peak > -30 && buffer, `tone ${Math.round(peak)} dB, replay buffer ${buffer ? "on" : "off"}`);
 const replayBefore = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.replay ?? { label: "", sub: "" };
 process.on("exit", () => {});
-const restore = () => rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
+const restore = () => rpc("hub_patch", { patch: { replay: { ...replayBefore, out: false } } });
 process.on("uncaughtException", async (e) => { console.log("CRASH", e.message); await restore(); process.exit(1); });
 
 // ---------- Chrome
@@ -80,9 +81,9 @@ const signIn = (extra) => `localStorage.clear(); localStorage.setItem(${JSON.str
 const D = await tab();
 await D.send("Page.addScriptToEvaluateOnNewDocument", { source: blockAutomations });
 await D.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await D.send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
+await D.send("Page.navigate", { url: at("/__blank") }); await sleep(600);
 await D.ev(signIn(`localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.config", JSON.stringify({ obs: { host: "127.0.0.1", port: 4466, password: "" } }))`));
-await D.send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(8000);
+await D.send("Page.navigate", { url: at("/los6/#live") }); await sleep(8000);
 const top = () => D.ev(`document.querySelector('.dash-status')?.textContent ?? ''`);
 let tb = await top();
 await D.ev(`document.querySelector('.status-pill').click(); true`); await sleep(600);
@@ -113,9 +114,9 @@ await D.shot("e2e-health");
 // ---------- phone remote
 const P = await tab();
 await P.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-await P.send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(500);
+await P.send("Page.navigate", { url: at("/__blank") }); await sleep(500);
 await P.ev(signIn(""));
-await P.send("Page.navigate", { url: "http://localhost:5173/remote" }); await sleep(5000);
+await P.send("Page.navigate", { url: at("/remote") }); await sleep(5000);
 const status = await P.ev(`document.querySelector('.rmt-status')?.textContent ?? ''`);
 // the remote names the OBS it will drive (its name, or "that OBS"), not "No dashboard with OBS" / "Pick an OBS"
 ok("phone sees the dashboard with OBS", !!status.trim() && !/No dashboard|Pick an OBS/.test(status), status);
@@ -147,15 +148,15 @@ ok("phone commands show in the activity feed", acts.some((a) => /Phone remote/.t
 
 // ---------- line-up and recap pages
 await D.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-await D.send("Page.navigate", { url: "http://localhost:5173/overlay/lineup?demo=1" }); await sleep(4500);
+await D.send("Page.navigate", { url: at("/overlay/lineup?demo=1") }); await sleep(4500);
 ok("line-up overlay: 2 teams × 3 civs with players and records", await D.ev(`document.querySelectorAll('.bc-lu-row').length === 6 && /Pocket/.test(document.body.textContent) && /First time on|on Franks/.test(document.body.textContent)`));
 await D.shot("e2e-lineup");
-await P.send("Page.navigate", { url: "http://localhost:5173/recap" }); await sleep(4500);
+await P.send("Page.navigate", { url: at("/recap") }); await sleep(4500);
 ok("recap page renders with day buttons and Share", await P.ev(`!!document.querySelector('.rc-head h1') && document.querySelectorAll('.rc-days button').length >= 4 && !!document.querySelector('.rc-share')`), await P.ev(`document.querySelector('.rc-head h1')?.textContent`));
 await P.shot("e2e-recap");
 
 // ---------- put things back
-await rpc("hub_patch", { patch: { replay: { out: false, ...replayBefore } } });
+await rpc("hub_patch", { patch: { replay: { ...replayBefore, out: false } } });
 const real = errors.filter((e) => !/4455|ws:\/\/|ERR_CONNECTION_REFUSED|favicon/i.test(e));
 ok("no page errors", !real.length, real.join(" | "));
 console.log(`\n${pass} passed, ${fail} failed`);

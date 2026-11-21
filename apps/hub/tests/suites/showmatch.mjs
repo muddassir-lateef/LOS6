@@ -6,6 +6,7 @@
 //
 // Personas (tests/lib/runners.py): Sana (spectator, not signed up), Bilal (spectator, signed up for
 // Thu and Fri), Hamza (player), Usman (crew), Org (admin).
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,7 +43,7 @@ async function browser(port, device) {
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", device);
   const shot = async (name) => { const s = await send("Page.captureScreenshot", { format: "jpeg", quality: 70 }); if (s.result?.data) writeFileSync(join(OUT, name + ".jpg"), Buffer.from(s.result.data, "base64")); };
-  const go = (url) => send("Page.navigate", { url: "http://localhost:5173" + url });
+  const go = (url) => send("Page.navigate", { url: at(url) });
   const as = async (k, url) => {
     await go("/__blank"); await sleep(400);
     await ev(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess[k]))}); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(P[k].id)}, "done"); localStorage.setItem("los6.livePart", "match"); true`);

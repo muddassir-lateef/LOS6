@@ -3,6 +3,7 @@
 
 
 
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,10 +55,10 @@ process.on("uncaughtException", async (e) => { console.log("CRASH", e.message); 
 
 await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(500);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(500);
 // no tour key: a first-time visit
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.livePart","air"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(7000);
+await send("Page.navigate", { url: at("/los6/#live") }); await sleep(7000);
 const t1 = await ev(`document.querySelector('.tour-card')?.textContent ?? ''`);
 ok("first visit: the tour starts by itself on the status pill", /How things are/.test(t1) && /1 of 9/.test(t1), t1.slice(0, 80));
 await shot("u7-tour-1", false);
@@ -70,8 +71,8 @@ ok("Next → Run of show or Next step", /Run of show|Next step/.test(t3), t3.sli
 await shot("u7-tour-3", false);
 await ev(`[...document.querySelectorAll('.tour-card button')].find(b => /Skip/.test(b.textContent)).click(); true`); await sleep(500);
 ok("Skip ends it", await ev(`!document.querySelector('.tour-card')`));
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(5000);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(300);
+await send("Page.navigate", { url: at("/los6/#live") }); await sleep(5000);
 ok("…and it doesn't come back on the next visit", await ev(`!document.querySelector('.tour-card')`));
 await ev(`dispatchEvent(new Event('los6:tour')); true`); await sleep(1500);
 ok("Settings / ? can start it again", await ev(`/How things are/.test(document.querySelector('.tour-card')?.textContent ?? '')`));
@@ -88,10 +89,10 @@ await ev(`[...document.querySelectorAll('.set-row')].find(r => r.textContent.inc
 const st = (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.features;
 ok("switching the phone remote off saves it for everyone", st?.remote === false, JSON.stringify(st));
 await ev(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/remote" }); await sleep(4500);
+await send("Page.navigate", { url: at("/remote") }); await sleep(4500);
 ok("/remote then says it's switched off", await ev(`/switched off/.test(document.body.textContent)`));
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(5000);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(300);
+await send("Page.navigate", { url: at("/los6/#live") }); await sleep(5000);
 await ev(`document.querySelector('.dash-settings-btn').click(); true`); await sleep(500);
 await ev(`[...document.querySelectorAll('.set-row')].find(r => r.textContent.includes('Phone replay remote')).querySelector('input').click(); true`); await sleep(1500);
 ok("switched back on", (await rest("hub_state?id=eq.1&select=state"))[0]?.state?.features?.remote !== false);
@@ -100,8 +101,8 @@ await restore();
 // a mid-sized window (a laptop with the browser not maximised): every tab can be reached
 await send("Emulation.setDeviceMetricsOverride", { width: 854, height: 600, deviceScaleFactor: 1, mobile: false });
 await ev(`localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(6000);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(300);
+await send("Page.navigate", { url: at("/los6/#live") }); await sleep(6000);
 await shot("ui7-854", false);
 const mid = await ev(`(() => { const W = document.documentElement.clientWidth; const items = [...document.querySelectorAll('.dash-nav .dash-nav-item')]; const cut = items.filter(e => { const r = e.getBoundingClientRect(); return r.right > W + 1 || r.left < -1; }).map(e => e.textContent.trim()); const out = [...document.querySelectorAll('.dash-side-foot button, .dash-side-foot .user-name')].filter(e => e.getBoundingClientRect().right > W + 1).length; const nm = document.querySelector('.dash-side-foot .user-name'); const small = nm?.querySelector('small'); const nameOk = !!nm && !!small && nm.getBoundingClientRect().width >= 48 && small.getBoundingClientRect().top >= nm.getBoundingClientRect().top + 10; return { items: items.length, cut, out, nameOk, sideways: document.documentElement.scrollWidth > W + 1, W }; })()`);
 ok("854 px window: every dashboard tab is on screen (none hidden off the edge)", mid && mid.items > 8 && !mid.cut.length, JSON.stringify(mid));
@@ -110,8 +111,8 @@ ok("854 px window: settings, theme, account name and sign-out fit, no sideways s
 // phone pass
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await ev(`localStorage.setItem("los6.livePart","match"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(6000);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(300);
+await send("Page.navigate", { url: at("/los6/#live") }); await sleep(6000);
 const taps = await ev(`(() => { const all = [...document.querySelectorAll('.dash-main .btn, .dash-main select, .dash-main .input')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); return { all: all.length, small: all.filter(e => e.getBoundingClientRect().height < 40).length }; })()`);
 ok("phone: buttons, menus and boxes are thumb-sized (40 px+)", taps.all > 20 && taps.small === 0, JSON.stringify(taps));
 const rows = await ev(`(() => { const r = document.querySelector('.bcx-srow'); const t = r?.querySelector('.bcx-teams'); return r && t ? Math.round(t.getBoundingClientRect().width / r.getBoundingClientRect().width * 100) : 0; })()`);

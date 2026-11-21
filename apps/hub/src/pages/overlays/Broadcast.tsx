@@ -315,6 +315,11 @@ const DEMO_LINEUP: GameCiv[] = [
   { side: "a", civ: "Franks", player: "Shaheen", position: "flank" }, { side: "a", civ: "Britons", player: "Saladin", position: "pocket" }, { side: "a", civ: "Mongols", player: "Babur", position: "flank" },
   { side: "b", civ: "Huns", player: "Tamerlane", position: "flank" }, { side: "b", civ: "Aztecs", player: "Akbar", position: "pocket" }, { side: "b", civ: "Mayans", player: "Ranjit", position: "flank" },
 ];
+// ?demo=4: the show match (4v4, two pockets a team)
+const DEMO_LINEUP_4: GameCiv[] = [
+  ...DEMO_LINEUP.filter((c) => c.side === "a"), { side: "a", civ: "Persians", player: "Razia", position: "pocket" },
+  ...DEMO_LINEUP.filter((c) => c.side === "b"), { side: "b", civ: "Byzantines", player: "Chand Bibi", position: "pocket" },
+];
 
 /**
  * The Line-up scene: before a game, both teams' civs with who plays each one, flank or pocket,
@@ -331,13 +336,14 @@ export function LineupOverlay() {
   const live = currentSeries(series);
   const logged = useSeriesGames(live?.id ?? null) ?? [];
   const clock = useSeriesClock(live?.id ?? null);
-  const demo = new URLSearchParams(location.search).has("demo");
+  const demoArg = new URLSearchParams(location.search).get("demo");
+  const demo = demoArg !== null;
   const mine = logged.filter((g) => g.series_id === live?.id);
   const st = clockState(clock, live, recordedGames(mine, live?.id));
   // the game running, else one that ended but isn't recorded, else the next one
   const n = st.running?.game ?? (st.last && !mine.some((g) => g.game === st.last!.game && g.winner) ? st.last.game : st.next);
   const row = mine.find((g) => g.game === n) ?? null;
-  const civs = demo ? DEMO_LINEUP : row?.civs ?? [];
+  const civs = demo ? (demoArg === "4" ? DEMO_LINEUP_4 : DEMO_LINEUP) : row?.civs ?? [];
   const ta = live ? sideTeam(live, "a", series, teams.length) : null, tb = live ? sideTeam(live, "b", series, teams.length) : null;
   const team = (side: "a" | "b") => {
     const i = side === "a" ? ta : tb;
@@ -349,11 +355,11 @@ export function LineupOverlay() {
     const c = p?.civs.find((x) => x.civ === civ);
     return { civ: c ? `${c.wins}–${c.games - c.wins} on ${civ}` : `First time on ${civ}`, all: p ? `${p.wins}–${p.games - p.wins} in LOS6` : null };
   };
-  // flanks either side of the pocket
+  // flanks either side of the pocket(s): flank, pocket, flank (3v3) or flank, pocket, pocket, flank (4v4)
   const order = (side: "a" | "b") => {
     const l = civs.filter((c) => c.side === side);
     const pocket = l.filter((c) => c.position === "pocket"), rest = l.filter((c) => c.position !== "pocket");
-    return rest.length === 2 && pocket.length === 1 ? [rest[0], pocket[0], rest[1]] : l;
+    return rest.length === 2 && pocket.length >= 1 ? [rest[0], ...pocket, rest[1]] : l;
   };
   const map = demo ? "Arabia" : row?.map;
   const kicker = `${live ? live.label : s.title} · Game ${n}${map ? ` · ${map}` : ""}`;
@@ -403,7 +409,7 @@ export function LineupOverlay() {
           {civs.length === 0 ? empty : (["a", "b"] as const).map((side, k) => {
             const t = team(side);
             return (
-              <div key={side} className={`lx-team ${side}`} style={{ ["--c" as any]: t.color }}>
+              <div key={side} className={`lx-team ${side}${order(side).length > 3 ? " n4" : ""}`} style={{ ["--c" as any]: t.color }}>
                 <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + k * 0.1 }}>
                   <FitText text={t.name} className="lx-name" max={60} min={34} />
                 </motion.div>

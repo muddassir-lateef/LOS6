@@ -3,6 +3,7 @@
 
 
 
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,9 +60,9 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const f 
   const m = j.map((s) => s.code === "FNU" ? { ...s, status: "live" } : s.status === "live" ? { ...s, status: "upcoming" } : s);
   return new Response(JSON.stringify(m), { status: r.status, headers: r.headers }); } catch { return r; } }; })();` });
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(600);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(600);
 await ev(`localStorage.clear(); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); localStorage.setItem("los6.copilot","0"); localStorage.setItem("los6.tour.v1." + ${JSON.stringify(sess.user.id)}, "done"); localStorage.setItem("los6.livePart","match"); true`);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#live" }); await sleep(5000);
+await send("Page.navigate", { url: at("/los6/#live") }); await sleep(5000);
 
 const scText = () => ev(`[...document.querySelectorAll('.sc')].map(e => e.textContent).join(' || ')`);
 let t1 = await scText();
@@ -87,15 +88,17 @@ t1 = await scText();
 ok("as soon as game 1 is recorded, “Start game 2” appears (live)", /Start game 2/.test(t1) && !/Record game 1 first/.test(t1), t1);
 await shot("timer-start-2", false);
 
-await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(300);
-await send("Page.navigate", { url: "http://localhost:5173/los6/#setup" }); await sleep(4500);
+await send("Page.navigate", { url: at("/__blank") }); await sleep(300);
+await send("Page.navigate", { url: at("/los6/#setup") }); await sleep(4500);
 const setupTxt = await ev(`document.body.textContent`);
 ok("Setup has the Caster mic & game sound card (plugged-in mic selected by default)", /Caster mic & game sound/.test(setupTxt) && await ev(`[...document.querySelectorAll('button[aria-pressed=true]')].some(b => b.textContent.includes('Plugged into the OBS PC'))`) && /LOS6 Game Sound/.test(setupTxt));
 await ev(`[...document.querySelectorAll('.card-title')].find(e => e.textContent.includes('Caster mic'))?.scrollIntoView({block:'start'}); true`); await sleep(300);
 await shot("setup-mic", false);
 
-await send("Page.navigate", { url: "http://localhost:5173/overlay/replay?pip=1" }); await sleep(3000);
-ok("replay overlay with the corner: badge on the left, LIVE tag over the corner", await ev(`!!document.querySelector('.rp.is-left') && !!document.querySelector('.rp-pip-tag')`));
+await send("Page.navigate", { url: at("/overlay/replay?pip=1") });
+let rpOk = false; // the overlay loads the state first: up to 15 s (the live site is slower than dev)
+for (let i = 0; i < 30 && !(rpOk = await ev(`!!document.querySelector('.rp.is-left') && !!document.querySelector('.rp-pip-tag')`)); i++) await sleep(500);
+ok("replay overlay with the corner: badge on the left, LIVE tag over the corner", rpOk);
 
 const real = errors.filter((e) => !/4455|4466|obs|ws:\/\/|ERR_CONNECTION_REFUSED|favicon/i.test(e));
 ok("no page errors", !real.length, real.join(" | "));

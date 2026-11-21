@@ -4,6 +4,7 @@
 // Every screen gets a screenshot and an automatic check (sideways scroll, small tap targets, layers
 // covering the screen or each other, tiny or cut-off text, broken images, load time, page errors).
 // Nothing shared is changed: no votes, no predictions, no photos sent, no games recorded.
+import { at } from "../lib/site.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,7 +53,7 @@ async function use(name) {
 }
 async function as(who, extra = "") {
   const sess = who ? await signIn(who) : null;
-  await send("Page.navigate", { url: "http://localhost:5173/__blank" }); await sleep(400);
+  await send("Page.navigate", { url: at("/__blank") }); await sleep(400);
   await ev(`localStorage.clear(); sessionStorage.clear(); ${sess ? `localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))});` : ""} ${extra}; true`);
   return sess;
 }
@@ -104,7 +105,7 @@ const steps = [];
 let who = "";
 async function step(name, { url, wait = 4000, ready, full = false, act } = {}) {
   const t0 = Date.now();
-  if (url) await send("Page.navigate", { url: "http://localhost:5173" + url });
+  if (url) await send("Page.navigate", { url: at(url) });
   if (act) await act();
   let ms = null;
   if (ready) { for (let i = 0; i < wait / 100; i++) { if (await ev(`!!(${ready})`)) { ms = Date.now() - t0; break; } await sleep(100); } }
@@ -161,7 +162,7 @@ await step("tapped a player → card", { wait: 1500 });
 await ev(`document.querySelector('.pc-close')?.click(); true`);
 await click(`[...document.querySelectorAll('.sp-quick a, .sp-quick button')][0]`);
 await step("first quick link", { wait: 3500, full: true });
-await send("Page.navigate", { url: "http://localhost:5173/los6/" }); await sleep(4000);
+await send("Page.navigate", { url: at("/los6/") }); await sleep(4000);
 await click(`document.querySelector('.sp-photo-file')?.closest('section')?.querySelector('button, label')`);
 await step("share a photo card", { wait: 1200 });
 await step("recap page", { url: "/recap", ready: "document.querySelector('.rc-head')", wait: 8000, full: true });

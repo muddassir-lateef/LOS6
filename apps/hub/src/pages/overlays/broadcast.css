@@ -607,3 +607,24 @@
 .bc-dc-track.is-long { flex-wrap: wrap; gap: 5px; max-width: 520px; }
 .bc-dc-track.is-long li { width: 26px; height: 26px; font-size: 10px; }
 .bc-dc-track.is-long li img { width: 22px; height: 22px; }
+
+/* map pool: the event so far on each card (picked / banned / played, and by which teams) */
+.bc-mp-card.has-stats .bc-mp-icon { width: 128px; margin: 0; }
+.bc-mp-card.has-stats .bc-mp-name { font-size: 23px; }
+.bc-mp-card.has-stats .bc-mp-stamp { top: 52px; }
+.bc-mp-stats { width: 100%; margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.bc-mp-nums { display: flex; justify-content: center; gap: 16px; width: 100%; padding: 4px 0; border-top: 1px solid rgba(212,172,90,.3); border-bottom: 1px solid rgba(212,172,90,.3); }
+.bc-mp-nums span { display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: rgba(246,236,216,.6); }
+.bc-mp-nums b { font-family: var(--display); font-size: 27px; line-height: 1; letter-spacing: 0; color: #f6ecd8; }
+.bc-mp-nums .pick b { color: var(--gold-hi); }
+.bc-mp-nums .ban b { color: #ff8a80; }
+.bc-mp-by { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 8px; max-width: 100%; font-size: 14.5px; font-weight: 700; }
+.bc-mp-by small { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.bc-mp-by.ban small { color: #ff8a80; }
+.bc-mp-by.none { font-size: 14px; font-weight: 600; color: rgba(246,236,216,.5); }
+.bc-mp-team { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bc-mp-team i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.bc-mp-team em { font-style: normal; color: rgba(246,236,216,.6); }
+.bc-mp-admin.has-stats .bc-mp-icon.big { width: 290px; margin: 6px 0 0; }
+.bc-mp-adminstat { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(212,172,90,.35); font-size: 18px; color: rgba(246,236,216,.8); }
+.bc-mp-adminstat b { font-family: var(--display); font-size: 34px; color: var(--gold-hi); margin-right: 4px; }

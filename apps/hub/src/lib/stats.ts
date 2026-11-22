@@ -91,3 +91,43 @@ export function useStats(): Stats | null {
 }
 
 export const winRate = (wins: number, played: number) => (played ? Math.round((wins / played) * 100) : 0);
+
+// ---------------------------------------------------------------- the map pool, over the event
+// Per map: how often it was picked and banned in the finished official map drafts, and by which
+// teams (the draft's host/guest are the team names), and how often it was played (game log).
+// Shown on the Map Pool scene.
+
+export type TeamCount = { team: string; n: number };
+export type MapPoolStat = { picks: TeamCount[]; bans: TeamCount[]; picked: number; banned: number; played: number };
+export type MapPoolStats = { drafts: number; byMap: Map<string, MapPoolStat> };
+
+const mapKey = (name: string) => name.trim().toLowerCase().replace(/[^a-z]/g, "");
+
+export function mapPoolStats(drafts: LiveDraft[], games: SeriesGame[]): MapPoolStats {
+  const byMap = new Map<string, MapPoolStat>();
+  const get = (name: string) => byMap.get(mapKey(name)) ?? byMap.set(mapKey(name), { picks: [], bans: [], picked: 0, banned: 0, played: 0 }).get(mapKey(name))!;
+  const add = (list: TeamCount[], team: string) => { const t = list.find((x) => x.team === team); if (t) t.n++; else list.push({ team, n: 1 }); };
+  const maps = drafts.filter((d) => d.isMaps && d.done);
+  for (const d of maps) {
+    for (const e of d.entries) {
+      if (e.name === "Hidden") continue;
+      const team = e.side === "host" ? d.host : d.guest, s = get(e.name);
+      if (e.action === "pick" || e.action === "steal") { s.picked++; add(s.picks, team); }
+      else if (e.action === "ban" || e.action === "snipe") { s.banned++; add(s.bans, team); }
+    }
+  }
+  for (const g of games) if (g.winner && g.map) get(g.map).played++;
+  for (const s of byMap.values()) { s.picks.sort((a, b) => b.n - a.n); s.bans.sort((a, b) => b.n - a.n); }
+  return { drafts: maps.length, byMap };
+}
+
+/** The map pool's numbers so far: finished official map drafts and the game log, live. */
+export function useMapPoolStats(): MapPoolStats | null {
+  const games = useSeriesGames();
+  const rows = useSeriesDrafts();
+  return useMemo(() => {
+    if (!games || !rows) return null;
+    return mapPoolStats(rows.filter((r) => !r.practice && !r.voided_at && r.result).map((r) => r.result as LiveDraft), games);
+  }, [games, rows]);
+}
+export const mapPoolStat = (st: MapPoolStats | null, name: string) => st?.byMap.get(mapKey(name)) ?? null;

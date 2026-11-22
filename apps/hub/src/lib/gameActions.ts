@@ -14,6 +14,7 @@ import { clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, type G
 import type { Poll } from "./series";
 import { cancelGame, clockState, decided, elapsed, endGame, endSeries, recordedGames, restoreClock, resumeGame, startGame, startGameRows, startSeriesClock, type ClockRow } from "./seriesClock";
 import { offerUndo } from "./undo";
+import { draftsBlockGame1 } from "./seriesDrafts";
 import { supabase } from "./auth";
 import type { useHubState } from "./state";
 
@@ -149,6 +150,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       description: "Save one game of a series. The game log is the ONLY way the score changes. Recording a winner needs the complete game: the map, and both teams' "
         + "3 civs, each with who played it and flank or pocket (one pocket, two flanks per team; the show match is 4v4: 4 civs, two pockets and two flanks). If the person didn't say any of that, ask for it instead of guessing. "
         + "Without a winner it saves the line-up, and that STARTS the game (its timer, clips, predictions lock, the game.started automations) if it hasn't started and the games before it are recorded; start=false saves the line-up for later. "
+        + "Game 1 can only start once the set's map draft and civ draft are both finished (see LIVE CONTEXT drafts); until then, save its line-up with start=false. "
         + "Only the fields given change; the rest stay as recorded. "
         + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1 is Arabia unless said otherwise. "
         + "It also pays out the open who-wins prediction between the two teams, unless payout is false. The game log is in the LIVE CONTEXT under gameLog.",
@@ -174,6 +176,11 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       },
       run: async (a) => {
         const p = plan(a ?? {});
+        // game 1 starts only once both drafts are done (the line-up can still be saved with start=false)
+        if (p.start && p.n === 1) {
+          const why = await draftsBlockGame1(p.s.id);
+          if (why) throw new Error(`${why} To save the line-up without starting, use start=false.`);
+        }
         const clock0 = (await supabase.from("series_clock").select("*").eq("series_id", p.s.id)).data as ClockRow[] | null;
         await saveGame(p.row);
         if (p.start) await startGameRows(p.s, p.n);
@@ -192,7 +199,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       id: "game.timer", label: "Start or end a game (timer)", risk: "sensitive",
       description: "The series timer, which tags clips with their game. Normally a game starts by saving its line-up with game.record (no winner); use start here only to fix the timer or restart a game. start (a game), end (a game), resume (a game ended by mistake), cancel (a game started by mistake), "
         + "series (start the series' own timer; it also starts by itself with the official draft), or finish (End series: the set is over, e.g. after a 2-0 or a forfeit; "
-        + "ends the timer and finishes the series, standings move). Game N+1 can only start once game N is recorded with game.record. Only times: the score still comes only from game.record. "
+        + "ends the timer and finishes the series, standings move). Game 1 can only start once both drafts (map and civ) are finished; game N+1 only once game N is recorded with game.record. Only times: the score still comes only from game.record. "
         + "Recording a winner ends that game by itself. Every change can be undone from the dashboard's undo bar. Current state: LIVE CONTEXT gameLog.timer.",
       params: [
         { name: "do", type: "string", description: "start | end | resume | cancel | series | finish" },

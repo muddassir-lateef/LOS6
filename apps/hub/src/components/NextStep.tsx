@@ -14,7 +14,8 @@ import { nextStep, type Step } from "../lib/nextStep";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import { useSeriesClock } from "../lib/seriesClock";
-import { useSeriesGames } from "../lib/seriesGames";
+import { useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
+import { draftsBlock, draftSteps } from "../lib/seriesDrafts";
 import type { useHubState } from "../lib/state";
 import { HelpLink } from "./HelpDrawer";
 
@@ -28,6 +29,7 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
   const polls = usePolls() ?? [];
   const games = useSeriesGames() ?? [];
   const clock = useSeriesClock() ?? [];
+  const block = draftsBlock(draftSteps(useSeriesDraftPair(series?.find((s) => s.status === "live")?.id ?? null)));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const plan = usePlan();
@@ -45,6 +47,7 @@ export function NextStep({ obs, hub, config, hl, onRecord }: {
     program: on ? sceneLabel(obs.info.program) : null,
     scenes: on ? obs.info.scenes.filter((s) => s.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined,
     late: plan?.length ? readPlan(plan, series, clock).late : null,
+    draftsBlock: block,
   });
 
   const run = async (st: Step) => {

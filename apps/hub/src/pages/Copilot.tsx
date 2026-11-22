@@ -33,6 +33,7 @@ import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assista
 import { adminActions } from "../lib/adminActions";
 import { gameActions } from "../lib/gameActions";
 import { useOnAirDrafts, useSeriesGames } from "../lib/seriesGames";
+import { draftsBlock, draftSteps } from "../lib/seriesDrafts";
 import { clockState, elapsed, recordedGames, useSeriesClock } from "../lib/seriesClock";
 import { undoActions } from "../lib/undo";
 import { automationActions, describe, type AutomationEngine } from "../lib/automations";
@@ -164,7 +165,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
         const want = (k: string) => what === k || (what === "all" && k !== "data");
         if (want("next")) parts.push("NEXT STEP\n" + nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
           scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined, mvp: featureOn(hub.state, "mvp"),
-          late: planRef.current?.length ? readPlan(planRef.current, series, clock).late : null })));
+          late: planRef.current?.length ? readPlan(planRef.current, series, clock).late : null, draftsBlock: draftsBlock(draftSteps(onAirDrafts)) })));
         if (want("schedule")) parts.push("RUN OF SHOW\n" + (planRef.current?.length ? planText(readPlan(planRef.current, series, clock)) : "Nothing on the Schedule tab yet."));
         if (want("ready")) parts.push("READY FOR SHOW\n" + readyRef.current.map((c) => `${c.label}: ${c.level === "ok" ? "OK" : c.level === "warn" ? "worth a look" : "NOT OK (fix this)"}. ${c.note}`).join("\n"));
         if (want("stream")) parts.push("STREAM HEALTH\n" + (connected ? healthText(await healthNow(obs)) : "OBS isn't connected on this dashboard."));
@@ -200,7 +201,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
       replayCorner: hl.pipOn === false ? "off" : "on",
       nextStep: nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
-        scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined })),
+        scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined, draftsBlock: draftsBlock(draftSteps(onAirDrafts)) })),
       casterCue: s.cue.text ? { text: s.cue.text, sentMinutesAgo: s.cue.at ? Math.round((Date.now() - s.cue.at) / 60000) : null } : "none",
       gameLog: (() => {
         const on = series.find((x) => x.status === "live");

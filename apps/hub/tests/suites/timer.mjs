@@ -29,7 +29,26 @@ const acts = async () => Object.fromEntries(gameActions({ hub: { state: DEFAULT_
 
 let s = await S();
 ok("fresh Bo3: Start game 1 allowed", C.clockState([], s, []).canStart && C.clockState([], s, []).next === 1);
+
+// ---------- game 1 waits for both drafts (map and civ)
+const D = await load("/src/lib/seriesDrafts.ts");
+let m0 = await err(() => C.startGame(s, 1));
+ok("no drafts yet: startGame(1) refused, says to start them at /draft", /map and civ drafts are done/.test(m0 ?? "") && /hasn't been started/.test(m0 ?? "") && /\/draft/.test(m0 ?? ""), m0);
+let a0 = await acts();
+m0 = await err(() => a0["game.record"].run({ series: "FNT", game: 1, map: "Arabia", civsA: `Franks (${ra[0]}, flank), Britons (${ra[1]}, pocket), Mongols (${ra[2]}, flank)`, civsB: `Huns (${rb[0]}, flank), Aztecs (${rb[1]}, pocket), Mayans (${rb[2]}, flank)` }));
+ok("Copilot: saving game 1's line-up doesn't start it without the drafts (says start=false)", /drafts are done/.test(m0 ?? "") && /start=false/.test(m0 ?? ""), m0);
+ok("…and nothing was started", !(await clock()).some((r) => r.game === 1));
+const tag = Math.random().toString(36).slice(2, 8);
+const done = (isMaps) => ({ title: "FN", host: "A", guest: "B", entries: [], turns: [{ side: "host", action: "ban", hidden: false }], next: 1, done: true, isMaps });
+// a map draft that's finished, a civ draft still running (an id aoe2cm doesn't know: its REST API says 404, like a running draft)
+await supabase.from("series_drafts").insert([{ series_id: s0.id, kind: "maps", draft_id: "FNm" + tag, host: "A", guest: "B", result: done(true) }, { series_id: s0.id, kind: "civs", draft_id: "FNc" + tag, host: "A", guest: "B" }]);
+m0 = await err(() => C.startGame(s, 1));
+ok("map draft done, civ draft running: still refused, names the civ draft", /civ draft is still running/.test(m0 ?? "") && !/map draft/.test(m0 ?? ""), m0);
+ok("pure check: draftsBlock reads the live pair the same way", D.draftsBlock(D.draftSteps({ maps: done(true), civs: { ...done(false), done: false, next: 5, turns: Array(22).fill({}) }, rows: { maps: {}, civs: {} } }))?.includes("5 of 22 turns"));
+ok("pure check: both done → no block", D.draftsBlock(D.draftSteps({ maps: done(true), civs: done(false), rows: { maps: {}, civs: {} } })) === null);
+await supabase.from("series_drafts").update({ result: done(false) }).eq("draft_id", "FNc" + tag);
 await C.startGame(s, 1);
+ok("both drafts done: game 1 starts", (await clock()).some((r) => r.game === 1 && !r.ended_at));
 await C.endGame(s, 1);
 let st = C.clockState(await clock(), s, C.recordedGames(await games(), s.id));
 ok("game 1 ended, not recorded → no Start game 2, needsRecord = 1", !st.canStart && st.needsRecord === 1 && st.next === 2, JSON.stringify({ canStart: st.canStart, needsRecord: st.needsRecord, next: st.next }));

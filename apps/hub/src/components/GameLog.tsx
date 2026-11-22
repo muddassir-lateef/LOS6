@@ -6,7 +6,7 @@
 // line-up known early). Saving a result pays out that game's prediction in the same step.
 
 import { ask } from "../lib/confirm";
-import { Coins, Crown, Eraser, Play, Save, ScrollText, Undo2 } from "lucide-react";
+import { Coins, Crown, Eraser, Lock, Play, Save, ScrollText, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dropRecordDraft, readRecordDraft, saveRecordDraft } from "../lib/resume";
 import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
@@ -22,6 +22,7 @@ import {
 import { supabase } from "../lib/auth";
 import { decided, restoreClock, startGameRows, useSeriesClock, type ClockRow } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
+import { draftsBlock, draftsBlockGame1, draftSteps } from "../lib/seriesDrafts";
 import { HelpLink } from "./HelpDrawer";
 
 
@@ -77,8 +78,11 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
   const next = Math.min(sel.best_of, mine.filter((g) => g.winner).reduce((n, g) => Math.max(n, g.game), 0) + 1);
   const timer = (clock ?? []).filter((r) => r.series_id === sel.id && r.game > 0);
   /** Saving game n's line-up starts it: it hasn't started, the games before it are recorded, the set isn't over. */
-  const startable = (n: number) => !timer.some((r) => r.game === n) && sel.status !== "done" && !decided(sel)
+  const canStartBase = (n: number) => !timer.some((r) => r.game === n) && sel.status !== "done" && !decided(sel)
     && Array.from({ length: n - 1 }, (_, i) => i + 1).every((k) => mine.some((g) => g.game === k && g.winner));
+  // ...and game 1 only once both drafts are done (lib/seriesDrafts draftsBlock)
+  const draftBlock = draftsBlock(draftSteps(pair));
+  const startable = (n: number) => canStartBase(n) && (n !== 1 || !draftBlock);
 
   return (
     <section className="card" aria-labelledby="gl-title">
@@ -115,7 +119,8 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
                     prev={[...mine].filter((x) => x.game < n && x.civs.length).sort((x, y) => y.game - x.game)[0] ?? null}
                     playedCivs={new Set(mine.filter((x) => x.game < n && x.winner).flatMap((x) => x.civs.map((c) => c.civ)))}
                     maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
-                    polls={polls} onDone={() => setOpen(null)} startable={startable(n)} tc={tc} />
+                    polls={polls} onDone={() => setOpen(null)} startable={startable(n)} tc={tc}
+                    draftBlock={n === 1 && canStartBase(1) ? draftBlock : null} />
                 )}
               </li>
             );
@@ -126,11 +131,13 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
   );
 }
 
-function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, prev, playedCivs, startable, tc }: {
+function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, prev, playedCivs, startable, tc, draftBlock }: {
   s: Series; n: number; g: SeriesGame | null; names: Record<Side, string>; roster: (side: Side) => string[];
   maps: string[]; civPicks: Record<Side, string[]>; polls: Poll[]; onDone: () => void;
   /** Game n hasn't started and can: saving its line-up starts it (Save line-up only = later). */
   startable?: boolean; tc?: () => Promise<string | null>;
+  /** Game 1 only: why it can't start yet (the drafts aren't done). Its line-up can still be saved. */
+  draftBlock?: string | null;
   /** The last earlier game with civs: its players and positions are copied in (all still editable). */
   prev?: SeriesGame | null; playedCivs?: Set<string>;
 }) {
@@ -179,11 +186,14 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
 
   const set = (side: Side, i: number, patch: Partial<GameCiv>) => setCivs((c) => ({ ...c, [side]: c[side].map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
 
-  const save = async (start = false) => {
+  /** start: the line-up starts the game. force: game 1 without its drafts (asked first). */
+  const save = async (start = false, force = false) => {
     setTried(true);
     if (problems.length) return;
     setBusy(true); setErr(null);
     try {
+      // checked again at the moment of starting: a draft may have been reset since this form opened
+      if (start && n === 1 && !winner && !force) { const why = await draftsBlockGame1(s.id); if (why) throw new Error(why); }
       const was = g ? { ...g } : null;
       // a winner ends the game's timer (database trigger): undo puts the timer back too
       const clock = (await supabase.from("series_clock").select("*").eq("series_id", s.id)).data as ClockRow[] | null;
@@ -296,6 +306,18 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
         <ul className="error-text small gl-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
       )}
       {err && <p className="error-text small" role="alert">{err}</p>}
+      {draftBlock && !winner && (
+        <div className="gl-draftwait" role="status">
+          <Lock size={14} />
+          <span>{draftBlock} You can fill in and save the line-up now; <b>Save line-up and start game 1</b> appears when both drafts are finished.</span>
+          <a className="btn btn-sm" href="/draft" target="_blank" rel="noreferrer">Open /draft</a>
+          <button className="btn btn-sm btn-ghost" disabled={busy}
+            title="Only if the drafts were done some other way (aoe2cm was down, or done on paper)"
+            onClick={async () => (await ask(`Start game 1 without the drafts?\n\n${draftBlock}\n\nOnly do this if the drafts were done some other way (aoe2cm was down, or on paper). The stream's Draft scene will be empty for this set.`, { ok: "Start game 1 anyway", danger: true })) && save(true, true)}>
+            Start without drafts
+          </button>
+        </div>
+      )}
       <div className="row gl-actions">
         <span className="muted xs">{winner ? "Saving updates the score and the standings." : startable ? `Saving the line-up starts game ${n}: its timer runs, clips belong to it, open predictions lock, and the "game starts" automations run.` : "No winner yet: saves the line-up only, the score doesn’t change."}</span>
         <span className="grow" />

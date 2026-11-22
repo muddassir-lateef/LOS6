@@ -1146,3 +1146,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .signup-lock input { width: 18px; height: 18px; accent-color: var(--accent); }
 .signup-lock small { font-size: 12px; }
 .users-actions { display: inline-flex; align-items: center; gap: 6px; }
+
+/* game 1 waits for the drafts (Game log and the series timer) */
+.gl-draftwait { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--warn, #e0a33a) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn, #e0a33a) 45%, transparent); font-size: 13px; }
+.gl-draftwait > span { flex: 1 1 260px; }
+.sc-drafts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; }
+.sc-drafts .pill.ok { color: var(--good, #4fbf6a); }

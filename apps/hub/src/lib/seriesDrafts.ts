@@ -7,6 +7,7 @@ import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { createDraft } from "./cm";
 import type { CmKind } from "./cmPresets";
+import { parse, type LiveDraft } from "./draft";
 
 export type SeriesDraft = {
   id: string; series_id: string; kind: CmKind; game: number; draft_id: string; host: string; guest: string;
@@ -80,4 +81,58 @@ export async function redraft(old: SeriesDraft, s: Omit<Start, "practice">): Pro
   }).select().single();
   if (error) throw new Error(error.message);
   return data as SeriesDraft;
+}
+
+// ---------------------------------------------------------------- drafts before game 1
+// A set's game 1 only starts once both its official drafts (map and civ) are finished: the
+// drafted maps and civs are what the games are played with. Every way a game starts checks this:
+// the timer (lib/seriesClock cantStart), the game log's "Save line-up and start game 1" and
+// Copilot's game.record / game.timer. Games 2+ need game 1 recorded, so they follow.
+
+export type DraftStep = { kind: CmKind; state: "missing" | "loading" | "running" | "done"; at?: number; of?: number };
+type PairLike = { maps: LiveDraft | null; civs: LiveDraft | null; rows: { maps: SeriesDraft | null; civs: SeriesDraft | null } };
+
+/** Where each of the set's two drafts is, from useSeriesDraftPair (live). */
+export function draftSteps(pair: PairLike): DraftStep[] {
+  return (["maps", "civs"] as const).map((kind) => {
+    const row = pair.rows[kind], d = pair[kind];
+    if (!row && !d) return { kind, state: "missing" };
+    if (!d) return { kind, state: "loading" };
+    return d.done ? { kind, state: "done" } : { kind, state: "running", at: d.next, of: d.turns.length };
+  });
+}
+
+const stepText = (s: DraftStep) => `the ${s.kind === "maps" ? "map" : "civ"} draft ${s.state === "missing" ? "hasn't been started" : s.state === "running" ? `is still running${s.of ? ` (${s.at} of ${s.of} turns)` : ""}` : "is still loading"}`;
+
+/** Why game 1 can't start yet, in plain words (null = both drafts are done). */
+export function draftsBlock(steps: DraftStep[]): string | null {
+  const open = steps.filter((s) => s.state !== "done");
+  if (!open.length) return null;
+  const missing = open.some((s) => s.state === "missing");
+  return `Game 1 starts once the map and civ drafts are done: ${open.map(stepText).join(" and ")}.${missing ? " Start it at /draft." : ""}`;
+}
+
+/**
+ * The same check straight from the database and aoe2cm, for actions (no hooks). A finished draft
+ * whose result isn't saved yet is read from aoe2cm and saved (staff only; harmless if it fails).
+ */
+export async function draftsBlockGame1(seriesId: string): Promise<string | null> {
+  const { data, error } = await supabase.from("series_drafts").select("*").eq("series_id", seriesId).eq("practice", false).is("voided_at", null);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as SeriesDraft[];
+  const steps: DraftStep[] = [];
+  for (const kind of ["maps", "civs"] as const) {
+    const row = rows.find((r) => r.kind === kind);
+    if (!row) { steps.push({ kind, state: "missing" }); continue; }
+    const saved = row.result as LiveDraft | null;
+    if (saved?.done) { steps.push({ kind, state: "done" }); continue; }
+    // aoe2cm's REST API only answers for finished drafts (404 while one runs)
+    const r = await fetch(`https://aoe2cm.net/api/draft/${row.draft_id}`, { cache: "no-store" }).catch(() => null);
+    const d = r?.ok ? parse(await r.json()) : null;
+    if (d?.done) {
+      steps.push({ kind, state: "done" });
+      await supabase.from("series_drafts").update({ result: d }).eq("id", row.id);
+    } else steps.push({ kind, state: "running" });
+  }
+  return draftsBlock(steps);
 }

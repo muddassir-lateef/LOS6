@@ -21,6 +21,8 @@ export type NextInput = {
   scenes?: string[];
   /** the run of show (lib/runOfShow.ts): minutes behind (+) or ahead (−), null = nothing to measure */
   late?: number | null;
+  /** why the series on air's game 1 can't start yet (its drafts aren't done; lib/seriesDrafts draftsBlock), null = it can */
+  draftsBlock?: string | null;
 };
 
 const GAME_SCENES = ["Game", "Game + PiP", "Team A", "Team B"];
@@ -78,6 +80,10 @@ function core(x: NextInput): Next {
   if (st.over) {
     return { primary: { label: "End series", id: "game.timer", args: { do: "finish", series: live.code } }, extra,
       why: `${live.code}'s timer has ended but it isn't finished (${live.score_a}–${live.score_b}). End it if the set is really over.` };
+  }
+  if (st.canStart && st.next === 1 && !st.games.length && x.draftsBlock) {
+    return { primary: { label: "Game 1 line-up (starts after the drafts)", id: "record", args: { series: live.code, game: 1 } }, extra,
+      why: `${x.draftsBlock} Meanwhile the line-up can be filled in; Start game 1 comes once both drafts are finished.` };
   }
   if (st.canStart) {
     const g = st.next;

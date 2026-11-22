@@ -2,16 +2,18 @@
 // A game starts when its line-up is saved: Start game N opens game N's record form (map, civs,
 // players, flank/pocket), and "Save line-up and start game N" starts its timer. One way in, so
 // the "game starts" automations always have the line-up. Game N+1 only starts once game N is
-// recorded in the game log (Record game N first).
+// recorded in the game log (Record game N first). Game 1 waits for both drafts (map and civ):
+// until they're finished the timer shows where they are instead of Start game 1.
 // Shown on Live → Match (Series card) and Live → On air (Highlights), so whoever is at
 // the desk can mark games. Clips are tagged with the game that's running. Every button
 // can be undone (the bar at the bottom, or Ctrl+Z); Resume / Cancel fix a game later.
 
 import { ask } from "../lib/confirm";
-import { Flag, Play, RotateCcw, ScrollText, Square, Undo2, X } from "lucide-react";
+import { Check, Flag, Loader2, Play, RotateCcw, ScrollText, Square, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cancelGame, clockState, elapsed, endGame, endSeries, recordedGames, resumeGame, startGame, startSeriesClock, useSeriesClock } from "../lib/seriesClock";
-import { useSeriesGames } from "../lib/seriesGames";
+import { useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
+import { draftsBlock, draftSteps } from "../lib/seriesDrafts";
 import type { Series } from "../lib/series";
 
 export function SeriesClock({ live, tc, onEnded, compact }: {
@@ -25,6 +27,7 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
 }) {
   const rows = useSeriesClock(live?.id ?? null);
   const games = useSeriesGames(live?.id ?? null);
+  const steps = draftSteps(useSeriesDraftPair(live?.id ?? null));
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -75,7 +78,19 @@ export function SeriesClock({ live, tc, onEnded, compact }: {
                   title={`Game ${st.next} can start once game ${st.needsRecord} is in the game log`}><ScrollText size={14} /> Record game {st.needsRecord} first</button>
               : <span className="muted xs sc-wait"><ScrollText size={12} /> Record game {st.needsRecord} (Game log), then Start game {st.next} appears</span>
           )}
-          {st.canStart && (
+          {st.canStart && st.next === 1 && !st.games.length && draftsBlock(steps) ? (
+            <span className="sc-drafts" title={draftsBlock(steps)!}>
+              <span className="muted">Game 1 starts after the drafts:</span>
+              {steps.map((d) => (
+                <span key={d.kind} className={`pill${d.state === "done" ? " ok" : ""}`}>
+                  {d.state === "done" ? <Check size={12} /> : d.state === "running" || d.state === "loading" ? <Loader2 size={12} className="spin" /> : null}
+                  {d.kind === "maps" ? "Map draft" : "Civ draft"}: {d.state === "done" ? "done" : d.state === "running" ? `turn ${(d.at ?? 0) + 1} of ${d.of}` : d.state === "loading" ? "checking" : "not started"}
+                </span>
+              ))}
+              {steps.some((d) => d.state === "missing") && <a className="btn btn-sm" href="/draft" target="_blank" rel="noreferrer">Open /draft</a>}
+              <button className="btn btn-sm btn-ghost" disabled={busy} title="Fill in game 1's line-up now; it can start once the drafts are done" onClick={() => record(live.id, 1)}><ScrollText size={13} /> Line-up</button>
+            </span>
+          ) : st.canStart && (
             <button className="btn btn-sm btn-primary" disabled={busy} title={`Opens game ${st.next}'s line-up (map, civs, players): saving it starts the game`}
               onClick={() => record(live.id, st.next)}>
               <Play size={14} /> Start game {st.next}

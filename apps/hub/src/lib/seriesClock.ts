@@ -13,6 +13,7 @@ import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { updateSeries, type Series } from "./series";
 import { offerUndo } from "./undo";
+import { draftsBlockGame1 } from "./seriesDrafts";
 
 export type ClockRow = { series_id: string; game: number; started_at: string; ended_at: string | null; stream_tc: string | null; updated_at: string };
 
@@ -117,10 +118,17 @@ const stamp = () => new Date().toISOString();
 export const startSeriesClock = (s: Series, tc?: string | null) =>
   change(s, "series started", () => supabase.from("series_clock").upsert({ series_id: s.id, game: 0, started_at: stamp(), ended_at: null, stream_tc: tc ?? null, updated_at: stamp() }));
 
-/** Why game n can't start yet (null = it can): the games before it must be in the game log. */
+/**
+ * Why game n can't start yet (null = it can): game 1 needs both drafts done (unless it has already
+ * started: a restart is fine), later games need the games before them in the game log.
+ */
 export async function cantStart(s: Series, n: number) {
   if (!Number.isInteger(n) || n < 1 || n > s.best_of) return `${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`;
-  if (n === 1) return null;
+  if (n === 1) {
+    const { data, error } = await supabase.from("series_clock").select("game").eq("series_id", s.id).eq("game", 1);
+    if (error) throw new Error(error.message);
+    return data?.length ? null : draftsBlockGame1(s.id);
+  }
   const { data, error } = await supabase.from("series_games").select("game").eq("series_id", s.id).not("winner", "is", null);
   if (error) throw new Error(error.message);
   const missing = firstUnrecorded(n, (data ?? []).map((g: { game: number }) => g.game));

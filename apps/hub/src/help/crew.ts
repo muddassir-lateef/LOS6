@@ -128,7 +128,7 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
 2. **Starting Soon** scene + a **Countdown** (Graphics).
    On the opening day (and whenever the stream needs a hype moment), cut to the **Trailer** scene: the LOS6 trailer plays from the top with its own sound (about 3 minutes, ending on the credits), then cut back.
 3. **Versus** scene: the intro plays when you cut to it.
-4. **Match → Drafts → Open /draft**: start the **Map draft**, send each captain **their own** link or QR code, then the **Civ draft** the same way (see the [captain's guide](/help/captains)). Cut to the **Draft** scene. Starting the official draft starts the series timer.
+4. **Match → Drafts → Open /draft**: start the **Map draft**, send each captain **their own** link or QR code, then the **Civ draft** the same way (see the [captain's guide](/help/captains)). Cut to the **Draft** scene. Starting the official draft starts the series timer. **Game 1 can't start until both drafts are finished**: until then the series timer shows where each draft is (Map draft: done, Civ draft: turn 12 of 22) instead of Start game 1. You can still fill in and save game 1's line-up. If aoe2cm is down and the drafts were done some other way, game 1's form has **Start without drafts** (it asks first).
 5. **Polls & predictions → Who wins the series?**
 6. **Casters** scene for the build-up.
 
@@ -136,7 +136,7 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
 1. As the game launches, press **Start game N** (series timer, or Next step). It opens game N's form: the map and each player's civ and flank/pocket (from game 2 it's filled in from the last game; fix what changed). Winner stays on **Not played yet**.
 2. **Save line-up and start game N**. That one save starts the game: its timer runs, clips belong to it, open predictions lock, and the "game starts" automations run. The Versus and **Line-up** scenes show the matchup (15–20 s).
 3. **Who wins game N?** prediction: open it for this game (the automation does it for you, tied to the game, so its result pays it out).
-- Know the line-up early? **Save, start later** keeps it without starting; press Start game N when it really begins and save again. From game 2, Start game only appears once the game before is recorded.
+- Know the line-up early? **Save, start later** keeps it without starting; press Start game N when it really begins and save again. Game 1's Start appears once both drafts are finished; from game 2, Start game only appears once the game before is recorded.
 - Lobby redone? **Restart** on the timer times it from now; **Cancel** removes a start made by mistake.
 
 ## During a game

@@ -60,6 +60,7 @@ export const GUIDE = {
 ## Two kinds of clips
 - **Instant replay** (**R**, or the phone remote): the last 10, 20 or 30 seconds, played on stream right away, then back to the game. **Shift**+**R** for slow motion.
 - **Save a clip** (**H**): keeps a good moment (a raid, a big fight, a comeback) without showing it. Star the best ones: they make the after-game highlights loop and the end-of-day highlight reel.
+- **Good play by…** on a clip: pick the team (a team play) or the player who made it. Their clips build up into a showcase reel over the event, for the Grand Final. A player's clip counts for their team too. Copilot can do it: "tag the last clip as a good play by Nadir".
 
 ## Timing
 - A best of 3 takes about 2 hours, with a 30-minute break before the next match.

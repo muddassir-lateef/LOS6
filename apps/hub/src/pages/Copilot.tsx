@@ -7,6 +7,7 @@
 // Every action and its outcome goes to assistant_log.
 
 import { showMatchActions } from "../lib/showMatchActions";
+import { clipActions } from "../lib/showcase";
 import { featureOn, toolOn } from "../lib/features";
 import { useReadyChecks } from "../components/ReadyCheck";
 import { photoActions, type Photo } from "../lib/photos";
@@ -122,6 +123,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...exportActions(),
     ...cardActions(),
     ...showMatchActions(),
+    ...clipActions({ items: hlItems, teams, series, reload: hl.reload }),
     { id: "recap.read", label: "A day's recap", risk: "safe",
       description: "A day's recap as WhatsApp-ready text (results, MVPs, longest game, clip and predictor of the day) with the public link to the recap page (/recap). Read-only.",
       params: [{ name: "day", type: "string", description: "YYYY-MM-DD, \"day 2\", or \"all\" for the whole event (champions, table, MVP, each day's picks). Empty = today's event day", optional: true }],

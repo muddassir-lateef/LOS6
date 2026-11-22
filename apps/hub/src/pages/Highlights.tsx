@@ -12,7 +12,8 @@ import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { REPLAY_PLAYER, REPLAY_SCENE } from "../lib/setup";
 import { ensurePlayers, play, resetPlayers, seekToLast, settle, show, startOffscreen, type Player } from "../lib/replayPlayers";
 import type { useHubState } from "../lib/state";
-import { useSeries, type Series } from "../lib/series";
+import { useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { parseTagValue, showcaseCounts, tagTeams, tagText, tagValue } from "../lib/showcase";
 import { clipGame, useSeriesClock } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
@@ -35,6 +36,8 @@ export type Highlight = {
   seconds: number | null;   // clip length asked for; playback starts that far before the end
   series_id: string | null; // the series on air when it was clipped (older clips: only match_label)
   game: number | null;      // the game running then (lib/seriesClock); null = draft / between games
+  play_team: number | null; // a good play by this team (lib/showcase; null = not tagged)
+  play_player: string | null; // ...and by this player of it (profile id), if it's one player's play
 };
 
 /** Clip buttons ("last N seconds"). The buffer itself stays long; see BufferLength. */
@@ -71,6 +74,10 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   const clock = useSeriesClock();
   const polls = usePolls();
   const live = series?.find((x) => x.status === "live") ?? null;
+  // for the replay's caption ("Good play: Nadir (Lahore Samurai)"), read during playback
+  const teams = useTeamsOrPlaceholders();
+  const teamsRef = useRef(teams);
+  teamsRef.current = teams;
   const stopRef = useRef<(() => void) | null>(null);
   // "Live game in the corner" (shared setting, default on); the ref is what the playing replay reads
   const pipOn = config.replayPip !== false;
@@ -278,7 +285,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           started = true;
           shownThisPass++;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [tagText(h, teamsRef.current), h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
           // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
           const was = front;
           await show(obs, ps, to, first ? ps.a : front, !(first && pip?.shrink), soundRef.current);
@@ -303,7 +310,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           const first = !started;
           started = true;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
+          hub.patch({ replay: { label: h.label || "Highlight", sub: [tagText(h, teamsRef.current), h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
           frontRef.current = front.name;
           await obs.obs.call("SetInputMute", { inputName: front.name, inputMuted: !soundRef.current }).catch(() => {}); // silent unless "Clip sound"
@@ -450,7 +457,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   };
 
   const setSound = (on: boolean) => hub.patch({ show: { replaySound: on } });
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, slow, setSlow, sound, setSound };
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, slow, setSlow, sound, setSound, teams };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -461,7 +468,7 @@ export const clipsOf = (items: Highlight[], s: Series, game: number | null | "al
 const loopName = (s: Series, game: number | null | "all") => `${s.code} ${game === "all" ? "whole series" : game === null ? "draft & between games" : `game ${game}`}`;
 
 export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }) {
-  const [filter, setFilter] = useState<"match" | "starred" | "all">("match");
+  const [filter, setFilter] = useState<"match" | "starred" | "plays" | "all">("match");
   const [note, setNote] = useState<string | null>(null);
   const rb = obs.info.replayBuffer;
   const s = hub.state.scoreboard;
@@ -475,7 +482,9 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
   const seriesOf = (id: string | null) => hl.series?.find((x) => x.id === id) ?? null;
   type Group = { key: string; title: string; s: Series | null; game: number | null | "old"; clips: Highlight[] };
   const groups: Group[] = [];
-  const shown = hl.items.filter((h) => (filter === "starred" ? h.starred : filter === "all" ? true : live ? h.series_id === live.id : h.match_label === current));
+  const shown = hl.items.filter((h) => (filter === "starred" ? h.starred : filter === "plays" ? h.play_team !== null : filter === "all" ? true : live ? h.series_id === live.id : h.match_label === current));
+  const plays = hl.items.filter((h) => h.play_team !== null).length;
+  const counts = showcaseCounts(hl.items);
   for (const h of shown) {
     const sr = seriesOf(h.series_id);
     const game = sr ? h.game : "old";
@@ -559,7 +568,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
             </>
           )}
         </div>
-        <p className="muted xs">Clips are exactly what was on stream, tagged with the game that’s running: click right after the moment. <span className="kbd">R</span> instant replay, <span className="kbd">H</span> save a clip (the length you used last). <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
+        <p className="muted xs">Clips are exactly what was on stream, tagged with the game that’s running: click right after the moment. <b>Good play</b> on a clip says which team or player made it, for their showcase reel later. <span className="kbd">R</span> instant replay, <span className="kbd">H</span> save a clip (the length you used last). <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
         <SeriesClock live={live} tc={tc} compact />
         {rb !== null && <BufferLength obs={obs} />}
         {note && <p className="muted small">{note}</p>}
@@ -569,6 +578,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
           <div className="seg" role="group" aria-label="Show highlights">
             <button aria-pressed={filter === "match"} onClick={() => setFilter("match")}>{live ? live.code : "This match"}</button>
             <button aria-pressed={filter === "starred"} onClick={() => setFilter("starred")}>Starred</button>
+            <button aria-pressed={filter === "plays"} onClick={() => setFilter("plays")} title="Clips tagged as a good play by a team or a player">Good plays ({plays})</button>
             <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All ({hl.items.length})</button>
           </div>
           <span className="spacer" />
@@ -601,6 +611,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
                         {[h.seconds && `${h.seconds}s`, !sr && h.match_label, !sr && h.game_number && `Game ${h.game_number}`, h.scene, h.stream_timecode && `stream ${h.stream_timecode}`].filter(Boolean).join(" · ")}
                       </span>
                     </div>
+                    <PlayTagSelect h={h} s={sr} hl={hl} counts={counts} />
                     {sr && (
                       <select className="select hl-game" value={h.game ?? 0} aria-label="Which game this clip is from" title="Tagged wrong? Move it to another game"
                         onChange={(e) => { const n = Number(e.target.value) || null; hl.update(h.id, { game: n, game_number: n }, `Clip moved to ${sr.code} ${n ? `game ${n}` : "between games"}`); }}>
@@ -622,6 +633,37 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
         ))}
       </div>
     </section>
+  );
+}
+
+/**
+ * "Good play by…": the team (a team play) or the player who made the play. Only the clip's two teams
+ * (every team for clips without a series). Undo puts the old tag back.
+ */
+function PlayTagSelect({ h, s, hl, counts }: { h: Highlight; s: Series | null; hl: HL; counts: ReturnType<typeof showcaseCounts> }) {
+  const opts = tagTeams(s, hl.series ?? [], hl.teams);
+  const value = tagValue(h);
+  const text = tagText(h, hl.teams);
+  const n = (x: number) => (x ? ` · ${x}` : "");
+  return (
+    <select className={`select hl-play${value ? " is-set" : ""}`} value={value} aria-label="Good play by (team or player)"
+      title={text ? `Good play: ${text}. It goes into their showcase reel.` : "Tag a good play: which team or player made it (for their showcase reel)"}
+      onChange={(e) => {
+        const tag = parseTagValue(e.target.value);
+        const patch = { play_team: tag?.team ?? null, play_player: tag?.player ?? null };
+        const name = h.label || "Highlight";
+        hl.update(h.id, patch, tag ? `“${name}” tagged as a good play by ${tagText(patch, hl.teams)}` : `“${name}”: good play tag removed`);
+      }}>
+      <option value="">Good play by…</option>
+      {value && !opts.some((o) => value === `t:${o.team}` || value.startsWith(`p:${o.team}:`)) && <option value={value}>{text}</option>}
+      {opts.map(({ team, t }) => (
+        <optgroup key={team} label={t.name}>
+          <option value={`t:${team}`}>{t.name} (team play){n(counts.teams.get(team) ?? 0)}</option>
+          {t.players.map((p) => <option key={p.user_id} value={`p:${team}:${p.user_id}`}>{p.name}{n(counts.players.get(p.user_id) ?? 0)}</option>)}
+        </optgroup>
+      ))}
+      {value && <option value="">Remove the tag</option>}
+    </select>
   );
 }
 

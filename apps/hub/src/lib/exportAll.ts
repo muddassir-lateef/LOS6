@@ -17,6 +17,7 @@ import type { PublishedTeam } from "./publishedTeams";
 import type { Photo } from "./photos";
 import { mvpTally } from "./votes";
 import { SITE_URL } from "./site";
+import { tagText } from "./showcase";
 
 // ------------------------------------------------------------------ CSV + zip
 
@@ -85,7 +86,7 @@ export async function exportFiles() {
   const series = must<Series[]>(sr, "series"), games = must<SeriesGame[]>(gr, "game log"), clock = must<ClockRow[]>(cr, "timer");
   const polls = must<Poll[]>(pr, "votes");
   const teams = ((tr.data?.data as { teams?: PublishedTeam[] } | null)?.teams) ?? [];
-  const clips = (hr.data ?? []) as { created_at: string; label: string | null; match_label: string | null; game_number: number | null; series_id: string | null; game: number | null; starred: boolean; seconds: number | null; file_path: string; stream_timecode: string | null }[];
+  const clips = (hr.data ?? []) as { created_at: string; label: string | null; match_label: string | null; game_number: number | null; series_id: string | null; game: number | null; starred: boolean; seconds: number | null; file_path: string; stream_timecode: string | null; play_team: number | null; play_player: string | null }[];
   const drafts = ((dr.data ?? []) as { practice?: boolean; voided_at?: string | null; result?: LiveDraft | null }[]).filter((r) => !r.practice && !r.voided_at && r.result).map((r) => r.result as LiveDraft);
   const coins = (lb.data ?? []) as { rank: number; name: string; coins: number; right_calls: number }[];
   const perDay: Record<string, DayPredictor[]> = Object.fromEntries(await Promise.all(EVENT.days.map((d) => dayPredictors(d, 10).then((r) => [d, r] as const, () => [d, [] as DayPredictor[]] as const))));
@@ -121,8 +122,8 @@ export async function exportFiles() {
   files.push({ name: "civs.csv", text: csv(["Civ", "Played", "Wins", "Win %", "Draft picks", "Draft bans"], stats.civs.map((c) => [c.civ, c.played, c.wins, winRate(c.wins, c.played), c.picks, c.bans])) });
   files.push({ name: "maps.csv", text: csv(["Map", "Played", "Average length", "Longest"], stats.maps.map((m) => { const l = stats.length?.perMap.find((x) => x.map === m.map); return [m.map, m.played, l ? minutes(l.avg) : "", l ? minutes(l.longest) : ""]; })) });
   files.push({ name: "mvps.csv", text: csv(["Series", "MVP", "Votes", "Of", "Vote %"], mvp.perSeries.map((m) => [m.series.code, m.player, m.votes, m.total, m.total ? Math.round((m.votes / m.total) * 100) : 0])) });
-  files.push({ name: "clips.csv", text: csv(["Saved (PKT)", "Label", "Series", "Game", "Starred", "Seconds", "Stream time", "File on the OBS PC"],
-    clips.map((c) => [pk(c.created_at), c.label ?? "", series.find((s) => s.id === c.series_id)?.code ?? c.match_label ?? "", c.game ?? c.game_number ?? "", c.starred ? "yes" : "", c.seconds ?? "", c.stream_timecode ?? "", c.file_path])) });
+  files.push({ name: "clips.csv", text: csv(["Saved (PKT)", "Label", "Series", "Game", "Starred", "Good play by", "Seconds", "Stream time", "File on the OBS PC"],
+    clips.map((c) => [pk(c.created_at), c.label ?? "", series.find((s) => s.id === c.series_id)?.code ?? c.match_label ?? "", c.game ?? c.game_number ?? "", c.starred ? "yes" : "", tagText(c, teams) ?? "", c.seconds ?? "", c.stream_timecode ?? "", c.file_path])) });
   files.push({ name: "predictors.csv", text: csv(["Day", "Rank", "Name", "Right calls", "Calls", "Coins won", "Streak", "Crowned", "Bonus"],
     EVENT.days.flatMap((d, i) => (perDay[d] ?? []).map((p) => [`Day ${i + 1} (${d})`, p.rank, p.name, p.right_calls, p.calls, p.won, p.streak, p.crowned ? "yes" : "", p.bonus || ""]))) });
   files.push({ name: "indy-coins.csv", text: csv(["Rank", "Name", "Coins", "Right calls"], coins.map((c) => [c.rank, c.name, c.coins, c.right_calls])) });
@@ -140,7 +141,7 @@ export async function exportFiles() {
     "civs.csv         civ win rates, draft picks and bans",
     "maps.csv         maps played and game lengths",
     "mvps.csv         each series' MVP vote",
-    "clips.csv        every saved clip, with its file on the OBS PC (copy them from there)",
+    "clips.csv        every saved clip, who made the good play, and its file on the OBS PC (copy them from there)",
     "predictors.csv   each day's best predictors",
     "indy-coins.csv  the Indy Coin leaderboard",
     "recap.txt        the whole-event recap, ready to paste", "",

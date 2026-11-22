@@ -18,7 +18,7 @@ import { bindings, shortcutFor } from "../lib/shortcuts";
 import { HelpLink } from "../components/HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
-type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: { starred: boolean; series_id: string | null; game: number | null }[] };
+type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: (NonNullable<ReplayControls["items"]>[number] & { starred: boolean })[] };
 
 const SCENE_ICON: Record<string, typeof Radio> = {
   "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2,

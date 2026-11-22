@@ -54,8 +54,10 @@ export type ReplayControls = {
   /** "Live game in the corner" during replays: on/off (undoable; moves at once if a replay is playing). */
   setPip?: (on: boolean) => Promise<string>;
   pipOn?: boolean;
-  /** The saved clips (for Copilot's context: how many per game). */
-  items?: { series_id: string | null; game: number | null }[];
+  /** The saved clips (for Copilot's context: how many per game; clips.goodplay tags them). */
+  items?: { id: string; created_at: string; label: string | null; series_id: string | null; game: number | null; play_team: number | null; play_player: string | null }[];
+  /** Reloads the clips list (after Copilot tagged one). */
+  reload?: () => void;
 };
 
 export const sceneName = (label: string) => (label.startsWith(SCENE_PREFIX) ? label : SCENE_PREFIX + label);

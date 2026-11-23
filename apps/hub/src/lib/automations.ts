@@ -609,6 +609,8 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const mounted = useRef(Date.now());
   const emit = useCallback(async (ev: Event) => {
     if (!ctx.enabled || Date.now() - mounted.current < 4000) return; // first loads aren't events
+    // the test suites' throwaway series (codes FN…) never set off the real automations
+    if (/^FN/i.test(ev.seriesCode ?? "")) return;
     // Dashboards without OBS wait a moment: one with OBS gets the first chance (scene and
     // replay steps only work there), and news of an automation running elsewhere arrives
     // before deciding whether this change was its doing.

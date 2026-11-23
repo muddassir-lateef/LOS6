@@ -639,3 +639,9 @@
 .bc-mp-admin.has-stats .bc-mp-icon.big { width: 290px; margin: 6px 0 0; }
 .bc-mp-adminstat { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(212,172,90,.35); font-size: 18px; color: rgba(246,236,216,.8); }
 .bc-mp-adminstat b { font-family: var(--display); font-size: 34px; color: var(--gold-hi); margin-right: 4px; }
+
+/* civ card: player · position on one line; the name gives way, the position never does */
+.bc-ct-who { display: flex; justify-content: center; align-items: baseline; min-width: 0; }
+.bc-ct-who .bc-ct-pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-ct-who i { flex: none; font-style: normal; white-space: pre; }
+.bc-ct-who b { flex: none; font-weight: inherit; white-space: nowrap; }

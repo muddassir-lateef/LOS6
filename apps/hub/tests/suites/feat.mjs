@@ -122,6 +122,21 @@ for (const key of ["game-start", "game-end", "series-mvp"]) {
   ok(`recipe “${tp?.name}” is valid`, !!tp && !e, e);
 }
 
+// ---- the real "game starts → who-wins prediction (60 s)" automation is valid for the engine
+{
+  const { data: real } = await supabase.from("automations").select("*").eq("name", "Game starts → who-wins prediction (60 s)");
+  let e = ""; let n = null; try { n = AU.normalize({ trigger: real?.[0]?.trigger, steps: real?.[0]?.steps, cooldown: real?.[0]?.cooldown_secs }, catalog); } catch (x) { e = x.message; }
+  const st = n?.steps?.[0];
+  ok("the game-start prediction automation is on and valid: 60 s voting, 60 s on stream, tied to the game", real?.[0]?.enabled && !e && st?.do === "poll.open" && Number(st.args.voteSeconds) === 60 && Number(st.args.showSeconds) === 60 && st.args.game === "{game}", e || JSON.stringify(st));
+}
+
+{
+  const { data: real } = await supabase.from("automations").select("*").eq("name", "Payout → show the result on stream (30 s)");
+  let e = ""; let n = null; try { n = AU.normalize({ trigger: real?.[0]?.trigger, steps: real?.[0]?.steps, cooldown: real?.[0]?.cooldown_secs }, catalog); } catch (x) { e = x.message; }
+  const st = n?.steps?.[0];
+  ok("the payout automation is on and valid: shows that poll's result for 30 s", real?.[0]?.enabled && !e && n.trigger.on === "poll.settled" && st?.do === "poll.show" && st.args.poll === "{poll}" && Number(st.args.seconds) === 30, e || JSON.stringify(st));
+}
+
 // ---- Copilot: tool count + real conversation
 const all = [...catalog, ...gameActions({ hub, series: [s], teams, games: [], polls: [], clock: rows }), ...U.undoActions(), ...P.photoActions(me),
   { id: "ready.read", label: "Ready for show?", risk: "safe", description: "The pre-show checklist.", run: async () => "OBS connected: OK. This dashboard controls OBS.\nReplay buffer running: NOT OK (fix this). Live → On air → Highlights → Start." },

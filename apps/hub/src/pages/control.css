@@ -1154,3 +1154,62 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .gl-draftwait > span { flex: 1 1 260px; }
 .sc-drafts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; }
 .sc-drafts .pill.ok { color: var(--good, #4fbf6a); }
+
+/* ---------------------------------------------------------------- Live → Show flow (components/ShowFlow.tsx) */
+.flow { display: flex; flex-direction: column; gap: 12px; }
+.flow-rail { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 0; }
+.flow-rail li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px 6px 10px; font-size: 13px; font-weight: 700; color: var(--muted); position: relative; }
+.flow-rail li + li::before { content: ""; position: absolute; left: -8px; top: 50%; width: 12px; height: 2px; background: var(--line-strong); }
+.flow-dot { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); color: #fff; flex: none; }
+.flow-rail li.is-done { color: var(--text-2); }
+.flow-rail li.is-done .flow-dot { background: var(--ok, #2f9e52); border-color: var(--ok, #2f9e52); }
+.flow-rail li.is-now { color: var(--text); background: var(--surface); border: 1px solid var(--accent); border-radius: 999px; }
+.flow-rail li.is-now .flow-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.flow-rail li.is-skip { opacity: .4; text-decoration: line-through; }
+.flow-now { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.flow-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.flow-kicker { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
+.flow-title { margin: 0; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; }
+.flow-why { margin: 0; color: var(--text-2); max-width: 70ch; }
+.flow-why a { white-space: nowrap; }
+.flow-go { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 560px; min-height: 64px; padding: 12px 20px; text-align: left; }
+.flow-go span { display: flex; flex-direction: column; gap: 2px; }
+.flow-go b { font-size: 18px; }
+.flow-go small { font-size: 12.5px; font-weight: 500; opacity: .85; }
+.flow-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.flow-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.flow-opt:hover:not(:disabled) { border-color: var(--accent); }
+.flow-opt:disabled { opacity: .6; cursor: default; }
+.flow-opt b { font-size: 14px; }
+.flow-opt small { font-size: 12px; color: var(--muted); }
+.flow-msg { margin: 0; }
+.flow-tools { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.flow-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.flow-row-l { display: inline-flex; align-items: center; gap: 6px; width: 84px; flex: none; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.flow-record { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 70px; }
+.flow-more { margin: 0; }
+@media (max-width: 600px) { .flow-row-l { width: 100%; } .flow-opts { grid-template-columns: 1fr; } }
+/* the flow on the left, the Replays panel on the right (sticky, scrolls on its own) */
+.flow-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 500px); gap: 16px; align-items: start; }
+.flow-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.flow-side { position: sticky; top: 60px; max-height: calc(100vh - 76px); overflow: auto; min-width: 0; border-radius: var(--r); overscroll-behavior: contain; }
+.flow-side .card { margin: 0; }
+/* the clip rows wrap in the narrow pane: the name on its own line, the buttons under it */
+.flow-side .hl-row { flex-wrap: wrap; row-gap: 6px; }
+.flow-side .hl-main { flex: 1 1 calc(100% - 60px); }
+.flow-side .hl-play { max-width: 170px; }
+.flow-side .hl-clips, .flow-side .hl-actions { flex-wrap: wrap; }
+@media (max-width: 1180px) {
+  .flow-layout { grid-template-columns: minmax(0, 1fr); }
+  .flow-side { position: static; max-height: none; overflow: visible; }
+}
+/* Show flow: the automations that fire at this step, and the game's prediction */
+.flow-autos { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.flow-auto { display: flex; align-items: center; gap: 12px; }
+.flow-auto.is-off { opacity: .6; }
+.flow-auto-sw { display: grid; place-items: center; width: 28px; flex: none; color: var(--gold); }
+.flow-auto-sw input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.flow-auto-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.flow-auto-text b { font-size: 14px; }
+.flow-auto-text small { font-size: 12.5px; color: var(--muted); }
+.flow-pred.is-live .flow-auto-text small { color: var(--ok); font-weight: 600; }

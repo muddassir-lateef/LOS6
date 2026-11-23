@@ -51,6 +51,32 @@ n = N.nextStep({ ...base, program: null, series: [S({ code: "M1", status: "live"
 ok("without OBS: no scene extras", n.extra.every((e) => !e.obs));
 ok("nextText reads well", /Next: Start game 1/.test(N.nextText(n)), N.nextText(n));
 
+// ---------------- show flow (pure): the guided path through a set
+const F = await load("/src/lib/showFlow.ts");
+const fb = { ...base, names: { a: "Lahore", b: "Karachi" }, draftsBlock: null, scenes: ["Game", "Casters", "Versus", "Line-up", "Standings", "Draft", "Break", "Starting Soon", "Map Pool", "Game + PiP", "Team A", "Team B"] };
+const nowOf = (f) => f.rail.find((r) => r.state === "now")?.key;
+let f = F.showFlow({ ...fb, series: [S({ code: "M1", position: 1 }), S({ code: "M2", position: 2 })] });
+ok("flow: nothing on air → Before M1, put it on air; Break / Starting Soon as branches", f.phase === "before" && f.primary?.id === "series.scoreboard" && f.options.some((o) => o.id === "flow.break") && nowOf(f) === "before", JSON.stringify({ p: f.phase, o: f.options.map((o) => o.label) }));
+f = F.showFlow({ ...fb, program: "Casters", series: [S({ code: "M1", status: "live" })], draftsBlock: "Game 1 starts once the map and civ drafts are done: the civ draft is still running." });
+ok("flow: on air, drafts not done → Drafts: show the Draft scene, series prediction + game 1 line-up as branches", f.phase === "drafts" && f.primary?.args?.scene === "Draft" && f.options.some((o) => o.args?.question === "Who wins the series?") && f.options.some((o) => o.id === "record") && nowOf(f) === "drafts", JSON.stringify(f.options.map((o) => o.label)));
+f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "live" })] });
+ok("flow: drafts done → Start game 1 (Versus, Line-up, game prediction)", f.primary?.label === "Start game 1" && f.options.some((o) => o.args?.scene === "Versus") && f.options.some((o) => o.args?.game === 1 && o.id === "poll.open") && nowOf(f) === "g1", JSON.stringify(f.options.map((o) => o.label)));
+f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "live" })], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: null }] });
+ok("flow: game 1 running → record the winner; game cams as branches; replays first", f.gameLive && f.primary?.id === "record" && f.primary.args.game === 1 && f.options.some((o) => o.args?.scene === "Team A"));
+const fg1 = { series_id: "M1", game: 1, winner: "a", map: "Arabia", civs: [], updated_at: now };
+f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "live", score_a: 1 })], games: [fg1], clips: [{ series_id: "M1", game: 1 }], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: now }] });
+ok("flow: game 1 recorded → between games: Start game 2, loop game 1's clips", f.primary?.label === "Start game 2" && f.options.some((o) => o.id === "replay.loop") && f.rail.find((r) => r.key === "g1")?.state === "done" && nowOf(f) === "g2", JSON.stringify(f.options.map((o) => o.label)));
+f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "live", score_a: 2 })], games: [fg1, { ...fg1, game: 2 }] });
+ok("flow: 2–0 → Wrap-up: End M1; game 3 crossed out on the rail", f.phase === "wrap" && f.primary?.args?.do === "finish" && f.rail.find((r) => r.key === "g3")?.state === "skip");
+f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "M2", position: 2 })] });
+ok("flow: set finished → MVP vote, skipping it puts M2 on air", f.phase === "after" && f.primary?.id === "mvp.open" && f.options.some((o) => o.args?.code === "M2"));
+f = F.showFlow({ ...fb, autoPredict: true, series: [S({ code: "M1", status: "live" })] });
+ok("flow: with the game-start prediction automation on, no manual prediction is offered", f.primary?.label === "Start game 1" && !f.options.some((o) => o.id === "poll.open"));
+ok("flow: automations shown before a game = game start; while it runs = game end / result", F.flowTriggers(f).includes("game.started")
+  && F.flowTriggers(F.showFlow({ ...fb, series: [S({ code: "M1", status: "live" })], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: null }] })).includes("game.won"));
+f = F.showFlow({ ...fb, program: null, series: [S({ code: "M1", status: "live" })] });
+ok("flow: without OBS, no scene branches (the game log still works)", f.primary?.id === "record" && !f.options.some((o) => o.obs));
+
 // ---------------- stream health (pure)
 const smp = (o) => ({ at: 0, cpu: 20, fps: 30, diskMb: 200 * 1024, render: [0, 0], encode: [0, 0], stream: null, ...o });
 let h = H.judge(smp({ at: 4000, render: [0, 120], encode: [0, 120], stream: { active: true, bytes: 3_000_000, skipped: 0, total: 120, congestion: 0, reconnecting: false } }),

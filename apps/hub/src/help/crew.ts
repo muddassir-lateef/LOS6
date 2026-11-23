@@ -62,8 +62,8 @@ Start with the **status pill** in the top bar ("All good" / "2 to check"): click
   },
   {
     slug: "dashboard", audience: "crew", title: "The dashboard",
-    summary: "Top bar, status pill, Waiting for you, Run of show, Next step, Settings, Undo, Offline and Resume.",
-    keywords: "top bar status pill bell waiting next step run of show settings undo recent activity offline resume reload command box ctrl k features event day",
+    summary: "Top bar, status pill, Waiting for you, Run of show, Show flow, Next step, Settings, Undo, Offline and Resume.",
+    keywords: "top bar status pill bell waiting show flow guided steps next step run of show settings undo recent activity offline resume reload command box ctrl k features event day",
     body: `
 ## Top bar
 - **On air** with a timer = you're streaming. **Go live** / **End stream** are only for when the organiser says so.
@@ -74,6 +74,9 @@ Start with the **status pill** in the top bar ("All good" / "2 to check"): click
 
 ## Run of show
 The bar at the top of Live reads the **Schedule** tab: **On time** or **12 min behind**, what's on now and next, and a heads-up before a break runs over. **Push back 12 min** moves that set and the rest of today on the Schedule (asks first; Undo works; nothing changes on stream).
+
+## Show flow
+**Live → Show flow** (the first part of Live) runs a set as one guided path: one big button for the usual next move, a few other choices, the scenes that fit, and the Replays panel on the right. The whole walk-through: [Running a set with Show flow](/help/show-flow).
 
 ## Next step
 Says what to press next ("Start game 2" opens its line-up, "Record game 1", "End series", "Open the MVP vote for M3") and why, with up to two handy extras. The buttons are the normal ones: big things ask first, Undo works. You can give it a key (? → Change keys → Do the next step).
@@ -118,11 +121,59 @@ Open **{site}/remote** on your phone (crew sign-in): big buttons for instant rep
 `,
   },
   {
+    slug: "show-flow", audience: "crew", title: "Running a set with Show flow",
+    summary: "The easy way to run a set: Live → Show flow, step by step, with the replays beside it.",
+    keywords: "show flow guided steps rail next button choices automatic prediction payout replays pane random drafts rehearsal",
+    body: `
+**Live → Show flow** is the first part of Live and the easiest way to run a set. It shows only what's needed right now: one big button for the usual next move, a few other choices, the scenes that fit, and the replays on the right. Everything else is one click away in **On air**, **Match** and **Graphics** (**Full controls**).
+
+It reads where the set really is (drafts, game timer, game log, the scene on air). A reload, a second laptop, or someone pressing buttons in On air or Match never confuses it: it just moves to the right step.
+
+## The screen
+- **Rail** across the top: Before · Drafts · Game 1 · Game 2 · Game 3 · Wrap-up. Green tick = done, red = now, crossed out = a game that won't be played (the set is already decided).
+- **The step card**: the set and score, what's happening, one sentence on what to do, and the **big button**. Under it, up to four **other choices** for this moment, each with a short hint.
+- **Automatic**: the automations that fire from this step (tick or untick to switch one on or off; Undo works), and the game's **Who wins game N?** prediction with its votes and time left.
+- **Scenes**: only the 3 to 5 that make sense now; the one on air is highlighted.
+- **Replays** (the pane on the right, always there): instant replay, ½ speed, clip sound, the live game or casters camera in the corner, save a clip, the reel, the clips list with Loop, Play on air, Star and **Good play by…**. **R**, **Shift+R**, **H** work here too.
+- Without OBS connected the scene and replay buttons hide, but every match step (line-ups, results, End series) still works.
+
+## A set, step by step
+| Step | Big button | Other choices |
+|---|---|---|
+| **Before** | **Put M3 on air** (scoreboard, teams, colours) | Starting Soon, Break with a countdown, Standings, Map Pool |
+| **Drafts** | **Show the draft** (and **Open /draft** to start them) | Versus intro, Who wins the set? prediction, Map Pool, fill in game 1's line-up early |
+| **Game N next** | **Start game N** (opens the line-up) | Versus (game 1), loop the last game's clips, Line-up scene, Casters |
+| **Game N live** | **Game N over: record the winner** | Back to Game, Game + PiP, Team A cams, Team B cams |
+| **Game N ended** (not recorded) | **Record game N** | Replay its last clip, Casters |
+| **Wrap-up** | **End M3** (finishes the set, the standings move) | Casters, loop the whole set's clips, Standings |
+| **After the set** | **Open the MVP vote** | Standings, Break with a countdown, skip the vote and put the next set on air |
+
+1. **Before:** when the teams are at their PCs, **Put M3 on air**. Starting Soon or a Break with the countdown while you wait.
+2. **Drafts:** start both drafts at **/draft** and send the captains their links ([captain's guide](/help/captains)). **Show the draft** puts the Draft scene on air. Game 1 can't start until both drafts are finished; the step says where each one is.
+3. **Start game N:** the line-up form opens under the card. Game 1 is dealt at random from the drafts (civs, who plays them, one pocket and two flanks; **Deal again** for another deal). From game 2 it copies the last game's players and positions with the drafted civs not played yet. Check it and **Save line-up and start game N**: the game starts.
+4. **Game live:** replays and clips from the pane on the right. The **Who wins game N?** line counts the votes down.
+5. **Game over: record the winner:** the same form, pick who **won**, save. The score moves, the prediction pays out, and the next step appears.
+6. **Wrap-up:** once a team has won the set, **End M3**, then the MVP vote, Standings and a break.
+
+## What happens by itself
+Two automations are on for every game (Automations tab; switch them off from the flow or there):
+- **Game starts → who-wins prediction (60 s):** saving the line-up opens "Who wins game N?" on every phone and on stream: 60 s to vote, 60 s on screen. It's tied to that game, so there's never a second one.
+- **Payout → show the result on stream (30 s):** saving the winner pays out the prediction, and the result (the right answer, the pot, the biggest winners) comes back on stream for 30 s.
+
+So don't open a game prediction by hand while the first one is on (the flow doesn't offer it then).
+
+## Rehearsals only: Random drafts
+In game 1's form, the drafts notice has **Random drafts (test)**: it finishes the set's map and civ drafts with random bans and picks (no aoe2cm), so you can practise the whole set without captains. They count like real drafts (they show on the Draft scene and in the map stats). Undo removes them; the tournament reset clears them too. Never use it on a real set.
+`,
+  },
+  {
     slug: "match", audience: "crew", title: "Running a match",
     summary: "Before game 1, each game, after the set and end of day: the order of buttons.",
     keywords: "series match scoreboard draft start game end game record game log result civs players flank pocket end series mvp recap",
     body: `
 A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. The map and civ drafts happen **once per set**, before game 1. Arabia is always game 1.
+
+The easy way is **Live → Show flow**, which walks you through these steps one button at a time ([Running a set with Show flow](/help/show-flow)). This page is the same set done by hand, in On air and Match.
 
 ## Before game 1
 1. **Live → Match → Series → Put on scoreboard** next to the set (fills teams, colours, best-of; doesn't start the stream).
@@ -130,13 +181,13 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
    On the opening day (and whenever the stream needs a hype moment), cut to the **Trailer** scene: the LOS6 trailer plays from the top with its own sound (about 3 minutes, ending on the credits), then cut back.
 3. **Versus** scene: the intro plays when you cut to it.
 4. **Match → Drafts → Open /draft**: start the **Map draft**, send each captain **their own** link or QR code, then the **Civ draft** the same way (see the [captain's guide](/help/captains)). Cut to the **Draft** scene. Starting the official draft starts the series timer. **Game 1 can't start until both drafts are finished**: until then the series timer shows where each draft is (Map draft: done, Civ draft: turn 12 of 22) instead of Start game 1. You can still fill in and save game 1's line-up. If aoe2cm is down and the drafts were done some other way, game 1's form has **Start without drafts** (it asks first).
-5. **Polls & predictions → Who wins the series?**
+5. **Polls & predictions → Who wins the series?** (Show flow offers it during the drafts.)
 6. **Casters** scene for the build-up.
 
 ## Starting each game: the line-up is the start
-1. As the game launches, press **Start game N** (series timer, or Next step). It opens game N's form: the map and each player's civ and flank/pocket (from game 2 it's filled in from the last game; fix what changed). Winner stays on **Not played yet**.
+1. As the game launches, press **Start game N** (series timer, Next step or Show flow). It opens game N's form: the map and each player's civ and flank/pocket. Only the civs that team drafted are offered, and one a team already played in this set is marked "(played)". Game 1 is dealt at random from the drafts (**Deal again** for another); from game 2 it's filled in from the last game. Fix what's different. Winner stays on **Not played yet**.
 2. **Save line-up and start game N**. That one save starts the game: its timer runs, clips belong to it, open predictions lock, and the "game starts" automations run. The Versus and **Line-up** scenes show the matchup (15–20 s).
-3. **Who wins game N?** prediction: open it for this game (the automation does it for you, tied to the game, so its result pays it out).
+3. **Who wins game N?** opens by itself (the automation: 60 s to vote, 60 s on stream, tied to this game). Only open one by hand if that automation is switched off.
 - Know the line-up early? **Save, start later** keeps it without starting; press Start game N when it really begins and save again. Game 1's Start appears once both drafts are finished; from game 2, Start game only appears once the game before is recorded.
 - Lobby redone? **Restart** on the timer times it from now; **Cancel** removes a start made by mistake.
 
@@ -147,7 +198,7 @@ A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. T
 ## After each game
 1. **End game N** (saving the winner also ends it). Ended too early? **Resume game N**.
 2. **Record game N**: the line-up is already there; pick who **won** (fix anything that changed). A result needs the map and, for both teams, three civs, each with who played it and flank or pocket (one pocket, two flanks). The [show match](/help/org-showmatch) is 4v4: four civs a team, two pockets and two flanks.
-3. Leave **Also pay out "Who wins game N?"** ticked: the same save pays out that game's prediction (the one opened for it; otherwise the newest who-wins between the two teams).
+3. Leave **Also pay out "Who wins game N?"** ticked: the same save pays out that game's prediction (the one opened for it; otherwise the newest who-wins between the two teams), and its result shows on stream for 30 s (the payout automation).
 4. **Replay** the best moment, then **Casters** or **Break**. In the break, **Loop** that game's clips.
 
 ## After the set

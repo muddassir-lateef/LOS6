@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { createDraft } from "./cm";
-import type { CmKind } from "./cmPresets";
-import { parse, type LiveDraft } from "./draft";
+import { CIVS, cmPreset, DRAFT_MAPS, mapId, type CmKind } from "./cmPresets";
+import { parse, type DraftEntry, type LiveDraft } from "./draft";
 
 export type SeriesDraft = {
   id: string; series_id: string; kind: CmKind; game: number; draft_id: string; host: string; guest: string;
@@ -81,6 +81,54 @@ export async function redraft(old: SeriesDraft, s: Omit<Start, "practice">): Pro
   }).select().single();
   if (error) throw new Error(error.message);
   return data as SeriesDraft;
+}
+
+// ---------------------------------------------------------------- random drafts (testing)
+
+/** A finished draft with random bans and picks, following the real preset's turn order. */
+export function randomDraft(kind: CmKind, host: string, guest: string, code: string, bestOf = 3, size = 3): LiveDraft {
+  const preset = cmPreset(kind, bestOf, size);
+  const pool = [...(kind === "maps" ? DRAFT_MAPS : CIVS)];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const turns = preset.turns.map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
+  const entries: DraftEntry[] = turns.map((t, i) => ({
+    side: t.side as "host" | "guest", action: t.action, option: pool[i], name: pool[i], random: true,
+    image: kind === "maps" ? `https://aoe2cm.net/images/maps/${mapId(pool[i])}.png` : `https://aoe2cm.net/images/civemblems/${pool[i].toLowerCase()}.png`,
+  }));
+  return { title: `LOS6 ${code} · ${kind === "maps" ? "Map" : "Civ"} draft · random (test)`, host, guest, entries, turns, next: turns.length, done: true, isMaps: kind === "maps" };
+}
+
+/**
+ * For testing: fills a set's unfinished official drafts (map and civ) with finished random ones,
+ * saved straight to the set (no aoe2cm). A finished official draft is kept. Returns the Undo:
+ * it removes the random drafts and puts back the unfinished ones they replaced.
+ */
+export async function randomSeriesDrafts(s: { seriesId: string; code: string; host: string; guest: string; bestOf: number; size: number; by: string | null }) {
+  const { data, error } = await supabase.from("series_drafts").select("*").eq("series_id", s.seriesId).eq("practice", false).is("voided_at", null);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as SeriesDraft[];
+  const made: string[] = [], voided: string[] = [];
+  for (const kind of ["maps", "civs"] as const) {
+    const old = rows.find((r) => r.kind === kind);
+    if ((old?.result as LiveDraft | null)?.done) continue;
+    const draftId = `random-${kind}-${Math.random().toString(36).slice(2, 8)}`;
+    if (old) {
+      const v = await supabase.from("series_drafts").update({ voided_at: new Date().toISOString(), replaced_by: draftId }).eq("id", old.id);
+      if (v.error) throw new Error(v.error.message);
+      voided.push(old.id);
+    }
+    const ins = await supabase.from("series_drafts").insert({
+      series_id: s.seriesId, kind, game: 0, draft_id: draftId, host: s.host, guest: s.guest, practice: false, created_by: s.by,
+      result: randomDraft(kind, s.host, s.guest, s.code, s.bestOf, s.size),
+    }).select("id").single();
+    if (ins.error) throw new Error(ins.error.message);
+    made.push(ins.data.id);
+  }
+  const undo = async () => {
+    if (made.length) { const d = await supabase.from("series_drafts").delete().in("id", made); if (d.error) throw new Error(d.error.message); }
+    if (voided.length) { const u = await supabase.from("series_drafts").update({ voided_at: null, replaced_by: null }).in("id", voided); if (u.error) throw new Error(u.error.message); }
+  };
+  return { made: made.length, undo };
 }
 
 // ---------------------------------------------------------------- drafts before game 1

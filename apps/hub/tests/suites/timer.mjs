@@ -114,6 +114,26 @@ await supabase.from("series_clock").upsert({ series_id: s0.id, game: 2, started_
 const rf = await record(2, "a"); await sleep(800);
 const g2c = (await clock()).find((r) => r.game === 2);
 ok("dashboard clock 30 s fast: start comes back to now, recording the winner still works", !rf.error && g2c && Date.parse(g2c.started_at) < Date.now() + 5000 && g2c.ended_at, rf.error?.message ?? JSON.stringify(g2c));
+// ---------- random drafts (the game log's test button): finished, unblock game 1, Undo removes them
+{
+  const { data: r0 } = await supabase.from("series").insert({ code: "FNR", label: "FN random drafts", stage: "show", best_of: 3, position: 997, team_a: 0, team_b: 1 }).select().single();
+  try {
+    // an unfinished official civ draft first: it gets replaced (and comes back on Undo)
+    await supabase.from("series_drafts").insert({ series_id: r0.id, kind: "civs", draft_id: "FNrun" + Math.random().toString(36).slice(2, 7), host: "A", guest: "B" });
+    const r = await D.randomSeriesDrafts({ seriesId: r0.id, code: "FNR", host: "FN A", guest: "FN B", bestOf: 3, size: 3, by: null });
+    ok("random drafts: both made", r.made === 2);
+    ok("…game 1 isn't blocked any more", (await D.draftsBlockGame1(r0.id)) === null);
+    const dc = await D.draftedCivs(r0.id);
+    ok("…9 civs a team, all different", dc?.a.length === 9 && dc.b.length === 9 && new Set([...dc.a, ...dc.b]).size === 18, JSON.stringify(dc));
+    const md = (await supabase.from("series_drafts").select("result").eq("series_id", r0.id).eq("kind", "maps").is("voided_at", null).single()).data?.result;
+    ok("…the map draft: 2 bans, 2 picks, finished, no Arabia", md?.done && md.entries.filter((e) => e.action === "ban").length === 2 && md.entries.filter((e) => e.action === "pick").length === 2 && !md.entries.some((e) => e.name === "Arabia"));
+    await r.undo();
+    const left = (await supabase.from("series_drafts").select("draft_id, voided_at").eq("series_id", r0.id)).data ?? [];
+    ok("Undo: the random drafts are gone, the unfinished civ draft is back", left.length === 1 && left[0].draft_id.startsWith("FNrun") && !left[0].voided_at, JSON.stringify(left));
+  } finally {
+    await supabase.from("series").delete().eq("id", r0.id);
+  }
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 await vite.close();
 process.exit(fail ? 1 : 0);

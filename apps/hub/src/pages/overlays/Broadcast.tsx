@@ -612,7 +612,7 @@ function MapTile({ e, ban, games = [], winnerName, side }: { e: DraftEntry; ban?
 function CivTile({ e, games }: { e: DraftEntry; games: PlayedCiv[] }) {
   const art = optionArt(e.name, e.image);
   const last = games[games.length - 1];
-  const who = [last?.player, last?.position && (last.position === "flank" ? "Flank" : "Pocket")].filter(Boolean).join(" · ");
+  const pos = last?.position ? (last.position === "flank" ? "Flank" : "Pocket") : null;
   // green: the team won its (latest) game with this civ; red: played and lost
   const res = last?.won === true ? "won" : last?.won === false ? "lost" : null;
   return (
@@ -626,7 +626,8 @@ function CivTile({ e, games }: { e: DraftEntry; games: PlayedCiv[] }) {
       )}
       {e.random && !games.length && <span className="bc-tag bc-ct-rand">Random</span>}
       <span className="bc-ct-name" style={{ fontSize: e.name.length > 11 ? 19 : e.name.length > 9 ? 22 : undefined }}>{e.name}</span>
-      <span className="bc-ct-who">{who || " "}</span>
+      {/* a long name shortens ("MSultan…"), the position always shows in full */}
+      <span className="bc-ct-who">{last?.player || pos ? <>{last?.player && <span className="bc-ct-pl">{last.player}</span>}{last?.player && pos && <i> · </i>}{pos && <b>{pos}</b>}</> : " "}</span>
     </motion.div>
   );
 }

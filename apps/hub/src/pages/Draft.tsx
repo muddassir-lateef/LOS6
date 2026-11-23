@@ -291,7 +291,7 @@ const verb = (a?: string) => ((a ?? "").toLowerCase() === "ban" ? "ban" : "pick"
 /** A round medallion for a civ or map. */
 function Medal({ o, isMaps, kind, label = true, random }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; label?: boolean; random?: boolean }) {
   return (
-    <span className={`md ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "md-full" : "md-empty"}`}>
+    <span className={`md ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "md-full" : "md-empty"}`} title={o ? `${kind === "ban" ? "Banned: " : ""}${o.name}` : undefined}>
       <span className="md-disc">
         {o ? <img className="md-img" src={o.img} alt="" /> : kind === "ban" ? <Shield className="md-q" /> : <Crown className="md-q" />}
         {o?.badge && <img className="md-badge" src={o.badge} alt="" />}

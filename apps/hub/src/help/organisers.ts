@@ -81,6 +81,7 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
 - [ ] **Go live** to an unlisted stream. Check sound on a phone with headphones.
 - [ ] Put **Match 1** on the scoreboard, run both **drafts** with two people as captains on their phones.
 - [ ] Open "who wins" with a 1-minute window; friends vote on their phones (the popup should appear).
+- [ ] Run a **whole practice set in Live → Show flow**: put it on air, **Random drafts (test)** in game 1's form if there are no captains, start each game, record the winners, End series. Check the who-wins prediction opens by itself (60 s) and its result comes back on stream (30 s) after each result. Undo the random drafts afterwards, or reset.
 - [ ] **Start game 1** (fill in the line-up, **Save line-up and start**), play 10 minutes (or watch a recorded game), save clips with **H**, an instant replay with **R**, one at ½ speed, one with the corner.
 - [ ] **End game**, **Record game 1**: pick the winner; game 1's prediction pays out; the score moves.
 - [ ] **Loop** the game's clips in a break; check for any black flash.
@@ -93,7 +94,7 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
 
 ## Afterwards
 - [ ] Note what went wrong; fix or add it to [When it goes wrong](/help/trouble).
-- [ ] **Setup → Tournament reset** (admins): series, game log, drafts, polls and coins back to the start (and the test clips, if you tick that).
+- [ ] **Setup → Tournament reset** (admins): series, game log, drafts, polls and coins back to the start (and the test clips, if you tick that). Automations, teams and settings stay.
 `,
   },
   {

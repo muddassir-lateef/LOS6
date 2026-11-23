@@ -21,10 +21,13 @@ import {
 import { supabase } from "../lib/auth";
 import { decided, restoreClock, startGameRows, useSeriesClock, type ClockRow } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
-import { draftPicks, draftsBlock, draftsBlockGame1, draftSteps } from "../lib/seriesDrafts";
+import { draftPicks, draftsBlock, draftsBlockGame1, draftSteps, randomSeriesDrafts } from "../lib/seriesDrafts";
 import { HelpLink } from "./HelpDrawer";
 
 
+
+/** A shuffled copy (game 1's random line-up). */
+const shuffle = <T,>(l: T[]) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /** open: which game's form to open (set from the Series card's "Record game N"); key changes reopen it. */
 /** Puts game n back the way it was before a change (its old record, or none). */
@@ -111,7 +114,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
                   <span className="btn btn-sm">{isOpen ? "Close" : g?.winner ? "Edit" : "Record"}</span>
                 </button>
                 {isOpen && (
-                  <GameEditor key={`${sel.id}-${n}`} s={sel} n={n} g={g} names={names} roster={roster}
+                  <GameEditor key={`${sel.id}-${n}-${pair.civs?.done ? "drafted" : ""}`} s={sel} n={n} g={g} names={names} roster={roster}
                     prev={[...mine].filter((x) => x.game < n && x.civs.length).sort((x, y) => y.game - x.game)[0] ?? null}
                     playedCivs={new Set(mine.filter((x) => x.game < n && x.winner).flatMap((x) => x.civs.map((c) => `${c.side}:${c.civ}`)))}
                     maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
@@ -145,9 +148,20 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   const blank = (side: Side): GameCiv[] => {
     const before = prev?.civs.filter((c) => c.side === side) ?? [];
     const civsLeft = fresh(side);
+    // game 1 (no game before it): the drafted civs, the players and the positions dealt at random
+    // (one pocket, the rest flanks; two pockets in 4v4). Later games copy the game before, as above.
+    if (!before.length) {
+      const size = teamSize(s);
+      const civ = shuffle(civsLeft), who = shuffle(roster(side));
+      const pockets = new Set(shuffle(Array.from({ length: size }, (_, i) => i)).slice(0, size - 2));
+      const any = civ.length > 0 || who.length > 0;
+      return Array.from({ length: size }, (_, i) => ({ side, civ: civ[i] ?? "", player: who[i] ?? null, position: any ? (pockets.has(i) ? "pocket" : "flank") : null }));
+    }
     return Array.from({ length: teamSize(s) }, (_, i) => ({ side, civ: civsLeft[i] ?? "", player: before[i]?.player ?? null, position: before[i]?.position ?? null }));
   };
   const prefilled = !g?.civs.length && !!prev;
+  // game 1's random deal (see blank): say so, so nobody saves it without a look
+  const dealt = !g?.civs.length && !prev && (civPicks.a.length > 0 || civPicks.b.length > 0 || roster("a").length > 0);
   const [showPrefill, setShowPrefill] = useState(prefilled);
   const clearPrefill = () => {
     setCivs({ a: civs.a.map((c) => ({ ...c, player: null, position: null })), b: civs.b.map((c) => ({ ...c, player: null, position: null })) });
@@ -256,6 +270,11 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
           Filled back in from before the page reloaded: <b>not saved yet</b>. Check it and save. <button type="button" className="btn btn-ghost btn-sm" onClick={startOver}>Start over</button>
         </p>
       )}
+      {dealt && !restored && (
+        <p className="gl-prefill small">
+          Dealt at random: the drafted civs, who plays them and flank/pocket. Change anything that’s different, it’s all editable. <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCivs({ a: blank("a"), b: blank("b") })}>Deal again</button>
+        </p>
+      )}
       {showPrefill && !restored && prev && (
         <p className="gl-prefill small">
           Filled in from <b>game {prev.game}</b>: who played each slot and flank/pocket{fresh("a").length || fresh("b").length ? ", plus drafted civs not played yet" : ""}.
@@ -315,6 +334,21 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
             title="Only if the drafts were done some other way (aoe2cm was down, or done on paper)"
             onClick={async () => (await ask(`Start game 1 without the drafts?\n\n${draftBlock}\n\nOnly do this if the drafts were done some other way (aoe2cm was down, or on paper). The stream's Draft scene will be empty for this set.`, { ok: "Start game 1 anyway", danger: true })) && save(true, true)}>
             Start without drafts
+          </button>
+          <button className="btn btn-sm btn-ghost" disabled={busy}
+            title="For testing: finishes this set's map and civ drafts with random bans and picks (no aoe2cm). Undo removes them."
+            onClick={async () => {
+              if (!(await ask(`Fill ${s.code}'s drafts with random bans and picks?
+
+For testing: the map and civ drafts that aren't finished get finished random ones (a finished draft is kept). They count like real drafts (game 1 can start, the civ lists, the Draft scene). Undo removes them.`, { ok: "Random drafts" }))) return;
+              setBusy(true); setErr(null);
+              try {
+                const r = await randomSeriesDrafts({ seriesId: s.id, code: s.code, host: names.a, guest: names.b, bestOf: s.best_of, size: teamSize(s), by: null });
+                if (r.made) offerUndo(`${s.code}: random drafts`, r.undo);
+              } catch (e) { setErr((e as Error).message); }
+              setBusy(false);
+            }}>
+            Random drafts (test)
           </button>
         </div>
       )}

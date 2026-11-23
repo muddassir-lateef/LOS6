@@ -1,0 +1,187 @@
+// Show flow (Live → Show flow): the usual broadcast of a set as one guided path. Where we are is
+// worked out from the real state (the series on air, its drafts, timer and game log, the polls, the
+// scene on air), never from button presses, so a reload or a second crew member sees the same step.
+// Each step offers one big "next" button and a few branches (2-4), plus the handful of scenes that
+// make sense right now. Every button is an existing action (lib/actions.ts, gameActions.ts):
+// same confirms, same Undo. "record" opens the game's line-up / result form instead.
+
+import { clockState, recordedGames, type ClockRow } from "./seriesClock";
+import type { SeriesGame } from "./seriesGames";
+import { nextSeries, type Poll, type Series } from "./series";
+import type { Step } from "./nextStep";
+
+/** The automation triggers that can fire from this step on (shown in the flow, with their switches). */
+export function flowTriggers(f: Pick<Flow, "phase" | "gameLive" | "primary">): string[] {
+  if (f.phase === "before") return ["series.live"];
+  if (f.phase === "drafts") return ["draft.done", "game.started", "match.started"];
+  if (f.phase === "game") return f.gameLive || f.primary?.label.startsWith("Record") ? ["game.ended", "game.won", "match.decided", "poll.settled"] : ["game.started", "match.started"];
+  if (f.phase === "wrap" || f.phase === "after") return ["series.done", "match.decided", "poll.settled"];
+  return [];
+}
+
+export type FlowPhase = "before" | "drafts" | "game" | "wrap" | "after" | "done";
+export type FlowOption = Step & { hint: string };
+export type RailStop = { key: string; label: string; state: "done" | "now" | "next" | "skip" };
+export type Flow = {
+  phase: FlowPhase;
+  /** where the set is: Before · Drafts · Game 1..N · Wrap-up */
+  rail: RailStop[];
+  title: string;
+  why: string;
+  primary: FlowOption | null;
+  /** the branches: what else usually happens at this point */
+  options: FlowOption[];
+  /** the scenes that make sense now (short labels; only ones that exist in OBS) */
+  scenes: string[];
+  /** a game is running: the replay buttons matter most */
+  gameLive: boolean;
+};
+
+export type FlowInput = {
+  series: Series[]; clock: ClockRow[]; games: SeriesGame[]; polls: Poll[];
+  /** team names of the series on air */
+  names: { a: string; b: string };
+  /** scene on air (short label), null without OBS */
+  program: string | null;
+  /** scenes in OBS (short labels); undefined = don't filter */
+  scenes?: string[];
+  clips: { series_id: string | null; game: number | null }[];
+  /** why game 1 can't start yet (lib/seriesDrafts draftsBlock), null = drafts done */
+  draftsBlock: string | null;
+  mvp?: boolean;
+  /** an automation opens the who-wins prediction when a game starts: don't offer opening one by hand */
+  autoPredict?: boolean;
+};
+
+const GAME_SCENES = ["Game", "Game + PiP", "Team A", "Team B"];
+
+export function showFlow(x: FlowInput): Flow {
+  const obs = x.program !== null;
+  const has = (s: string) => !x.scenes || x.scenes.includes(s);
+  const sceneList = (...l: string[]) => l.filter(has);
+  const go = (scene: string, hint: string, label = scene): FlowOption | null =>
+    obs && has(scene) && x.program !== scene ? { label, id: "scene.go", args: { scene }, obs: true, hint } : null;
+  const opts = (...l: (FlowOption | null | false)[]) => l.filter((o): o is FlowOption => !!o).slice(0, 4);
+  const live = x.series.find((s) => s.status === "live") ?? null;
+  const openPoll = (q: (p: Poll) => boolean) => x.polls.some((p) => p.kind === "predict" && p.answer === null && p.status !== "closed" && q(p));
+
+  // ---------------- nothing on air: after a set (MVP), or before the next one
+  if (!live) {
+    const next = nextSeries(x.series);
+    const done = [...x.series].filter((s) => s.status === "done").sort((a, b) => b.position - a.position)[0] ?? null;
+    const rail = railFor(next ?? done, null, x, next ? "before" : "done");
+    const putNext: FlowOption | null = next ? { label: `Put ${next.code} on air`, id: "series.scoreboard", args: { code: next.code }, hint: `Scoreboard, teams and colours for ${next.label}` } : null;
+    const mvpOpen = x.mvp !== false && !!done && !x.polls.some((p) => p.purpose === "mvp" && p.series_id === done.id);
+    if (done && mvpOpen) {
+      return {
+        phase: "after", rail: railFor(done, null, x, "after"), title: `${done.code} is over`, gameLive: false,
+        why: "Let the crowd pick the set's MVP, show the table, then a break until the next set.",
+        primary: { label: `Open the MVP vote for ${done.code}`, id: "mvp.open", args: { series: done.code }, hint: "On every phone and on stream" },
+        options: opts(go("Standings", "The table after this result", "Standings"), breakOpt(obs, has), putNext && { ...putNext, label: `Skip the vote: ${putNext.label}` }),
+        scenes: sceneList("Casters", "Standings", "Break", "Champions"),
+      };
+    }
+    if (!next) return { phase: "done", rail, title: "No sets left", why: "Every set is played. Champions, prizes, then Ending.", primary: null, gameLive: false,
+      options: opts(go("Champions", "The champions reveal"), go("Prizes", "The prize ceremony"), go("Ending", "Thanks for watching")), scenes: sceneList("Casters", "Champions", "Prizes", "Ending") };
+    return {
+      phase: "before", rail, title: `Before ${next.code}`, gameLive: false,
+      why: `${next.code} (${next.label}) is next. Put it on air when the teams are at their PCs: the scoreboard, drafts and game log follow it.`,
+      primary: putNext,
+      options: opts(go("Starting Soon", "With the countdown"), breakOpt(obs, has), go("Standings", "The table so far"), go("Map Pool", "The maps and the event's stats")),
+      scenes: sceneList("Starting Soon", "Casters", "Break", "Standings", "Map Pool"),
+    };
+  }
+
+  const st = clockState(x.clock, live, recordedGames(x.games, live.id));
+  const recorded = recordedGames(x.games, live.id);
+  const clipsOf = (g: number | "all") => x.clips.some((c) => c.series_id === live.id && (g === "all" || c.game === g));
+  const replayLast = (g: number): FlowOption | null => obs && clipsOf(g) ? { label: `Replay game ${g}'s last clip`, id: "replay.last", args: { series: live.code, game: g }, obs: true, hint: "Once, then back" } : null;
+  const loopGame = (g: number | "all", label: string): FlowOption | null => obs && clipsOf(g) ? { label, id: "replay.loop", args: { series: live.code, game: String(g) }, obs: true, hint: "Plays the clips until you cut away" } : null;
+  const predictGame = (g: number): FlowOption | null => x.autoPredict ? null : openPoll((p) => p.series_id === live.id && p.game === g) || x.polls.some((p) => p.series_id === live.id && p.game === g) ? null
+    : { label: `Prediction: who wins game ${g}?`, id: "poll.open", args: { kind: "predict", question: `Who wins game ${g}?`, options: `${x.names.a} | ${x.names.b}`, series: live.code, game: g }, hint: "Indy Coins on every phone; the result pays it out" };
+
+  // ---------------- a game is running
+  if (st.running) {
+    const g = st.running.game;
+    return {
+      phase: "game", rail: railFor(live, g, x, "game"), title: `Game ${g} is live`, gameLive: true,
+      why: "Replay the big moments (R), save good ones (H). When the game ends, record the winner: that ends its timer and moves the score.",
+      primary: { label: `Game ${g} over: record the winner`, id: "record", args: { series: live.code, game: g }, hint: "Map, civs and players are already filled in" },
+      options: opts(obs && !GAME_SCENES.includes(x.program ?? "") && go("Game", "Back to the game"), go("Game + PiP", "Game with a player cam"), go("Team A", `${x.names.a}'s cams`), go("Team B", `${x.names.b}'s cams`)),
+      scenes: sceneList("Game", "Game + PiP", "Team A", "Team B", "Casters"),
+    };
+  }
+  // ---------------- a game ended but isn't recorded
+  if (st.needsRecord !== null) {
+    const g = st.needsRecord;
+    return {
+      phase: "game", rail: railFor(live, g, x, "game"), title: `Game ${g} ended`, gameLive: false,
+      why: `Record who won game ${g} so the score moves and game ${g + 1} can start.`,
+      primary: { label: `Record game ${g}`, id: "record", args: { series: live.code, game: g }, hint: "Who won (the rest is filled in)" },
+      options: opts(replayLast(g), go("Casters", "The casters talk it through")),
+      scenes: sceneList("Casters", "Game", "Replay"),
+    };
+  }
+  // ---------------- the set is decided (or its timer ended)
+  if (st.decided || st.over) {
+    return {
+      phase: "wrap", rail: railFor(live, null, x, "wrap"), title: `${live.code} is decided`, gameLive: false,
+      why: `${live.score_a}–${live.score_b}. End the series: it finishes, the standings move, then the MVP vote.`,
+      primary: { label: `End ${live.code}`, id: "game.timer", args: { do: "finish", series: live.code }, hint: "Finishes the set and moves the standings" },
+      options: opts(go("Casters", "The casters wrap up"), loopGame("all", "Loop the whole set's clips"), go("Standings", "The table")),
+      scenes: sceneList("Casters", "Standings", "Replay", "Champions"),
+    };
+  }
+  // ---------------- drafts not done yet (game 1 waits for them)
+  if (st.canStart && st.next === 1 && !st.games.length && x.draftsBlock) {
+    const seriesPredicted = x.polls.some((p) => p.kind === "predict" && /series/i.test(p.question) && p.answer === null && p.status !== "closed");
+    return {
+      phase: "drafts", rail: railFor(live, null, x, "drafts"), title: "Drafts", gameLive: false,
+      why: `${x.draftsBlock.replace(/ Start it at \/draft\.?/, "")} Show the Draft scene while the captains pick; the line-up can be filled in meanwhile.`,
+      primary: go("Draft", "Bans and picks live on stream", "Show the draft") ?? { label: "Fill in game 1's line-up", id: "record", args: { series: live.code, game: 1 }, hint: "Saved for later; it starts after the drafts" },
+      options: opts(go("Versus", "The versus intro"),
+        !seriesPredicted && { label: "Prediction: who wins the set?", id: "poll.open", args: { kind: "predict", question: "Who wins the series?", options: `${x.names.a} | ${x.names.b}` }, hint: "Indy Coins on every phone" },
+        go("Map Pool", "The maps and what teams pick"),
+        { label: "Game 1 line-up", id: "record", args: { series: live.code, game: 1 }, hint: "Fill it in now, it starts after the drafts" }),
+      scenes: sceneList("Draft", "Versus", "Casters", "Map Pool"),
+    };
+  }
+  // ---------------- the next game can start
+  if (st.canStart) {
+    const g = st.next;
+    return {
+      phase: "game", rail: railFor(live, g, x, "game"), title: g === 1 ? "Game 1 is next" : `Between games: game ${g} next`, gameLive: false,
+      why: g === 1 ? "Drafts are done. When the game loads, save the line-up: that starts game 1 (timer, clips, predictions lock)."
+        : `Game ${g - 1} is recorded (${live.score_a}–${live.score_b}). Replay it, let the casters talk, then start game ${g}.`,
+      primary: { label: `Start game ${g}`, id: "record", args: { series: live.code, game: g }, hint: "Check the line-up and save: the game starts" },
+      options: opts(g === 1 && go("Versus", "The versus intro"), g > 1 && (loopGame(g - 1, `Loop game ${g - 1}'s clips`) ?? replayLast(g - 1)), go("Line-up", "Who plays what, on stream"), predictGame(g), g > 1 && go("Casters", "The casters between games")),
+      scenes: sceneList(...(g === 1 ? ["Versus", "Line-up", "Game", "Casters"] : ["Casters", "Line-up", "Game", "Standings"])),
+    };
+  }
+  return { phase: "game", rail: railFor(live, null, x, "game"), title: live.code, why: "Nothing to do right now.", primary: null, options: [], scenes: sceneList("Casters", "Game"), gameLive: false };
+
+  function railFor(s: Series | null, g: number | null, input: FlowInput, phase: FlowPhase): RailStop[] {
+    const bo = s?.best_of ?? 3;
+    const decidedAt = s ? lastGameNeeded(s, input) : bo;
+    const order = ["before", "drafts", ...Array.from({ length: bo }, (_, i) => `g${i + 1}`), "wrap"];
+    const now = phase === "game" ? `g${g ?? 1}` : phase === "after" || phase === "done" ? "end" : phase;
+    const at = now === "end" ? order.length : order.indexOf(now);
+    return order.map((key, i) => ({
+      key,
+      label: key === "before" ? "Before" : key === "drafts" ? "Drafts" : key === "wrap" ? "Wrap-up" : `Game ${key.slice(1)}`,
+      state: key.startsWith("g") && Number(key.slice(1)) > decidedAt ? "skip" : i < at ? "done" : i === at ? "now" : "next",
+    }));
+  }
+}
+
+/** Games after this one won't be played (the set is decided): greyed out on the rail. */
+function lastGameNeeded(s: Series, x: FlowInput) {
+  const need = Math.floor(s.best_of / 2) + 1;
+  if (s.score_a >= need || s.score_b >= need) return s.score_a + s.score_b;
+  void x;
+  return s.best_of;
+}
+
+function breakOpt(obs: boolean, has: (s: string) => boolean): FlowOption | null {
+  return obs && has("Break") ? { label: "Break with a countdown", id: "flow.break", obs: true, hint: "Break scene and the break countdown" } : null;
+}

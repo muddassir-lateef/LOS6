@@ -49,7 +49,7 @@ export function TournamentReset() {
             <b className="small">Stays as it is</b>
             <ul className="small">
               <li>Teams and the team lock, the show match teams, sign-ups, schedule</li>
-              <li>Broadcast settings: timings, cameras, audio, OBS scenes</li>
+              <li>Broadcast settings: timings, cameras, audio, OBS scenes, and every automation</li>
               <li>Users, the Event fund, food &amp; stay</li>
             </ul>
           </div>

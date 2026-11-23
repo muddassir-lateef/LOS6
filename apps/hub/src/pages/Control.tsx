@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  Route, ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -39,6 +39,7 @@ import { Tour } from "../components/Tour";
 import "../lib/confirm.css";
 import { WaitingList, type Go } from "../components/WaitingList";
 import { NextStep } from "../components/NextStep";
+import { ShowFlow } from "../components/ShowFlow";
 import { useRemoteRunner } from "../lib/remote";
 import { NetBanner } from "../components/NetBanner";
 import { ResumeBanner } from "../components/ResumeBanner";
@@ -519,8 +520,9 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
 
 const sceneLabel = (s: string | null) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
 
-type LivePart = "air" | "match" | "graphics";
+type LivePart = "flow" | "air" | "match" | "graphics";
 const LIVE_PARTS: { id: LivePart; label: string; icon: typeof Radio; hint: string }[] = [
+  { id: "flow", label: "Show flow", icon: Route, hint: "The usual set, step by step: only what's needed now" },
   { id: "air", label: "On air", icon: Radio, hint: "Scenes, replays, cameras, sound" },
   { id: "match", label: "Match", icon: Clapperboard, hint: "Series, game log, drafts, polls" },
   { id: "graphics", label: "Graphics", icon: Palette, hint: "Scoreboard, lower third, countdown, TVs, standings" },
@@ -532,8 +534,8 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
   const call = obs.obs.call.bind(obs.obs);
   const on = obs.status === "connected";
   const [part, setPartState] = useState<LivePart>(() => {
-    try { const v = localStorage.getItem("los6.livePart"); if (v === "air" || v === "match" || v === "graphics") return v; } catch {}
-    return "air";
+    try { const v = localStorage.getItem("los6.livePart"); if (v === "flow" || v === "air" || v === "match" || v === "graphics") return v; } catch {}
+    return "flow";
   });
   const setPart = (p: LivePart) => { setPartState(p); try { localStorage.setItem("los6.livePart", p); } catch {} };
   const [record, setRecord] = useState<{ series: string; game: number; key: number } | null>(null);
@@ -579,7 +581,21 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
         ))}
       </nav>
       <RunOfShow />
-      <NextStep obs={obs} hub={hub} config={config} hl={hl} onRecord={(series, game) => { setPart("match"); setRecord({ series, game, key: Date.now() }); }} />
+      {part !== "flow" && <NextStep obs={obs} hub={hub} config={config} hl={hl} onRecord={(series, game) => { setPart("match"); setRecord({ series, game, key: Date.now() }); }} />}
+      {part === "flow" && (
+        // the flow on the left; the whole Replays panel stays on the right (sticky), whatever the step
+        <div className="flow-layout">
+          <div className="flow-main">
+            <ShowFlow obs={obs} hub={hub} config={config} hl={hl} onFull={() => setPart("air")}
+              tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} />
+            {!on && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
+          </div>
+          <aside className="flow-side" aria-label="Replays and highlights">
+            {on ? <HighlightsPanel obs={obs} hl={hl} hub={hub} />
+              : <section className="card"><div className="card-body"><p className="muted small">Replays and highlights appear here once OBS is connected.</p></div></section>}
+          </aside>
+        </div>
+      )}
       {part === "air" && <>
         {!on && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
         {on && <Monitors obs={obs} config={config} />}

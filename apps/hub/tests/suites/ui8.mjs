@@ -225,6 +225,16 @@ await press("F13", "F13", 124);
 ok("pressing F13 presses the Next step button", await ev(`window.__ns`) === 1);
 
 // ---- recap page: a Picture button on each result
+// ---- Live → Show flow: the guided set (the default part for a new browser)
+await ev(`localStorage.removeItem("los6.livePart"); true`);
+await send("Page.navigate", { url: page("/__blank") }); await sleep(400);
+await send("Page.navigate", { url: page("/los6/#live") }); await sleep(6000);
+const fl = await ev(`({ part: document.querySelector('.live-part[aria-current=page]')?.textContent ?? '', rail: document.querySelectorAll('.flow-rail li').length, now: document.querySelector('.flow-rail li.is-now')?.textContent ?? '', title: document.querySelector('.flow-title')?.textContent ?? '', go: document.querySelector('.flow-go b')?.textContent ?? '' })`);
+ok("Show flow is the default Live part: a rail, a title and one next step", /Show flow/.test(fl?.part) && fl.rail >= 4 && !!fl.title && !!fl.now, JSON.stringify(fl));
+await shot("u8-flow", false);
+await ev(`[...document.querySelectorAll('.flow-more button')][0]?.click(); true`); await sleep(500);
+ok("…Full controls goes to On air", /On air/.test(await ev(`document.querySelector('.live-part[aria-current=page]')?.textContent ?? ''`)));
+
 await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);
 ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('.rc-series')].some(a => a.textContent.includes('FN2') && a.querySelector('.rc-card-btn'))`));
 
@@ -235,6 +245,11 @@ await send("Page.navigate", { url: page("/los6/#live") }); await sleep(6000);
 ok("phone: the run-of-show bar shows", /Run of show/.test(await txt(".ros")));
 ok("phone: no sideways scrolling", await ev(`(() => { const y = scrollY; scrollTo(500, y); const moved = scrollX > 0; scrollTo(0, y); return !moved; })()`));
 await shot("u8-phone", false);
+await ev(`localStorage.setItem("los6.livePart","flow"); true`);
+await send("Page.navigate", { url: page("/__blank") }); await sleep(400);
+await send("Page.navigate", { url: page("/los6/#live") }); await sleep(6000);
+ok("phone: Show flow fits (no sideways scrolling)", !!(await ev(`!!document.querySelector('.flow-title')`)) && await ev(`(() => { const y = scrollY; scrollTo(500, y); const moved = scrollX > 0; scrollTo(0, y); return !moved; })()`));
+await shot("u8-flow-phone", false);
 
 await restore();
 const real = errors.filter((e) => !/4455|obs|ws:\/\/|ERR_CONNECTION_REFUSED|ERR_INTERNET_DISCONNECTED|Failed to fetch|favicon/i.test(e));

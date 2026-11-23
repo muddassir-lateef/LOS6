@@ -69,6 +69,12 @@ export const GUIDE = {
 `,
 
   operator: () => `
+## The easy way: Show flow
+- **Live → Show flow** walks you through a whole set one button at a time: the big button is the usual next move, with a few other choices under it.
+- The Replays panel stays on the right; **R** and **H** work there too.
+- **Automatic** shows the who-wins prediction (opens by itself when a game starts, 60 s) and the payout (its result on stream for 30 s).
+- The sections below are the same steps by hand.
+
 ## Before each match
 - **Live → Match → Series → Put on scoreboard** for the next match.
 - **Starting Soon** or **Break** with a countdown, then **Versus** when the teams are ready.
@@ -76,18 +82,18 @@ export const GUIDE = {
 - **Who wins the series?** prediction (pops up on every phone).
 
 ## During a game
-- Saving the line-up started the game: predictions locked, clips belong to it.
+- Saving the line-up started the game: clips belong to it, and **Who wins game N?** opens by itself for 60 s.
 - **Game** scene; **Game + PiP**, **Team A/B** comms and **Room Cam** for moments.
 - **R** instant replay, **H** save a clip. Watch the monitors after every switch.
 
 ## After a game
-- **Record game N** with the winner (pays out the game prediction). The score only changes through the game log.
+- **Record game N** with the winner: it pays out the game prediction, and the result shows on stream for 30 s. The score only changes through the game log.
 - Replay the best moment, then the **Casters** scene, then **Loop** that game's clips. **Clip sound** is off by default: the casters talk over the highlights.
 
 ## After the match
 - **End series**, open the **MVP vote**, **Standings**.
 - **Room Cam** for the interviews (lower third with the name), winners first.
-- The **Next step** card always says what to press next.
+- **Show flow** (or the **Next step** card in On air) always says what to press next.
 
 ## Look and cues
 - The top bar switches the overlay look (**v1** classic, **v2** with the video backgrounds).

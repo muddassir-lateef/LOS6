@@ -439,3 +439,11 @@
 .cm-back { flex: none; margin-right: 12px; padding-left: 8px; }
 @media (max-width: 600px) { .cm-back span { display: none; } .cm-back { padding: 6px 8px; margin-right: 6px; } }
 .cm-back + .cm-brand { margin-right: auto; }
+
+/* bans stay readable: the portrait shows (greyed, a red strike across it), the seal is a small
+   stamp in the corner instead of covering the civ / map */
+.md.ban.md-full .md-img { filter: grayscale(.85) brightness(.8) contrast(1.05); }
+.md.ban.md-full .md-disc::after { content: ""; position: absolute; left: 8%; right: 8%; top: 50%; height: max(2px, calc(var(--m) * .05)); margin-top: -1px; background: #e0473f; transform: rotate(-35deg); box-shadow: 0 0 6px rgba(224, 71, 63, .7); border-radius: 2px; pointer-events: none; }
+.md-seal { width: 44%; height: 44%; left: auto; top: auto; right: -8%; bottom: -8%; transform: rotate(-12deg); z-index: 2; }
+/* captains: the banned civ's / map's name under it (picks stay icon-only to fit) */
+.dr-team.compact .dr-slot-row.bans .md-full .md-name { display: block; font-size: 10.5px; color: #ff9f93; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

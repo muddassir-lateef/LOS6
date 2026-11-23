@@ -213,7 +213,7 @@ function Operator() {
       <Title kicker="The stream PC" title="Overlay Operator" />
       <div className="gd-shots"><Shot src="/guides/versus.webp" caption="Versus scene (new look)" /><Shot src="/guides/draft.webp" caption="Draft scene" /></div>
       <Cards md={GUIDE.operator()} />
-      <Where items={[["Dashboard", "/ (sign in) → Live"], ["Help", "/help/on-air"]]} />
+      <Where items={[["Dashboard", "/ (sign in) → Live → Show flow"], ["Help", "/help/show-flow"]]} />
     </>
   );
 }

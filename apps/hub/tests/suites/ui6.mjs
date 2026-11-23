@@ -92,6 +92,16 @@ await D.ev(`document.querySelector('.status-pill').click(); true`); await sleep(
 const pop = await D.ev(`[...document.querySelectorAll('.status-pop .status-sec b')].map(b => b.textContent).join('|') + ' ## ' + (document.querySelector('.status-pop')?.textContent.includes('Data check') ? 'data' : '')`);
 ok("status popover: Connections, Stream health, Ready for show (with the data check)", /Connections\|Stream health\|Ready for show ## data/.test(pop), pop);
 await D.shot("u6-status");
+// Show flow: the whole Replays panel stays in a pane on the right
+await D.ev(`localStorage.setItem("los6.livePart","flow"); true`);
+await D.send("Page.navigate", { url: at("/__blank") }); await sleep(400);
+await D.send("Page.navigate", { url: at("/los6/#live") }); await sleep(7000);
+const side = await D.ev(`(() => { const s = document.querySelector('.flow-side'); const m = document.querySelector('.flow-main'); return { replays: !!s?.querySelector('.hl-clips'), right: !!s && !!m && s.getBoundingClientRect().left > m.getBoundingClientRect().right - 1, sticky: s && getComputedStyle(s).position }; })()`);
+ok("Show flow: the Replays panel sits in a sticky pane on the right", side?.replays && side.right && side.sticky === "sticky", JSON.stringify(side));
+await D.shot("u6-flow", false);
+await D.ev(`localStorage.setItem("los6.livePart","air"); true`);
+await D.send("Page.navigate", { url: at("/__blank") }); await sleep(400);
+await D.send("Page.navigate", { url: at("/los6/#live") }); await sleep(7000);
 await D.ev(`document.querySelector('.status-pill').click(); true`);
 await D.ev(`document.querySelector('[aria-label^="Waiting for you"]').click(); true`); await sleep(600);
 const wait = await D.ev(`document.querySelector('.wait-pop')?.textContent ?? ''`);

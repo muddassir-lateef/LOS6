@@ -64,6 +64,8 @@ try {
   ok("a spectator can't change them", (spect.data ?? []).length === 0 && JSON.stringify(await showData()) === JSON.stringify(start));
   const crew = await rest("usman", "show_teams?id=eq.1", "PATCH", { data: start });
   ok("the crew can", crew.status === 200 && (crew.data ?? []).length === 1, String(crew.status));
+  // the rest starts from empty teams (the runner saved the real ones and puts them back after)
+  await rest("org", "show_teams?id=eq.1", "PATCH", { data: { teams: start.teams.map((t, i) => ({ ...t, name: `Show team ${i + 1}`, captain: null, players: [] })) } });
 
   // ---------- Dashboard → Show match
   console.log("\n— Dashboard → Show match");

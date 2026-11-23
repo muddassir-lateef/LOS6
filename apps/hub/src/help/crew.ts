@@ -104,7 +104,7 @@ One click puts a scene on air. With **Mics follow scenes** on, each scene sets t
 
 ## Replays
 - **Instant replay** 10 / 20 / 30 s (\`R\`): saves the last seconds and plays them on the Replay scene, then cuts back. \`Shift\`+\`R\` = slow motion.
-- **½ speed**: replays run in slow motion. **Live game in the corner**: the live game shrinks into the top-right corner (tagged LIVE) while the clip plays, then grows back.
+- **½ speed**: replays run in slow motion. **Live game in the corner**: the live game shrinks into the top-right corner (tagged LIVE) while the clip plays, then grows back. **Casters camera in the corner**: the casters' camera takes that same corner instead (tagged CASTERS); turning one on turns the other off.
 - **Save a clip** (\`H\`): keeps the moment without playing it. Clips are grouped by game; star the best ones.
 - **Loop** plays a game's clips over and over until **Stop** or someone cuts away. Clips follow each other without black frames.
 - **Good play by…** on a clip tags the team or the player who made the play (**Good plays** lists them). The tags build each team's and each player's showcase reel for the Grand Final. Undo takes a tag back.

@@ -7,11 +7,10 @@
 
 import { ask } from "../lib/confirm";
 import { Coins, Crown, Eraser, Lock, Play, Save, ScrollText, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dropRecordDraft, readRecordDraft, saveRecordDraft } from "../lib/resume";
 import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
 import { coinFmt, pot } from "../lib/coins";
-import type { LiveDraft } from "../lib/draft";
 import { MAP_POOL } from "../lib/maps";
 import { sideName, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series, teamAt, teamSize } from "../lib/series";
 import {
@@ -22,13 +21,10 @@ import {
 import { supabase } from "../lib/auth";
 import { decided, restoreClock, startGameRows, useSeriesClock, type ClockRow } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
-import { draftsBlock, draftsBlockGame1, draftSteps } from "../lib/seriesDrafts";
+import { draftPicks, draftsBlock, draftsBlockGame1, draftSteps } from "../lib/seriesDrafts";
 import { HelpLink } from "./HelpDrawer";
 
 
-/** The draft's picks for one side (host = Team A). */
-const draftPicks = (d: LiveDraft | null, side: Side) =>
-  (d?.entries ?? []).filter((e) => (e.side === "host" ? "a" : "b") === side && (e.action === "pick" || e.action === "steal")).map((e) => e.name);
 
 /** open: which game's form to open (set from the Series card's "Record game N"); key changes reopen it. */
 /** Puts game n back the way it was before a change (its old record, or none). */
@@ -117,7 +113,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
                 {isOpen && (
                   <GameEditor key={`${sel.id}-${n}`} s={sel} n={n} g={g} names={names} roster={roster}
                     prev={[...mine].filter((x) => x.game < n && x.civs.length).sort((x, y) => y.game - x.game)[0] ?? null}
-                    playedCivs={new Set(mine.filter((x) => x.game < n && x.winner).flatMap((x) => x.civs.map((c) => c.civ)))}
+                    playedCivs={new Set(mine.filter((x) => x.game < n && x.winner).flatMap((x) => x.civs.map((c) => `${c.side}:${c.civ}`)))}
                     maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
                     polls={polls} onDone={() => setOpen(null)} startable={startable(n)} tc={tc}
                     draftBlock={n === 1 && canStartBase(1) ? draftBlock : null} />
@@ -139,12 +135,13 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   /** Game 1 only: why it can't start yet (the drafts aren't done). Its line-up can still be saved. */
   draftBlock?: string | null;
   /** The last earlier game with civs: its players and positions are copied in (all still editable). */
+  /** "a:Franks": civs each team played in the earlier games of the set (each drafted civ is played once). */
   prev?: SeriesGame | null; playedCivs?: Set<string>;
 }) {
   // A new game starts filled in: each slot keeps last game's player and flank/pocket (teams
   // rarely change seats), and gets a drafted civ that hasn't been played yet. Every field
   // stays a normal menu, so anything that changed is one click to fix.
-  const fresh = (side: Side) => civPicks[side].filter((c) => !playedCivs?.has(c));
+  const fresh = (side: Side) => civPicks[side].filter((c) => !playedCivs?.has(`${side}:${c}`));
   const blank = (side: Side): GameCiv[] => {
     const before = prev?.civs.filter((c) => c.side === side) ?? [];
     const civsLeft = fresh(side);
@@ -180,7 +177,6 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   const [err, setErr] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const all = [...civs.a, ...civs.b];
-  const used = useMemo(() => new Set(all.map((c) => c.civ).filter(Boolean)), [civs]); // eslint-disable-line react-hooks/exhaustive-deps
   const problems = gameProblems({ map: map || null, winner, civs: all }, names, teamSize(s));
   const payout = !g?.winner ? payoutFor(polls, names, winner, s.id, n) : null;
 
@@ -276,8 +272,11 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
                 <label className="sr-only" htmlFor={`gl-${side}-${i}-civ`}>{names[side]} civ {i + 1}</label>
                 <select id={`gl-${side}-${i}-civ`} className={`select${need(!c.civ)}`} value={c.civ} onChange={(e) => set(side, i, { civ: e.target.value })}>
                   <option value="">Civ…</option>
-                  {civPicks[side].length > 0 && <optgroup label="Their picks">{civPicks[side].map((x) => <option key={x} value={x} disabled={used.has(x) && x !== c.civ}>{x}</option>)}</optgroup>}
-                  <optgroup label="All civs">{CIVS.filter((x) => !civPicks[side].includes(x)).map((x) => <option key={x} value={x} disabled={used.has(x) && x !== c.civ}>{x}</option>)}</optgroup>
+                  {civPicks[side].length > 0 ? <>
+                    {/* only the civs this team drafted; one played in an earlier game of the set can't be played again */}
+                    <optgroup label="Their picks">{civPicks[side].map((x) => <option key={x} value={x} disabled={(all.some((y) => y.civ === x) || !!playedCivs?.has(`${side}:${x}`)) && x !== c.civ}>{x}{playedCivs?.has(`${side}:${x}`) ? " (played)" : ""}</option>)}</optgroup>
+                    {c.civ && !civPicks[side].includes(c.civ) && <option value={c.civ}>{c.civ} (not drafted)</option>}
+                  </> : <optgroup label="All civs (no civ draft yet)">{CIVS.map((x) => <option key={x} value={x} disabled={all.some((y) => y.civ === x) && x !== c.civ}>{x}</option>)}</optgroup>}
                 </select>
                 <label className="sr-only" htmlFor={`gl-${side}-${i}-p`}>{names[side]} civ {i + 1}: played by</label>
                 <select id={`gl-${side}-${i}-p`} className={`select${need(!c.player)}`} value={c.player ?? ""} onChange={(e) => set(side, i, { player: e.target.value || null })}>
@@ -287,8 +286,9 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
                 <label className="sr-only" htmlFor={`gl-${side}-${i}-pos`}>{names[side]} civ {i + 1}: position</label>
                 <select id={`gl-${side}-${i}-pos`} className={`select${need(!c.position)}`} value={c.position ?? ""} onChange={(e) => set(side, i, { position: (e.target.value || null) as Position | null })}>
                   <option value="">Position…</option>
-                  <option value="flank">Flank</option>
-                  <option value="pocket">Pocket</option>
+                  {/* a 3v3 team has one pocket and two flanks (4v4: two of each) */}
+                  <option value="flank" disabled={c.position !== "flank" && civs[side].filter((x) => x.position === "flank").length >= 2}>Flank</option>
+                  <option value="pocket" disabled={c.position !== "pocket" && civs[side].filter((x) => x.position === "pocket").length >= teamSize(s) - 2}>Pocket</option>
                 </select>
               </div>
             ))}

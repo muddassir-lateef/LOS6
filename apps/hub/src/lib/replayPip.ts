@@ -1,5 +1,7 @@
 // "Live game in the corner": while a replay plays, the live game shrinks into the top-right
 // corner of the Replay scene, then grows back before cutting back to the game.
+// "Casters camera" instead: the casters' camera (the Desk slot, the same feed as the Casters
+// scene) sits in that same corner, framed the same way, from the cut until the cut back.
 //
 // The Replay scene holds the whole scene that was on air (game and its overlays; setup.ts,
 // hidden, full size). The move
@@ -11,7 +13,7 @@
 
 import { RequestBatchExecutionType } from "obs-websocket-js";
 import type { Obs } from "./obs";
-import { SCENE_PREFIX } from "./obs";
+import { SCENE_PREFIX, SLOT_PREFIX } from "./obs";
 import { OLD_REPLAY_PIP_SOURCE, REPLAY_PIP_SOURCE, REPLAY_PLAYER, REPLAY_PLAYER_B, REPLAY_SCENE } from "./setup";
 
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
@@ -36,7 +38,11 @@ const idIn = async (obs: Obs, name: string) => {
   try { return (await obs.obs.call("GetSceneItemId", { sceneName: SCENE, sourceName: name })).sceneItemId as number; } catch { return null; }
 };
 
-/** The scene shown in the corner by the replay playing now (the scene that was on air before it). */
+/** The casters' camera: the Desk slot (setup.ts), the feed the Casters scene shows. */
+export const CASTERS_CORNER_SOURCE = SLOT_PREFIX + "Desk";
+export type CornerCam = "game" | "casters";
+
+/** The scene shown in the corner by the replay playing now (the scene that was on air before it, or the casters' camera). */
 let cornerSource = REPLAY_PIP_SOURCE;
 
 /** The corner's item in the Replay scene, or null. */
@@ -242,10 +248,12 @@ export function transitionDone(obs: Obs, cap = 2500) {
  * overlays and all; the Game scene if we don't know) sits full size in the Replay scene, so the cut
  * shows no change and it then shrinks into the corner. Off: hidden. Returns what `shrink` needs.
  */
-export async function preparePip(obs: Obs, on: boolean, from: string | null) {
+export async function preparePip(obs: Obs, on: boolean, from: string | null, cam: CornerCam = "game") {
   const known = !!from && from !== SCENE && obs.info.scenes.includes(from);
-  if (on) cornerSource = known ? from! : REPLAY_PIP_SOURCE;
+  if (on) cornerSource = cam === "casters" ? CASTERS_CORNER_SOURCE : known ? from! : REPLAY_PIP_SOURCE;
   let id = on ? await ensureItem(obs) : await item(obs);
+  // no casters' camera (the Desk slot isn't built): the live game instead
+  if (on && id === null && cam === "casters") { cornerSource = known ? from! : REPLAY_PIP_SOURCE; id = await ensureItem(obs); }
   // a scene that can't go inside the Replay scene (e.g. one that holds it): the Game scene instead
   if (on && id === null && cornerSource !== REPLAY_PIP_SOURCE) { cornerSource = REPLAY_PIP_SOURCE; id = await ensureItem(obs); }
   if (id === null) return null;
@@ -273,8 +281,10 @@ export async function growPip(obs: Obs, p: { id: number } | null, to: string | n
   await play(obs, p.id, [...tween(PIP_BOX, PIP_FULL, th, th * 2.2, 18), ...fade]);
 }
 
-/** Turns the corner on or off while a replay is playing. */
-export async function togglePipNow(obs: Obs, on: boolean) {
+/** Turns the corner on or off while a replay is playing (on: showing `cam`, default what it showed). */
+export async function togglePipNow(obs: Obs, on: boolean, cam?: CornerCam) {
+  if (on && cam === "casters") cornerSource = CASTERS_CORNER_SOURCE;
+  else if (on && cam === "game" && cornerSource === CASTERS_CORNER_SOURCE) cornerSource = REPLAY_PIP_SOURCE;
   const id = on ? await ensureItem(obs) : await item(obs);
   if (id === null) return false;
   if (obs.info.program !== SCENE) return true;

@@ -27,7 +27,8 @@ export type Countdown = { title: string; subtitle: string; endsAt: number | null
 /** The clip on the Replay scene; pip = the live game is in the top-right corner (the overlay tags it LIVE). */
 /** pip: the LIVE frame (once the live scene is in the corner); corner: the corner is in use, so the
  *  badge sits on the left from the start; out: the badge leaves (before the live scene grows back). */
-export type Replay = { label: string; sub: string; pip?: boolean; corner?: boolean; out?: boolean };
+/** by: who made the play (a tagged clip); sub: the match; meta: "Game 1 · Slow motion". cam: what the corner shows. */
+export type Replay = { label: string; sub: string; by?: string; meta?: string; pip?: boolean; corner?: boolean; cam?: "game" | "casters"; out?: boolean };
 
 /** The venue TV's panels, in rotation order (see pages/overlays/Tv.tsx). */
 export const TV_PANELS = ["live", "draft", "today", "standings", "stats", "coins", "poll", "food", "next", "photos", "join"] as const;

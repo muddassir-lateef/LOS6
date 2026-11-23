@@ -54,6 +54,9 @@ export type ReplayControls = {
   /** "Live game in the corner" during replays: on/off (undoable; moves at once if a replay is playing). */
   setPip?: (on: boolean) => Promise<string>;
   pipOn?: boolean;
+  /** The replay corner: the live game, the casters' camera, or off (one corner, so one at a time). */
+  setCorner?: (kind: "game" | "casters" | "off") => Promise<string>;
+  castersOn?: boolean;
   /** The saved clips (for Copilot's context: how many per game; clips.goodplay tags them). */
   items?: { id: string; created_at: string; label: string | null; series_id: string | null; game: number | null; play_team: number | null; play_player: string | null }[];
   /** Reloads the clips list (after Copilot tagged one). */
@@ -160,11 +163,17 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
       run: async () => { await applySceneAudio(obs, config, "Replay", "before"); return replay.playClipWinner(); } },
     { id: "replay.stop", label: "Stop the replay", risk: "safe", description: "Stop a playing replay and cut back.", run: async () => replay.stop() },
     { id: "replay.corner", label: "Live game in the corner (replays)", risk: "safe",
-      description: `While a replay, reel or loop plays, the live game stays on in the top-right corner of the Replay scene (it shrinks there after the cut and grows back before cutting back). Now: ${replay.pipOn === false ? "off" : "on"}. Changes at once if a replay is playing; can be undone.`,
-      params: [{ name: "on", type: "boolean", description: "true = show the live game in the corner, false = the clip alone" }],
+      description: `While a replay, reel or loop plays, the top-right corner of the Replay scene shows the live game (it shrinks there after the cut and grows back before cutting back) or, instead, the casters' camera. One corner, so one of the two. Now: ${replay.castersOn ? "casters camera" : replay.pipOn === false ? "off" : "live game"}. Changes at once if a replay is playing; can be undone.`,
+      params: [
+        { name: "on", type: "boolean", description: "true = something in the corner, false = the clip alone" },
+        { name: "show", type: "string", description: "\"game\" (default) = the live game, \"casters\" = the casters' camera", optional: true },
+      ],
       run: async (a) => {
+        const on = a?.on === true || a?.on === "true";
+        const casters = /cast/i.test(String(a?.show ?? ""));
+        if (replay.setCorner) return replay.setCorner(!on ? "off" : casters ? "casters" : "game");
         if (!replay.setPip) throw new Error("Not available on this dashboard.");
-        return replay.setPip(a?.on === true || a?.on === "true");
+        return replay.setPip(on);
       } },
     {
       id: "lowerthird.show", label: "Show a lower third", risk: "safe",

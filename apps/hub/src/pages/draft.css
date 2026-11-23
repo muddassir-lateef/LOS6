@@ -418,3 +418,24 @@
 .dr-col.many .dr-col-picks .md-name, .dr-col.lots .dr-col-picks .md-name { font-size: 12px; }
 .dr-col.many .dr-col-picks .md, .dr-col.lots .dr-col-picks .md { width: calc(var(--md-size) + 24px); }
 .dr.captain.maps .dr-pool { --md-size: clamp(84px, 15vh, 140px); }
+
+/* captains: what's already banned or picked reads as clearly as the choices left (both drafts).
+   The team panels' slots grow, the pool shrinks, so the two are close in size. */
+.dr-team.compact { --md-size: 58px; }
+.dr-team.compact.many { --md-size: 48px; }
+.dr-team.compact.many .dr-slot-list { gap: 4px; }
+.dr.captain .dr-pool { --md-size: clamp(38px, 5.8vh, 58px); grid-template-columns: repeat(auto-fill, minmax(calc(var(--md-size) + 30px), 1fr)); }
+.dr.captain.maps .dr-team.compact { --md-size: 76px; }
+.dr.captain.maps .dr-pool { --md-size: clamp(76px, 12vh, 112px); grid-template-columns: repeat(auto-fill, minmax(calc(var(--md-size) + 56px), 1fr)); }
+@media (max-width: 1100px) { .dr-team.compact.many { --md-size: 42px; } }
+@media (max-width: 820px) {
+  .dr-team.compact, .dr.captain.maps .dr-team.compact { --md-size: 46px; }
+  .dr-team.compact.many { --md-size: 38px; }
+  .dr.captain .dr-pool { --md-size: 42px; }
+  .dr.captain.maps .dr-pool { --md-size: 80px; }
+}
+
+/* people watching: back to the spectator view, left of the logo */
+.cm-back { flex: none; margin-right: 12px; padding-left: 8px; }
+@media (max-width: 600px) { .cm-back span { display: none; } .cm-back { padding: 6px 8px; margin-right: 6px; } }
+.cm-back + .cm-brand { margin-right: auto; }

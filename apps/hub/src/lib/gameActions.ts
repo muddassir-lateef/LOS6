@@ -14,7 +14,7 @@ import { clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, type G
 import type { Poll } from "./series";
 import { cancelGame, clockState, decided, elapsed, endGame, endSeries, recordedGames, restoreClock, resumeGame, startGame, startGameRows, startSeriesClock, type ClockRow } from "./seriesClock";
 import { offerUndo } from "./undo";
-import { draftsBlockGame1 } from "./seriesDrafts";
+import { draftedCivs, draftsBlockGame1 } from "./seriesDrafts";
 import { supabase } from "./auth";
 import type { useHubState } from "./state";
 
@@ -152,7 +152,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         + "Without a winner it saves the line-up, and that STARTS the game (its timer, clips, predictions lock, the game.started automations) if it hasn't started and the games before it are recorded; start=false saves the line-up for later. "
         + "Game 1 can only start once the set's map draft and civ draft are both finished (see LIVE CONTEXT drafts); until then, save its line-up with start=false. "
         + "Only the fields given change; the rest stay as recorded. "
-        + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1 is Arabia unless said otherwise. "
+        + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1 is Arabia unless said otherwise. Once the set's civ draft is done, each team can only play the civs it drafted. "
         + "It also pays out the open who-wins prediction between the two teams, unless payout is false. The game log is in the LIVE CONTEXT under gameLog.",
       params: [
         { name: "series", type: "string", description: "Series code, e.g. M3 or GF. Empty = the one on air", optional: true },
@@ -180,6 +180,11 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         if (p.start && p.n === 1) {
           const why = await draftsBlockGame1(p.s.id);
           if (why) throw new Error(`${why} To save the line-up without starting, use start=false.`);
+        }
+        // only the civs each team drafted (once the set's civ draft is finished)
+        const drafted = await draftedCivs(p.s.id);
+        if (drafted) for (const c of p.row.civs) {
+          if (c.civ && !drafted[c.side].includes(c.civ)) throw new Error(`${c.civ} wasn't drafted by ${p.names[c.side]}. Their picks: ${drafted[c.side].join(", ")}.`);
         }
         const clock0 = (await supabase.from("series_clock").select("*").eq("series_id", p.s.id)).data as ClockRow[] | null;
         await saveGame(p.row);

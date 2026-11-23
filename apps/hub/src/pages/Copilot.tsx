@@ -201,7 +201,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
       standingsView: s.show.standingsView, venueTv: s.tv, drafts: { maps: onAirDrafts.maps ? (onAirDrafts.maps.done ? "done" : `turn ${onAirDrafts.maps.next + 1} of ${onAirDrafts.maps.turns.length}`) : "not started",
         civs: onAirDrafts.civs ? (onAirDrafts.civs.done ? "done" : `turn ${onAirDrafts.civs.next + 1} of ${onAirDrafts.civs.turns.length}`) : "not started" },
       pollOnStreamUntil: s.show.pollUntil ? new Date(s.show.pollUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi" }) : "until hidden",
-      replayCorner: hl.pipOn === false ? "off" : "on",
+      replayCorner: hl.castersOn ? "casters camera" : hl.pipOn === false ? "off" : "live game",
       nextStep: nextText(nextStep({ series, clock, games, polls, clips: hlItems, program: connected ? sceneLabel(obs.info.program) : null,
         scenes: connected ? obs.info.scenes.filter((x) => x.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined, draftsBlock: draftsBlock(draftSteps(onAirDrafts)) })),
       casterCue: s.cue.text ? { text: s.cue.text, sentMinutesAgo: s.cue.at ? Math.round((Date.now() - s.cue.at) / 60000) : null } : "none",

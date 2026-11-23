@@ -112,6 +112,18 @@ export function draftsBlock(steps: DraftStep[]): string | null {
   return `Game 1 starts once the map and civ drafts are done: ${open.map(stepText).join(" and ")}.${missing ? " Start it at /draft." : ""}`;
 }
 
+/** A draft's picks for one side (host = Team A). */
+export const draftPicks = (d: LiveDraft | null | undefined, side: "a" | "b") =>
+  (d?.entries ?? []).filter((e) => (e.side === "host" ? "a" : "b") === side && (e.action === "pick" || e.action === "steal")).map((e) => e.name);
+
+/** The civs each team drafted for a set (its official civ draft, once saved as finished), or null. */
+export async function draftedCivs(seriesId: string): Promise<Record<"a" | "b", string[]> | null> {
+  const { data, error } = await supabase.from("series_drafts").select("result").eq("series_id", seriesId).eq("kind", "civs").eq("practice", false).is("voided_at", null);
+  if (error) throw new Error(error.message);
+  const d = (data ?? []).map((r) => r.result as LiveDraft | null).find((x) => x?.done);
+  return d ? { a: draftPicks(d, "a"), b: draftPicks(d, "b") } : null;
+}
+
 /**
  * The same check straight from the database and aoe2cm, for actions (no hooks). A finished draft
  * whose result isn't saved yet is read from aoe2cm and saved (staff only; harmless if it fails).

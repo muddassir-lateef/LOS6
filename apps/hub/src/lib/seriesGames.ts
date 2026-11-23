@@ -132,7 +132,7 @@ export function useKeepDraftResults(seriesId: string | null, canEdit: boolean) {
  * Why a game can't be saved yet, in plain words (empty = fine). A game with a winner
  * changes the score, so it must be complete: the map, and each team's three civs, each
  * with who played it and flank/pocket (one pocket, two flanks). Without a winner (set up
- * before the game starts) anything goes, except the same civ twice.
+ * before the game starts) anything goes, except the same civ twice or too many pockets / flanks.
  * Mirrors series_games_check (migration 0040), which has the final say.
  */
 export function gameProblems(g: { map: string | null; winner: Side | null; civs: GameCiv[] }, names: Record<Side, string>, size = 3): string[] {
@@ -140,6 +140,12 @@ export function gameProblems(g: { map: string | null; winner: Side | null; civs:
   const civs = g.civs.filter((c) => c.civ);
   const dup = civs.find((c, i) => civs.findIndex((x) => x.civ === c.civ) !== i);
   if (dup) out.push(`${dup.civ} is in twice: a civ can only be played once per game.`);
+  // even a line-up saved before the game: no more pockets (or flanks) than a team has
+  for (const side of ["a", "b"] as const) {
+    const mine = civs.filter((c) => c.side === side);
+    if (mine.filter((c) => c.position === "pocket").length > size - 2) out.push(`${names[side]}: only ${size === 3 ? "one pocket" : `${size - 2} pockets`}; the others are flanks.`);
+    else if (mine.filter((c) => c.position === "flank").length > 2) out.push(`${names[side]}: only two flanks.`);
+  }
   if (!g.winner) return out;
   if (!g.map) out.push("Pick the map.");
   for (const side of ["a", "b"] as const) {

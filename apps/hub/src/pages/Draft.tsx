@@ -45,9 +45,11 @@ export function DraftPage() {
   );
 }
 
-function TopBar({ children }: { children?: React.ReactNode }) {
+/** back: a "Back" link to the spectator view (people watching; captains stay on the draft). */
+function TopBar({ children, back }: { children?: React.ReactNode; back?: boolean }) {
   return (
     <header className="cm-top">
+      {back && <a href="/" className="cm-chip cm-back" title="Back to the spectator view"><ChevronLeft size={16} /> <span>Back</span></a>}
       <a href="/draft" className="cm-brand"><img src="/brand/logo-icon-96.webp" alt="" /><span><b>Captains' draft</b><em>League of Shaheens VI</em></span></a>
       <div className="cm-top-right"><a className="cm-help" href="/help/captains" target="_blank" rel="noreferrer">How the draft works</a>{children}</div>
     </header>
@@ -366,7 +368,7 @@ function Room({ id, want }: { id: string; want: Role }) {
 
   return (
     <div className={`dr ${captain && !done ? "captain" : "watch"} ${isMaps ? "maps" : "civs"}`}>
-      <TopBar>
+      <TopBar back={!captain}>
         <span className={`cm-conn ${conn}`}>{conn === "live" || conn === "final" ? <Wifi size={14} /> : <WifiOff size={14} />}{conn === "live" ? "Live" : conn === "final" ? "Final" : conn === "lost" ? "Reconnecting" : "Connecting"}</span>
         {captain ? <span className={`cm-chip you ${sideOf(me)}`}><Crown size={14} /> {me === "HOST" ? names.a : names.b} captain</span> : <span className="cm-chip"><Eye size={14} /> Watching</span>}
       </TopBar>

@@ -47,8 +47,10 @@ export type HubConfig = {
    * "Caster mics" and follows the scenes (lib/sceneProfiles.ts).
    */
   casterMic?: { source: "pc" | "vdo"; streamId: string };
-  /** During a replay the live game stays on in the top-right corner (default on). */
+  /** During a replay something stays on in the top-right corner (default on): the live game, */
   replayPip?: boolean;
+  /** ...or, with "casters", the casters' camera (the Desk slot) instead. */
+  replayCornerCam?: "game" | "casters";
 };
 
 export const DEFAULT_CASTER_MIC = { source: "pc" as const, streamId: "los6_castermic" };

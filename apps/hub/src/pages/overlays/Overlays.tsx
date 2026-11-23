@@ -339,7 +339,7 @@ export function ReplayOverlay() {
           <motion.div key="pip" className="rp-pip" exit={{ opacity: 0, transition: { duration: 0.15 } }}>
             <motion.span className="rp-pip-tag" initial={{ opacity: 0, y: 14, clipPath: "inset(0 100% 0 0)" }}
               animate={{ opacity: 1, y: 0, clipPath: "inset(0 0% 0 0)", transition: { duration: 0.4, ease } }}>
-              <motion.span className="rp-pip-dot" initial={{ scale: 0 }} animate={{ scale: [0, 1.6, 1], transition: { delay: 0.2, duration: 0.45 } }} />Live
+              <motion.span className="rp-pip-dot" initial={{ scale: 0 }} animate={{ scale: [0, 1.6, 1], transition: { delay: 0.2, duration: 0.45 } }} />{r.cam === "casters" ? "Casters" : "Live"}
             </motion.span>
           </motion.div>
         )}
@@ -353,10 +353,12 @@ export function ReplayOverlay() {
             </motion.div>
             <AnimatePresence mode="wait">
               {(r.label || r.sub) && (
-                <motion.div key={`${r.label}|${r.sub}`} className="rp-info" initial={{ opacity: 0, x: -40, clipPath: "inset(0 100% 0 0)" }}
+                <motion.div key={`${r.label}|${r.sub}|${r.by ?? ""}|${r.meta ?? ""}`} className="rp-info" initial={{ opacity: 0, x: -40, clipPath: "inset(0 100% 0 0)" }}
                   animate={{ opacity: 1, x: 0, clipPath: "inset(0 0% 0 0)", transition: { delay: 0.32, duration: 0.45, ease } }} exit={{ opacity: 0, x: -20, transition: { duration: 0.15 } }}>
                   {r.label && <div className="rp-label">{r.label}</div>}
+                  {r.by && <div className="rp-by">{r.by}</div>}
                   {r.sub && <div className="rp-sub">{r.sub}</div>}
+                  {r.meta && <div className="rp-sub rp-meta">{r.meta}</div>}
                 </motion.div>
               )}
             </AnimatePresence>

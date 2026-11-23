@@ -566,7 +566,7 @@ function DraftSide({ side, name, maps, civs, bestOf, size, active, playedIn, win
       <h3 className="bc-ds-h">Maps</h3>
       <div className="bc-ds-maps">
         {Array.from({ length: m.nPicks }, (_, i) => m.picks[i]
-          ? <MapTile key={`mp${i}${m.picks[i].name}`} e={m.picks[i]} games={playedIn.map(m.picks[i].name)} winnerName={winnerName} />
+          ? <MapTile key={`mp${i}${m.picks[i].name}`} e={m.picks[i]} games={playedIn.map(m.picks[i].name)} winnerName={winnerName} side={side} />
           : <div key={`mp${i}`} className={`bc-mt is-empty${m.nextPick && i === m.picks.length ? " is-next" : ""}`}><div className="bc-mt-art" /></div>)}
         {m.nBans > 0 && <span className="bc-ds-sep" />}
         {Array.from({ length: m.nBans }, (_, i) => m.bans[i]
@@ -594,14 +594,16 @@ function DraftSide({ side, name, maps, civs, bestOf, size, active, playedIn, win
 
 const reveal = { initial: { opacity: 0, scale: 1.15, filter: "brightness(2)" }, animate: { opacity: 1, scale: 1, filter: "brightness(1)" }, transition: { type: "spring" as const, stiffness: 200, damping: 20 } };
 
-function MapTile({ e, ban, games = [], winnerName }: { e: DraftEntry; ban?: boolean; games?: PlayedMap[]; winnerName?: (s: "a" | "b") => string }) {
+/** A picked map; once played, green if this panel's team (side) won on it, red if it lost. */
+function MapTile({ e, ban, games = [], winnerName, side }: { e: DraftEntry; ban?: boolean; games?: PlayedMap[]; winnerName?: (s: "a" | "b") => string; side?: "a" | "b" }) {
   const art = optionArt(e.name, e.image);
   const g = games[games.length - 1];
+  const res = g?.winner && side ? (g.winner === side ? "won" : "lost") : null;
   return (
-    <motion.div className={`bc-mt${ban ? " is-ban" : ""}${g ? " is-played" : ""}`} {...reveal}>
+    <motion.div className={`bc-mt${ban ? " is-ban" : ""}${g ? " is-played" : ""}${res ? ` is-${res}` : ""}`} {...reveal}>
       <div className="bc-mt-art">{art.src ? <img src={art.src} alt="" /> : <span>?</span>}</div>
       <span className="bc-mt-name">{e.name}</span>
-      {g ? <span className={`bc-tag${g.winner ? " is-done" : ""}`}>Game {g.game}{g.winner && winnerName ? ` · ${winnerName(g.winner)}` : ""}</span>
+      {g ? <span className={`bc-tag${g.winner ? " is-done" : ""}${res ? ` bc-res-${res}` : ""}`}>G{g.game}{res ? (res === "won" ? " · Won" : " · Lost") : g.winner && winnerName ? ` · ${winnerName(g.winner)}` : ""}</span>
         : e.random ? <span className="bc-tag">Random</span> : null}
     </motion.div>
   );
@@ -611,13 +613,15 @@ function CivTile({ e, games }: { e: DraftEntry; games: PlayedCiv[] }) {
   const art = optionArt(e.name, e.image);
   const last = games[games.length - 1];
   const who = [last?.player, last?.position && (last.position === "flank" ? "Flank" : "Pocket")].filter(Boolean).join(" · ");
+  // green: the team won its (latest) game with this civ; red: played and lost
+  const res = last?.won === true ? "won" : last?.won === false ? "lost" : null;
   return (
-    <motion.div className={`bc-ct${games.length ? " is-played" : ""}`} {...reveal}>
+    <motion.div className={`bc-ct${games.length ? " is-played" : ""}${res ? ` is-${res}` : ""}`} {...reveal}>
       <div className="bc-ct-art">{art.src ? <img src={art.src} alt="" /> : <span>?</span>}</div>
       {art.emblem && <img className="bc-ct-emblem" src={art.emblem} alt="" />}
       {games.length > 0 && (
         <span className="bc-ct-games">
-          {games.map((p) => <b key={p.game} className={p.won === null ? "" : p.won ? "won" : "lost"}>G{p.game}{p.won === null ? "" : p.won ? " W" : " L"}</b>)}
+          {games.map((p) => <b key={p.game} className={p.won === null ? "" : p.won ? "won" : "lost"}>G{p.game}{p.won === null ? "" : p.won ? " Won" : " Lost"}</b>)}
         </span>
       )}
       {e.random && !games.length && <span className="bc-tag bc-ct-rand">Random</span>}

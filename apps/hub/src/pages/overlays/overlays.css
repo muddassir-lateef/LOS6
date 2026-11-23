@@ -203,7 +203,9 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .rp-dot { width: 0; height: 0; border-left: 22px solid var(--gold-hi); border-top: 13px solid transparent; border-bottom: 13px solid transparent; }
 .rp-info { padding: 10px 22px; background: var(--panel); box-shadow: var(--trim); text-align: right; max-width: 760px; }
 .rp-label { font-family: var(--display); font-weight: 700; font-size: 30px; }
-.rp-sub { font-size: 20px; color: #d9c9ad; margin-top: 2px; }
+.rp-sub { font-size: 20px; color: #d9c9ad; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-by { font-size: 20px; font-weight: 700; color: var(--gold-2, #e8c478); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-meta { margin-top: 0; font-size: 18px; color: rgba(217, 201, 173, .8); }
 
 /* ---------- stinger transition (see Stinger.tsx) ---------- */
 .stg { position: absolute; inset: 0; overflow: hidden; }

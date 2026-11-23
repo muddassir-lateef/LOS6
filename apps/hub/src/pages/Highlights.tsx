@@ -1,9 +1,9 @@
-import { Film, ListVideo, PictureInPicture2, Snail, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Volume2, VolumeX, Zap } from "lucide-react";
+import { Film, ListVideo, PictureInPicture2, Snail, Play, Repeat, Square, Star, Timer, Trash2, Trophy, Video, Volume2, VolumeX, Zap } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { applySceneAudio, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
-import { cutTo, growPip, preparePip, shrinkPip, togglePipNow, transitionDone } from "../lib/replayPip";
+import { cutTo, growPip, preparePip, shrinkPip, togglePipNow, transitionDone, type CornerCam } from "../lib/replayPip";
 import { clipWinner, openClipVote } from "../lib/votes";
 import { usePolls } from "../lib/series";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -79,10 +79,21 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   const teamsRef = useRef(teams);
   teamsRef.current = teams;
   const stopRef = useRef<(() => void) | null>(null);
+  /** The replay's caption, a short line each: who made the play, the match, the game. */
+  const caption = (h: Highlight, slow: boolean) => {
+    const by = tagText(h, teamsRef.current);
+    return { label: h.label || "Highlight", by: by ? `Good play · ${by}` : "", sub: h.match_label ?? "", meta: [h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · ") };
+  };
   // "Live game in the corner" (shared setting, default on); the ref is what the playing replay reads
-  const pipOn = config.replayPip !== false;
-  const pipRef = useRef(pipOn);
-  pipRef.current = pipOn;
+  // what the corner shows: the live game, or the casters' camera instead (shared, like the switch)
+  const cornerOn = config.replayPip !== false;
+  const cornerCam: CornerCam = config.replayCornerCam === "casters" ? "casters" : "game";
+  const pipOn = cornerOn && cornerCam === "game";
+  const castersOn = cornerOn && cornerCam === "casters";
+  const pipRef = useRef(cornerOn);
+  pipRef.current = cornerOn;
+  const camRef = useRef(cornerCam);
+  camRef.current = cornerCam;
   const pipShown = useRef(false);
   const playGen = useRef(0);
   const cfgRef = useRef(config);
@@ -252,7 +263,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
         let cut: Promise<void> | null = null;
         if (i === 0) {
           // the live game: full size (to shrink after the cut), already in the corner, or hidden
-          pip = await preparePip(obs, pipRef.current, obs.info.program).catch(() => null);
+          pip = await preparePip(obs, pipRef.current, obs.info.program, camRef.current).catch(() => null);
           pipShown.current = !!pip;
           await applySceneAudio(obs, cfgRef.current, "Replay", "before");
         }
@@ -285,7 +296,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           started = true;
           shownThisPass++;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [tagText(h, teamsRef.current), h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
+          hub.patch({ replay: { ...caption(h, slow), pip: !first && pipShown.current, corner: pipShown.current, cam: camRef.current, out: false } });
           // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
           const was = front;
           await show(obs, ps, to, first ? ps.a : front, !(first && pip?.shrink), soundRef.current);
@@ -310,7 +321,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           const first = !started;
           started = true;
           setPlaying(h);
-          hub.patch({ replay: { label: h.label || "Highlight", sub: [tagText(h, teamsRef.current), h.match_label, h.game_number && `Game ${h.game_number}`, slow && "Slow motion"].filter(Boolean).join(" · "), pip: !first && pipShown.current, corner: pipShown.current, out: false } });
+          hub.patch({ replay: { ...caption(h, slow), pip: !first && pipShown.current, corner: pipShown.current, cam: camRef.current, out: false } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
           frontRef.current = front.name;
           await obs.obs.call("SetInputMute", { inputName: front.name, inputMuted: !soundRef.current }).catch(() => {}); // silent unless "Clip sound"
@@ -393,19 +404,31 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     }
   };
 
-  /** "Live game in the corner" on/off (shared; undoable). While a replay plays it moves at once. */
-  const setPip = async (on: boolean, undoable = true) => {
-    const prev = cfgRef.current.replayPip !== false;
-    setConfig({ ...cfgRef.current, replayPip: on });
+  /**
+   * The replay corner (shared; undoable): the live game, the casters' camera, or nothing. Both take the
+   * same corner, so turning one on turns the other off. While a replay plays it changes at once.
+   */
+  const setCorner = async (kind: CornerCam | "off", undoable = true): Promise<string> => {
+    const was: CornerCam | "off" = cfgRef.current.replayPip === false ? "off" : cfgRef.current.replayCornerCam === "casters" ? "casters" : "game";
+    const on = kind !== "off";
+    setConfig({ ...cfgRef.current, replayPip: on, replayCornerCam: kind === "casters" ? "casters" : "game" });
     pipRef.current = on;
-    if (playing && obs.status === "connected") {
-      await togglePipNow(obs, on).catch(() => false);
+    if (on) camRef.current = kind;
+    if (playing && obs.status === "connected" && was !== kind) {
+      if (was !== "off") await togglePipNow(obs, false).catch(() => false);
+      if (on) await togglePipNow(obs, true, kind).catch(() => false);
       pipShown.current = on;
-      hub.patch({ replay: { pip: on, corner: on } });
+      hub.patch({ replay: { pip: on, corner: on, ...(on ? { cam: kind } : {}) } });
     }
-    if (undoable && prev !== on) offerUndo(`Live game in the corner ${on ? "on" : "off"}`, () => setPip(prev, false));
-    return `Live game in the corner is ${on ? "on" : "off"}${playing ? " (changed on the replay playing now)" : ""}.`;
+    const name = (k: CornerCam | "off") => (k === "casters" ? "Casters camera" : "Live game");
+    const text = on ? `${name(kind)} in the corner` : `${name(was)} in the corner off`;
+    if (undoable && was !== kind) offerUndo(text, () => setCorner(was, false));
+    return `${on ? `The replay corner shows the ${kind === "casters" ? "casters' camera" : "live game"}` : "The replay corner is off"}${playing ? " (changed on the replay playing now)" : ""}.`;
   };
+  /** "Live game in the corner" on/off. */
+  const setPip = (on: boolean, undoable = true) => setCorner(on ? "game" : "off", undoable);
+  /** "Casters camera" in the corner on/off. */
+  const setCasters = (on: boolean, undoable = true) => setCorner(on ? "casters" : "off", undoable);
 
   const stop = () => stopRef.current?.();
   /** "½ speed" for single replays started from this dashboard (remembered here only). */
@@ -457,7 +480,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   };
 
   const setSound = (on: boolean) => hub.patch({ show: { replaySound: on } });
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, slow, setSlow, sound, setSound, teams };
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, castersOn, setCasters, setCorner, slow, setSlow, sound, setSound, teams };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -537,6 +560,10 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
           <label className="hl-pip" style={{ marginLeft: 0 }} title="While a replay or a loop plays, the live game stays on in the top-right corner (it shrinks there after the cut and grows back before cutting back). Same setting for everyone.">
             <input type="checkbox" checked={hl.pipOn} onChange={(e) => hl.setPip(e.target.checked)} />
             <PictureInPicture2 size={15} /> Live game in the corner
+          </label>
+          <label className="hl-pip" style={{ marginLeft: 0 }} title="While a replay or a loop plays, the casters' camera sits in the top-right corner instead of the live game (the same corner, so only one of the two is on). Same setting for everyone.">
+            <input type="checkbox" checked={hl.castersOn} onChange={(e) => hl.setCasters(e.target.checked)} />
+            <Video size={15} /> Casters camera in the corner
           </label>
         </div>
         <div className="hl-clips" role="group" aria-label="Save a clip of the last N seconds">

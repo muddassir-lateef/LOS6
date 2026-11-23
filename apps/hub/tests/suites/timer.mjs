@@ -49,6 +49,19 @@ ok("pure check: both done → no block", D.draftsBlock(D.draftSteps({ maps: done
 await supabase.from("series_drafts").update({ result: done(false) }).eq("draft_id", "FNc" + tag);
 await C.startGame(s, 1);
 ok("both drafts done: game 1 starts", (await clock()).some((r) => r.game === 1 && !r.ended_at));
+
+// ---------- the line-up: only drafted civs (Copilot), one pocket a team
+const pk = (side, name) => ({ side: side === "a" ? "host" : "guest", action: "pick", name });
+await supabase.from("series_drafts").update({ result: { ...done(false), entries: [...["Franks", "Britons", "Mongols", "Celts"].map((c) => pk("a", c)), ...["Huns", "Aztecs", "Mayans", "Goths"].map((c) => pk("b", c))] } }).eq("draft_id", "FNc" + tag);
+ok("draftedCivs reads each team's picks", JSON.stringify(await D.draftedCivs(s0.id)) === JSON.stringify({ a: ["Franks", "Britons", "Mongols", "Celts"], b: ["Huns", "Aztecs", "Mayans", "Goths"] }));
+let a1 = await acts();
+m0 = await err(() => a1["game.record"].run({ series: "FNT", game: 2, start: false, civsA: `Franks (${ra[0]}, flank), Britons (${ra[1]}, pocket), Teutons (${ra[2]}, flank)`, civsB: `Huns (${rb[0]}, flank), Aztecs (${rb[1]}, pocket), Mayans (${rb[2]}, flank)` }));
+ok("Copilot: a civ the team didn't draft is refused, names their picks", /Teutons wasn't drafted by/.test(m0 ?? "") && /Celts/.test(m0 ?? ""), m0);
+const G = await load("/src/lib/seriesGames.ts");
+const two = G.gameProblems({ map: null, winner: null, civs: [{ side: "a", civ: "Franks", player: null, position: "pocket" }, { side: "a", civ: "Celts", player: null, position: "pocket" }] }, { a: "A", b: "B" }, 3);
+ok("a line-up with two pockets is refused (even before a winner)", two.some((x) => /only one pocket/.test(x)), two.join(" | "));
+ok("4v4: two pockets are fine, a third isn't", !G.gameProblems({ map: null, winner: null, civs: ["Franks", "Celts"].map((c) => ({ side: "a", civ: c, player: null, position: "pocket" })) }, { a: "A", b: "B" }, 4).length
+  && G.gameProblems({ map: null, winner: null, civs: ["Franks", "Celts", "Goths"].map((c) => ({ side: "a", civ: c, player: null, position: "pocket" })) }, { a: "A", b: "B" }, 4).some((x) => /only 2 pockets/.test(x)));
 await C.endGame(s, 1);
 let st = C.clockState(await clock(), s, C.recordedGames(await games(), s.id));
 ok("game 1 ended, not recorded → no Start game 2, needsRecord = 1", !st.canStart && st.needsRecord === 1 && st.next === 2, JSON.stringify({ canStart: st.canStart, needsRecord: st.needsRecord, next: st.next }));

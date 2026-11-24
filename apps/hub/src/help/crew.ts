@@ -132,6 +132,13 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 ## The screen
 - **Rail** across the top: Before · Drafts · Game 1 · Game 2 · Game 3 · Wrap-up. Green tick = done, red = now, crossed out = a game that won't be played (the set is already decided).
 - **The step card**: the set and score, what's happening, one sentence on what to do, and the **big button**. Under it, up to four **other choices** for this moment, each with a short hint.
+- **Timing**: the set against the schedule, live to the second:
+  - **What's running now** (the drafts, game N or the changeover) with its clock and the usual length for this event; it turns red when it runs past it. Before a set: **Starts in** a countdown to its slot (red **Overdue** once it's late).
+  - **Set clock**: how long the set has been going, and whether it started on time.
+  - **Against the usual pace**: minutes **saved** or **lost** on the parts already finished (each part is also listed underneath with its own saved / lost).
+  - **Likely finish**: a range (the soonest if one team wins every game from here, the latest if the set goes the distance) against the slot's end, with a verdict at the top: **Should end on time**, **Runs over only if it goes the distance**, or **Will run over**.
+  - The knock-on: the **next set** that day and when it's likely to start, and when **today ends**. Running late? **Push back** in the Run of show bar moves the rest of the day on the schedule.
+  - The usual pace comes from the other sets timed so far this event (typical numbers until then), so it gets better as the event goes on.
 - **Automatic**: the automations that fire from this step (tick or untick to switch one on or off; Undo works), and the game's **Who wins game N?** prediction with its votes and time left.
 - **Scenes**: only the 3 to 5 that make sense now; the one on air is highlighted.
 - **Replays** (the pane on the right, always there): instant replay, ½ speed, clip sound, the live game or casters camera in the corner, save a clip, the reel, the clips list with Loop, Play on air, Star and **Good play by…**. **R**, **Shift+R**, **H** work here too.

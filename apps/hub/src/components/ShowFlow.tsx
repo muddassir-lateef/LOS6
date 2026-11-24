@@ -22,6 +22,8 @@ import type { Poll } from "../lib/series";
 import type { useHubState } from "../lib/state";
 import type { useHighlights } from "../pages/Highlights";
 import { GameLog } from "./GameLog";
+import { FlowTiming } from "./FlowTiming";
+import { usePlan } from "../lib/runOfShow";
 import { HelpLink } from "./HelpDrawer";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -38,6 +40,7 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
   const live = series?.find((s) => s.status === "live") ?? null;
   const pair = useSeriesDraftPair(live?.id ?? null);
   const autos = useAutomations();
+  const plan = usePlan();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [record, setRecord] = useState<{ series: string; game: number; key: number } | null>(null);
@@ -143,6 +146,8 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
         )}
         {(busy || msg) && <p className="muted small flow-msg" role="status">{busy ? `${busy}…` : msg}</p>}
       </div>
+
+      <FlowTiming items={plan} series={series} clock={clock} />
 
       {(here.length > 0 || showPoll) && (
         <div className="card flow-autos" aria-label="Automations at this step">

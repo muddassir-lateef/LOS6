@@ -77,6 +77,33 @@ ok("flow: automations shown before a game = game start; while it runs = game end
 f = F.showFlow({ ...fb, program: null, series: [S({ code: "M1", status: "live" })] });
 ok("flow: without OBS, no scene branches (the game log still works)", f.primary?.id === "record" && !f.options.some((o) => o.obs));
 
+// ---------------- show flow timing (pure): a set against its slot
+{
+  const T = await load("/src/lib/flowTime.ts");
+  const R = await load("/src/lib/runOfShow.ts");
+  const day = "2026-12-17";
+  const at = (t) => new Date(R.planAt(day, t)).toISOString();
+  const items = [
+    { id: "i1", day, starts: "18:00", ends: "20:00", title: "Match 1 — A vs B", kind: "match", done: false },
+    { id: "i2", day, starts: "20:30", ends: "22:30", title: "Match 2 — C vs D", kind: "match", done: false },
+  ];
+  const m1 = S({ code: "M1", label: "Match 1", status: "live", score_a: 1, starts_at: at("18:00") });
+  const m2 = S({ code: "M2", label: "Match 2", position: 2, starts_at: at("20:30") });
+  const clk = [{ series_id: "M1", game: 0, started_at: at("18:05"), ended_at: null }, { series_id: "M1", game: 1, started_at: at("18:20"), ended_at: at("19:00") }];
+  const t = T.setTiming({ items, series: [m1, m2], clock: clk, now: R.planAt(day, "19:08") });
+  ok("timing: started 5 min late, drafts 15 min, game 1 40 min, changeover running 8 min", t?.startLate === 5 && t.segments.map((g) => `${g.label}:${Math.round(g.minutes)}`).join() === "Drafts:15,Game 1:40,Before game 2:8" && t.current?.kind === "gap", JSON.stringify(t?.segments.map((g) => [g.label, g.minutes])));
+  ok("timing: the set doesn't measure against itself: typical pace (40 / 10 / 15) while it's the only one", !t.pace.fromEvent && t.pace.game === 40 && t.pace.gap === 10 && t.pace.draft === 15);
+const done0 = S({ code: "M0", label: "Match 0", status: "done", position: 0 });
+const tp = T.setTiming({ items, series: [done0, m1, m2], clock: [...clk, { series_id: "M0", game: 0, started_at: at("14:00"), ended_at: at("16:00") }, { series_id: "M0", game: 1, started_at: at("14:10"), ended_at: at("14:46") }], now: R.planAt(day, "19:08") });
+ok("timing: with another timed set, its pace counts (game 36 min, drafts 10)", tp.pace.fromEvent && Math.round(tp.pace.game) === 36 && Math.round(tp.pace.draft) === 10, JSON.stringify(tp.pace));
+  ok("timing: likely finish 7:50 pm (2–0) to 8:40 pm (goes to 3), slot ends 8 pm", R.pkTime(t.finish.early) === "7:50 pm" && R.pkTime(t.finish.late) === "8:40 pm" && t.vsSlot.early === -10 && t.vsSlot.late === 40, JSON.stringify(t.vsSlot));
+  ok("timing: Match 2 due 8:30 pm, likely 15 min late (the middle of the range)", t.next?.late === 15 && R.pkTime(t.next.expected) === "8:45 pm");
+  const t2 = T.setTiming({ items, series: [m1, m2], clock: [clk[0], { ...clk[1], ended_at: at("18:52") }, { series_id: "M1", game: 2, started_at: at("18:58"), ended_at: null }], now: R.planAt(day, "19:10") });
+  ok("timing: game 1 in 32 min and a 6 min changeover = 12 min saved", Math.round(t2.savedSoFar) === 12 && T.savedText(t2.savedSoFar) === "12 min saved" && t2.current?.label === "Game 2", String(t2.savedSoFar));
+  const t3 = T.setTiming({ items, series: [{ ...m1, status: "upcoming" }, m2], clock: [], now: R.planAt(day, "17:30") });
+  ok("timing: before the set, a full set at the usual pace from its slot (6 pm + 15 + 40 + 10 + 40 = 7:45 pm)", t3?.started === null && R.pkTime(t3.finish.early) === "7:45 pm", t3 && R.pkTime(t3.finish.early));
+}
+
 // ---------------- stream health (pure)
 const smp = (o) => ({ at: 0, cpu: 20, fps: 30, diskMb: 200 * 1024, render: [0, 0], encode: [0, 0], stream: null, ...o });
 let h = H.judge(smp({ at: 4000, render: [0, 120], encode: [0, 120], stream: { active: true, bytes: 3_000_000, skipped: 0, total: 120, congestion: 0, reconnecting: false } }),

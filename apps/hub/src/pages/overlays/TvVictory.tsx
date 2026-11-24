@@ -1,7 +1,7 @@
 // The venue TVs' victory takeover: the moment a set is won (its winning result is saved), every TV
-// interrupts whatever it shows for VICTORY_SECS: white flashes, light rays and a shockwave in the
-// winner's colour, the crest crashing in, VICTORY, the score, the players rising up with their photos,
-// gold sparks falling, and what it means (into the Grand Final, the champions, or the points). Then the
+// interrupts whatever it shows for VICTORY_SECS: the winner's own banner (its v2 video) with a camera
+// flash, a shake, a lens flare, gold dust, light shafts, embers and bokeh, then VICTORY, the score, the
+// players rising up with their photos, and what it means (into the Grand Final, the champions, or the points). Then the
 // TV carries on. Each TV notices by itself (useVictory: the series going from undecided to decided),
 // so it needs no dashboard or automation; Venue TVs → "Celebrate wins" switches it off per TV, and a
 // takeover slide "victory:M7" plays it on purpose (Test the celebration).
@@ -14,6 +14,7 @@ import { decided } from "../../lib/seriesClock";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest } from "../../lib/teamLogos";
 import { faceOf } from "../../lib/people";
+import { teamVideo, V2 } from "./Look";
 
 export const VICTORY_SECS = 30;
 
@@ -37,11 +38,17 @@ export function useVictory(series: Series[], on: boolean) {
   return v;
 }
 
-// gold sparks: the same scatter every time (no flicker between renders)
-const SPARKS = Array.from({ length: 56 }, (_, i) => {
-  const r = (k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-  return { left: r(1) * 100, delay: r(2) * 6, dur: 3.5 + r(3) * 3.5, size: 5 + r(4) * 9, drift: (r(5) - 0.5) * 160, hue: r(6) > 0.7 ? "c" : "g" };
-});
+// embers rising and out-of-focus lights: the same scatter every time (no flicker between renders)
+const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+const EMBERS = Array.from({ length: 46 }, (_, i) => ({ left: rnd(i, 1) * 100, delay: rnd(i, 2) * 8, dur: 5 + rnd(i, 3) * 6, size: 2 + rnd(i, 4) * 5, drift: (rnd(i, 5) - 0.5) * 220 }));
+const BOKEH = Array.from({ length: 14 }, (_, i) => ({ x: rnd(i, 7) * 100, y: 10 + rnd(i, 8) * 80, r: 40 + rnd(i, 9) * 110, delay: rnd(i, 10) * 4 }));
+
+/** A muted looping clip at a playback rate. */
+function Clip({ src, className, rate }: { src: string; className: string; rate: number }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => { const v = ref.current; if (v) { v.playbackRate = rate; v.play().catch(() => {}); } }, [src, rate]);
+  return <video ref={ref} className={className} src={src} muted autoPlay loop playsInline preload="auto" />;
+}
 
 export function VictoryShow({ code, series, teams }: { code: string; series: Series[]; teams: PublishedTeam[] }) {
   const s = series.find((x) => x.code.toLowerCase() === code.toLowerCase()) ?? null;
@@ -66,41 +73,51 @@ export function VictoryShow({ code, series, teams }: { code: string; series: Ser
   if (!s || !info?.W) return null;
   const { W, L, score, note } = info;
   const champion = s.stage === "final";
+  const banner = teamVideo(W.name);
   return (
-    <div className={`tvv${champion ? " is-champ" : ""}`} style={{ ["--c" as any]: W.color || "#d4ac5a" }}>
-      <div className="tvv-bg" />
-      <div className="tvv-rays" />
-      <div className="tvv-rays r2" />
-      <div className="tvv-ring" />
-      <div className="tvv-ring d2" />
+    <div className={`tvv${champion ? " is-champ" : ""}${banner ? " has-banner" : ""}`} style={{ ["--c" as any]: W.color || "#d4ac5a" }}>
+      {/* the camera: a slow push in, a shake on each impact */}
+      <div className="tvv-cam">
+        {banner ? <Clip src={banner} className="tvv-banner" rate={0.9} /> : <Clip src={V2.hall} className="tvv-banner" rate={0.8} />}
+        <div className="tvv-grade" />
+        <Clip src={V2.burst} className="tvv-dust" rate={1} />
+        <div className="tvv-shafts"><i /><i /><i /></div>
+        <div className="tvv-leak l" /><div className="tvv-leak r" />
+        <div className="tvv-embers">{EMBERS.map((e, i) => <i key={i} style={{ left: `${e.left}%`, width: e.size, height: e.size, animationDelay: `${0.6 + e.delay}s`, animationDuration: `${e.dur}s`, ["--dx" as any]: `${e.drift}px` }} />)}</div>
+        <div className="tvv-bokeh">{BOKEH.map((b, i) => <i key={i} style={{ left: `${b.x}%`, top: `${b.y}%`, width: b.r, height: b.r, animationDelay: `${b.delay}s` }} />)}</div>
+      </div>
+      <div className="tvv-flare" />
       <div className="tvv-flash" />
-      <div className="tvv-sparks">{SPARKS.map((p, i) => <i key={i} className={p.hue} style={{ left: `${p.left}%`, width: p.size, height: p.size * 1.6, animationDelay: `${1 + p.delay}s`, animationDuration: `${p.dur}s`, ["--dx" as any]: `${p.drift}px` }} />)}</div>
+      <div className="tvv-vignette" />
+      <div className="tvv-grain" />
 
-      <motion.div className="tvv-kicker" initial={{ opacity: 0, letterSpacing: "1.2em" }} animate={{ opacity: 1, letterSpacing: "0.42em" }} transition={{ delay: 0.9, duration: 1.2 }}>
-        {s.stage === "final" ? "The Grand Final" : s.stage === "show" ? "The show match" : `${s.code} · group stage`}
-      </motion.div>
-      <motion.div className="tvv-crest" initial={{ scale: 3.2, opacity: 0, filter: "blur(18px)" }} animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }} transition={{ delay: 0.25, duration: 0.7, ease: [0.2, 1.4, 0.4, 1] }}>
-        <TeamCrest name={W.name} className="tvv-crest-img" />
-      </motion.div>
-      <motion.h1 className="tvv-title" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1.05, duration: 0.55, ease: [0.2, 1.5, 0.4, 1] }}>
-        {champion ? "Champions" : "Victory"}
-      </motion.h1>
-      <motion.div className="tvv-team" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 1.6, duration: 0.6 }}>{W.name}</motion.div>
-      <motion.div className="tvv-score" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.1, duration: 0.6 }}>
-        <b className="mono">{score}</b><span>over</span><TeamCrest name={L?.name} className="tvv-l-crest" /><span className="tvv-l">{L?.name ?? "?"}</span>
-      </motion.div>
+      {!banner && <motion.div className="tvv-crest" initial={{ scale: 2.4, opacity: 0, filter: "blur(16px)" }} animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }} transition={{ delay: 0.25, duration: 0.8, ease: [0.2, 1.3, 0.4, 1] }}><TeamCrest name={W.name} className="tvv-crest-img" /></motion.div>}
+
+      <div className="tvv-copy">
+        <motion.div className="tvv-kicker" initial={{ opacity: 0, letterSpacing: "0.9em" }} animate={{ opacity: 1, letterSpacing: "0.38em" }} transition={{ delay: 0.8, duration: 1.4 }}>
+          {s.stage === "final" ? "The Grand Final" : s.stage === "show" ? "The show match" : `${s.code} · group stage`}
+        </motion.div>
+        <motion.h1 className="tvv-title" initial={{ opacity: 0, scale: 1.25, filter: "blur(14px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ delay: 0.95, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
+          {champion ? "Champions" : "Victory"}
+        </motion.h1>
+        <motion.div className="tvv-team" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5, duration: 0.7 }}>{W.name}</motion.div>
+        <motion.div className="tvv-score" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2, duration: 0.7 }}>
+          <b className="mono">{score}</b><span>over</span><TeamCrest name={L?.name} className="tvv-l-crest" /><span className="tvv-l">{L?.name ?? "?"}</span>
+        </motion.div>
+        {note && <motion.div className="tvv-note" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 2.5, duration: 0.7 }}>{note}</motion.div>}
+      </div>
+
       <div className="tvv-players">
         {W.players.map((p, i) => {
           const f = faceOf(p);
           return (
-            <motion.figure key={p.user_id || p.name} initial={{ y: 160, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 2.6 + i * 0.22, duration: 0.6, ease: [0.2, 1.2, 0.4, 1] }}>
+            <motion.figure key={p.user_id || p.name} initial={{ y: 120, opacity: 0, filter: "blur(10px)" }} animate={{ y: 0, opacity: 1, filter: "blur(0px)" }} transition={{ delay: 2.9 + i * 0.25, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}>
               {p.photo ? <img className="cut" src={p.photo} alt="" /> : f ? <img className="round" src={f} alt="" referrerPolicy="no-referrer" /> : <span className="init">{p.name.slice(0, 1).toUpperCase()}</span>}
               <figcaption>{p.name}</figcaption>
             </motion.figure>
           );
         })}
       </div>
-      {note && <motion.div className="tvv-note" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 3.6 + W.players.length * 0.2, duration: 0.6 }}>{note}</motion.div>}
     </div>
   );
 }

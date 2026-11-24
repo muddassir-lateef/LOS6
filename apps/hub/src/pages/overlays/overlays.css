@@ -454,3 +454,4 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .tv-text-title { margin: 0; font-family: var(--display); font-size: 118px; font-weight: 800; line-height: 1.05; letter-spacing: .02em; color: var(--gold-hi, #f3d58f); text-shadow: 0 8px 40px rgba(0,0,0,.7); }
 .tv-text-sub { margin: 0; font-size: 46px; font-weight: 600; color: #f1e4c8; text-shadow: 0 4px 18px rgba(0,0,0,.8); }
 .tv-tick-low .tv-ticker { bottom: 8px; height: 52px; } /* under an overlay scene: as low as it goes */
+.tv-coin-photo { object-position: 50% 6%; }

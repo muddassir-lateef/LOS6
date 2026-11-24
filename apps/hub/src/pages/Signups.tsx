@@ -111,8 +111,8 @@ export function Signups({ auth }: { auth: Auth }) {
             <>
               <Suspense fallback={<div className="muted small">Loading map…</div>}>
                 <PickupMap points={[
-                  ...transport.filter((r) => r.pickup_lat != null).map((r) => ({ lat: r.pickup_lat!, lng: r.pickup_lng!, title: who(r), avatar: r.profile?.avatar_url, sub: ["Looking for a ride", r.coming_from, r.phone].filter(Boolean).join(" · ") })),
-                  ...drivers.filter((r) => r.offer_lat != null).map((r) => ({ lat: r.offer_lat!, lng: r.offer_lng!, title: who(r), sub: [`Driving · ${r.offer_seats} seat${r.offer_seats === 1 ? "" : "s"}`, r.offer_from, r.phone].filter(Boolean).join(" · "), kind: "driver" as const, avatar: r.profile?.avatar_url })),
+                  ...transport.filter((r) => r.pickup_lat != null).map((r) => ({ lat: r.pickup_lat!, lng: r.pickup_lng!, title: who(r), avatar: r.profile?.photo_url ?? r.profile?.avatar_url, sub: ["Looking for a ride", r.coming_from, r.phone].filter(Boolean).join(" · ") })),
+                  ...drivers.filter((r) => r.offer_lat != null).map((r) => ({ lat: r.offer_lat!, lng: r.offer_lng!, title: who(r), sub: [`Driving · ${r.offer_seats} seat${r.offer_seats === 1 ? "" : "s"}`, r.offer_from, r.phone].filter(Boolean).join(" · "), kind: "driver" as const, avatar: r.profile?.photo_url ?? r.profile?.avatar_url })),
                 ]} />
               </Suspense>
               <p className="muted xs"><span className="su-key su-key-rider" /> looking for a ride <span className="su-key su-key-driver" /> can offer a ride</p>

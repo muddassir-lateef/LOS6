@@ -19,6 +19,7 @@ import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset } from "../
 import { currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries, useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow, teamAt, teamSize } from "../../lib/series";
 import { usePublishedTeams, type PublishedTeam } from "../../lib/publishedTeams";
 import { photoByName } from "../../lib/people";
+import { useFace } from "../../lib/faces";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
 import { findMap, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../../lib/maps";
 import { useHubState, type HubState } from "../../lib/state";
@@ -89,10 +90,15 @@ function Kicker({ children }: { children: React.ReactNode }) {
   return <div className="bc-kicker"><span className="bc-rule" />{children}<span className="bc-rule r" /></div>;
 }
 
-/** A player's cut-out photo (standing, no circle) when they have one; else their round Discord picture or first letter. */
+/**
+ * A player's cut-out photo (standing, no circle) when it's passed; else their uploaded photo in a round
+ * badge (anyone with one, by their Discord picture or name), else the round Discord picture or first letter.
+ */
 function Avatar({ url, name, size = 64, photo }: { url: string | null; name: string; size?: number; photo?: string | null }) {
   const [bad, setBad] = useState<string | null>(null);
+  const face = useFace({ url, name });
   if (photo && bad !== photo) return <img className="bc-cut" src={photo} alt="" style={{ height: Math.round(size * 1.45) }} onError={() => setBad(photo)} />;
+  if (face && bad !== face) return <img className="bc-avatar bc-avatar-photo" src={face} alt="" width={size} height={size} onError={() => setBad(face)} />;
   return url && bad !== url
     ? <img className="bc-avatar" src={url} alt="" width={size} height={size} onError={() => setBad(url)} />
     : <span className="bc-avatar bc-avatar-x" style={{ width: size, height: size, fontSize: size * 0.42 }}>{name.slice(0, 1).toUpperCase()}</span>;

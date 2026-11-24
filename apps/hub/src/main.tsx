@@ -45,6 +45,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/handbook": lazy(() => retryImport(() => import("./pages/Handbook")).then((m) => ({ default: m.HandbookPage }))),
   "/guides": lazy(() => retryImport(() => import("./pages/Guides")).then((m) => ({ default: m.GuidesPage }))),
   "/daysheets": lazy(() => retryImport(() => import("./pages/DaySheets")).then((m) => ({ default: m.DaySheetsPage }))),
+  "/showmatch-guide": lazy(() => retryImport(() => import("./pages/ShowMatchGuide")).then((m) => ({ default: m.ShowMatchGuidePage }))),
   "/prize-plan": lazy(() => retryImport(() => import("./pages/PrizePlan")).then((m) => ({ default: m.PrizePlanPage }))),
   "/draft": lazy(() => retryImport(() => import("./pages/Draft")).then((m) => ({ default: m.DraftPage }))),
   "/casters": lazy(() => retryImport(() => import("./pages/Casters")).then((m) => ({ default: m.CastersPage }))),

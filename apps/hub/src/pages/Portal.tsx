@@ -7,10 +7,14 @@ import "../styles/theme.css";
 import "./portal.css";
 import { motion } from "../components/Motion";
 import { INVITE_ROLE, pendingInvite, useInviteInfo } from "../lib/invites";
+import { useFace } from "../lib/faces";
 
-export function Avatar({ url, name, size = 32 }: { url: string | null | undefined; name: string; size?: number }) {
+/** A round picture: their uploaded photo if they have one (Teams → People), else the Discord picture, else the first letter. */
+export function Avatar({ url, name, size = 32, id }: { url: string | null | undefined; name: string; size?: number; id?: string | null }) {
   // an old Discord picture can stop loading: show the first letter instead of a broken image
   const [bad, setBad] = useState<string | null>(null);
+  const face = useFace({ url, name, id });
+  if (face && bad !== face) return <img className="avatar avatar-photo" src={face} alt="" width={size} height={size} onError={() => setBad(face)} />;
   return url && bad !== url ? (
     <img className="avatar" src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" onError={() => setBad(url)} />
   ) : (

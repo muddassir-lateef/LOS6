@@ -1,0 +1,65 @@
+/* /showmatch-guide (ShowMatchGuide.tsx): the show match players' guide, A4, on the handbook's paper. */
+
+.sg-cover { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4mm; padding-top: 4mm; }
+.sg-crest { width: 30mm; height: 30mm; object-fit: contain; filter: drop-shadow(0 2mm 4mm rgba(60,30,10,.25)); }
+.sg-h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 40pt; letter-spacing: .04em; line-height: 1.05; color: var(--ox); }
+.sg-lead { max-width: 150mm; margin: 0; font-size: 12pt; color: var(--ink-2); }
+.sg-when { display: flex; flex-direction: column; gap: 1mm; padding: 3mm 8mm; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sg-when b { font-family: var(--font-display); font-size: 19pt; color: var(--ink); }
+.sg-when span { font-size: 10pt; color: var(--mute); }
+.sg-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6mm; width: 100%; margin-top: 3mm; }
+.sg-vs > em { font-family: var(--font-display); font-style: normal; font-size: 22pt; font-weight: 800; color: var(--gold); }
+.sg-badge { display: flex; flex-direction: column; align-items: center; gap: 1.5mm; }
+.sg-badge b { font-family: var(--font-display); font-size: 17pt; font-weight: 800; border-bottom: 1mm solid var(--c); padding-bottom: 1mm; }
+.sg-badge small { font-size: 8.5pt; color: var(--mute); }
+.sg-faces { display: flex; align-items: flex-end; justify-content: center; height: 34mm; }
+.sg-faces img.cut, .sg-faces img.round { height: 34mm; width: 18mm; object-fit: cover; object-position: 50% 0; margin: 0 -1.5mm; filter: drop-shadow(0 1mm 2mm rgba(40,20,5,.35)); }
+.sg-faces img.round { width: 14mm; height: 14mm; margin: 0 1mm 6mm; border-radius: 50%; box-shadow: 0 0 0 0.6mm var(--c); }
+.sg-faces > .sg-init, .sg-faces > span { width: 14mm; height: 14mm; margin: 0 1mm 6mm; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 13pt; }
+.sg-points { list-style: none; margin: 5mm 0 0; padding: 0; max-width: 160mm; text-align: left; display: flex; flex-direction: column; gap: 2.5mm; font-size: 10.5pt; }
+.sg-points li { padding-left: 6mm; position: relative; }
+.sg-points li::before { content: ""; position: absolute; left: 0; top: 2mm; width: 2.5mm; height: 2.5mm; transform: rotate(45deg); background: var(--gold); }
+
+.sg-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin-top: 2mm; }
+.sg-team header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1mm 3mm; padding-bottom: 2mm; border-bottom: 1px solid var(--line); }
+.sg-team header b { font-family: var(--font-display); font-size: 17pt; font-weight: 800; }
+.sg-team header small { flex-basis: 100%; font-size: 8pt; color: var(--mute); }
+.sg-dot { width: 4mm; height: 4mm; border-radius: 50%; background: var(--c); align-self: center; }
+.sg-players { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm 3mm; margin-top: 6mm; }
+.sg-players figure { margin: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.sg-photo { width: 42mm; height: 56mm; display: flex; align-items: flex-end; justify-content: center; border-bottom: 0.8mm solid var(--c); background: radial-gradient(closest-side at 50% 70%, rgba(184,137,58,.18), transparent); }
+.sg-photo img.cut { max-height: 56mm; max-width: 42mm; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 1mm 2mm rgba(40,20,5,.3)); }
+.sg-photo img.round { width: 30mm; height: 30mm; border-radius: 50%; object-fit: cover; margin-bottom: 6mm; box-shadow: 0 0 0 0.8mm var(--c); }
+.sg-photo > .sg-init, .sg-photo > span { width: 30mm; height: 30mm; margin-bottom: 7mm; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 20pt; }
+.sg-players figcaption { margin-top: 1.5mm; display: flex; flex-direction: column; }
+.sg-players figcaption b { font-size: 12.5pt; }
+.sg-players figcaption small { font-size: 7.5pt; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--ox); }
+.sg-players figure.is-captain .sg-photo { border-bottom-width: 1.4mm; }
+.sg-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin-top: 9mm; padding-top: 4mm; border-top: 1px solid var(--line); }
+.sg-strip > div { display: flex; flex-direction: column; gap: 1mm; }
+.sg-strip b { font-size: 11pt; }
+
+.sg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 9mm; margin-top: 2mm; }
+.sg-two > div { display: flex; flex-direction: column; gap: 2mm; }
+.sg-two .hb-kicker { margin-top: 5mm; }
+.sg-list { margin: 0; padding-left: 4.5mm; display: flex; flex-direction: column; gap: 2.4mm; font-size: 10.5pt; }
+.sg-tl { list-style: none; margin: 0; padding: 0; }
+.sg-tl li { display: grid; grid-template-columns: 18mm 1fr; gap: 2mm; padding: 2mm 0; border-bottom: 1px solid var(--line); font-size: 10.5pt; }
+.sg-tl li.is-show { color: var(--ox); }
+.sg-tl em { font-style: normal; font-weight: 700; color: var(--ox); }
+.sg-t { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sg-maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; margin-top: 1mm; }
+.sg-maps span { display: flex; flex-direction: column; align-items: center; gap: 0.8mm; font-size: 8.5pt; text-align: center; }
+.sg-maps img { width: 16mm; height: 16mm; object-fit: contain; }
+.sg-maps span.is-admin { font-weight: 800; color: var(--ox); }
+.sg-plan { width: 100%; border-collapse: collapse; margin-top: 1mm; font-size: 9pt; }
+.sg-plan th { text-align: left; padding: 1.2mm; border-bottom: 1px solid var(--ink-2); font-weight: 700; }
+.sg-plan td { height: 14mm; border-bottom: 1px solid var(--line); border-right: 1px dotted var(--line); }
+.sg-plan td:last-child { border-right: 0; width: 13mm; }
+.sg-small { margin: 2mm 0 0; font-size: 8.5pt; color: var(--mute); }
+.sg-qr { display: flex; align-items: center; justify-content: center; gap: 5mm; margin-top: auto; padding-top: 5mm; border-top: 1px solid var(--line); font-size: 9.5pt; color: var(--ink-2); }
+.sg-qr img { width: 24mm; height: 24mm; }
+.sg-init { display: grid; place-items: center; border-radius: 50%; background: var(--c); color: #fff; font-family: var(--font-display); font-weight: 800; }
+.sg-photo > .sg-init { margin-bottom: 9mm; font-size: 24pt; }
+.sg-faces > .sg-init { width: 14mm; height: 14mm; margin: 0 1mm 6mm; font-size: 13pt; }
+.sg .sg-qr { margin-bottom: 5mm; }

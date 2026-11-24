@@ -7,7 +7,7 @@
 // there when it starts. Everything else (scoreboard, versus, line-up, game log, predictions, MVP vote)
 // works as for any match once the show match is put on the scoreboard in Live → Match.
 
-import { Check, CircleAlert, Copy, Crown, ExternalLink, MessageCircle, Search, Swords, UserMinus, X } from "lucide-react";
+import { Check, CircleAlert, Copy, Crown, ExternalLink, MessageCircle, Search, Swords, UserMinus, X, FileText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { HelpLink } from "../components/HelpDrawer";
 import { displayName } from "../lib/auth";
@@ -183,6 +183,11 @@ export function ShowMatch() {
           <span className="rw-actions">
             <button className="btn btn-sm btn-primary" onClick={copy}><Copy size={14} /> {copied ? "Copied" : "Copy"}</button>
             <a className="btn btn-sm" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>
+          </span>
+          <p className="muted small">The <b>players' guide</b> (4 pages, to send with it): the time, both teams with their photos and captains, the evening, how the draft works with a grid to plan the civs, and the rules in the game. It's printed from the live teams: re-print it after changing them (<code>sh scripts/print-guides.sh</code>), or open the page and save it as PDF.</p>
+          <span className="rw-actions">
+            <a className="btn btn-sm" href="/LOS6-Show-Match-Guide.pdf" target="_blank" rel="noreferrer"><FileText size={14} /> Players' guide (PDF)</a>
+            <a className="btn btn-sm btn-ghost" href="/showmatch-guide" target="_blank" rel="noreferrer">Open the live page</a>
           </span>
         </div>
       </section>

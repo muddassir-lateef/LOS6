@@ -42,6 +42,7 @@ import { StatsBoard } from "./Broadcast";
 import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
 import { page, PUBLIC_SITE } from "../../lib/site";
+import { faceFor, useFace } from "../../lib/faces";
 import { mirrorSlide, overlayDef, panelSlide, parseSlide, pickScreen, screensOf, takeoverOn, type TvSlide } from "../../lib/tvScreens";
 
 /** The event day a moment belongs to, in Lahore (play runs past midnight, so before 6 am counts as the day before). */
@@ -477,6 +478,7 @@ function StandingsPanel({ series, teams }: { series: Series[]; teams: { name: st
 }
 
 function CoinsPanel({ rows, url }: { rows: { rank: number; name: string; avatar_url: string | null; coins: number }[]; url: string }) {
+  useFace({}); // re-render when the uploaded photos load
   const qr = useQr(url + "/spectator#ranks", 300);
   return (
     <div className="tv-coins">
@@ -486,7 +488,7 @@ function CoinsPanel({ rows, url }: { rows: { rank: number; name: string; avatar_
           {rows.map((r, i) => (
             <div key={r.name + i} className={`tv-coin-row${r.rank <= 3 ? ` m${r.rank}` : ""}`}>
               <span className="tv-coin-rank">{r.rank}</span>
-              {r.avatar_url ? <img className="tv-coin-av" src={r.avatar_url} alt="" /> : <span className="tv-coin-av">{r.name.slice(0, 1)}</span>}
+              {faceFor({ url: r.avatar_url, name: r.name }) ? <img className="tv-coin-av tv-coin-photo" src={faceFor({ url: r.avatar_url, name: r.name })!} alt="" /> : r.avatar_url ? <img className="tv-coin-av" src={r.avatar_url} alt="" /> : <span className="tv-coin-av">{r.name.slice(0, 1)}</span>}
               <span className="tv-coin-name">{r.name}</span>
               <b className="mono">{coinFmt(r.coins)}</b>
             </div>

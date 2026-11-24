@@ -55,7 +55,7 @@ ok("nextText reads well", /Next: Start game 1/.test(N.nextText(n)), N.nextText(n
 
 // ---------------- show flow (pure): the guided path through a set
 const F = await load("/src/lib/showFlow.ts");
-const fb = { ...base, names: { a: "Lahore", b: "Karachi" }, draftsBlock: null, scenes: ["Game", "Casters", "Versus", "Line-up", "Standings", "Draft", "Break", "Starting Soon", "Map Pool", "Game + PiP", "Team A", "Team B"] };
+const fb = { ...base, names: { a: "Lahore", b: "Karachi" }, draftsBlock: null, scenes: ["Game", "Casters", "Versus", "Line-up", "Standings", "Teams", "Draft", "Break", "Starting Soon", "Map Pool", "Game + PiP", "Team A", "Team B"] };
 const nowOf = (f) => f.rail.find((r) => r.state === "now")?.key;
 let f = F.showFlow({ ...fb, series: [S({ code: "M1", position: 1 }), S({ code: "M2", position: 2 })] });
 ok("flow: nothing on air → Before M1, put it on air; Break / Starting Soon as branches", f.phase === "before" && f.primary?.id === "series.scoreboard" && f.options.some((o) => o.id === "flow.break") && nowOf(f) === "before", JSON.stringify({ p: f.phase, o: f.options.map((o) => o.label) }));
@@ -178,7 +178,7 @@ ok("timing: with another timed set, its pace counts (game 36 min, drafts 10)", t
   // show flow: the story screens as choices; keys
   const before = F.showFlow({ ...fb, series: [S({ code: "M1", position: 1 }), S({ code: "M2", position: 2 })] });
   const after = F.showFlow({ ...fb, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "M2", position: 2 })] });
-  ok("flow: Before a group set offers Head to head and Tonight's scenarios; after one, What just changed", before.options.some((o) => o.id === "flow.standings" && o.args.view === "h2h") && before.options.some((o) => o.args?.view === "scenarios") && after.options.some((o) => o.args?.view === "changed"), before.options.map((o) => o.label).join(", ") + " / " + after.options.map((o) => o.label).join(", "));
+  ok("flow: Before a group set offers Head to head and Tonight's scenarios; after one, What just changed", before.options.some((o) => o.id === "flow.standings" && o.args.view === "h2h" && o.args.scene === "Teams") && before.options.some((o) => o.args?.view === "scenarios") && after.options.some((o) => o.args?.view === "changed"), before.options.map((o) => o.label).join(", ") + " / " + after.options.map((o) => o.label).join(", "));
   const beforeGF = F.showFlow({ ...fb, mvp: false, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "GF", position: 2, stage: "final", best_of: 5 })] });
   ok("flow: before the Grand Final, Road to the Grand Final instead of scenarios", beforeGF.options.some((o) => o.args?.view === "bracket") && !beforeGF.options.some((o) => o.args?.view === "scenarios"), beforeGF.options.map((o) => o.label).join(", "));
   const K = await load("/src/lib/shortcuts.ts");

@@ -18,6 +18,7 @@
 //
 // Options (query string): ?rotate=15 seconds per panel · ?stinger=0 plain
 // crossfade · ?panels=live,join,... only these · ?join=<url for the QR code>
+// · ?screen=2 which TV (its setup in Live → Graphics → Venue TVs) · ?slide=standings:grid one slide only
 // · ?at=2026-12-17T15:00 pretend it's that time (to preview a match day)
 
 import { featureOn } from "../../lib/features";
@@ -40,7 +41,8 @@ import type { DraftEntry, LiveDraft } from "../../lib/draft";
 import { StatsBoard } from "./Broadcast";
 import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
-import { PUBLIC_SITE } from "../../lib/site";
+import { page, PUBLIC_SITE } from "../../lib/site";
+import { mirrorSlide, overlayDef, panelSlide, parseSlide, pickScreen, screensOf, takeoverOn, type TvSlide } from "../../lib/tvScreens";
 
 /** The event day a moment belongs to, in Lahore (play runs past midnight, so before 6 am counts as the day before). */
 function eventDay(t: Date | string) {
@@ -98,13 +100,15 @@ function nextMeal(meals: Meal[], now: Date) {
 export function TvScreen() {
   const q = new URLSearchParams(location.search);
   const rotateParam = q.get("rotate");
-  const useStinger = q.get("stinger") !== "0";
   const only = q.get("panels")?.split(",").filter((p): p is TvPanel => (TV_PANELS as readonly string[]).includes(p));
   const joinUrl = q.get("join") ?? PUBLIC_SITE;
 
   const { state, connected } = useHubState();
-  // ?rotate= wins (for one TV); otherwise the crew's setting in Live → Venue TV
-  const rotateMs = clampTiming("tvRotateSecs", rotateParam ?? state.timing.tvRotateSecs) * 1000;
+  // which TV this is (?screen=2, its id or its name) and its own setup (Live → Graphics → Venue TVs)
+  const screen = pickScreen(screensOf(state.tv), q.get("screen"));
+  const useStinger = q.get("stinger") === "0" ? false : screen.stinger;
+  // ?rotate= wins (for one TV); then this TV's seconds; then the crew's usual (Timing → Venue TV)
+  const baseSecs = rotateParam ? clampTiming("tvRotateSecs", rotateParam) : screen.secs > 0 ? screen.secs : clampTiming("tvRotateSecs", state.timing.tvRotateSecs);
   const now = useNow(1000);
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
@@ -135,65 +139,135 @@ export function TvScreen() {
     join: true,
   };
   const off = new Set(state.tv.off ?? []);
-  const panels = (only ?? [...TV_PANELS]).filter((p) => has[p] && !off.has(p));
-  const pinned = state.tv.pin && has[state.tv.pin] ? state.tv.pin : null;
+  const playable = (sl: TvSlide) => sl.kind !== "panel" || (has[sl.panel] && !off.has(sl.panel));
+  const list = (only ? only.map(panelSlide) : screen.slides).filter(playable);
+
+  // what's on: a takeover, else the old "pin" (every TV), else this TV's mode
+  const takeover = takeoverOn(state.tv.takeover, screen.id, now.getTime()) ? state.tv.takeover!.slide : null;
+  const pinned = state.tv.pin && has[state.tv.pin] ? panelSlide(state.tv.pin) : null;
+  const held = screen.mode === "hold" ? (screen.slides.find((x) => x.id === screen.hold && playable(x)) ?? list[0] ?? null) : null;
+  const mirrored = screen.mode === "mirror" ? mirrorSlide(state.show.onAir, state.show.standingsView, state.show.teamsView) : null;
+  // ?slide=standings:grid (or food, text:Hello|World…) previews one slide, e.g. from the Overlay gallery
+  const forced = useMemo(() => (q.get("slide") ? parseSlide(q.get("slide")!) : null), []);
+  const fixed = forced ?? takeover ?? pinned ?? held ?? mirrored;
 
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const advance = () => setIdx((i) => i + 1);
   const t = useStingerClock({ playing, onCut: advance, onDone: () => setPlaying(false) });
+  const current: TvSlide = fixed ?? (list.length ? list[idx % list.length] : panelSlide("join"));
+  const next: TvSlide | null = !fixed && list.length > 1 ? list[(idx + 1) % list.length] : null;
+  const secs = (fixed ? baseSecs : current.secs || baseSecs) * 1000;
   useEffect(() => {
-    if (pinned || panels.length < 2) return;
-    const timer = setInterval(() => (useStinger ? setPlaying(true) : advance()), rotateMs);
-    return () => clearInterval(timer);
-  }, [panels.length, rotateMs, useStinger, pinned]);
-  const panel: TvPanel = pinned ?? (panels.length ? panels[idx % panels.length] : "join");
+    if (fixed || list.length < 2) return;
+    const timer = setTimeout(() => (useStinger ? setPlaying(true) : advance()), secs);
+    return () => clearTimeout(timer);
+  }, [idx, list.length, secs, useStinger, !!fixed]);
 
   // A new poll going on stream jumps the queue once, so the room sees it straight away.
   const lastPoll = useRef(state.show.poll);
   useEffect(() => {
-    if (state.show.poll && state.show.poll !== lastPoll.current && panels.includes("poll")) setIdx(panels.indexOf("poll"));
+    const at = list.findIndex((x) => x.kind === "panel" && x.panel === "poll");
+    if (state.show.poll && state.show.poll !== lastPoll.current && at >= 0) setIdx(at);
     lastPoll.current = state.show.poll;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.show.poll, panels.includes("poll")]);
+  }, [state.show.poll, list.some((x) => x.kind === "panel" && x.panel === "poll")]);
 
   const nameOf = (s: Series, side: "a" | "b") => {
     const i = sideTeam(s, side, series, teams.length);
     return teamAt(teams, i) ?? { name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a45", players: [] };
   };
+  const look = screen.look === "auto" ? null : screen.look;
+  const ticker = screen.ticker === "off" ? null : screen.ticker === "own" ? screen.message : state.tv.message;
+  // overlay scenes play in frames; the current one and the next (loaded early, so the switch is instant)
+  const frames = [current, next].filter((x): x is TvSlide & { kind: "overlay" } => !!x && x.kind === "overlay");
+  const full = current.kind === "overlay";
 
   return (
     <Stage solid>
-      <BrandStage corners={false} />
-      <div className="tv-frame" />
-      <TvHeader now={now} />
-      <div className="tv-body">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={panel + (useStinger ? "" : idx)}
-            className="tv-panel"
-            initial={{ opacity: 0, y: useStinger ? 0 : 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: useStinger ? 0 : 0.35 } }}
-            transition={{ duration: useStinger ? 0.01 : 0.5 }}
-          >
-            {panel === "live" && <LivePanel state={state} connected={connected} series={series} nameOf={nameOf} />}
-            {panel === "today" && (todays.length ? <TodayPanel rows={todays} nameOf={nameOf} now={now} /> : <DaysPanel now={now} />)}
-            {panel === "draft" && drafts.running && <DraftPanel d={drafts.running.draft} names={{ host: state.scoreboard.teamA, guest: state.scoreboard.teamB }} />}
-            {panel === "standings" && <StandingsPanel series={series} teams={teams} />}
-            {panel === "stats" && <div className="tv-stats"><Kicker>Civs &amp; maps · every game so far</Kicker><StatsBoard compact /></div>}
-            {panel === "coins" && <CoinsPanel rows={board ?? []} url={joinUrl} />}
-            {panel === "poll" && onAirPoll && <PollPanel p={onAirPoll} url={joinUrl} />}
-            {panel === "food" && meal && <FoodPanel meal={meal} now={now} />}
-            {panel === "next" && <NextPanel state={state} now={now} />}
-            {panel === "photos" && <PhotosPanel photos={photos} url={joinUrl} />}
-            {panel === "join" && <JoinPanel url={joinUrl} />}
-          </motion.div>
-        </AnimatePresence>
+      <div className="tv-zoom" style={screen.zoom && screen.zoom < 100 ? { transform: `scale(${screen.zoom / 100})` } : undefined}>
+        <BrandStage corners={false} />
+        {frames.map((f) => <OverlayFrame key={f.id + f.overlay} slide={f} look={look} shown={f.id === current.id} />)}
+        {!full && <div className="tv-frame" />}
+        {!full && screen.header && <TvHeader now={now} />}
+        {!full && (
+          <div className="tv-body">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={current.id + (useStinger ? "" : idx)}
+                className="tv-panel"
+                initial={{ opacity: 0, y: useStinger ? 0 : 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: useStinger ? 0 : 0.35 } }}
+                transition={{ duration: useStinger ? 0.01 : 0.5 }}
+              >
+                {current.kind === "panel" && (() => {
+                  const panel = current.panel;
+                  return (
+                    <>
+                      {panel === "live" && <LivePanel state={state} connected={connected} series={series} nameOf={nameOf} />}
+                      {panel === "today" && (todays.length ? <TodayPanel rows={todays} nameOf={nameOf} now={now} /> : <DaysPanel now={now} />)}
+                      {panel === "draft" && drafts.running && <DraftPanel d={drafts.running.draft} names={{ host: state.scoreboard.teamA, guest: state.scoreboard.teamB }} />}
+                      {panel === "standings" && <StandingsPanel series={series} teams={teams} />}
+                      {panel === "stats" && <div className="tv-stats"><Kicker>Civs &amp; maps · every game so far</Kicker><StatsBoard compact /></div>}
+                      {panel === "coins" && <CoinsPanel rows={board ?? []} url={joinUrl} />}
+                      {panel === "poll" && onAirPoll && <PollPanel p={onAirPoll} url={joinUrl} />}
+                      {panel === "food" && meal && <FoodPanel meal={meal} now={now} />}
+                      {panel === "next" && <NextPanel state={state} now={now} />}
+                      {panel === "photos" && <PhotosPanel photos={photos} url={joinUrl} />}
+                      {panel === "join" && <JoinPanel url={joinUrl} />}
+                    </>
+                  );
+                })()}
+                {current.kind === "text" && <TextSlide title={current.title} sub={current.sub} />}
+                {current.kind === "qr" && <QrSlide title={current.title} url={current.url} />}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        )}
+        {/* over an overlay scene only a real announcement scrolls (the usual lines would cover its footer) */}
+        {ticker !== null && (!full || ticker.trim()) && <div className={full ? "tv-tick-low" : undefined}><Ticker message={ticker} /></div>}
+        {t >= 0 && <StingerFrame t={t} />}
       </div>
-      <Ticker message={state.tv.message} />
-      {t >= 0 && <StingerFrame t={t} />}
     </Stage>
+  );
+}
+
+/** An overlay scene of the stream as a slide, in a frame (with the moving background under it, as in OBS). */
+function OverlayFrame({ slide, look, shown }: { slide: TvSlide & { kind: "overlay" }; look: string | null; shown: boolean }) {
+  const def = overlayDef(slide.overlay);
+  if (!def) return null;
+  const url = (path: string) => page(path + (look ? `${path.includes("?") ? "&" : "?"}look=${look}` : ""));
+  return (
+    <div className={`tv-ovl${shown ? " is-shown" : ""}`} aria-hidden={!shown}>
+      {def.bg && <iframe className="tv-ovl-bg" src={url("/overlay/backdrop3d")} title="" tabIndex={-1} />}
+      <iframe src={url(def.path)} title={def.label} tabIndex={-1} />
+    </div>
+  );
+}
+
+/** A custom slide: big words (an announcement on its own page). */
+function TextSlide({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <div className="tv-text">
+      <h2 className="tv-text-title">{title}</h2>
+      {sub && <p className="tv-text-sub">{sub}</p>}
+    </div>
+  );
+}
+
+/** A custom slide: a QR code to any link, with a title. */
+function QrSlide({ title, url }: { title: string; url: string }) {
+  const qr = useQr(url, 560);
+  return (
+    <div className="tv-join">
+      <div className="tv-qr">{qr && <img src={qr} alt={`QR code for ${url}`} />}</div>
+      <div className="tv-join-text">
+        <Kicker>Scan with your phone</Kicker>
+        <h2 className="tv-h2">{title}</h2>
+        <div className="tv-url mono">{url.replace(/^https?:\/\//, "")}</div>
+      </div>
+    </div>
   );
 }
 

@@ -115,7 +115,7 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
       let r: unknown;
       if (st.id === "flow.standings") {
         await runId("standings.view", { view: st.args?.view });
-        await runId("scene.go", { scene: "Standings" });
+        await runId("scene.go", { scene: String(st.args?.scene ?? "Standings") });
         r = `Standings: ${st.label}.`;
       } else if (st.id === "flow.break") {
         await runId("countdown.start", {});

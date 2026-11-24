@@ -391,6 +391,36 @@ export const TEMPLATES: Template[] = [
     trigger: { on: "every", minutes: 5, scene: "Break" },
     steps: [{ do: "standings.view", args: { view: "coins" } }],
   },
+  {
+    key: "tv-changed", name: "Set finished → What just changed on every TV",
+    why: "When a series is finished: every venue TV shows What just changed (the result and every team's chance moving) for 90 seconds, then carries on.",
+    trigger: { on: "series.done" },
+    steps: [{ wait: 5 }, { do: "tv.control", args: { do: "takeover", slide: "standings:changed", seconds: 90, screen: "all" } }],
+  },
+  {
+    key: "tv-game-score", name: "Game starts → TV 2 holds the score",
+    why: "When a game starts: the second venue TV (the players' area) holds the score and up next until the game ends.",
+    trigger: { on: "game.started" },
+    steps: [{ do: "tv.control", args: { do: "hold", slide: "live", screen: "2" } }],
+  },
+  {
+    key: "tv-game-rotate", name: "Game over → TV 2 rotates again",
+    why: "When a game ends: the second venue TV goes back to rotating its list.",
+    trigger: { on: "game.ended" },
+    steps: [{ do: "tv.control", args: { do: "mode", mode: "rotate", screen: "2" } }],
+  },
+  {
+    key: "tv-break-list", name: "Break → TVs on the Break list",
+    why: "When you cut to Break: every venue TV switches to the saved Break list (What changed, the table, coins, the grid, photos).",
+    trigger: { on: "scene.changed", scene: "Break" },
+    steps: [{ do: "tv.control", args: { do: "preset", preset: "Break", screen: "all" } }],
+  },
+  {
+    key: "tv-match-list", name: "Back to Game → TVs on the Match on list",
+    why: "When you cut back to Game: every venue TV switches to the saved Match on list (score, draft, poll, today, the Road).",
+    trigger: { on: "scene.changed", scene: "Game" },
+    steps: [{ do: "tv.control", args: { do: "preset", preset: "Match on", screen: "all" } }],
+  },
 ];
 
 // ---------------------------------------------------------------- data

@@ -444,3 +444,13 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 /* showcase reel: its title on the badge, and which clip of how many */
 .rp-of { margin-left: 12px; font-size: 16px; font-weight: 600; letter-spacing: .08em; opacity: .8; }
 .rp-bug.is-reel { font-size: 28px; letter-spacing: .1em; }
+
+/* venue TVs: each TV's own setup (lib/tvScreens.ts) */
+.tv-zoom { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.tv-ovl { position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
+.tv-ovl.is-shown { opacity: 1; }
+.tv-ovl iframe { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; background: transparent; }
+.tv-text { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; max-width: 1500px; text-align: center; }
+.tv-text-title { margin: 0; font-family: var(--display); font-size: 118px; font-weight: 800; line-height: 1.05; letter-spacing: .02em; color: var(--gold-hi, #f3d58f); text-shadow: 0 8px 40px rgba(0,0,0,.7); }
+.tv-text-sub { margin: 0; font-size: 46px; font-weight: 600; color: #f1e4c8; text-shadow: 0 4px 18px rgba(0,0,0,.8); }
+.tv-tick-low .tv-ticker { bottom: 8px; height: 52px; } /* under an overlay scene: as low as it goes */

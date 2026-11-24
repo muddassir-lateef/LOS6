@@ -11,7 +11,7 @@ const ROOT = resolve(TESTS, "../../..");
 const KIND = {
   feat: "admin", feat2: "admin", timer: "admin", help: "admin", ui4: "admin", ui5: "admin", ui7: "admin", ui8: "admin",
   people: "people", coins: "users", popup: "users", persona: "personas", invite: "personas", showmatch: "personas",
-  ui6: "admin", e2e: "admin", loop: "admin", showcase: "admin", sim: "admin", views: "admin", checkpoint: "admin",
+  ui6: "admin", e2e: "admin", loop: "admin", showcase: "admin", sim: "admin", views: "admin", checkpoint: "admin", tvs: "admin",
 };
 const OBS = new Set(["ui6", "e2e", "loop"]);
 const GROUPS = {

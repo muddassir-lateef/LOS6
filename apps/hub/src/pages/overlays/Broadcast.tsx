@@ -1106,6 +1106,18 @@ function StatsGrid({ stats, compact }: { stats: Stats; compact?: boolean }) {
   const played = stats.civs.filter((c) => c.played).slice(0, compact ? 6 : 8);
   const banned = stats.civs.filter((c) => c.bans).sort((a, b) => b.bans - a.bans).slice(0, compact ? 4 : 5);
   const players = stats.players.filter((p) => p.games >= 1).slice(0, compact ? 0 : 5);
+  const mapList = (
+    <>
+      <h3 className="bc-ds-h">Maps</h3>
+      <ol className="bc-stats-list">
+        {stats.maps.slice(0, compact ? 3 : 4).map((m) => {
+          const fm = findMap(m.map);
+          const len = stats.length?.perMap.find((x) => x.map === m.map);
+          return <li key={m.map}>{fm ? <img src={mapIcon(fm.slug)} alt="" /> : <i />}<span>{m.map}{len && !compact ? <small>longest {minutes(len.longest)}</small> : null}</span><b className="mono">{m.played}×</b></li>;
+        })}
+      </ol>
+    </>
+  );
   return (
     <div className={`bc-stats${compact ? " compact" : ""}`}>
       <section className="bc-stats-col wide">
@@ -1138,14 +1150,7 @@ function StatsGrid({ stats, compact }: { stats: Stats; compact?: boolean }) {
             </ol>
           </>
         )}
-        <h3 className="bc-ds-h">Maps</h3>
-        <ol className="bc-stats-list">
-          {stats.maps.slice(0, compact ? 3 : 5).map((m) => {
-            const fm = findMap(m.map);
-            const len = stats.length?.perMap.find((x) => x.map === m.map);
-            return <li key={m.map}>{fm ? <img src={mapIcon(fm.slug)} alt="" /> : <i />}<span>{m.map}{len && !compact ? <small>longest {minutes(len.longest)}</small> : null}</span><b className="mono">{m.played}×</b></li>;
-          })}
-        </ol>
+        {(compact || !players.length) && mapList}
       </section>
       {players.length > 0 && (
         <section className="bc-stats-col">
@@ -1156,6 +1161,8 @@ function StatsGrid({ stats, compact }: { stats: Stats; compact?: boolean }) {
               return <li key={p.player}><span><b>{p.player}</b><small>{best ? `best: ${best.civ}` : ""}{p.pocket > p.flank ? " · pocket" : p.flank ? " · flank" : ""}</small></span><b className="mono">{p.wins}–{p.games - p.wins}</b></li>;
             })}
           </ol>
+          {/* the maps go under the players on the full screen, so the middle column fits */}
+          {!compact && mapList}
         </section>
       )}
     </div>
@@ -1164,20 +1171,31 @@ function StatsGrid({ stats, compact }: { stats: Stats; compact?: boolean }) {
 
 // ---------------------------------------------------------------- standings & bracket
 
+/** The Teams scene: head to head, a team profile, player leaders (its own view and rotation). */
+export function TeamsOverlay() {
+  return <StandingsScene scene="teams" />;
+}
+
 export function StandingsOverlay() {
+  return <StandingsScene scene="standings" />;
+}
+
+function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
   const { state } = useHubState();
   const teams = useTeamsOrPlaceholders();
   const series = useSeries() ?? [];
   const q = new URLSearchParams(location.search).get("view");
-  // the rotation (show.standingsCycle) works the view out from the clock, so every screen agrees
+  // each scene has its own view and rotation; the rotation works the view out from the clock, so every screen agrees
+  const cyc = scene === "teams" ? state.show.teamsCycle : state.show.standingsCycle;
+  const chosen = scene === "teams" ? state.show.teamsView : state.show.standingsView;
   const [now, setNow] = useState(() => serverNow());
-  const cycling = !!state.show.standingsCycle?.on && !isStandingsView(q);
+  const cycling = !!cyc?.on && !isStandingsView(q);
   useEffect(() => {
     if (!cycling) return;
     const t = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(t);
   }, [cycling]);
-  const view = isStandingsView(q) ? q : cycleView(state.show.standingsCycle, state.show.standingsView, now);
+  const view = isStandingsView(q) ? q : cycleView(cyc, chosen, now);
   const demo = new URLSearchParams(location.search).has("demo");
   const rows = standings(series, teams.length);
   const group = series.filter((s) => s.stage === "group");

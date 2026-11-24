@@ -73,7 +73,7 @@ export const GUIDE = {
 - **Live → Show flow** walks you through a whole set one button at a time: the big button is the usual next move, with a few other choices under it.
 - **Space** presses the big button, **1** to **4** the other choices.
 - Before each set, the **Pre-show check** turns green when the mics hear sound, the scoreboard shows the set, its casters are named and its drafts are started.
-- **Player card** buttons put a player's card on stream for 12 s; **Head to head** and **Tonight's scenarios** are choices before a set, **What just changed** after one (Graphics → Standings scene has all fifteen views and **Rotate views**).
+- **Player card** buttons put a player's card on stream for 12 s; **Head to head** and **Tonight's scenarios** are choices before a set, **What just changed** after one (Graphics → Standings scene and Teams scene have every view and **Rotate views**; Head to head, Team profile and Player leaders are on the **Teams** scene).
 - The Replays panel stays on the right; **R** and **H** work there too. **Showcase…** plays a team's or player's good plays.
 - **Automatic** shows the who-wins prediction (opens by itself when a game starts, 60 s) and the payout (its result on stream for 30 s).
 - The sections below are the same steps by hand.
@@ -144,7 +144,7 @@ export const GUIDE = {
 - **Tonight's scenarios** (before a set): who goes into the Grand Final or out with which result. Read one line, then ask your co-caster what they expect.
 - **What just changed** (after a set): lead with the **biggest swing**, then who went up or down the table.
 - **Road to the final**: "In with 2 more wins" is the **clinch number**: win that many of the sets left, any score, and they're in whatever anyone else does. "In if they win out" means every set left.
-- **Team profile**, **Player leaders**, **Records**: good while a team sets up or during a pause.
+- **Team profile** and **Player leaders** (the Teams scene) and **Records**: good while a team sets up or during a pause.
 
 ## Good casting
 - Two casters: one calls the play, the other explains why. Hand over with a question.

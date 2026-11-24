@@ -3,7 +3,8 @@ import { ALL_ON, type Features } from "./features";
 import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { clampTiming, DEFAULT_TIMING, type Timing, type TimingKey } from "./limits";
-import { DEFAULT_CYCLE, isStandingsView, type StandingsCycle, type StandingsView } from "./standingsViews";
+import { DEFAULT_CYCLE, DEFAULT_TEAMS_CYCLE, isStandingsView, sceneOfView, type StandingsCycle, type StandingsView } from "./standingsViews";
+import type { TvPreset, TvScreenConfig, TvTakeover } from "./tvScreens";
 
 export type Scoreboard = {
   visible: boolean;
@@ -43,7 +44,15 @@ export const TV_PANEL_LABEL: Record<TvPanel, string> = {
  * Venue TV screens (/tv): message scrolls in the ticker; pin holds one panel on
  * screen instead of rotating; off takes panels out of the rotation.
  */
-export type Tv = { message: string; pin: TvPanel | null; off: TvPanel[] };
+export type Tv = {
+  message: string; pin: TvPanel | null; off: TvPanel[];
+  /** each TV's own setup (lib/tvScreens.ts); empty = the two default TVs */
+  screens: TvScreenConfig[];
+  /** saved slide lists; null = the defaults (Match on, Break, Lunch, Day end) */
+  presets: TvPreset[] | null;
+  /** one slide on some or all TVs for a while */
+  takeover: TvTakeover;
+};
 
 /**
  * Extra broadcast moments. Each *Key is a timestamp: changing it replays that
@@ -58,6 +67,9 @@ export type Show = {
   standingsTeam: number | null;
   /** The Standings scene plays these views in turn while on (lib/standingsViews.ts). */
   standingsCycle: StandingsCycle;
+  /** The Teams scene: head to head, a team profile or player leaders, and its own rotation. */
+  teamsView: "h2h" | "team" | "players";
+  teamsCycle: StandingsCycle;
   trophyKey: number;
   champion: number | null;
   poll: string | null;
@@ -118,8 +130,8 @@ export const DEFAULT_STATE: HubState = {
   casters: { visible: true, names: ["Caster One", "Caster Two"] },
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
-  tv: { message: "", pin: null, off: [] },
-  show: { introKey: 0, standingsView: "table", standingsTeam: null, standingsCycle: DEFAULT_CYCLE, trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false, playerCard: null, onAir: "" },
+  tv: { message: "", pin: null, off: [], screens: [], presets: null, takeover: null },
+  show: { introKey: 0, standingsView: "table", standingsTeam: null, standingsCycle: DEFAULT_CYCLE, teamsView: "h2h", teamsCycle: DEFAULT_TEAMS_CYCLE, trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false, playerCard: null, onAir: "" },
   timing: DEFAULT_TIMING,
   cue: { text: "", at: null },
   features: ALL_ON,
@@ -132,8 +144,11 @@ function showDefaults(s: Partial<Show> | undefined): Show {
   const show = { ...DEFAULT_STATE.show, ...s };
   return {
     ...show,
-    standingsView: isStandingsView(show.standingsView) ? show.standingsView : "table",
-    standingsCycle: { ...DEFAULT_CYCLE, ...(show.standingsCycle ?? {}), views: (show.standingsCycle?.views ?? DEFAULT_CYCLE.views).filter(isStandingsView) },
+    // a teams view left over from when they were on the Standings scene: the table there
+    standingsView: isStandingsView(show.standingsView) && sceneOfView(show.standingsView) === "standings" ? show.standingsView : "table",
+    standingsCycle: { ...DEFAULT_CYCLE, ...(show.standingsCycle ?? {}), views: (show.standingsCycle?.views ?? DEFAULT_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "standings") },
+    teamsView: (["h2h", "team", "players"] as const).includes(show.teamsView) ? show.teamsView : "h2h",
+    teamsCycle: { ...DEFAULT_TEAMS_CYCLE, ...(show.teamsCycle ?? {}), views: (show.teamsCycle?.views ?? DEFAULT_TEAMS_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "teams") },
   };
 }
 

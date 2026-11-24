@@ -50,7 +50,7 @@ Start with the **status pill** in the top bar ("All good" / "2 to check"): click
 - [ ] Schedule tab: today's times are right. The Run of show bar on Live reads them.
 - [ ] Live → Match: the right series is on air (Put on scoreboard), score 0 – 0, and its game log is empty.
 - [ ] Automations: only the ones you want today are On. Press Test on any you haven't seen run.
-- [ ] Each venue TV shows /tv full screen (F11), with the right time.
+- [ ] Each venue TV shows its own link full screen (F11): /tv?screen=1, /tv?screen=2 (Graphics → Venue TVs → Copy link), with the right time and the list you want today.
 - [ ] The casters' tablet shows /casters (no sign-in) with the match on air or up next.
 - [ ] Settings → Event-day mode on (hides the setup-only tabs).
 - [ ] Teams → People: every player has the name we call them by, and a photo if they sent one.
@@ -169,7 +169,7 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 6. **Wrap-up:** once a team has won the set, **End M3**, then the MVP vote, Standings and a break.
 
 ## The story screens (Standings scene)
-**Head to head**, **Road to the Grand Final**, **Tonight's scenarios** and **What just changed** are views of the Standings scene: the flow's choice switches the view and cuts to it in one go (or Graphics → Standings scene, which has [all fifteen views and the rotation](/help/standings-views)).
+**Road to the Grand Final**, **Tonight's scenarios** and **What just changed** are views of the Standings scene, **Head to head** of the Teams scene: the flow's choice switches the view and cuts to that scene in one go (or Graphics → Standings scene / Teams scene: [every view and the rotations](/help/standings-views)).
 - **Head to head**: the set on air (or next): each team's place and points, sets and maps won, form, average game length, Grand Final chance and what it needs, their most played civs, best civ, each player's record and civ, their records on the same maps, and every earlier meeting map by map.
 - **Road to the Grand Final**: for every team its chance of the top 2, a line showing how that chance moved after each set, the places it can still finish, and **what it needs** in plain words ("Win M7 → into the Grand Final", "Lose M9 0–2 → out", "Win out, and needs Hawks to beat Lions (M12)", "Done on 9 pts · needs Hawks to win M14"). **In** and **Out** are certain. Beside it, **what's at stake** in the next set: each of the four results (2–0, 2–1, 1–2, 0–2) and what it does: who goes through, who's out, whose chance jumps.
 - How the chances work: every game is a coin flip, so each set ends 2–0, 2–1, 1–2 or 0–2 equally often (a set already under way starts from its score). With 8 sets or fewer left, every way the rest can go is counted, so "into the Grand Final" and "out" are certain. Earlier it uses 12,000 simulated ways (the footer says which).
@@ -320,11 +320,11 @@ Viewers' side: [Predictions & Indy Coins](/help/predictions).
 `,
   },
   {
-    slug: "standings-views", audience: "crew", title: "The Standings screens",
-    summary: "Live → Graphics → Standings scene: fifteen views (the table, the race, teams, players, drafts, records, today) and a rotation you can switch on.",
+    slug: "standings-views", audience: "crew", title: "The Standings and Teams screens",
+    summary: "Live → Graphics: the Standings scene (the race and the numbers, twelve views) and the Teams scene (head to head, team profile, player leaders), each with a rotation you can switch on.",
     keywords: "standings views road race scenarios what changed results grid team profile player leaders draft meta records today rotate rotation cycle background",
     body: `
-**Live → Graphics → Standings scene** picks what the Standings scene shows. Switching animates on stream. Hover a view for a one-line description. Every view sits on a still, darkened background (in the v2 look) so the numbers read well; the moving video stays on Break, Draft and the Map Pool. Preview any view at **/overlay/standings?view=…** (Overlay gallery).
+**Live → Graphics → Standings scene** picks what the Standings scene shows, and **Teams scene** what the **Teams** scene shows (its own OBS scene: **Setup → rebuild scenes** adds it once). Switching animates on stream. Hover a view for a one-line description. Every view sits on a still, darkened background (in the v2 look) so the numbers read well; the moving video stays on Break, Draft and the Map Pool. Preview any view at **/overlay/standings?view=…** (Overlay gallery).
 
 ## The race
 - **Table**: points, sets, maps, form.
@@ -334,8 +334,8 @@ Viewers' side: [Predictions & Indy Coins](/help/predictions).
 - **The race**: a chart of every team's chance after each set, from the start.
 - **Results grid**: every pairing: scores (green won, red lost, read across), the set live now, and the match number and time of the ones still to play.
 
-## Teams & players
-- **Head to head**: the set on air (or next), side by side.
+## The Teams scene
+- **Head to head**: the set on air (or next), side by side. Show flow offers it before a set and cuts to Teams.
 - **Team profile**: one team: chance and what it needs, players (record, main civ, pocket or flank), their civs, results, sets still to play, maps, average game. **Team profile shows** picks the team; by default it's team A of the set on air (or the next set).
 - **Player leaders**: most wins, best win rate (with a minimum of games), best pocket and best flank, and set MVPs from the MVP votes.
 
@@ -346,7 +346,40 @@ Viewers' side: [Predictions & Indy Coins](/help/predictions).
 - **Civ & map stats**, **Indy Coins** (the coin leaderboard and the last prediction's winners) and **3D towers**, as before.
 
 ## Rotate views
-Switch **Rotate views** on and tick the views to play in turn (at least two), and how long each stays (12 to 60 seconds). Every screen shows the same view at the same moment. A dot marks the ticked views. Picking a view while it rotates stops the rotation on that view; **Undo** starts it again. Switch it off to stay on one view. Copilot can do it too ("rotate the table, road and results grid every 20 seconds").
+Each scene has its own. Switch **Rotate views** on and tick the views to play in turn (at least two), and how long each stays (12 to 60 seconds). Every screen shows the same view at the same moment. A dot marks the ticked views. Picking a view while it rotates stops the rotation on that view; **Undo** starts it again. Switch it off to stay on one view. Copilot can do it too ("rotate the table, road and results grid every 20 seconds").
+`,
+  },
+  {
+    slug: "venue-tvs", audience: "crew", title: "The venue TVs",
+    summary: "Live → Graphics → Venue TVs: each TV set up on its own: its slides (TV panels, any stream scene, big text, QR codes), rotate / hold a page / mirror the stream, takeovers, saved lists.",
+    keywords: "tv tvs venue screen screens slides playlist rotate hold mirror takeover preset list ticker announcement qr text overlay scene permanent page",
+    body: `
+**Live → Graphics → Venue TVs** has a tab per TV ("1. Main hall", "2. Players' area"; **+ TV** adds one). Each TV opens its own link full screen (F11): **{site}/tv?screen=1**, **{site}/tv?screen=2** (**Copy link** on its tab). Everything you change shows on that TV straight away.
+
+## What a TV does
+- **Rotate**: plays its list of slides in turn. Slides with nothing to show are skipped (no poll on stream, no meal soon, no draft running). Each slide can have its own seconds (the box next to it; empty = the TV's time).
+- **Hold one page**: a permanent page. Tick the slide to hold (e.g. the score during the Grand Final, or the Results grid all day in the players' area).
+- **Mirror the stream**: shows the scene on air: Standings (whichever view is on), Break, Draft, Versus, Line-up, Map Pool, Starting Soon, BRB, Ending, Champions, Prizes. While the stream shows the game or cameras, the TV shows the score.
+
+## Slides
+- **TV panels**: score and up next, the draft, today's matches, standings, civ and map stats, Indy Coin ranks, the poll on stream, the next meal, the countdown, crowd photos, the join QR code.
+- **Stream scenes**: any overlay of the stream as a full page: every [Standings and Teams view](/help/standings-views) (Road, Results grid, Team profile, Records…) and Break, Draft, Versus, Line-up, Map Pool, Champions, Prizes, Starting Soon, BRB, Ending (with the moving background where the stream has it).
+- **Your own**: **Big text** (a title and a second line: "Food is served · Upstairs") or a **QR code** to any link (a vote, a form, a sponsor).
+- Order them with the arrows; the bin takes one off (Undo puts it back).
+
+## Takeover
+One slide on every TV (or one TV) for 30 seconds up to 15 minutes, or until you end it; then each TV carries on where it was. Good for "Food is served", the Grand Final score, the champions, or What just changed right after a set.
+
+## Saved lists
+One click switches a TV to a whole list: **Match on**, **Break**, **Lunch**, **Day end** to start with. **Save list** keeps the TV's current list under a name; the bin next to a list deletes it.
+
+## This TV's settings
+Seconds per slide, the **ticker** (the shared announcement, this TV's own line, or none), the look (as the stream, v1 or v2), the stinger between slides, the header with the day and clock, and **Fit** for a TV that cuts off its edges (90 to 97 %).
+
+## Automations and Copilot
+Automations can drive the TVs with the **tv.control** step, and there are ready-made ones: a finished set puts What just changed on every TV for 90 s; a game starting makes TV 2 hold the score (and rotate again when it ends); cutting to Break switches the TVs to the Break list, back to Game to Match on. Copilot does the same in words ("TV 2 holds the results grid", "take over every TV with Food is served for 2 minutes"). The older **Pin** (every TV holds one panel) still works; the card shows it with an **Unpin** button.
+
+To check a slide on any screen: **{site}/tv?slide=standings:grid** (or food, records, text:Hello|World).
 `,
   },
   {
@@ -364,7 +397,7 @@ The **Scoreboard** look (the score itself comes from the game log), **Lower thir
 - **Predictor of the day**, with the day's recap link.
 
 ## Venue & casters
-- **Venue TV**: each TV shows **{site}/tv** full screen (F11) and rotates: the score and what's next, today's matches, standings, Indy Coins, the poll on stream, the next meal, the countdown, crowd photos and a join QR code. Type an **announcement** to scroll along the bottom of every TV; untick a panel to drop it; **Pin** holds one panel.
+- **Venue TVs**: each TV has its own tab and link ({site}/tv?screen=1, 2, …): a list of slides (TV panels, any stream scene, big text, QR codes) to rotate, one page to hold, or the stream to mirror; a **Takeover** puts one slide on every TV for a while; **Saved lists** switch a TV in one click. Type an **announcement** to scroll along the bottom of every TV. See [The venue TVs](/help/venue-tvs).
 - **Caster cues**: a one-line message to the casters' tablet ("30 seconds to break").
 
 ## The casters' tablet

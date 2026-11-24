@@ -243,12 +243,16 @@ const simBar = await ev(`({ bar: !!document.querySelector('.sim'), start: [...do
 ok("Simulator: the button opens the bar with Start (or End, if one is running)", simBar.bar && simBar.start, JSON.stringify(simBar));
 await shot("u8-sim", false);
 await ev(`localStorage.setItem("los6.simOpen","0"); true`);
-// Graphics → Standings scene: fifteen views in three groups, one line each, the rotation switch (not
-// switched on here: it would change what the real Standings scene shows)
+// Graphics → Standings scene (twelve views in two groups) and Teams scene (three), one line each, a rotation
+// switch on each (not switched on here: it would change what the real scenes show)
 await ev(`[...document.querySelectorAll('.live-part')].find(b => b.textContent.includes('Graphics'))?.click(); true`); await sleep(1200);
-const stv = await ev(`(() => { const gs = [...document.querySelectorAll('[aria-label^="Standings view"]')]; if (!gs.length) return null; gs[0].scrollIntoView({ block: "center" }); const b = gs.flatMap(g => [...g.querySelectorAll('button')]); return { groups: gs.length, n: b.length, tallest: Math.max(...b.map(x => x.getBoundingClientRect().height)), spill: gs.some(g => g.scrollWidth > g.clientWidth + 1), rotate: !!document.querySelector('.st-switch input[type=checkbox]'), hints: b.every(x => x.title) }; })()`);
-ok("Standings scene: 15 views in 3 groups, one-line buttons that fit, each with a hint, and the Rotate views switch", stv && stv.groups === 3 && stv.n === 15 && stv.tallest <= 44 && !stv.spill && stv.rotate && stv.hints, JSON.stringify(stv));
+const stv = await ev(`(() => { const gs = [...document.querySelectorAll('[aria-label^="Standings view"]')]; const ts = [...document.querySelectorAll('[aria-label^="Teams view"]')]; if (!gs.length) return null; gs[0].scrollIntoView({ block: "center" }); const b = gs.flatMap(g => [...g.querySelectorAll('button')]); const t = ts.flatMap(g => [...g.querySelectorAll('button')]); return { groups: gs.length, n: b.length, teams: t.map(x => x.textContent).join(), tallest: Math.max(...b.concat(t).map(x => x.getBoundingClientRect().height)), spill: gs.concat(ts).some(g => g.scrollWidth > g.clientWidth + 1), rotate: document.querySelectorAll('.st-switch input[type=checkbox]').length, hints: b.concat(t).every(x => x.title) }; })()`);
+ok("Standings scene: 12 views in 2 groups; Teams scene: Head to head, Team profile, Player leaders; one-line buttons, hints, a Rotate switch each", stv && stv.groups === 2 && stv.n === 12 && stv.teams === "Head to head,Team profile,Player leaders" && stv.tallest <= 44 && !stv.spill && stv.rotate === 2 && stv.hints, JSON.stringify(stv));
 await shot("u8-standings-views", false);
+// Graphics → Venue TVs: a tab per TV, the three modes, the slide picker with overlay scenes, takeover, saved lists
+const tvc = await ev(`(() => { const c = document.querySelector('.tvs'); if (!c) return null; c.scrollIntoView({ block: "start" }); const opts = [...c.querySelectorAll('.tvs-pick select option')].map(o => o.value); return { tabs: c.querySelectorAll('.tvs-tabs [role=tab]').length, modes: c.querySelectorAll('.tvs-modes button').length, overlays: opts.filter(v => v.startsWith('ovl:')).length, custom: opts.includes('text:') && opts.includes('qr:'), take: !!c.querySelector('.tvs-take'), presets: c.querySelectorAll('.tvs-preset').length }; })()`);
+ok("Venue TVs: a tab per TV (2), 3 modes, overlay scenes and custom slides to add, takeover, saved lists", tvc && tvc.tabs >= 2 && tvc.modes === 3 && tvc.overlays >= 25 && tvc.custom && tvc.take && tvc.presets >= 4, JSON.stringify(tvc));
+await shot("u8-venue-tvs", false);
 
 await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);
 ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('.rc-series')].some(a => a.textContent.includes('FN2') && a.querySelector('.rc-card-btn'))`));

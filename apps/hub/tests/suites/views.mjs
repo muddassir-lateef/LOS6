@@ -129,7 +129,7 @@ ok("views: 15, every id unique, every group known", V.STANDINGS_VIEWS.length ===
 
 // ---------------- Copilot: standings.view
 const patches = [];
-const hubState = { show: { standingsView: "table", standingsTeam: null, standingsCycle: { on: true, views: ["table", "grid"], secs: 20 } } };
+const hubState = { tv: { message: "", pin: null, off: [], screens: [], presets: null, takeover: null }, show: { standingsView: "table", standingsTeam: null, standingsCycle: { on: true, views: ["table", "grid"], secs: 20 }, teamsView: "h2h", teamsCycle: { on: false, views: ["h2h", "team", "players"], secs: 20 } } };
 const hub = { state: hubState, patch: (p) => patches.push(p) };
 const act = A.showActions({ hub, series, teams, polls: [] }).find((a) => a.id === "standings.view");
 const run = async (args) => { patches.length = 0; try { return { msg: await act.run(args), p: patches[0]?.show }; } catch (e) { return { err: e.message }; } };
@@ -140,7 +140,12 @@ ok("Copilot: rotate on with a list and seconds", x2.p?.standingsCycle?.on === tr
 const x3 = await run({ rotate: "on", views: "table" });
 ok("Copilot: a rotation of one view is refused", !!x3.err, x3.err);
 const x4 = await run({ view: "team", team: "multan" });
-ok("Copilot: a team profile by (part of) the team's name", x4.p?.standingsView === "team" && x4.p?.standingsTeam === 2, JSON.stringify(x4));
+ok("Copilot: a team profile goes to the Teams scene, by (part of) the team's name", x4.p?.teamsView === "team" && x4.p?.standingsView === undefined && x4.p?.standingsTeam === 2, JSON.stringify(x4));
+const x6 = await run({ rotate: "on", views: "h2h,players", secs: 15 });
+ok("Copilot: the Teams scene's own rotation", x6.p?.teamsCycle?.on === true && x6.p.teamsCycle.views.join() === "h2h,players" && x6.p.standingsCycle === undefined, JSON.stringify(x6));
+const x7 = await run({ rotate: "on", views: "table,h2h" });
+ok("Copilot: a rotation mixing the two scenes is refused", !!x7.err && /one scene/.test(x7.err), x7.err);
+ok("views: 12 on Standings, 3 on Teams", V.viewsOfScene("standings").length === 12 && V.viewsOfScene("teams").map((v) => v.id).join() === "h2h,team,players");
 const x5 = await run({ view: "nope" });
 ok("Copilot: an unknown view is refused with the list", !!x5.err && /bracket/.test(x5.err), x5.err);
 
@@ -163,6 +168,14 @@ const send = (method, params = {}) => new Promise((res) => { const my = ++id; pe
 const ev = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 await send("Page.enable"); await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+// the Teams scene: its own page; a view on it, and its default (head to head)
+for (const [path, sel] of [["/overlay/teams?view=players&look=v2", ".bd-pl, .bd-empty"], ["/overlay/teams?look=v2", ".bc-h2h, .bc-h2h-empty"]]) {
+  errors.length = 0;
+  await send("Page.navigate", { url: page(path) });
+  await sleep(3500);
+  const st = await ev(`({ el: !!document.querySelector(${JSON.stringify(sel)}), still: !!document.querySelector('.bc-still') })`);
+  ok(`Teams scene ${path}: renders on the still background, no page errors`, st?.el && st?.still && !errors.length, JSON.stringify({ ...st, errors: errors.slice(0, 2) }));
+}
 const KEY = { scenarios: ".bd-sc, .bd-empty", changed: ".bd-ch, .bd-empty", race: ".bd-race, .bd-empty", grid: ".bd-grid", team: ".bd-tp, .bd-empty", players: ".bd-pl, .bd-empty", draft: ".bd-dm, .bd-empty", records: ".bd-rec, .bd-empty", today: ".bd-td, .bd-empty", bracket: ".bc-rd", table: ".bc-table" };
 for (const [view, sel] of Object.entries(KEY)) {
   errors.length = 0;

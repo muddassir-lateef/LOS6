@@ -19,7 +19,7 @@ export const SCENE_GROUPS: { title: string; hint: string; scenes: string[] }[] =
   { title: "Before the match", hint: "Opening, intro and drafts", scenes: ["Starting Soon", "Trailer", "Versus", "Draft", "Line-up", "Map Pool"] },
   { title: "Game", hint: "While a game is on", scenes: ["Game", "Game + PiP", "Team A", "Team B", "Room Cam", "Replay"] },
   { title: "Desk & cameras", hint: "Casters talking, player cams", scenes: ["Casters", "Casters + Teams", "Both Teams"] },
-  { title: "Between games", hint: "Breaks and the table", scenes: ["Break", "Standings", "BRB"] },
+  { title: "Between games", hint: "Breaks and the table", scenes: ["Break", "Standings", "Teams", "BRB"] },
   { title: "Wrap-up", hint: "End of the day / event", scenes: ["Champions", "Prizes", "Ending"] },
 ];
 
@@ -43,6 +43,7 @@ export const DEFAULT_SCENE_AUDIO: Record<string, Record<AudioRole, boolean>> = {
   "Both Teams": A(true, false, false),
   Break: A(true, false, true),
   Standings: A(true, false, true),
+  Teams: A(true, false, true),
   BRB: A(false, false, true),
   Champions: A(true, false, true),
   Prizes: A(true, false, true),

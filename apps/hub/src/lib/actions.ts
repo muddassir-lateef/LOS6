@@ -16,7 +16,8 @@ import type { HubConfig } from "./cameras";
 import type { PublishedTeam } from "./publishedTeams";
 import { putOnScoreboard, updateSeries, type Poll, type Series } from "./series";
 import { TV_PANELS, type HubState } from "./state";
-import { isStandingsView, STANDINGS_VIEW_IDS, STANDINGS_VIEWS, viewInfo, type StandingsView } from "./standingsViews";
+import { tvControlAction } from "./tvScreens";
+import { isStandingsView, SCENE_NAME, sceneOfView, STANDINGS_VIEW_IDS, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "./standingsViews";
 import { clampTiming, describeTiming, fit, rangeText, TEXT, TIMING, untilFrom, type TimingKey } from "./limits";
 import { SCENE_PREFIX, type Obs } from "./obs";
 import { audioPlan, holdCasters, roleOf } from "./sceneProfiles";
@@ -371,26 +372,42 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         offerUndo(`Overlay look ${look}`, () => hub.patch({ show: { look: was } }));
         return `Overlays now use look ${look}.`;
       } },
-    { id: "standings.view", label: "Change the Standings screen", risk: "safe",
-      description: "What the Standings scene shows, and its rotation. Views: " + STANDINGS_VIEWS.map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
-        + ". team: whose Team profile (a team name, or 'auto' = side A of the set on air or next). rotate on/off plays the views listed in views (comma separated ids) in turn, each for secs seconds; choosing a view stops the rotation on it. "
-        + `Now: ${hub.state.show.standingsCycle.on ? `rotating ${hub.state.show.standingsCycle.views.join(", ")} every ${hub.state.show.standingsCycle.secs} s` : `showing ${hub.state.show.standingsView}`}.`,
+    { id: "tv.announce", label: "Announce on the venue TVs", risk: "safe", description: "Scroll a message along the bottom of every venue TV. Empty text clears it.",
+      params: [{ name: "message", type: "string", description: `Short message, up to ${TEXT.tvMessage} characters, e.g. \"Food is here!\"` }], run: async (a) => hub.patch({ tv: { message: fit(a?.message, TEXT.tvMessage) } }) },
+    { id: "tv.pin", label: "Pin a venue TV panel", risk: "safe", description: "Hold one panel on every venue TV, or go back to rotating.",
+      params: [{ name: "panel", type: "string", description: "Panel, or none to rotate", enum: [...TV_PANELS, "none"] }],
+      run: async (a) => hub.patch({ tv: { pin: (TV_PANELS as readonly string[]).includes(String(a?.panel)) ? (a?.panel as HubState["tv"]["pin"]) : null } }) },
+    tvControlAction(hub, offerUndo),
+    { id: "standings.view", label: "Change the Standings or Teams screen", risk: "safe",
+      description: "What the Standings and Teams scenes show, and their rotations. Standings views: " + viewsOfScene("standings").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
+        + ". Teams scene views (its own OBS scene, Teams): " + viewsOfScene("teams").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
+        + ". A view goes to its own scene. team: whose Team profile (a team name, or 'auto' = side A of the set on air or next). rotate on/off (scene standings or teams; default: the scene of the views given, else standings) plays the views listed in views (comma separated ids, all of one scene) in turn, each for secs seconds; choosing a view stops that scene's rotation on it. "
+        + `Now: Standings ${hub.state.show.standingsCycle.on ? `rotating ${hub.state.show.standingsCycle.views.join(", ")} every ${hub.state.show.standingsCycle.secs} s` : `showing ${hub.state.show.standingsView}`}; Teams ${hub.state.show.teamsCycle.on ? `rotating ${hub.state.show.teamsCycle.views.join(", ")}` : `showing ${hub.state.show.teamsView}`}.`,
       params: [
         { name: "view", type: "string", description: "Which view", enum: STANDINGS_VIEW_IDS, optional: true },
         { name: "team", type: "string", description: "Team profile: a team name, or auto", optional: true },
         { name: "rotate", type: "string", description: "Rotation on or off", enum: ["on", "off"], optional: true },
-        { name: "views", type: "string", description: "Rotation: view ids, comma separated (at least two)", optional: true },
+        { name: "scene", type: "string", description: "Which scene's rotation", enum: ["standings", "teams"], optional: true },
+        { name: "views", type: "string", description: "Rotation: view ids of one scene, comma separated (at least two)", optional: true },
         { name: "secs", type: "number", description: "Rotation: seconds per view", optional: true, min: 5, max: 120 },
       ],
       run: async (a) => {
         const show = hub.state.show;
-        const was = { standingsView: show.standingsView, standingsTeam: show.standingsTeam, standingsCycle: show.standingsCycle };
+        const was = { standingsView: show.standingsView, standingsTeam: show.standingsTeam, standingsCycle: show.standingsCycle, teamsView: show.teamsView, teamsCycle: show.teamsCycle };
         const next: Partial<HubState["show"]> = {};
-        const cycle = { ...show.standingsCycle };
-        if (a?.view !== undefined && a?.view !== "") {
-          if (!isStandingsView(a.view)) throw new Error(`No view "${a.view}". Views: ${STANDINGS_VIEW_IDS.join(", ")}.`);
-          next.standingsView = a.view;
-          if (a?.rotate === undefined) cycle.on = false; // a chosen view shows now
+        const list = a?.views !== undefined && a?.views !== "" ? String(a.views).split(/[,\s]+/).filter(Boolean) : null;
+        const bad = (list ?? []).filter((x) => !isStandingsView(x));
+        if (bad.length) throw new Error(`Unknown view${bad.length === 1 ? "" : "s"}: ${bad.join(", ")}. Views: ${STANDINGS_VIEW_IDS.join(", ")}.`);
+        if (a?.view !== undefined && a?.view !== "" && !isStandingsView(a.view)) throw new Error(`No view "${a.view}". Views: ${STANDINGS_VIEW_IDS.join(", ")}.`);
+        const view = isStandingsView(a?.view) ? a.view : null;
+        // which scene: as asked, else the views', else the chosen view's, else Standings
+        const scene: ViewScene = a?.scene === "teams" || a?.scene === "standings" ? a.scene : list?.length ? sceneOfView(list[0] as StandingsView) : view ? sceneOfView(view) : "standings";
+        if (list && list.some((x) => sceneOfView(x as StandingsView) !== scene)) throw new Error(`A rotation plays views of one scene. ${SCENE_NAME[scene]}: ${viewsOfScene(scene).map((v) => v.id).join(", ")}.`);
+        const cKey = scene === "teams" ? "teamsCycle" : "standingsCycle";
+        const cycle = { ...show[cKey] };
+        if (view) {
+          if (sceneOfView(view) === "teams") next.teamsView = view as HubState["show"]["teamsView"]; else next.standingsView = view;
+          if (a?.rotate === undefined && sceneOfView(view) === scene) cycle.on = false; // a chosen view shows now
         }
         if (a?.team !== undefined && a?.team !== "") {
           const q = String(a.team).trim().toLowerCase();
@@ -401,20 +418,16 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
             next.standingsTeam = i;
           }
         }
-        if (a?.views !== undefined && a?.views !== "") {
-          const list = String(a.views).split(/[,\s]+/).filter(Boolean);
-          const bad = list.filter((x) => !isStandingsView(x));
-          if (bad.length) throw new Error(`Unknown view${bad.length === 1 ? "" : "s"}: ${bad.join(", ")}. Views: ${STANDINGS_VIEW_IDS.join(", ")}.`);
-          cycle.views = list as StandingsView[];
-        }
+        if (list) cycle.views = list as StandingsView[];
         if (a?.secs !== undefined) cycle.secs = Math.max(5, Math.min(120, Math.round(Number(a.secs)) || 20));
-        if (a?.rotate === "on") { if (cycle.views.length < 2) throw new Error("The rotation needs at least two views (views=table,bracket,...)."); cycle.on = true; }
+        if (a?.rotate === "on") { if (cycle.views.length < 2) throw new Error(`The rotation needs at least two views (views=${viewsOfScene(scene).slice(0, 3).map((v) => v.id).join(",")},...).`); cycle.on = true; }
         if (a?.rotate === "off") cycle.on = false;
-        next.standingsCycle = cycle;
+        next[cKey] = cycle;
         hub.patch({ show: next });
-        offerUndo("Standings screen", () => hub.patch({ show: was }));
+        offerUndo(`${SCENE_NAME[scene]} screen`, () => hub.patch({ show: was }));
         const team = next.standingsTeam !== undefined ? (next.standingsTeam === null ? " (team profile: the set on air)" : ` (team profile: ${ctx.teams[next.standingsTeam]?.name})`) : "";
-        return cycle.on ? `Standings rotates ${cycle.views.map((v) => viewInfo(v).label).join(", ")}, ${cycle.secs} s each${team}.` : `Standings shows ${viewInfo(next.standingsView ?? show.standingsView).label}${team}.`;
+        const showing = view ?? (scene === "teams" ? show.teamsView : show.standingsView);
+        return cycle.on ? `${SCENE_NAME[scene]} rotates ${cycle.views.map((v) => viewInfo(v).label).join(", ")}, ${cycle.secs} s each${team}.` : `${SCENE_NAME[sceneOfView(showing)]} shows ${viewInfo(showing).label}${team}.`;
       } },
     {
       id: "timing.set", label: "Change a timing", risk: "safe",
@@ -436,10 +449,5 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     { id: "champion.reveal", label: "Play the champions reveal", risk: "safe", description: "Play the trophy reveal on the Champions scene for the Grand Final winner. Cut to the Champions scene to show it.",
       run: async () => { hub.patch({ show: { champion: null, trophyKey: Date.now() } }); return "Champions reveal playing on the Champions scene (Grand Final winner)."; } },
     { id: "intro.replay", label: "Replay the versus intro", risk: "safe", description: "Play the Versus scene's team intro again.", run: async () => hub.patch({ show: { introKey: Date.now() } }) },
-    { id: "tv.announce", label: "Announce on the venue TVs", risk: "safe", description: "Scroll a message along the bottom of every venue TV. Empty text clears it.",
-      params: [{ name: "message", type: "string", description: `Short message, up to ${TEXT.tvMessage} characters, e.g. \"Food is here!\"` }], run: async (a) => hub.patch({ tv: { message: fit(a?.message, TEXT.tvMessage) } }) },
-    { id: "tv.pin", label: "Pin a venue TV panel", risk: "safe", description: "Hold one panel on every venue TV, or go back to rotating.",
-      params: [{ name: "panel", type: "string", description: "Panel, or none to rotate", enum: [...TV_PANELS, "none"] }],
-      run: async (a) => hub.patch({ tv: { pin: (TV_PANELS as readonly string[]).includes(String(a?.panel)) ? (a?.panel as HubState["tv"]["pin"]) : null } }) },
   ];
 }

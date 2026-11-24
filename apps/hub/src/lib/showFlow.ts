@@ -66,7 +66,8 @@ export function showFlow(x: FlowInput): Flow {
   const stand = (view: "h2h" | "bracket" | "table" | "scenarios" | "changed", label: string, hint: string): FlowOption | null =>
     obs && has("Standings") ? { label, id: "flow.standings", args: { view }, obs: true, hint } : null;
   const road = () => stand("bracket", "Road to the Grand Final", "Who's in, who needs what, on Standings");
-  const h2h = () => stand("h2h", "Head to head", "The two teams side by side, on Standings");
+  // head to head is on its own scene, Teams (after Setup → rebuild scenes adds it)
+  const h2h = (): FlowOption | null => (obs && has("Teams") ? { label: "Head to head", id: "flow.standings", args: { view: "h2h", scene: "Teams" }, obs: true, hint: "The two teams side by side, on the Teams scene" } : null);
   const scenarios = () => stand("scenarios", "Tonight's scenarios", "Who goes through or out with which result, on Standings");
   const changed = () => stand("changed", "What just changed", "The result and how every team's chance moved, on Standings");
   const live = x.series.find((s) => s.status === "live") ?? null;
@@ -95,7 +96,7 @@ export function showFlow(x: FlowInput): Flow {
       why: `${next.code} (${next.label}) is next. Put it on air when the teams are at their PCs: the scoreboard, drafts and game log follow it.`,
       primary: putNext,
       options: opts(go("Starting Soon", "With the countdown"), breakOpt(obs, has), h2h(), next.stage === "group" ? scenarios() : road()),
-      scenes: sceneList("Starting Soon", "Casters", "Break", "Standings", "Map Pool"),
+      scenes: sceneList("Starting Soon", "Casters", "Break", "Standings", "Teams", "Map Pool"),
     };
   }
 

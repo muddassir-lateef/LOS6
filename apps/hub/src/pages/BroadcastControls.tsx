@@ -23,7 +23,7 @@ import { CasterCuesCard, ChaptersCard, CoinRaceCard, MvpCard, PhotosCard, Predic
 import { usePhotos } from "../lib/photos";
 import { restoreClock } from "../lib/seriesClock";
 import { HelpLink } from "../components/HelpDrawer";
-import { CYCLE_SECS, cycleView, STANDINGS_GROUPS, STANDINGS_VIEWS, viewInfo, type StandingsView } from "../lib/standingsViews";
+import { CYCLE_SECS, cycleView, SCENE_NAME, STANDINGS_GROUPS, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "../lib/standingsViews";
 import { serverNow } from "../lib/serverTime";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -88,7 +88,8 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
       <Group {...g} id="stream" icon={<Swords size={16} />} title="On stream" hint="What viewers see">
         {overlays}
         <IntroCard hub={hub} />
-        <StandingsCard hub={hub} />
+        <SceneViewsCard hub={hub} scene="standings" />
+        <SceneViewsCard hub={hub} scene="teams" />
         <ChampionsCard hub={hub} />
         <ClockCard hub={hub} />
       </Group>
@@ -230,9 +231,17 @@ function DraftsCard() {
   );
 }
 
-function StandingsCard({ hub }: { hub: Hub }) {
-  const v = hub.state.show.standingsView;
-  const cyc = hub.state.show.standingsCycle;
+/**
+ * The views of one scene, its rotation and (for Teams) whose team profile. Two scenes: Standings (the
+ * race and the numbers) and Teams (head to head, a team profile, player leaders).
+ */
+function SceneViewsCard({ hub, scene }: { hub: Hub; scene: ViewScene }) {
+  const teamsScene = scene === "teams";
+  const vKey = teamsScene ? "teamsView" : "standingsView";
+  const cKey = teamsScene ? "teamsCycle" : "standingsCycle";
+  const v = hub.state.show[vKey] as StandingsView;
+  const cyc = hub.state.show[cKey];
+  const views = viewsOfScene(scene);
   const teams = useTeamsOrPlaceholders();
   const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
@@ -243,25 +252,26 @@ function StandingsCard({ hub }: { hub: Hub }) {
   const showing = cycleView(cyc, v, now);
   // picking a view while the rotation runs stops it on that view (Undo starts it again)
   const pick = (k: StandingsView) => {
-    if (!cyc.on) { hub.patch({ show: { standingsView: k } }); return; }
-    const was = { standingsView: v, standingsCycle: cyc };
-    hub.patch({ show: { standingsView: k, standingsCycle: { ...cyc, on: false } } });
+    if (!cyc.on) { hub.patch({ show: { [vKey]: k } }); return; }
+    const was = { [vKey]: v, [cKey]: cyc };
+    hub.patch({ show: { [vKey]: k, [cKey]: { ...cyc, on: false } } });
     offerUndo(`Rotation stopped on ${viewInfo(k).label}`, () => hub.patch({ show: was }));
   };
   const setCycle = (p: Partial<typeof cyc>, undo?: string) => {
     const was = cyc;
-    hub.patch({ show: { standingsCycle: { ...cyc, ...p } } });
-    if (undo) offerUndo(undo, () => hub.patch({ show: { standingsCycle: was } }));
+    hub.patch({ show: { [cKey]: { ...cyc, ...p } } });
+    if (undo) offerUndo(undo, () => hub.patch({ show: { [cKey]: was } }));
   };
-  const toggleIn = (k: StandingsView) => setCycle({ views: cyc.views.includes(k) ? cyc.views.filter((x) => x !== k) : STANDINGS_VIEWS.map((x) => x.id).filter((x) => x === k || cyc.views.includes(x)) });
+  const toggleIn = (k: StandingsView) => setCycle({ views: cyc.views.includes(k) ? cyc.views.filter((x) => x !== k) : views.map((x) => x.id).filter((x) => x === k || cyc.views.includes(x)) });
+  const groups = STANDINGS_GROUPS.filter((g) => views.some((x) => x.group === g.id));
   return (
     <div className="ov-card st-card">
-      <header><BarChart3 size={16} /> Standings scene <HelpLink slug="standings-views" label="Standings views" /></header>
-      {STANDINGS_GROUPS.map((g) => (
+      <header>{teamsScene ? <Users size={16} /> : <BarChart3 size={16} />} {SCENE_NAME[scene]} scene <HelpLink slug="standings-views" label="Standings and Teams" /></header>
+      {groups.map((g) => (
         <div key={g.id} className="st-group">
-          <span className="st-group-l">{g.label}</span>
-          <div className="seg seg-grid" role="group" aria-label={`Standings view: ${g.label}`}>
-            {STANDINGS_VIEWS.filter((x) => x.group === g.id).map((x) => (
+          {groups.length > 1 && <span className="st-group-l">{g.label}</span>}
+          <div className="seg seg-grid" role="group" aria-label={`${SCENE_NAME[scene]} view: ${g.label}`}>
+            {views.filter((x) => x.group === g.id).map((x) => (
               <button key={x.id} aria-pressed={cyc.on ? showing === x.id : v === x.id} title={x.hint} onClick={() => pick(x.id)}>
                 {cyc.on && cyc.views.includes(x.id) && <i className="st-dot" aria-label="in the rotation" />}{x.label}
               </button>
@@ -269,7 +279,7 @@ function StandingsCard({ hub }: { hub: Hub }) {
           </div>
         </div>
       ))}
-      {(v === "team" || cyc.views.includes("team")) && (
+      {teamsScene && (v === "team" || cyc.views.includes("team")) && (
         <label className="st-team">Team profile shows
           <select className="input input-sm" value={hub.state.show.standingsTeam ?? ""} onChange={(e) => hub.patch({ show: { standingsTeam: e.target.value === "" ? null : Number(e.target.value) } })}>
             <option value="">The set on air (team A), or the next set</option>
@@ -279,14 +289,14 @@ function StandingsCard({ hub }: { hub: Hub }) {
       )}
       <div className={`st-cycle${cyc.on ? " on" : ""}`}>
         <label className="st-switch">
-          <input type="checkbox" role="switch" checked={cyc.on} onChange={(e) => setCycle({ on: e.target.checked }, e.target.checked ? "Standings rotation on" : "Standings rotation off")} />
+          <input type="checkbox" role="switch" checked={cyc.on} onChange={(e) => setCycle({ on: e.target.checked }, `${SCENE_NAME[scene]} rotation ${e.target.checked ? "on" : "off"}`)} />
           <b>Rotate views</b>
           <span className="muted xs">{cyc.on ? `Now: ${viewInfo(showing).label} · every ${cyc.secs} s` : "Off: the scene stays on the view you pick"}</span>
         </label>
         {cyc.on && (
           <>
             <div className="st-cyc-views" role="group" aria-label="Views in the rotation">
-              {STANDINGS_VIEWS.map((x) => <button key={x.id} className="chip" aria-pressed={cyc.views.includes(x.id)} onClick={() => toggleIn(x.id)}>{x.label}</button>)}
+              {views.map((x) => <button key={x.id} className="chip" aria-pressed={cyc.views.includes(x.id)} onClick={() => toggleIn(x.id)}>{x.label}</button>)}
             </div>
             <label className="st-secs">Each for
               <select className="input input-sm" value={cyc.secs} onChange={(e) => setCycle({ secs: Number(e.target.value) })}>
@@ -297,7 +307,10 @@ function StandingsCard({ hub }: { hub: Hub }) {
           </>
         )}
       </div>
-      <p className="muted xs">What the Standings scene shows; switching animates on stream. Hover a view for what it is. With <b>Rotate views</b> on, the scene plays the views you tick in turn (a dot marks them above), the same on every screen; picking a view above stops the rotation on it (Undo starts it again).</p>
+      <p className="muted xs">{teamsScene
+        ? <>What the <b>Teams</b> scene shows (its own OBS scene; Setup → rebuild scenes adds it). Switching animates on stream.</>
+        : <>What the <b>Standings</b> scene shows; switching animates on stream. Head to head, Team profile and Player leaders are on the <b>Teams</b> scene.</>}{" "}
+        Hover a view for what it is. With <b>Rotate views</b> on, the scene plays the views you tick in turn (a dot marks them), the same on every screen; picking a view stops the rotation on it (Undo starts it again).</p>
     </div>
   );
 }

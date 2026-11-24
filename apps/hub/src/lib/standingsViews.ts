@@ -32,11 +32,18 @@ export const STANDINGS_GROUPS = [
 ] as const;
 
 export const isStandingsView = (v: unknown): v is StandingsView => STANDINGS_VIEW_IDS.includes(v as StandingsView);
+
+/** Two OBS scenes share these views: Teams has the teams & players ones, Standings the rest. */
+export type ViewScene = "standings" | "teams";
+export const sceneOfView = (v: StandingsView): ViewScene => (STANDINGS_VIEWS.find((x) => x.id === v)?.group === "teams" ? "teams" : "standings");
+export const viewsOfScene = (s: ViewScene) => STANDINGS_VIEWS.filter((v) => (v.group === "teams") === (s === "teams"));
+export const SCENE_NAME: Record<ViewScene, string> = { standings: "Standings", teams: "Teams" };
+export const DEFAULT_TEAMS_CYCLE: StandingsCycle = { on: false, views: ["h2h", "team", "players"], secs: 20 };
 export const viewInfo = (v: StandingsView) => STANDINGS_VIEWS.find((x) => x.id === v)!;
 
 /** The rotation: off, or these views in turn every `secs` seconds. */
 export type StandingsCycle = { on: boolean; views: StandingsView[]; secs: number };
-export const DEFAULT_CYCLE: StandingsCycle = { on: false, views: ["table", "bracket", "grid", "players"], secs: 20 };
+export const DEFAULT_CYCLE: StandingsCycle = { on: false, views: ["table", "bracket", "grid", "records"], secs: 20 };
 export const CYCLE_SECS = [12, 20, 30, 45, 60] as const;
 
 /**

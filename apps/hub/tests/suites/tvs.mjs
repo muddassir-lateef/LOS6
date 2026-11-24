@@ -1,0 +1,98 @@
+// LOS6 test suite "tvs": the venue TVs, each set up on its own (lib/tvScreens.ts, pages/overlays/Tv.tsx,
+// components/VenueTvs.tsx). Run with: npm run test:ui -- tvs
+// Pure checks (slides from words, which TV a link is, takeovers, mirror, the tv.control tool on a
+// made-up hub), then the TV page in a browser with ?slide= (an overlay scene in a frame, big text, a QR
+// code) and ?screen=2. Changes nothing in the database.
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { at as page } from "../lib/site.mjs";
+const { createServer } = await import("file:///" + process.env.LOS6_ROOT + "/node_modules/vite/dist/node/index.js");
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
+const load = (p) => vite.ssrLoadModule(p);
+const T = await load("/src/lib/tvScreens.ts");
+const A = await load("/src/lib/actions.ts");
+const OUT = process.env.LOS6_TEST_OUT;
+mkdirSync(OUT, { recursive: true });
+let pass = 0, fail = 0;
+const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : "FAIL"}  ${n}${x ? "  — " + String(x).slice(0, 300) : ""}`); };
+
+// ---------------- slides from words
+const p = (s) => T.parseSlide(s);
+ok("slides: a panel, a Standings view, a scene, big text, a QR code", p("food")?.panel === "food" && p("standings:grid")?.overlay === "standings:grid" && p("break")?.overlay === "break" && p("text:Food is served|Upstairs")?.sub === "Upstairs" && p("qr:Vote|https://x.org")?.url === "https://x.org");
+ok("slides: nonsense and a QR without a link are refused; 'standings' alone is the TV panel", p("standings")?.kind === "panel" && !p("nope") && !p("standings:nope") && !p("qr:Vote|not a link") && !p("text:"));
+ok("every overlay slide has a page", T.TV_OVERLAYS.every((o) => o.path.startsWith("/overlay/")) && T.TV_OVERLAYS.filter((o) => o.group === "Standings").length === 12 && T.TV_OVERLAYS.filter((o) => o.group === "Teams" && o.path.startsWith("/overlay/teams?view=")).length === 3);
+ok("mirror: the Teams scene shows its view", T.mirrorSlide("Teams", "table", "players").overlay === "standings:players");
+
+// ---------------- which TV, takeovers, mirror
+const screens = T.DEFAULT_SCREENS;
+ok("which TV: ?screen=2, its id, its name, anything else = the first", T.pickScreen(screens, "2").id === "tv2" && T.pickScreen(screens, "tv2").id === "tv2" && T.pickScreen(screens, "players").id === "tv2" && T.pickScreen(screens, "9").id === "tv1" && T.pickScreen(screens, null).id === "tv1");
+ok("the two default TVs until the crew changes anything", T.screensOf({ screens: [] }).length === 2 && T.presetsOf({ presets: null }).map((x) => x.name).join() === "Match on,Break,Lunch,Day end");
+const tk = { slide: p("food"), at: 0, until: 10_000, screens: ["tv2"] };
+ok("takeover: only its TVs, only until it ends", T.takeoverOn(tk, "tv2", 5_000) && !T.takeoverOn(tk, "tv1", 5_000) && !T.takeoverOn(tk, "tv2", 11_000) && T.takeoverOn({ ...tk, until: null, screens: "all" }, "tv1", 9e12));
+ok("mirror: Standings shows its view, Break the break, the game the score", T.mirrorSlide("Standings", "grid").overlay === "standings:grid" && T.mirrorSlide("Break", "table").overlay === "break" && T.mirrorSlide("Game", "table").panel === "live" && T.mirrorSlide(null, "table").panel === "live");
+
+// ---------------- the tv.control tool on a made-up hub
+const state = { tv: { message: "", pin: null, off: [], screens: [], presets: null, takeover: null }, show: { standingsView: "table", standingsTeam: null, standingsCycle: { on: false, views: ["table", "grid"], secs: 20 }, teamsView: "h2h", teamsCycle: { on: false, views: ["h2h", "team"], secs: 20 } } };
+const hub = { get state() { return state; }, patch: (x) => { state.tv = { ...state.tv, ...x.tv }; } };
+const tool = () => A.showActions({ hub, series: [], teams: [], polls: [] }).find((a) => a.id === "tv.control");
+const run = async (args) => { try { return await tool().run(args); } catch (e) { return "ERR " + e.message; } };
+await run({ do: "hold", slide: "standings:grid", screen: "2" });
+const s2 = () => T.screensOf(state.tv)[1];
+ok("tool: TV 2 holds the results grid (a permanent page), TV 1 untouched", s2().mode === "hold" && s2().slides.find((x) => x.id === s2().hold)?.overlay === "standings:grid" && T.screensOf(state.tv)[0].mode === "rotate");
+await run({ do: "list", slides: "live, standings:bracket, text:Lunch at 2|Upstairs", screen: "Main hall" });
+ok("tool: a new list for the main hall", T.screensOf(state.tv)[0].slides.map(T.slideLabel).join(" | ") === "Score & up next | Road to the final | Text: Lunch at 2", T.screensOf(state.tv)[0].slides.map(T.slideLabel).join(" | "));
+const bad = await run({ do: "list", slides: "live, nonsense" });
+ok("tool: an unknown slide is refused with the choices", /^ERR Unknown slide: nonsense/.test(bad), bad);
+await run({ do: "preset", preset: "break", screen: "all" });
+ok("tool: a saved list on every TV", T.screensOf(state.tv).every((x) => x.mode === "rotate" && x.slides[0].overlay === "standings:changed"));
+await run({ do: "takeover", slide: "text:Food is served", seconds: 60 });
+ok("tool: takeover on every TV for 60 s", state.tv.takeover?.screens === "all" && state.tv.takeover.until - Date.now() > 55_000 && state.tv.takeover.slide.title === "Food is served");
+await run({ do: "end_takeover" });
+await run({ do: "ticker", screen: "2", message: "Players: lobby opens at 4" });
+ok("tool: TV 2's own ticker; takeover ended", state.tv.takeover === null && s2().ticker === "own" && s2().message === "Players: lobby opens at 4");
+await run({ do: "mode", mode: "mirror", screen: "1" });
+ok("tool: TV 1 mirrors the stream", T.screensOf(state.tv)[0].mode === "mirror");
+ok("tool: tv.announce and tv.pin still there for old automations", ["tv.announce", "tv.pin"].every((id) => A.showActions({ hub, series: [], teams: [], polls: [] }).some((a) => a.id === id)));
+
+// ---------------- the TV page in a browser
+const PORT = 9349;
+const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "los6tvs-"))}`, "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+for (let i = 0; i < 40; i++) { try { await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break; } catch { await sleep(250); } }
+const tab = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" })).json();
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((res) => (ws.onopen = res));
+let id = 0; const pending = new Map(); const errors = [];
+ws.onmessage = (m) => {
+  const d = JSON.parse(m.data);
+  if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
+  if (d.method === "Runtime.exceptionThrown") errors.push("EXCEPTION " + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text).split("\n")[0]);
+};
+const send = (method, params = {}) => new Promise((res) => { const my = ++id; pending.set(my, res); ws.send(JSON.stringify({ id: my, method, params })); setTimeout(() => { if (pending.has(my)) { pending.delete(my); res({}); } }, 15000); });
+const ev = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
+const shot = async (name) => { const s = await send("Page.captureScreenshot", { format: "jpeg", quality: 70 }); if (s.result) writeFileSync(join(OUT, name + ".jpg"), Buffer.from(s.result.data, "base64")); };
+await send("Page.enable"); await send("Runtime.enable");
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+const go = async (path, wait = 4500) => { errors.length = 0; await send("Page.navigate", { url: page(path) }); await sleep(wait); };
+
+await go("/tv?slide=standings:grid&look=v2", 6500);
+const f = await ev(`(() => { const o = document.querySelector('.tv-ovl.is-shown'); const fr = o && [...o.querySelectorAll('iframe')].find(x => !x.classList.contains('tv-ovl-bg')); const doc = fr?.contentDocument; return { shown: !!o, src: fr?.getAttribute('src') ?? '', bg: !!o?.querySelector('.tv-ovl-bg'), grid: !!doc?.querySelector('.bd-grid'), header: !!document.querySelector('.tv-head') }; })()`);
+ok("TV: an overlay scene as a slide (results grid in a frame, with the moving background, no TV header over it)", f?.shown && /\/overlay\/standings\?view=grid/.test(f.src) && f.bg && f.grid && !f.header && !errors.length, JSON.stringify({ ...f, errors }));
+await shot("tvs-grid");
+await go("/tv?slide=" + encodeURIComponent("text:Food is served|Upstairs, by the stairs"));
+const tx = await ev(`({ t: document.querySelector('.tv-text-title')?.textContent, s: document.querySelector('.tv-text-sub')?.textContent, head: !!document.querySelector('.tv-head') })`);
+ok("TV: a big-text slide, with the header", tx?.t === "Food is served" && tx?.s === "Upstairs, by the stairs" && tx.head && !errors.length, JSON.stringify(tx));
+await shot("tvs-text");
+await go("/tv?slide=" + encodeURIComponent("qr:Vote for the best caster|https://www.aoepak.com/los6/vote"));
+const qr = await ev(`({ img: !!document.querySelector('.tv-qr img'), title: document.querySelector('.tv-join .tv-h2')?.textContent })`);
+ok("TV: a QR slide to any link", qr?.img && qr.title === "Vote for the best caster" && !errors.length, JSON.stringify(qr));
+await go("/tv?screen=2");
+ok("TV 2 opens on its own setup, no page errors", (await ev(`!!document.querySelector('.tv-panel, .tv-ovl.is-shown')`)) && !errors.length, errors.join(" | "));
+await shot("tvs-screen2");
+
+chrome.kill();
+await vite.close();
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

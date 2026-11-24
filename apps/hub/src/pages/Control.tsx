@@ -47,6 +47,7 @@ import { RunOfShow } from "../components/RunOfShow";
 import { shortcutFor } from "../lib/shortcuts";
 import { useSim } from "../lib/simulator";
 import { SimulatorBar } from "../components/SimulatorBar";
+import { VenueTvs } from "../components/VenueTvs";
 import { CommandPalette } from "../components/CommandPalette";
 import "../styles/theme.css";
 import "./portal.css";
@@ -626,7 +627,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
         <GameLog open={record} tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} />
       </>}
-      {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<VenueTvCard hub={hub} />} />}
+      {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<VenueTvs hub={hub} />} />}
     </div>
   );
 }
@@ -952,40 +953,6 @@ function OverlayControls({ hub }: { hub: Hub }) {
           </div>
 
       </>
-  );
-}
-
-/** Graphics → Venue & casters: the venue TVs (announcement, panels, pin). */
-function VenueTvCard({ hub }: { hub: Hub }) {
-  const { state, patch } = hub;
-  const tm = state.timing;
-  const setTiming = (k: keyof typeof tm, v: number) => patch({ timing: { [k]: v } });
-  return (
-          <div className="ov-card">
-  <header><Tv size={16} /> Venue TV</header>
-  <Field label={`Announcement (scrolls along the bottom of the TVs, up to ${TEXT.tvMessage} characters)`} value={state.tv.message} onCommit={(v) => patch({ tv: { message: fit(v, TEXT.tvMessage) } })} />
-  <TimingField k="tvRotateSecs" value={tm.tvRotateSecs} onCommit={(v) => setTiming("tvRotateSecs", v)} compact />
-  <div className="row">
-    <button className="btn btn-sm btn-ghost" disabled={!state.tv.message} onClick={() => patch({ tv: { message: "" } })}>Clear announcement</button>
-    <span className="spacer" />
-    <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(SITE_URL + "/tv")}>Copy TV link</button>
-    <a className="btn btn-sm btn-ghost" href="/tv" target="_blank" rel="noreferrer">Open</a>
-  </div>
-  <div className="tv-ctl" role="group" aria-label="TV panels">
-    {TV_PANELS.map((p) => {
-      const on = !state.tv.off.includes(p);
-      const pinned = state.tv.pin === p;
-      return (
-        <div key={p} className={`tv-ctl-row${pinned ? " is-pinned" : ""}`}>
-          <label className="row"><input type="checkbox" checked={on} onChange={() => patch({ tv: { off: on ? [...state.tv.off, p] : state.tv.off.filter((x) => x !== p), pin: on && pinned ? null : state.tv.pin } })} /> {TV_PANEL_LABEL[p]}</label>
-          <button className={`btn btn-sm ${pinned ? "btn-on" : "btn-ghost"}`} disabled={!on} onClick={() => patch({ tv: { pin: pinned ? null : p } })}
-            title={pinned ? "Go back to rotating" : "Hold this panel on every TV"}>{pinned ? "Pinned · unpin" : "Pin"}</button>
-        </div>
-      );
-    })}
-  </div>
-  <p className="muted xs">Open the link full screen on each venue TV (F11). It rotates the ticked panels and skips any with nothing to show (no poll on stream, no meal soon…). <b>Pin</b> holds one panel on every TV, e.g. the score during the Grand Final.</p>
-</div>
   );
 }
 

@@ -14,12 +14,18 @@ let version = 0;
 let started = false;
 const listeners = new Set<() => void>();
 const norm = (s: string) => s.trim().toLowerCase();
+/** Discord's default pictures (and anything not tied to one account) are the same for many people. */
+export const isSharedAvatar = (url: string) => /\/embed\/avatars\//.test(url) || !/\/avatars\/\d+\//.test(url);
 
 function load() {
   supabase.from("people_faces").select("id, name, avatar_url, photo_url").then(({ data }) => {
     if (!data) return;
     const rows = data as Face[];
-    byAvatar = new Map(rows.filter((r) => r.avatar_url).map((r) => [r.avatar_url!, r.photo_url]));
+    // only a Discord picture that's that person's own: Discord's default ones (embed/avatars/0.png …)
+    // are shared by everyone who never set a picture, so they can't say who it is
+    const seen = new Map<string, number>();
+    for (const r of rows) if (r.avatar_url) seen.set(r.avatar_url, (seen.get(r.avatar_url) ?? 0) + 1);
+    byAvatar = new Map(rows.filter((r) => r.avatar_url && !isSharedAvatar(r.avatar_url) && seen.get(r.avatar_url) === 1).map((r) => [r.avatar_url!, r.photo_url]));
     byName = new Map(rows.filter((r) => r.name).map((r) => [norm(r.name!), r.photo_url]));
     byId = new Map(rows.map((r) => [r.id, r.photo_url]));
     version++;
@@ -37,7 +43,7 @@ const subscribe = (l: () => void) => { start(); listeners.add(l); return () => {
 
 /** The uploaded photo for someone, from their Discord picture's address, their id or their name (null: none). */
 export function faceFor(x: { url?: string | null; name?: string | null; id?: string | null }): string | null {
-  return (x.url && byAvatar.get(x.url)) || (x.id && byId.get(x.id)) || (x.name && byName.get(norm(x.name))) || null;
+  return (x.id && byId.get(x.id)) || (x.url && byAvatar.get(x.url)) || (x.name && byName.get(norm(x.name))) || null;
 }
 
 /** The same, live in a component (re-renders when the photos load or change). */

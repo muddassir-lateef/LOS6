@@ -5,7 +5,7 @@
 // when the set is likely to finish (a range: the set can end early or go the distance), and
 // what that means for the next set and the end of the day.
 
-import { planAt, readPlan, type PlanItem, type PlanSlot } from "./runOfShow";
+import { planAt, readPlan, seriesOf, type PlanItem, type PlanSlot } from "./runOfShow";
 import type { Series } from "./series";
 import type { ClockRow } from "./seriesClock";
 
@@ -155,6 +155,37 @@ export function setTiming(x: { items: PlanItem[]; series: Series[]; clock: Clock
     code: s.code, slot, started, startLate: started !== null && slot ? Math.round(m(started - slot.start)) : null,
     elapsed: started !== null ? m(now - started) : null, segments, savedSoFar, current, finish, vsSlot, next, day, pace,
   };
+}
+
+export type Coming = { item: PlanItem; series: Series | null; start: number; expected: number; late: number };
+
+/**
+ * What's coming up today, each with when it's now likely to start: the set on air pushes everything
+ * after it back by its likely overrun (the middle of its finish range), and a set that's overdue and
+ * not started yet pushes itself and everything after it back to now. Never earlier than planned.
+ * Works from the public run sheet too (schedule_public: no breaks, nothing marked done).
+ */
+export function comingUp(x: { items: PlanItem[]; series: Series[]; clock: ClockRow[]; now?: number }, max = 4): Coming[] {
+  const now = x.now ?? Date.now();
+  const kinds = ["match", "showmatch", "break", "ceremony", "meal"];
+  const all = x.items.filter((i) => kinds.includes(i.kind) && !i.done)
+    .map((i) => { const start = planAt(i.day, i.starts); let end = i.ends ? planAt(i.day, i.ends) : null; if (end !== null && end <= start) end += 86_400_000; return { item: i, start, end, series: seriesOf(i, x.series) }; })
+    .filter((p) => !(p.series && p.series.status === "done"))
+    .sort((a, b) => a.start - b.start);
+  const live = x.series.find((s) => s.status === "live") ?? null;
+  const t = setTiming({ items: x.items, series: x.series, clock: x.clock, now });
+  // the set on air (or due) and how far it pushes the rest
+  const anchor = all.find((p) => p.series && t && p.series.code === t.code) ?? null;
+  let delay = 0;
+  if (t?.vsSlot && live && anchor) delay = Math.max(0, Math.round((t.vsSlot.early + t.vsSlot.late) / 2));
+  else if (anchor && !live && now > anchor.start) delay = Math.round((now - anchor.start) / MIN);
+  const day = anchor?.item.day ?? all.find((p) => (p.end ?? p.start) > now)?.item.day ?? null;
+  if (!day) return [];
+  // the set due (not on air yet) comes first: likely now if it's overdue
+  const first: Coming[] = anchor && !live ? [{ item: anchor.item, series: anchor.series, start: anchor.start, expected: Math.max(now, anchor.start), late: delay }] : [];
+  return [...first, ...all
+    .filter((p) => p.item.day === day && p !== anchor && (p.end ?? p.start + 60 * MIN) > now && (!anchor || p.start > anchor.start))
+    .map((p) => ({ item: p.item, series: p.series, start: p.start, expected: p.start + delay * MIN, late: delay }))].slice(0, max);
 }
 
 /** "12 min" / "1 h 05" */

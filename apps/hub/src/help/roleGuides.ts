@@ -71,7 +71,10 @@ export const GUIDE = {
   operator: () => `
 ## The easy way: Show flow
 - **Live → Show flow** walks you through a whole set one button at a time: the big button is the usual next move, with a few other choices under it.
-- The Replays panel stays on the right; **R** and **H** work there too.
+- **Space** presses the big button, **1** to **4** the other choices.
+- Before each set, the **Pre-show check** turns green when the mics hear sound, the scoreboard shows the set, its casters are named and its drafts are started.
+- **Player card** buttons put a player's card on stream for 12 s; **Head to head** and **Road to the Grand Final** are choices before and after a set.
+- The Replays panel stays on the right; **R** and **H** work there too. **Showcase…** plays a team's or player's good plays.
 - **Automatic** shows the who-wins prediction (opens by itself when a game starts, 60 s) and the payout (its result on stream for 30 s).
 - The sections below are the same steps by hand.
 
@@ -127,7 +130,7 @@ export const GUIDE = {
   casters: (link: Link) => `
 ## At the desk
 - The **screen** in front of you is the live program: talk about what viewers see.
-- The **tablet** (${link("/casters")}, no sign-in) has the match on air, both rosters with their records (tap a name for the player card), civ win rates, the series so far and **cues** from the operator.
+- The **tablet** (${link("/casters")}, no sign-in) has the match on air, the **scene on air**, what's running now and what's next, the open prediction, **talking points** (what's at stake for the Grand Final, earlier meetings, streaks, best civs), both rosters with their records (tap a name for the player card), civ win rates, the series so far and **cues** from the operator.
 - Your **phone**: ${link("/remote")} (sign in). Instant replay, Save a clip, and **Mute casters** for a cough or an off-air word. Unmute when done: the dashboard shows "Casters muted" until you do.
 
 ## The flow of a match

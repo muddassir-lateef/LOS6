@@ -10,6 +10,7 @@
 import { mvpTally, openMvpVote } from "./votes";
 import { offerUndo } from "./undo";
 import { restoreClock } from "./seriesClock";
+import { resolveTag } from "./showcase";
 import { supabase } from "./auth";
 import type { HubConfig } from "./cameras";
 import type { PublishedTeam } from "./publishedTeams";
@@ -61,6 +62,10 @@ export type ReplayControls = {
   items?: { id: string; created_at: string; label: string | null; series_id: string | null; game: number | null; play_team: number | null; play_player: string | null }[];
   /** Reloads the clips list (after Copilot tagged one). */
   reload?: () => void;
+  /** Showcase: one team's (or player's) good plays back to back. */
+  showcase?: (who: { team: number } | { player: string }, o?: { loop?: boolean }) => string;
+  /** The teams (for naming a showcase). */
+  teams?: PublishedTeam[];
 };
 
 export const sceneName = (label: string) => (label.startsWith(SCENE_PREFIX) ? label : SCENE_PREFIX + label);
@@ -143,6 +148,20 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
         if (typeof game === "number" && !(game >= 1 && game <= 7)) throw new Error(`“${a?.game}” isn’t a game number.`);
         await applySceneAudio(obs, config, "Replay", "before");
         return replay.loop(a?.series ? String(a.series) : null, game);
+      } },
+    { id: "replay.showcase", label: "Play a team's or player's showcase", risk: "safe",
+      description: "Every clip tagged as a good play by one team (its players' plays too) or by one player, oldest first, on the Replay scene with \"Showcase · <name>\" on the badge. loop=true plays them over and over until replay.stop.",
+      params: [
+        { name: "team", type: "string", description: "Team name (or its first word); empty with a player", optional: true },
+        { name: "player", type: "string", description: "Player name: only their own good plays", optional: true },
+        { name: "loop", type: "boolean", description: "Loop until stopped", optional: true },
+      ],
+      run: async (a) => {
+        if (!replay.showcase) throw new Error("Showcase isn't available here.");
+        const tag = resolveTag(replay.teams ?? [], String(a?.team ?? ""), String(a?.player ?? ""));
+        if (!tag) throw new Error("Say which team or player.");
+        await applySceneAudio(obs, config, "Replay", "before");
+        return replay.showcase(tag.player ? { player: tag.player } : { team: tag.team }, { loop: a?.loop === true || a?.loop === "true" });
       } },
     { id: "replay.last", label: "Play the last clip of a game", risk: "safe",
       description: "Play the most recent saved clip of a game (or of the series) once on the Replay scene, then cut back. For automations: when a game ends, show its last big moment.",
@@ -351,9 +370,9 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         offerUndo(`Overlay look ${look}`, () => hub.patch({ show: { look: was } }));
         return `Overlays now use look ${look}.`;
       } },
-    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table, the race to the final, 3D towers, the Indy Coin leaderboard (results screen), or civ & map stats from the game log.",
-      params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins", "stats"] }],
-      run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins", "stats"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
+    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table; bracket = the road to the Grand Final (each team's chance, what it needs, what the next set decides); 3D towers; the Indy Coin leaderboard (results screen); civ & map stats from the game log; h2h = head to head of the set on air (or the next one).",
+      params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins", "stats", "h2h"] }],
+      run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins", "stats", "h2h"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
     {
       id: "timing.set", label: "Change a timing", risk: "safe",
       description: "Change one of the crew's timing settings. Values outside the allowed range are pulled back into it. Ranges: "

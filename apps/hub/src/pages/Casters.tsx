@@ -2,12 +2,19 @@
 // air, the game timer, head-to-head, how each player has done, civ win rates, the series
 // games so far, and big cues from the producer ("30 s to break"), sent from Live → Graphics
 // → Caster cues or by Copilot. Keep it open on a tablet on the casters' desk.
+// The cue strip under the score: the scene on air, what's running now against its usual length (or
+// the break countdown), what's next and when it's likely to start, and the prediction that's open.
+// Talking points: short lines worked out from the results, the game log and the Grand Final race.
 
 import { featureOn, toolOn } from "../lib/features";
-import { BellRing, Clock, Crown, Swords, Timer, Trophy } from "lucide-react";
+import { BellRing, Clock, Coins, Crown, Lightbulb, MonitorPlay, Swords, Timer, Trophy } from "lucide-react";
+import { clockText, comingUp, dur, setTiming } from "../lib/flowTime";
+import { pkTime, usePublicPlan } from "../lib/runOfShow";
+import { talkingPoints } from "../lib/matchup";
+import { useRoad } from "./overlays/RoadBoard";
 import { useEffect, useState } from "react";
 import { civEmblem } from "../lib/cmPresets";
-import { headToHead, lahoreTime, nextSeries, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Series, teamAt } from "../lib/series";
+import { headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Series, teamAt } from "../lib/series";
 import { clockState, elapsed, useSeriesClock } from "../lib/seriesClock";
 import { useSeriesGames } from "../lib/seriesGames";
 import { useHubState } from "../lib/state";
@@ -52,6 +59,22 @@ export function CastersPage() {
   const [card, setCard] = useState<string | null>(null);
   const playerStat = (name: string) => stats?.players.find((p) => p.player.toLowerCase() === name.toLowerCase());
   const mvps = mvpTally(polls, series);
+  // the cue strip and the talking points
+  const plan = usePublicPlan();
+  const allClock = useSeriesClock() ?? [];
+  const allGames = useSeriesGames() ?? [];
+  const road = useRoad(series, published?.length ?? teams.length);
+  const timing = setTiming({ items: plan ?? [], series, clock: allClock, now });
+  const coming = comingUp({ items: plan ?? [], series, clock: allClock, now }, 2).filter((c) => c.series?.id !== live?.id);
+  const cd = state.countdown;
+  const breakLeft = cd.endsAt && cd.endsAt > now ? cd.endsAt - now : null;
+  const openPoll = [...polls].filter((p) => pollOpen(p, now)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+  const setupMap = games.filter((g) => !g.winner && g.map).sort((a, b) => a.game - b.game)[0]?.map ?? null;
+  const points = focus && published?.length ? talkingPoints({
+    s: focus, series, games: allGames, clock: allClock, teams: published, road, map: setupMap,
+    running: st.running ? { game: st.running.game, minutes: (now - Date.parse(st.running.started_at)) / 60_000 } : null,
+  }) : [];
+  const cur = timing?.current ?? null;
 
   return (
     <div className="cst">
@@ -80,7 +103,36 @@ export function CastersPage() {
         {!connected && <span className="cst-off">Reconnecting…</span>}
       </header>
 
+      <section className="cst-strip" aria-label="On air and next">
+        <div className="cst-tile">
+          <small><MonitorPlay size={14} /> On air</small>
+          <b>{state.show.onAir || "–"}</b>
+          <span>{state.show.onAir === "Replay" ? "a replay is playing" : state.show.onAir ? "the scene on stream" : "no dashboard running OBS"}</span>
+        </div>
+        <div className={`cst-tile${cur && cur.minutes > cur.usual ? " is-over" : ""}`}>
+          <small><Timer size={14} /> Now</small>
+          {breakLeft !== null ? <><b className="mono">{clockText(breakLeft / 60_000)}</b><span>break · {cd.title || "back soon"}</span></>
+            : cur ? <><b className="mono">{clockText(cur.minutes)}</b><span>{cur.kind === "gap" ? "between games" : cur.label} · usual {dur(cur.usual)}{cur.minutes > cur.usual ? ` · ${dur(cur.minutes - cur.usual)} over` : ` · ${dur(cur.usual - cur.minutes)} to go`}</span></>
+            : <><b>–</b><span>nothing running</span></>}
+        </div>
+        <div className="cst-tile">
+          <small><Clock size={14} /> Next</small>
+          {coming[0] ? <><b>{coming[0].series ? coming[0].series.code : coming[0].item.title}</b><span>{coming[0].late >= 3 ? `likely ${pkTime(coming[0].expected)} (due ${pkTime(coming[0].start)})` : `at ${pkTime(coming[0].start)}`}</span></>
+            : timing?.finish ? <><b>Set ends</b><span>likely {pkTime(timing.finish.early)}{timing.finish.late - timing.finish.early > 60_000 ? `–${pkTime(timing.finish.late)}` : ""}</span></> : <><b>–</b><span>nothing else today</span></>}
+        </div>
+        <div className={`cst-tile${openPoll ? " is-live" : ""}`}>
+          <small><Coins size={14} /> Prediction</small>
+          {openPoll ? <><b>{openPoll.question}</b><span>{pollTotal(openPoll)} vote{pollTotal(openPoll) === 1 ? "" : "s"}{pollLeft(openPoll, now) !== null ? ` · closes in ${clockText((pollLeft(openPoll, now) ?? 0) / 60)}` : ""}</span></> : <><b>None open</b><span>it opens by itself when a game starts</span></>}
+        </div>
+      </section>
+
       <main className="cst-grid">
+        {points.length > 0 && (
+          <section className="cst-card cst-points">
+            <h2><Lightbulb size={16} /> Talking points</h2>
+            <ul>{points.slice(0, 7).map((p) => <li key={p}>{p}</li>)}</ul>
+          </section>
+        )}
         <section className="cst-card">
           <h2><Swords size={16} /> This series</h2>
           {h2h && <p className="cst-h2h">Earlier meetings: <b>{A.name} {h2h.a}</b> – <b>{h2h.b} {B.name}</b>{!h2h.a && !h2h.b ? " (first meeting)" : ""}</p>}

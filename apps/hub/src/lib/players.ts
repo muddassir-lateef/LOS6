@@ -7,7 +7,6 @@ import type { PublishedTeam } from "./publishedTeams";
 import type { Poll, Series } from "./series";
 import type { useHubState } from "./state";
 import type { Stats } from "./stats";
-import { fit, TEXT } from "./limits";
 import { offerUndo } from "./undo";
 import { mvpTally } from "./votes";
 
@@ -54,10 +53,20 @@ export function cardLine(c: PlayerCardData) {
   ].filter(Boolean).join(" · ");
 }
 
+export const CARD_SECONDS = 12;
+
+/** Puts a player's card on stream (bottom left, any scene) for CARD_SECONDS; Undo takes it off. */
+export function showPlayerCard(hub: Hub, name: string, secs = CARD_SECONDS) {
+  const prev = hub.state.show.playerCard;
+  const at = Date.now();
+  hub.patch({ show: { playerCard: { name, until: at + secs * 1000, at } } });
+  offerUndo(`Player card: ${name} on stream`, () => hub.patch({ show: { playerCard: prev && prev.until && prev.until > Date.now() ? prev : null } }));
+}
+
 export function playerActions(ctx: { hub: Hub; stats: Stats | null; teams: PublishedTeam[]; polls: Poll[]; series: Series[] }): BroadcastAction[] {
   return [{
     id: "player.card", label: "Player card", risk: "safe",
-    description: "A player's LOS6 so far (team, record, civs, flank/pocket, series MVPs). show=true also puts it on stream as a lower third for 10 s (can be undone); otherwise it only reads it.",
+    description: "A player's LOS6 so far (team, record, civs, flank/pocket, series MVPs). show=true also puts their player card on stream (bottom left, any scene) for 12 s (can be undone); otherwise it only reads it.",
     params: [
       { name: "player", type: "string", description: "Player name (a unique start is enough)" },
       { name: "show", type: "boolean", description: "true = show it on stream as a lower third", optional: true },
@@ -70,10 +79,8 @@ export function playerActions(ctx: { hub: Hub; stats: Stats | null; teams: Publi
       const line = cardLine(c);
       const civs = c.civs.slice(0, 5).map((x) => `${x.civ} ${x.wins}–${x.games - x.wins}`).join(", ");
       if (a?.show === true || a?.show === "true") {
-        const prev = ctx.hub.state.lowerThird;
-        ctx.hub.patch({ lowerThird: { title: fit(`${c.name}${c.team ? ` · ${c.team}` : ""}`, TEXT.lowerThirdTitle), subtitle: fit(line, TEXT.lowerThirdSub), visible: true, until: Date.now() + 10_000 } });
-        offerUndo(`Player card: ${c.name} on stream`, () => ctx.hub.patch({ lowerThird: { ...prev } }));
-        return `On stream for 10 s: ${c.name}: ${line}.`;
+        showPlayerCard(ctx.hub, c.name);
+        return `On stream for ${CARD_SECONDS} s: ${c.name}: ${line}.`;
       }
       return `${c.name}${c.team ? ` (${c.team})` : ""}: ${line}.${civs ? ` Civs: ${civs}.` : ""}${c.mvpVotes ? ` ${c.mvpVotes} MVP votes in all.` : ""}`;
     },

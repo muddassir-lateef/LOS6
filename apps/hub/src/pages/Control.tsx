@@ -116,6 +116,12 @@ const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true; setup
 export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Registration | null | undefined; onEditRegistration: () => void }) {
   const obs = useObs();
   const hub = useHubState(auth.session?.access_token);
+  // the scene on air, for /casters (which has no OBS): kept by whichever dashboard runs OBS
+  const onAirNow = obs.status === "connected" ? sceneLabel(obs.info.program) : null;
+  useEffect(() => {
+    if (onAirNow !== null && hub.canEdit && hub.state.show.onAir !== onAirNow) hub.patch({ show: { onAir: onAirNow } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onAirNow, hub.canEdit]);
   const [config, setConfig] = useConfig();
   // Whenever camera/comms settings change (or OBS connects), point the OBS camera
   // sources at the current links, so switching a camera to VDO.Ninja just works.

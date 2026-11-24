@@ -28,7 +28,8 @@ export type Countdown = { title: string; subtitle: string; endsAt: number | null
 /** pip: the LIVE frame (once the live scene is in the corner); corner: the corner is in use, so the
  *  badge sits on the left from the start; out: the badge leaves (before the live scene grows back). */
 /** by: who made the play (a tagged clip); sub: the match; meta: "Game 1 · Slow motion". cam: what the corner shows. */
-export type Replay = { label: string; sub: string; by?: string; meta?: string; pip?: boolean; corner?: boolean; cam?: "game" | "casters"; out?: boolean };
+/** reel: a showcase's title ("Showcase · Lahore Samurai") on the badge instead of REPLAY; of: "3 of 7". */
+export type Replay = { label: string; sub: string; by?: string; meta?: string; pip?: boolean; corner?: boolean; cam?: "game" | "casters"; out?: boolean; reel?: string; of?: string };
 
 /** The venue TV's panels, in rotation order (see pages/overlays/Tv.tsx). */
 export const TV_PANELS = ["live", "draft", "today", "standings", "stats", "coins", "poll", "food", "next", "photos", "join"] as const;
@@ -49,8 +50,9 @@ export type Tv = { message: string; pin: TvPanel | null; off: TvPanel[] };
  */
 export type Show = {
   introKey: number;
-  /** coins: the Indy Coin leaderboard and the last prediction result; stats: civ & map stats from the game log. */
-  standingsView: "table" | "bracket" | "towers" | "coins" | "stats";
+  /** bracket: the road to the Grand Final (chances, what each team needs); coins: the Indy Coin leaderboard and the last prediction result;
+   *  stats: civ & map stats from the game log; h2h: head to head of the set on air (or next). */
+  standingsView: "table" | "bracket" | "towers" | "coins" | "stats" | "h2h";
   trophyKey: number;
   champion: number | null;
   poll: string | null;
@@ -66,6 +68,10 @@ export type Show = {
   replaySound: boolean;
   /** What the Prizes scene shows (prize ceremony, lib/prizeCeremony.ts): the awards, the draft board or the wheel. */
   prizeStage: "awards" | "draft" | "wheel";
+  /** The player card on stream (lower-third layer): who, until when (ms), and at = when it was sent (replays the entrance). */
+  playerCard: { name: string; until: number | null; at: number } | null;
+  /** The scene on air in OBS, kept by the dashboard that runs OBS (for /casters, which has no OBS). */
+  onAir: string;
 };
 
 export type ClockCorner = "off" | "tl" | "tr" | "bl" | "br";
@@ -108,7 +114,7 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [] },
-  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false },
+  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false, playerCard: null, onAir: "" },
   timing: DEFAULT_TIMING,
   cue: { text: "", at: null },
   features: ALL_ON,

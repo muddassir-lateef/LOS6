@@ -230,7 +230,7 @@ function DraftsCard() {
 
 function StandingsCard({ hub }: { hub: Hub }) {
   const v = hub.state.show.standingsView;
-  const opts = [["table", "Table"], ["bracket", "Final race"], ["towers", "3D towers"], ["coins", "Indy Coins"], ["stats", "Civ & map stats"]] as const;
+  const opts = [["table", "Table"], ["bracket", "Road to the final"], ["h2h", "Head to head"], ["towers", "3D towers"], ["coins", "Indy Coins"], ["stats", "Civ & map stats"]] as const;
   return (
     <div className="ov-card">
       <header><BarChart3 size={16} /> Standings scene</header>

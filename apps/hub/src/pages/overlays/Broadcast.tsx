@@ -31,6 +31,10 @@ import { casterPlaces, useCasterAward, useCasterResults, useCoinChampion } from 
 import "./broadcast.css";
 import { IndyCoin } from "../../components/IndyCoin";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
+import { RoadBoard, useRoad } from "./RoadBoard";
+import { comingUp, type Coming } from "../../lib/flowTime";
+import { pkTime, usePublicPlan } from "../../lib/runOfShow";
+import { h2hSet, HeadToHeadBoard } from "./HeadToHeadBoard";
 
 const VersusBanners = lazy(() => import("./three/Banners").then((m) => ({ default: m.VersusBanners })));
 const StandingsTowers = lazy(() => import("./three/Towers").then((m) => ({ default: m.StandingsTowers })));
@@ -752,6 +756,13 @@ export function BreakOverlay() {
   const cd = state.countdown;
   const left = cd.endsAt ? Math.max(0, cd.endsAt - now) : null;
   const sides = next ? sidesOf(next, series, teams) : null;
+  // today's run sheet with likely times (the set on air or an overdue one pushes the rest back)
+  const plan = usePublicPlan();
+  const clockAll = useSeriesClock() ?? [];
+  const slot30 = Math.floor(now / 30_000);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const coming = useMemo(() => comingUp({ items: plan ?? [], series, clock: clockAll, now }, 5), [plan, series, clockAll, slot30]);
+  const nextComing = next ? coming.find((c) => c.series?.id === next.id) ?? null : null;
 
   return (
     <Stage>
@@ -787,14 +798,16 @@ export function BreakOverlay() {
             <div className="bc-next-empty">{cd.title || "The next match is on its way"}</div>
           )}
           <div className={`bc-timer${left === null ? " is-sched" : ""}`}>
-            {left !== null ? (left === 0 ? "Any moment now" : <><small>Starts in</small>{mmss(left)}</>) : next?.starts_at ? <><small>Scheduled</small>{lahoreTime(next.starts_at)}</> : null}
+            {left !== null ? (left === 0 ? "Any moment now" : <><small>Starts in</small>{mmss(left)}</>)
+              : nextComing ? (nextComing.expected <= now + 60_000 ? <><small>Starts</small>Any moment now</> : <><small>{nextComing.late >= 3 ? `Likely start · due ${pkTime(nextComing.start)}` : "Scheduled"}</small>{pkTime(nextComing.expected)}</>)
+              : next?.starts_at ? <><small>Scheduled</small>{lahoreTime(next.starts_at)}</> : null}
           </div>
         </section>
 
         <div className="bc-cam-tag"><span className="bc-live-dot" /> Live from {`GG Gaming Zone`}</div>
 
         <section className="bc-panel bc-mini">
-          <BreakCorner series={series} teams={teams} features={state} />
+          <BreakCorner series={series} teams={teams} features={state} coming={coming.filter((c) => c.series?.id !== next?.id)} />
         </section>
 
         <DonorTicker names={donors} />
@@ -807,20 +820,23 @@ export function BreakOverlay() {
  * The break screen's corner: the standings, and (when there are some) a crowd photo and the
  * last series' MVP, taking turns every 12 seconds.
  */
-function BreakCorner({ series, teams, features }: { series: Series[]; teams: PublishedTeam[]; features: Pick<HubState, "features"> }) {
+function BreakCorner({ series, teams, features, coming }: { series: Series[]; teams: PublishedTeam[]; features: Pick<HubState, "features">; coming: Coming[] }) {
   const photos = usePhotos("approved", 24) ?? [];
   const polls = usePolls() ?? [];
   const mvp = mvpTally(polls, series).perSeries.filter((m) => m.series.status === "done").sort((a, b) => b.series.position - a.series.position)[0];
   const top = useDayPredictors(eventDay(), 1).rows?.[0] ?? null;
-  const views = ["standings", ...(photos.length && featureOn(features, "photos") ? ["photo"] : []), ...(mvp && featureOn(features, "mvp") ? ["mvp"] : []), ...(top && featureOn(features, "predictor") ? ["predictor"] : [])];
+  const views = ["standings", ...(photos.length && featureOn(features, "photos") ? ["photo"] : []), ...(mvp && featureOn(features, "mvp") ? ["mvp"] : []), ...(top && featureOn(features, "predictor") ? ["predictor"] : []), ...(coming.length ? ["today"] : [])];
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 12_000); return () => clearInterval(t); }, []);
-  const view = views[tick % views.length];
+  // ?corner=today pins one view (previews and checks)
+  const pin = new URLSearchParams(location.search).get("corner");
+  const view = pin && views.includes(pin) ? pin : views[tick % views.length];
   const photo = photos.length ? photos[Math.floor(tick / views.length) % photos.length] : null;
   return (
     <AnimatePresence mode="wait">
       <motion.div key={view + (view === "photo" ? photo?.id : "")} className="bc-corner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
         {view === "standings" && <MiniStandings rows={standings(series, teams.length)} teams={teams} />}
+        {view === "today" && <ComingUp list={coming} series={series} teams={teams} />}
         {view === "photo" && photo && (
           <div className="bc-crowd">
             <img src={photoUrl(photo.path)} alt="" />
@@ -844,6 +860,29 @@ function BreakCorner({ series, teams, features }: { series: Series[]; teams: Pub
         )}
       </motion.div>
     </AnimatePresence>
+  );
+}
+
+const dayWord = (day: string | undefined) => {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+  return !day || day === today ? "Later today" : `Later on ${new Date(`${day}T12:00:00+05:00`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "Asia/Karachi" })}`;
+};
+
+/** Coming up today, each at the time it's now likely to start. */
+function ComingUp({ list, series, teams }: { list: Coming[]; series: Series[]; teams: PublishedTeam[] }) {
+  return (
+    <>
+      <div className="bc-mini-head"><span>{dayWord(list[0]?.item.day)}</span><span /><span>Likely</span></div>
+      {list.slice(0, 4).map((c) => {
+        const sides = c.series ? sidesOf(c.series, series, teams) : null;
+        return (
+          <div key={c.item.id} className="bc-today-row">
+            <span className="bc-today-what">{sides ? <><b>{c.series!.code}</b> {sides[0].name} <i>vs</i> {sides[1].name}</> : c.item.title}</span>
+            <span className="mono bc-today-at">{pkTime(c.expected)}{c.late >= 3 && <small>+{c.late} min</small>}</span>
+          </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -1127,26 +1166,32 @@ export function StandingsOverlay() {
   const teams = useTeamsOrPlaceholders();
   const series = useSeries() ?? [];
   const q = new URLSearchParams(location.search).get("view");
-  const view = (q === "table" || q === "bracket" || q === "towers" || q === "coins" || q === "stats" ? q : null) ?? state.show.standingsView;
+  const view = (q === "table" || q === "bracket" || q === "towers" || q === "coins" || q === "stats" || q === "h2h" ? q : null) ?? state.show.standingsView;
   const demo = new URLSearchParams(location.search).has("demo");
   const rows = standings(series, teams.length);
   const group = series.filter((s) => s.stage === "group");
   const played = group.filter((s) => s.status === "done").length;
+  const road = useRoad(series, teams.length);
+  const games = useSeriesGames() ?? [];
+  const clock = useSeriesClock() ?? [];
+  const h2h = view === "h2h" ? h2hSet(series) : null;
+  const h2hTitle = h2h ? `${h2h.code} · ${h2h.stage === "group" ? STAGE_LABEL.group : h2h.label} · Best of ${h2h.best_of}` : "Next set";
 
   return (
     <Stage>
       <div className="bc-st">
         <div className="bc-scrim" />
         <header className="bc-st-head">
-          <Kicker>{view === "bracket" ? "Race to the Grand Final" : view === "coins" ? "Predictions & polls" : view === "stats" ? "From every game played" : `Group stage · ${played} of ${group.length} played`}</Kicker>
-          <h1 className="bc-st-title">{view === "bracket" ? "Road to the final" : view === "coins" ? "Indy Coin leaderboard" : view === "stats" ? "Civs & maps" : "Standings"}</h1>
+          <Kicker>{view === "bracket" ? `Group stage · ${played} of ${group.length} played` : view === "coins" ? "Predictions & polls" : view === "stats" ? "From every game played" : view === "h2h" ? h2hTitle : `Group stage · ${played} of ${group.length} played`}</Kicker>
+          <h1 className="bc-st-title">{view === "bracket" ? "Road to the Grand Final" : view === "coins" ? "Indy Coin leaderboard" : view === "stats" ? "Civs & maps" : view === "h2h" ? "Head to head" : "Standings"}</h1>
         </header>
         <Torch n={2} flip style={{ left: 300, top: 34, height: 200 }} />
         <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
         <AnimatePresence mode="wait">
           <motion.div key={view} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.45 }}>
             {view === "table" && <StandingsTable rows={rows} teams={teams} series={series} />}
-            {view === "bracket" && <Bracket series={series} teams={teams} rows={rows} />}
+            {view === "bracket" && <RoadBoard series={series} teams={teams} r={road} />}
+            {view === "h2h" && <HeadToHeadBoard s={h2h} series={series} teams={teams} games={games} clock={clock} road={road} />}
             {view === "towers" && <Towers rows={rows} teams={teams} />}
             {view === "coins" && <CoinBoard demo={demo} />}
             {view === "stats" && <StatsBoard />}
@@ -1177,52 +1222,6 @@ function StandingsTable({ rows, teams, series }: { rows: StandingRow[]; teams: P
         </motion.div>
       ))}
       <div className="bc-table-foot">Top {FINALISTS} go to the Grand Final · 2–0 win 3 pts, 2–1 win 2, 1–2 loss 1</div>
-    </div>
-  );
-}
-
-function Bracket({ series, teams, rows }: { series: Series[]; teams: PublishedTeam[]; rows: StandingRow[] }) {
-  const final = series.find((s) => s.stage === "final");
-  const card = (s: Series) => {
-    const sides = sidesOf(s, series, teams);
-    const w = winnerOf({ ...s, team_a: sides[0].team, team_b: sides[1].team });
-    return (
-      <div className={`bc-bk-card${s.status === "live" ? " is-live" : ""}`}>
-        <div className="bc-bk-label">{s.label}{s.status === "live" ? <span className="bc-live-dot" /> : s.starts_at && s.status === "upcoming" ? ` · ${lahoreTime(s.starts_at)}` : ""}</div>
-        {sides.map((t, i) => (
-          <div key={i} className={`bc-bk-team${w !== null && w === t.team ? " is-win" : w !== null ? " is-out" : ""}`} style={{ ["--c" as any]: t.color }}>
-            <i /><span className="bc-bk-crest"><TeamCrest name={t.name} /></span><span>{t.name}</span><b className="mono">{s.status === "upcoming" ? "" : i ? s.score_b : s.score_a}</b>
-          </div>
-        ))}
-      </div>
-    );
-  };
-  // round robin straight to the final: the race for the two final spots, and the final
-  const group = series.filter((s) => s.stage === "group");
-  const left = group.filter((s) => s.status !== "done").length;
-  const second = rows[FINALISTS - 1]?.points ?? 0;
-  return (
-    <div className="bc-race">
-      <div className="bc-panel bc-race-list">
-        <div className="bc-bk-label">Race to the Grand Final · {left ? `${left} match${left === 1 ? "" : "es"} left` : "group stage done"}</div>
-        {rows.map((r, i) => {
-          const t = teams[r.team];
-          const tag = i < FINALISTS ? (left ? "In a final spot" : "Finalist") : left ? (second - r.points ? `${second - r.points} pts behind` : "Level on points") : "Out";
-          return (
-            <div key={r.team} className={`bc-race-row${i < FINALISTS ? " is-in" : ""}`} style={{ ["--c" as any]: t?.color }}>
-              <span className="bc-pos">{i + 1}</span>
-              <span className="bc-race-art"><TeamCrest name={t?.name} className="bc-race-crest" /></span>
-              <span className="bc-race-name">{t?.name}</span>
-              <span className="bc-race-tag">{tag}</span>
-              <b className="mono">{r.points}</b>
-            </div>
-          );
-        })}
-      </div>
-      <div className="bc-bk-final">
-        {final && card(final)}
-        <img className="bc-bk-trophy" src="/brand/medal-gold.webp" alt="" />
-      </div>
     </div>
   );
 }

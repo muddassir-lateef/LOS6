@@ -2,16 +2,18 @@
 // step from the real state). One big "next" button, a few branches, the scenes that make sense
 // now and the replay buttons. Everything else stays in On air / Match / Graphics ("Full controls").
 
-import { ArrowRight, Check, Coins, ExternalLink, Radio, Workflow } from "lucide-react";
+import { ArrowRight, Check, Coins, ExternalLink, IdCard, Radio, Workflow } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ask } from "../lib/confirm";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { featureOn, toolOn } from "../lib/features";
-import { shortcutFor } from "../lib/shortcuts";
+import { bindings, shortcutFor } from "../lib/shortcuts";
+import { PreShowCheck } from "./PreShowCheck";
+import { CARD_SECONDS, showPlayerCard } from "../lib/players";
 import { gameActions } from "../lib/gameActions";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
-import { sideName, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
+import { nextSeries, sideName, sideTeam, teamAt, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import { useSeriesClock } from "../lib/seriesClock";
 import { useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
 import { draftsBlock, draftSteps } from "../lib/seriesDrafts";
@@ -38,7 +40,9 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
   const games = useSeriesGames() ?? [];
   const clock = useSeriesClock() ?? [];
   const live = series?.find((s) => s.status === "live") ?? null;
-  const pair = useSeriesDraftPair(live?.id ?? null);
+  // before a set: the one coming up (its drafts, for the pre-show check)
+  const upNext = live ?? (series ? nextSeries(series) : null);
+  const pair = useSeriesDraftPair(upNext?.id ?? null);
   const autos = useAutomations();
   const plan = usePlan();
   const [busy, setBusy] = useState<string | null>(null);
@@ -48,11 +52,21 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
   // the replay keys work here too (on On air the scene deck handles them; it isn't shown here)
   const hlRef = useRef(hl);
   hlRef.current = hl;
+  // the flow's own keys: the big button (Space, or the "next step" key; Control sends los6:nextstep)
+  // and 1-4 for the other choices (the same keys as scenes 1-4 in On air)
+  const keysRef = useRef<{ primary: FlowOption | null; options: FlowOption[]; run: (o: FlowOption) => void; busy: boolean }>({ primary: null, options: [], run: () => {}, busy: false });
+  useEffect(() => {
+    const go = () => { const k = keysRef.current; if (k.primary && !k.busy) k.run(k.primary); };
+    addEventListener("los6:nextstep", go);
+    return () => removeEventListener("los6:nextstep", go);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const id = shortcutFor(e);
       const h = hlRef.current;
-      if (id === "clip") { e.preventDefault(); void h.clip(); }
+      const opt = id && /^scene[1-4]$/.test(id) ? Number(id.slice(5)) - 1 : -1;
+      if (opt >= 0) { const k = keysRef.current; const o = k.options[opt]; if (o && !k.busy) { e.preventDefault(); k.run(o); } }
+      else if (id === "clip") { e.preventDefault(); void h.clip(); }
       else if (id === "replay" || id === "replaySlow") { e.preventDefault(); void h.instant(h.lastLen, id === "replaySlow" ? { slow: true } : {}); }
       else if (id === "stopReplay") { e.preventDefault(); h.stop(); }
       else if (id === "corner") { e.preventDefault(); void h.setPip(!h.pipOn); }
@@ -67,6 +81,7 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
   const program = on ? sceneLabel(obs.info.program) : null;
   const scenes = on ? obs.info.scenes.filter((s) => s.startsWith(SCENE_PREFIX)).map(sceneLabel) : undefined;
   const names = live ? { a: sideName(live, "a", series, teams), b: sideName(live, "b", series, teams) } : { a: "Team A", b: "Team B" };
+  const upNames = upNext ? { a: sideName(upNext, "a", series, teams), b: sideName(upNext, "b", series, teams) } : names;
   // an enabled automation opens the who-wins prediction when a game starts
   const autoPredict = !!autos?.some((r) => r.enabled && triggersOf(r.trigger).some((t) => t.on === "game.started") && r.steps.some((st) => isAction(st) && st.do === "poll.open"));
   const f = showFlow({ series, clock, games, polls, names, program, scenes, clips: hl.items, draftsBlock: live ? draftsBlock(draftSteps(pair)) : null, mvp: featureOn(hub.state, "mvp"), autoPredict });
@@ -98,7 +113,11 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
     setBusy(st.label);
     try {
       let r: unknown;
-      if (st.id === "flow.break") {
+      if (st.id === "flow.standings") {
+        await runId("standings.view", { view: st.args?.view });
+        await runId("scene.go", { scene: "Standings" });
+        r = `Standings: ${st.label}.`;
+      } else if (st.id === "flow.break") {
         await runId("countdown.start", {});
         r = await runId("scene.go", { scene: "Break" });
         r = "Break scene, with the break countdown running.";
@@ -110,6 +129,17 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
     setBusy(null);
   };
   const scene = (s: string) => run({ label: s, id: "scene.go", args: { scene: s }, hint: "" });
+  keysRef.current = { primary: f.primary, options: f.options, run, busy: !!busy };
+  const kb = bindings();
+  const optKey = (i: number) => kb[`scene${i + 1}` as "scene1"] ?? null;
+  // the player cards: the players of the set on air (or about to be)
+  const focus = live ?? null;
+  const players = focus ? (["a", "b"] as const).flatMap((side) => {
+    const t = teamAt(teams, sideTeam(focus, side, series, teams.length));
+    return t ? t.players.map((p) => ({ name: p.name, color: t.color })) : [];
+  }) : [];
+  const card = hub.state.show.playerCard;
+  const cardOn = card && card.until && card.until > Date.now() ? card.name : null;
 
   return (
     <section className="flow" aria-label="Show flow">
@@ -132,20 +162,24 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
         <p className="flow-why">{f.why}{f.phase === "drafts" && <> <a href="/draft" target="_blank" rel="noreferrer">Open /draft <ExternalLink size={12} /></a></>}</p>
         {f.primary && (
           <button className="btn btn-primary flow-go" disabled={!!busy} onClick={() => run(f.primary!)}>
-            <span><b>{f.primary.label}</b><small>{f.primary.hint}</small></span><ArrowRight size={20} />
+            <span><b>{f.primary.label}</b><small>{f.primary.hint}</small></span>
+            {kb.nextStep && <span className="kbd flow-key" title="Keyboard shortcut (Settings → Keyboard shortcuts)">{kb.nextStep}</span>}
+            <ArrowRight size={20} />
           </button>
         )}
         {f.options.length > 0 && (
           <div className="flow-opts" role="group" aria-label="Or">
-            {f.options.map((o) => (
+            {f.options.map((o, i) => (
               <button key={o.label} className="flow-opt" disabled={!!busy} onClick={() => run(o)}>
-                <b>{o.label}</b><small>{o.hint}</small>
+                <b>{optKey(i) && i < 4 && <span className="kbd flow-key">{optKey(i)}</span>}{o.label}</b><small>{o.hint}</small>
               </button>
             ))}
           </div>
         )}
         {(busy || msg) && <p className="muted small flow-msg" role="status">{busy ? `${busy}…` : msg}</p>}
       </div>
+
+      {f.phase === "before" && upNext && <PreShowCheck obs={obs} hub={hub} config={config} s={upNext} names={upNames} pair={pair} plan={plan} series={series} clock={clock} />}
 
       <FlowTiming items={plan} series={series} clock={clock} />
 
@@ -164,6 +198,18 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
             <span className="flow-row-l">Scenes</span>
             {f.scenes.map((s) => (
               <button key={s} className={`btn ${program === s ? "btn-primary" : ""}`} aria-pressed={program === s} disabled={!!busy} onClick={() => scene(s)}>{s}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {players.length > 0 && (
+        <div className="card flow-tools">
+          <div className="flow-row" role="group" aria-label="Player cards">
+            <span className="flow-row-l" title={`Their card on stream, bottom left, for ${CARD_SECONDS} s (any scene)`}><IdCard size={14} /> Player card</span>
+            {players.map((p) => (
+              <button key={p.name} className={`btn btn-sm flow-pc${cardOn === p.name ? " btn-primary" : ""}`} style={{ ["--c" as any]: p.color }} aria-pressed={cardOn === p.name}
+                onClick={() => { showPlayerCard(hub, p.name); setMsg(`${p.name}'s card is on stream for ${CARD_SECONDS} s.`); }}>{p.name}</button>
             ))}
           </div>
         </div>

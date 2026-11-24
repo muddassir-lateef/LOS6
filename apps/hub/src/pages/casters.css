@@ -47,3 +47,16 @@
 .cst-players .pc-open .avatar { flex: none; box-shadow: 0 0 0 1.5px var(--c); }
 .cst-players li { align-items: center; }
 .cst-players li:has(.avatar) > small { padding-left: 68px; }
+
+/* the cue strip (on air, now, next, prediction) and talking points */
+.cst-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cst-tile { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.cst-tile small { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cst-tile b { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.cst-tile span { font-size: 14px; color: var(--muted); }
+.cst-tile.is-over { border-color: var(--live); }
+.cst-tile.is-over b { color: var(--live); }
+.cst-tile.is-live { border-color: var(--accent); }
+.cst-points ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 18px; line-height: 1.35; }
+.cst-points { grid-column: 1 / -1; }
+@media (max-width: 760px) { .cst-strip { grid-template-columns: 1fr 1fr; } }

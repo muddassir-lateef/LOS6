@@ -214,7 +214,7 @@ ok("…giving R to Save a clip takes it off instant replay, and says so", k2.cli
 await shot("u8-keys", false);
 await ev(`[...document.querySelectorAll('.kb-foot button')].find(b => /Usual keys/.test(b.textContent)).click(); true`); await sleep(300);
 const k3 = await kb();
-ok("Usual keys puts them back", k3.clip === "H" && k3.replay === "R" && k3.nextStep === null);
+ok("Usual keys puts them back (next step = Space)", k3.clip === "H" && k3.replay === "R" && k3.nextStep === "Space");
 await bindBtn("Do the next step"); await sleep(200); await press("F13", "F13", 124);
 await ev(`[...document.querySelectorAll('.kb-foot button')].find(b => /Done/.test(b.textContent)).click(); true`);
 await press("Escape", "Escape", 27);
@@ -232,6 +232,9 @@ await send("Page.navigate", { url: page("/los6/#live") }); await sleep(6000);
 const fl = await ev(`({ part: document.querySelector('.live-part[aria-current=page]')?.textContent ?? '', rail: document.querySelectorAll('.flow-rail li').length, now: document.querySelector('.flow-rail li.is-now')?.textContent ?? '', title: document.querySelector('.flow-title')?.textContent ?? '', go: document.querySelector('.flow-go b')?.textContent ?? '' })`);
 ok("Show flow is the default Live part: a rail, a title and one next step", /Show flow/.test(fl?.part) && fl.rail >= 4 && !!fl.title, JSON.stringify(fl));
 await shot("u8-flow", false);
+const keys = await ev(`({ go: document.querySelector('.flow-go .flow-key')?.textContent ?? '', opts: [...document.querySelectorAll('.flow-opt .flow-key')].map(k => k.textContent), pre: !!document.querySelector('.flow-pre'), preHead: document.querySelector('.flow-pre-head')?.textContent ?? '' })`);
+ok("…the big button and the other choices show their keys (Space / 1-4 unless rebound)", !!keys.go && keys.opts.length >= 1, JSON.stringify(keys));
+ok("…Before a set: the Pre-show check lists what's ready", !/Before/.test(fl.now) || (keys.pre && /ready|All set/.test(keys.preHead)), JSON.stringify({ now: fl.now, pre: keys.preHead }));
 await ev(`[...document.querySelectorAll('.flow-more button')][0]?.click(); true`); await sleep(500);
 ok("…Full controls goes to On air", /On air/.test(await ev(`document.querySelector('.live-part[aria-current=page]')?.textContent ?? ''`)));
 

@@ -49,6 +49,23 @@ export function usePlan() {
   return items;
 }
 
+/**
+ * The public part of the run sheet (schedule_public: matches, meals, ceremonies; no breaks, nothing
+ * marked done) for the overlays, which aren't signed in. Reloaded every minute.
+ */
+export function usePublicPlan() {
+  const [items, setItems] = useState<PlanItem[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => supabase.from("schedule_public").select("id, day, starts, ends, title, kind").order("day").order("starts")
+      .then(({ data }) => { if (alive && data) setItems((data as Omit<PlanItem, "done">[]).map((i) => ({ ...i, done: false }))); });
+    load();
+    const t = setInterval(load, 60_000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return items;
+}
+
 /** The series a match item is about: by its title ("Match 2 — …"), else by the same start time. */
 export function seriesOf(i: PlanItem, series: Series[]) {
   if (i.kind !== "match" && i.kind !== "showmatch") return null;

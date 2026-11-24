@@ -104,6 +104,85 @@ ok("timing: with another timed set, its pace counts (game 36 min, drafts 10)", t
   ok("timing: before the set, a full set at the usual pace from its slot (6 pm + 15 + 40 + 10 + 40 = 7:45 pm)", t3?.started === null && R.pkTime(t3.finish.early) === "7:45 pm", t3 && R.pkTime(t3.finish.early));
 }
 
+// ---------------- road to the Grand Final, head to head, coming up, pre-show check, keys (pure)
+{
+  const RD = await load("/src/lib/road.ts");
+  const SR = await load("/src/lib/series.ts");
+  const pairs = []; for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) pairs.push([a, b]);
+  const rr = (nd, live) => pairs.map(([a, b], k) => {
+    const sc = k < nd ? [[2, 0], [2, 1], [1, 2], [0, 2]][(k * 7 + 3) % 4] : [0, 0];
+    return S({ id: "r" + k, code: "M" + (k + 1), label: "Match " + (k + 1), team_a: a, team_b: b, score_a: sc[0], score_b: sc[1], status: k < nd ? "done" : k === nd && live ? "live" : "upcoming", position: k + 1, ...(k === nd && live ? live : {}) });
+  });
+  const nm = (t) => "T" + t;
+  const odds = RD.outcomeOdds(1, 0).map((o) => `${o.score.join("-")}:${o.p}`).join(" ");
+  ok("road: a set 1–0 up ends 2–0 half the time, 2–1 or 1–2 a quarter each", odds === "2-0:0.5 2-1:0.25 1-2:0.25", odds);
+  let r = RD.road(rr(0), 6);
+  const sum = r.teams.reduce((a, t) => a + t.chance, 0);
+  ok("road: before any result, sampled, every team in the race, chances add up to 2 finalists", !r.exact && r.teams.every((t) => t.status === "race") && Math.abs(sum - 2) < 0.02, `sum ${sum.toFixed(3)}`);
+  r = RD.road(rr(14), 6);
+  const st = SR.standings(rr(14), 6).map((x) => x.team).join();
+  ok("road: one set left, every way counted, table order = standings", r.exact && r.ways === 4 && r.teams.map((t) => t.team).join() === st, `${r.ways} ${st}`);
+  const by = (t) => r.teams.find((x) => x.team === t);
+  ok("road: T2 is into the Grand Final, T0 T3 T4 are out", by(2).status === "in" && [0, 3, 4].every((t) => by(t).status === "out"), r.teams.map((t) => `${t.team}:${t.status}`).join());
+  ok("road: T5 → “Take a map in M15 → into the Grand Final · Lose M15 0–2 → out”", RD.needsText(by(5), r, nm) === "Take a map in M15 → into the Grand Final · Lose M15 0–2 → out", RD.needsText(by(5), r, nm));
+  ok("road: T1 (done) → “Done on 9 pts · needs T4 to win M15 2–0”", RD.needsText(by(1), r, nm) === "Done on 9 pts · needs T4 to win M15 2–0", RD.needsText(by(1), r, nm));
+  const s20 = r.stake.outcomes.find((o) => o.score.join() === "2,0");
+  ok("road: what's at stake in M15: T4 2–0 puts T1 in and knocks T5 out", r.stake.series.code === "M15" && s20.clinch.includes(1) && s20.out.includes(5), JSON.stringify(s20));
+  ok("road: history has a point per finished set plus now", by(1).history.length === 15 && by(2).history.at(-1) === 1);
+  r = RD.road(rr(10, { score_a: 1 }), 6);
+  ok("road: the set on air 1–0 is the stake, with its three possible results", r.stake.live && r.stake.series.code === "M11" && r.stake.outcomes.length === 3 && r.exact, r.stake.outcomes.map((o) => o.score.join("-")).join());
+  ok("road: phrases from a team's side", RD.scoresPhrase("M7", [[2, 0], [2, 1]]) === "Win M7" && RD.scoresPhrase("M7", [[0, 2]]) === "Lose M7 0–2" && RD.scoresPhrase("M7", [[2, 0], [2, 1], [1, 2]]) === "Take a map in M7");
+
+  // head to head and talking points
+  const MU = await load("/src/lib/matchup.ts");
+  const teams6 = Array.from({ length: 6 }, (_, i) => ({ name: "T" + i, color: "#000", players: [{ user_id: "u" + i, name: "P" + i }] }));
+  const ser = rr(1).map((s, k) => (k === 5 ? { ...s, team_a: 1, team_b: 0, status: "live", score_a: 0, score_b: 0 } : k === 0 ? { ...s, score_a: 2, score_b: 1 } : s));
+  const g = (game, map, winner) => ({ series_id: "r0", game, map, winner, civs: [{ side: "a", civ: "Franks", player: "P0" }, { side: "b", civ: "Mongols", player: "P1" }], updated_at: "" });
+  const gamesH = [g(1, "Arabia", "a"), g(2, "Arena", "b"), g(3, "Nomad", "a")];
+  const m = MU.matchup({ a: 0, b: 1, series: ser, games: gamesH, clock: [], teams: teams6, road: null, except: "r5" });
+  ok("h2h: earlier meeting M1 2–1 to T0, map by map", m.meetings.length === 1 && m.meetings[0].score.join() === "2,1" && m.meetings[0].winner === 0 && m.meetings[0].maps.map((x) => `${x.map}:${x.winner}`).join() === "Arabia:0,Arena:1,Nomad:0", JSON.stringify(m.meetings[0]));
+  ok("h2h: profiles: T0 maps 2–1, Franks 3 games, P0 2–1", m.a.maps.w === 2 && m.a.maps.l === 1 && m.a.civs[0].name === "Franks" && m.a.players[0].wins === 2 && m.a.players[0].games === 3, JSON.stringify(m.a.players));
+  const pts = MU.talkingPoints({ s: ser[5], series: ser, games: gamesH, clock: [], teams: teams6, road: RD.road(ser, 6), map: "Arena" });
+  ok("talking points: last meeting and the map being played", pts.some((p) => p.startsWith("Last time (M1) T0 won 2–1")) && pts.some((p) => p === "T1 are 1–2 on Arena." || p === "T1 are 1–0 on Arena."), pts.join(" | "));
+
+  // coming up: the set on air pushes the rest back
+  const T = await load("/src/lib/flowTime.ts");
+  const R = await load("/src/lib/runOfShow.ts");
+  const day = "2026-12-17";
+  const at = (t) => new Date(R.planAt(day, t)).toISOString();
+  const items = [
+    { id: "i1", day, starts: "18:00", ends: "20:00", title: "Match 1 — A vs B", kind: "match", done: false },
+    { id: "i2", day, starts: "20:30", ends: "22:30", title: "Match 2 — C vs D", kind: "match", done: false },
+    { id: "i3", day, starts: "22:30", ends: "23:00", title: "Dinner", kind: "meal", done: false },
+  ];
+  const m1 = S({ code: "M1", label: "Match 1", status: "live", score_a: 1 }), m2 = S({ code: "M2", label: "Match 2", position: 2 });
+  const clk = [{ series_id: "M1", game: 0, started_at: at("18:05"), ended_at: null }, { series_id: "M1", game: 1, started_at: at("18:20"), ended_at: at("19:00") }];
+  const c = T.comingUp({ items, series: [m1, m2], clock: clk, now: R.planAt(day, "19:08") });
+  ok("coming up: M2 likely 8:45 pm (15 min late), dinner 10:45 pm", c.length === 2 && c[0].series?.code === "M2" && R.pkTime(c[0].expected) === "8:45 pm" && c[0].late === 15 && R.pkTime(c[1].expected) === "10:45 pm", c.map((x) => `${x.item.title} ${R.pkTime(x.expected)}`).join(", "));
+  const c2 = T.comingUp({ items, series: [{ ...m1, status: "done" }, m2], clock: [], now: R.planAt(day, "20:40") });
+  ok("coming up: M2 overdue 10 min → likely now, dinner 10 min late", c2[0].series?.code === "M2" && c2[0].expected === R.planAt(day, "20:40") && c2[1].late === 10, c2.map((x) => `${x.item.title} ${x.late}`).join(", "));
+
+  // pre-show check (no OBS): the set's own checks
+  const PS = await load("/src/components/PreShowCheck.tsx");
+  const offObs = { status: "disconnected", info: { audio: [], scenes: [], slots: [] } };
+  const checks = PS.preShowChecks({ ready: [{ key: "obs", label: "OBS connected", level: "bad", note: "" }], obs: offObs, config: {}, hub: { state: DEFAULT_STATE }, s: S({ code: "M3", status: "upcoming" }), names: { a: "Lahore", b: "Karachi" },
+    casters: [], pair: { maps: null, civs: null, rows: { maps: null, civs: null } }, plan: null, series: [], clock: [], now: Date.now() });
+  const lv = (k) => checks.find((x) => x.key === k)?.level;
+  ok("pre-show: scoreboard not on M3 → red, no casters → amber, drafts not started → amber, mics need OBS", lv("board") === "bad" && lv("casters") === "warn" && lv("drafts") === "warn" && lv("mic") === "warn", checks.map((x) => `${x.key}:${x.level}`).join());
+  const hubOn = { state: { ...DEFAULT_STATE, scoreboard: { ...DEFAULT_STATE.scoreboard, teamA: "Lahore", teamB: "Karachi" } } };
+  const ok2 = PS.preShowChecks({ ready: [], obs: offObs, config: {}, hub: hubOn, s: S({ code: "M3", status: "live" }), names: { a: "Lahore", b: "Karachi" }, casters: ["Sana"], pair: { maps: { done: true }, civs: { done: false, next: 3, turns: [1, 2, 3, 4] }, rows: { maps: {}, civs: {} } }, plan: null, series: [], clock: [], now: Date.now() });
+  ok("pre-show: on the scoreboard, casters named, drafts started → green", ["board", "casters", "drafts"].every((k) => ok2.find((x) => x.key === k)?.level === "ok"), ok2.map((x) => `${x.key}:${x.level}`).join());
+
+  // show flow: the story screens as choices; keys
+  const before = F.showFlow({ ...fb, series: [S({ code: "M1", position: 1 }), S({ code: "M2", position: 2 })] });
+  const after = F.showFlow({ ...fb, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "M2", position: 2 })] });
+  ok("flow: Before offers Head to head and Road; After offers Road", before.options.some((o) => o.id === "flow.standings" && o.args.view === "h2h") && before.options.some((o) => o.args?.view === "bracket") && after.options.some((o) => o.args?.view === "bracket"), before.options.map((o) => o.label).join(", "));
+  const K = await load("/src/lib/shortcuts.ts");
+  const keyEv = (code, target) => ({ code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target });
+  const onButton = { closest: (sel) => (sel.includes("button") ? {} : null) }, onPage = { closest: () => null };
+  ok("keys: Space is the next step, but not while a button has focus", K.shortcutFor(keyEv("Space", onPage)) === "nextStep" && K.shortcutFor(keyEv("Space", onButton)) === null && K.shortcutFor(keyEv("Digit2", onPage)) === "scene2");
+}
+
 // ---------------- stream health (pure)
 const smp = (o) => ({ at: 0, cpu: 20, fps: 30, diskMb: 200 * 1024, render: [0, 0], encode: [0, 0], stream: null, ...o });
 let h = H.judge(smp({ at: 4000, render: [0, 120], encode: [0, 120], stream: { active: true, bytes: 3_000_000, skipped: 0, total: 120, congestion: 0, reconnecting: false } }),

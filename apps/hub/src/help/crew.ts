@@ -123,7 +123,7 @@ Open **{site}/remote** on your phone (crew sign-in): big buttons for instant rep
   {
     slug: "show-flow", audience: "crew", title: "Running a set with Show flow",
     summary: "The easy way to run a set: Live → Show flow, step by step, with the replays beside it.",
-    keywords: "show flow guided steps rail next button choices automatic prediction payout replays pane random drafts rehearsal",
+    keywords: "show flow guided steps rail next button choices automatic prediction payout replays pane random drafts rehearsal keyboard space pre-show check player card road head to head",
     body: `
 **Live → Show flow** is the first part of Live and the easiest way to run a set. It shows only what's needed right now: one big button for the usual next move, a few other choices, the scenes that fit, and the replays on the right. Everything else is one click away in **On air**, **Match** and **Graphics** (**Full controls**).
 
@@ -132,6 +132,9 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 ## The screen
 - **Rail** across the top: Before · Drafts · Game 1 · Game 2 · Game 3 · Wrap-up. Green tick = done, red = now, crossed out = a game that won't be played (the set is already decided).
 - **The step card**: the set and score, what's happening, one sentence on what to do, and the **big button**. Under it, up to four **other choices** for this moment, each with a short hint.
+- **Keys**: **Space** presses the big button and **1** to **4** the other choices (the key is shown on each). Change them in Settings → Keyboard shortcuts ("Do the next step", "scene 1-4"), or set a Stream Deck button to send them. Space does nothing while you type in a box or have a button selected.
+- **Pre-show check** (in the Before step): the things that must be right before the set goes on air, each green, amber or red with what to do: OBS connected, the scenes built, the overlays in sync, the **casters' mics actually hearing sound** (say something into them), the team cameras in OBS, the **scoreboard shows this set**, its **casters are named** (/casting), its **drafts are started**, and it's the set the **schedule says is due**. It folds up once all are green.
+- **Player card**: a button per player of the set on air. It puts their card on stream for 12 s, bottom left over any scene: photo (if they gave one), team, flank or pocket, record and win rate, the civs they've played with their results, series MVPs. Undo takes it off.
 - **Timing**: the set against the schedule, live to the second:
   - **What's running now** (the drafts, game N or the changeover) with its clock and the usual length for this event; it turns red when it runs past it. Before a set: **Starts in** a countdown to its slot (red **Overdue** once it's late).
   - **Set clock**: how long the set has been going, and whether it started on time.
@@ -147,13 +150,13 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 ## A set, step by step
 | Step | Big button | Other choices |
 |---|---|---|
-| **Before** | **Put M3 on air** (scoreboard, teams, colours) | Starting Soon, Break with a countdown, Standings, Map Pool |
-| **Drafts** | **Show the draft** (and **Open /draft** to start them) | Versus intro, Who wins the set? prediction, Map Pool, fill in game 1's line-up early |
+| **Before** | **Put M3 on air** (scoreboard, teams, colours) | Starting Soon, Break with a countdown, Head to head, Road to the Grand Final |
+| **Drafts** | **Show the draft** (and **Open /draft** to start them) | Versus intro, Who wins the set? prediction, Head to head, fill in game 1's line-up early |
 | **Game N next** | **Start game N** (opens the line-up) | Versus (game 1), loop the last game's clips, Line-up scene, Casters |
 | **Game N live** | **Game N over: record the winner** | Back to Game, Game + PiP, Team A cams, Team B cams |
 | **Game N ended** (not recorded) | **Record game N** | Replay its last clip, Casters |
-| **Wrap-up** | **End M3** (finishes the set, the standings move) | Casters, loop the whole set's clips, Standings |
-| **After the set** | **Open the MVP vote** | Standings, Break with a countdown, skip the vote and put the next set on air |
+| **Wrap-up** | **End M3** (finishes the set, the standings move) | Casters, loop the whole set's clips, Road to the Grand Final |
+| **After the set** | **Open the MVP vote** | Road to the Grand Final, Break with a countdown, skip the vote and put the next set on air, Standings |
 
 1. **Before:** when the teams are at their PCs, **Put M3 on air**. Starting Soon or a Break with the countdown while you wait.
 2. **Drafts:** start both drafts at **/draft** and send the captains their links ([captain's guide](/help/captains)). **Show the draft** puts the Draft scene on air. Game 1 can't start until both drafts are finished; the step says where each one is.
@@ -161,6 +164,16 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 4. **Game live:** replays and clips from the pane on the right. The **Who wins game N?** line counts the votes down.
 5. **Game over: record the winner:** the same form, pick who **won**, save. The score moves, the prediction pays out, and the next step appears.
 6. **Wrap-up:** once a team has won the set, **End M3**, then the MVP vote, Standings and a break.
+
+## The story screens (Standings scene)
+**Head to head** and **Road to the Grand Final** are views of the Standings scene: the flow's choice switches the view and cuts to it in one go (or Graphics → Standings screen).
+- **Head to head**: the set on air (or next): each team's place and points, sets and maps won, form, average game length, Grand Final chance and what it needs, their most played civs, best civ, each player's record and civ, their records on the same maps, and every earlier meeting map by map.
+- **Road to the Grand Final**: for every team its chance of the top 2, a line showing how that chance moved after each set, the places it can still finish, and **what it needs** in plain words ("Win M7 → into the Grand Final", "Lose M9 0–2 → out", "Win out, and needs Hawks to beat Lions (M12)", "Done on 9 pts · needs Hawks to win M14"). **In** and **Out** are certain. Beside it, **what's at stake** in the next set: each of the four results (2–0, 2–1, 1–2, 0–2) and what it does: who goes through, who's out, whose chance jumps.
+- How the chances work: every game is a coin flip, so each set ends 2–0, 2–1, 1–2 or 0–2 equally often (a set already under way starts from its score). With 8 sets or fewer left, every way the rest can go is counted, so "into the Grand Final" and "out" are certain. Earlier it uses 12,000 simulated ways (the footer says which).
+- The **Break** scene's corner also shows the sets **later today** with the time each is now likely to start (the set on air, or one that's overdue, pushes the rest back), and **Up next** shows the likely start when a set is running late.
+
+## Showcase reels
+In the Replays pane, **Showcase…** lists every team and player with clips tagged **Good play by…** (with how many). **Play** plays them all once, oldest first, with "Showcase · their name" and "3 of 7" on the Replay badge; **Loop** plays them until Stop. Tag good plays all event and the reels build up to the Grand Final.
 
 ## What happens by itself
 Two automations are on for every game (Automations tab; switch them off from the flow or there):
@@ -261,7 +274,7 @@ The **Scoreboard** look (the score itself comes from the game log), **Lower thir
 - **Caster cues**: a one-line message to the casters' tablet ("30 seconds to break").
 
 ## The casters' tablet
-**{site}/casters** (no sign-in): the match on air (or up next), the series so far, both rosters with records (tap a name for their card), civ stats and cues.
+**{site}/casters** (no sign-in): the match on air (or up next), a strip with the **scene on air**, what's running **now** (game clock against its usual length, or the break countdown), what's **next** and when it's likely to start, and the **prediction** that's open; **talking points** (what's at stake in the Grand Final race, earlier meetings, records on this map, streaks, best civs, long games); the series so far, both rosters with records (tap a name for their card), civ stats and cues.
 `,
   },
   {

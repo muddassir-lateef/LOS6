@@ -13,7 +13,8 @@ import { REPLAY_PLAYER, REPLAY_SCENE } from "../lib/setup";
 import { ensurePlayers, play, resetPlayers, seekToLast, settle, show, startOffscreen, type Player } from "../lib/replayPlayers";
 import type { useHubState } from "../lib/state";
 import { useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
-import { parseTagValue, showcaseCounts, tagTeams, tagText, tagValue } from "../lib/showcase";
+import { parseTagValue, showcaseClips, showcaseCounts, tagTeams, tagText, tagValue } from "../lib/showcase";
+import { teamAt } from "../lib/series";
 import { clipGame, useSeriesClock } from "../lib/seriesClock";
 import { offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
@@ -213,7 +214,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
    * screen and only comes on once it shows a picture, so there's no black at the start or between
    * clips; a long loop still holds only two files at a time.
    */
-  const playList = async (list: Highlight[], opts: { loop?: string; slow?: boolean } = {}) => {
+  const playList = async (list: Highlight[], opts: { loop?: string; slow?: boolean; reel?: string } = {}) => {
     if (!list.length) return;
     stopRef.current?.();
     // a newer playList replaces this one: then this one's clean-up mustn't cut back or stop its players
@@ -296,7 +297,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           started = true;
           shownThisPass++;
           setPlaying(h);
-          hub.patch({ replay: { ...caption(h, slow), pip: !first && pipShown.current, corner: pipShown.current, cam: camRef.current, out: false } });
+          hub.patch({ replay: { ...caption(h, slow), reel: opts.reel ?? "", of: opts.reel ? `${j + 1} of ${list.length}` : "", pip: !first && pipShown.current, corner: pipShown.current, cam: camRef.current, out: false } });
           // the first clip holds its first frame while the live game shrinks into the corner, so nothing is missed under it
           const was = front;
           await show(obs, ps, to, first ? ps.a : front, !(first && pip?.shrink), soundRef.current);
@@ -321,7 +322,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
           const first = !started;
           started = true;
           setPlaying(h);
-          hub.patch({ replay: { ...caption(h, slow), pip: !first && pipShown.current, corner: pipShown.current, cam: camRef.current, out: false } });
+          hub.patch({ replay: { ...caption(h, slow), reel: opts.reel ?? "", of: opts.reel ? `${j + 1} of ${list.length}` : "", pip: !first && pipShown.current, corner: pipShown.current, cam: camRef.current, out: false } });
           await obs.obs.call("SetInputSettings", { inputName: front.name, inputSettings: { local_file: h.file_path, speed_percent: slow ? 50 : 100 } });
           frontRef.current = front.name;
           await obs.obs.call("SetInputMute", { inputName: front.name, inputMuted: !soundRef.current }).catch(() => {}); // silent unless "Clip sound"
@@ -456,6 +457,25 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     return `Looping ${list.length} clip${list.length === 1 ? "" : "s"} of ${loopName(s, game)} until stopped.`;
   };
 
+  /**
+   * Showcase: every clip tagged as a good play by one team (its players' too) or one player, oldest
+   * first, with "Showcase · <name>" on the Replay badge. Loops until Stop with `loop`.
+   */
+  const showcaseName = (who: { team: number } | { player: string }) => {
+    const ts = teamsRef.current;
+    if ("team" in who) return teamAt(ts, who.team)?.name ?? `Team ${who.team + 1}`;
+    for (const t of ts) { const p = t.players.find((x) => x.user_id === who.player); if (p) return p.name; }
+    return "this player";
+  };
+  const showcase = (who: { team: number } | { player: string }, o: { loop?: boolean } = {}) => {
+    const name = showcaseName(who);
+    const list = showcaseClips(items, who);
+    if (!list.length) throw new Error(`No clips tagged as a good play by ${name} yet (Good play by… on a clip).`);
+    const reel = `Showcase · ${name}`;
+    playList(list, { reel, loop: o.loop ? reel : undefined });
+    return `${o.loop ? "Looping" : "Playing"} ${name}'s showcase: ${list.length} good play${list.length === 1 ? "" : "s"}${o.loop ? " until stopped" : ", then cutting back"}.`;
+  };
+
   /** Plays the latest clip of a game (or of the series) once, then cuts back. */
   const playLast = (seriesRef?: string | null, game?: number | null, o: { slow?: boolean } = {}) => {
     const q = String(seriesRef ?? "").trim().toLowerCase();
@@ -480,7 +500,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   };
 
   const setSound = (on: boolean) => hub.patch({ show: { replaySound: on } });
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, castersOn, setCasters, setCorner, slow, setSlow, sound, setSound, teams };
+  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, showcase, showcaseName, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, castersOn, setCasters, setCorner, slow, setSlow, sound, setSound, teams };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -586,6 +606,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
               <button className="btn" disabled={!starred.length} onClick={() => hl.playList(starred)}>
                 <ListVideo size={16} /> Play reel ({starred.length} starred)
               </button>
+              <ShowcasePicker hl={hl} counts={counts} onNote={setNote} />
               {featureOn(hub.state, "clipOfDay") && <>
                 <button className="btn" title="Today's starred clips (up to 6) become a spectator poll on stream; voters earn Indy Coins"
                   onClick={() => hl.clipVote().then((m) => setNote(m), (e) => setNote((e as Error).message))}><Trophy size={16} /> Clip of the day vote</button>
@@ -667,6 +688,27 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
  * "Good play by…": the team (a team play) or the player who made the play. Only the clip's two teams
  * (every team for clips without a series). Undo puts the old tag back.
  */
+/** Showcase: pick a team or a player with good plays, then Play (once) or Loop. */
+function ShowcasePicker({ hl, counts, onNote }: { hl: HL; counts: ReturnType<typeof showcaseCounts>; onNote: (m: string) => void }) {
+  const [v, setV] = useState("");
+  const teamOpts = [...counts.teams.entries()].map(([team, n]) => ({ v: `t:${team}`, label: `${hl.showcaseName({ team })} (${n})` }));
+  const playerOpts = [...counts.players.entries()].map(([player, n]) => ({ v: `p:${player}`, label: `${hl.showcaseName({ player })} (${n})` }));
+  if (!teamOpts.length) return null;
+  const who = v.startsWith("t:") ? { team: Number(v.slice(2)) } : v.startsWith("p:") ? { player: v.slice(2) } : null;
+  const go = (loop: boolean) => { if (!who) return; try { onNote(hl.showcase(who, { loop })); } catch (e) { onNote((e as Error).message); } };
+  return (
+    <span className="hl-showcase" title="Every clip tagged as a good play by one team (and its players) or one player, oldest first, with “Showcase” on the replay badge">
+      <select className="input input-sm" value={v} onChange={(e) => setV(e.target.value)} aria-label="Showcase">
+        <option value="">Showcase…</option>
+        <optgroup label="Teams">{teamOpts.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</optgroup>
+        {playerOpts.length > 0 && <optgroup label="Players">{playerOpts.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</optgroup>}
+      </select>
+      <button className="btn" disabled={!who} onClick={() => go(false)}><Play size={14} /> Play</button>
+      <button className="btn" disabled={!who} onClick={() => go(true)} title="Over and over until Stop"><Repeat size={14} /> Loop</button>
+    </span>
+  );
+}
+
 function PlayTagSelect({ h, s, hl, counts }: { h: Highlight; s: Series | null; hl: HL; counts: ReturnType<typeof showcaseCounts> }) {
   const opts = tagTeams(s, hl.series ?? [], hl.teams);
   const value = tagValue(h);

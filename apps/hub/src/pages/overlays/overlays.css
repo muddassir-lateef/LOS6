@@ -418,3 +418,29 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .v2-dim { position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(120% 90% at 50% 45%, rgba(10,6,4,calc(var(--dim) * .7)), rgba(10,6,4,calc(var(--dim) + .25)) 100%); }
 
+
+/* ---------- player card (PlayerCardLayer.tsx): bottom left, open, a soft shade behind the text ---------- */
+.ov-pc { position: absolute; left: 60px; bottom: 96px; display: flex; align-items: flex-end; gap: 22px; }
+.ov-pc-shade { position: absolute; left: -60px; right: -160px; top: -70px; bottom: -96px; pointer-events: none;
+  background: radial-gradient(ellipse 70% 62% at 32% 62%, rgba(12,8,5,.82) 0%, rgba(12,8,5,.55) 50%, rgba(12,8,5,0) 100%); }
+.ov-pc-photo { position: relative; height: 330px; width: auto; max-width: 300px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 10px 24px rgba(0,0,0,.7)); }
+.ov-pc-body { position: relative; padding-bottom: 6px; text-shadow: 0 3px 14px rgba(0,0,0,.9); }
+.ov-pc-team { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-hi); }
+.ov-pc-crest { height: 44px; width: auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
+.ov-pc-team em { font-style: normal; margin-left: 6px; padding: 1px 10px; border-radius: 4px; font-size: 17px; letter-spacing: .16em; color: #1b1206; background: var(--gold-hi); text-shadow: none; }
+.ov-pc-name { margin-top: 2px; font-family: var(--display); font-size: 68px; font-weight: 800; line-height: 1.05; white-space: nowrap; }
+.ov-pc-name::after { content: ""; display: block; width: 90px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--c); }
+.ov-pc-stats { display: flex; gap: 34px; margin-top: 14px; }
+.ov-pc-stats span { display: flex; flex-direction: column; }
+.ov-pc-stats b { font-family: "JetBrains Mono", monospace; font-size: 34px; color: #f6ecd8; }
+.ov-pc-stats small { font-size: 15px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.ov-pc-civs { display: flex; gap: 16px; margin-top: 16px; }
+.ov-pc-civs span { display: flex; flex-direction: column; align-items: center; width: 92px; }
+.ov-pc-civs img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
+.ov-pc-civs b { margin-top: 4px; max-width: 92px; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-pc-civs small { font-family: "JetBrains Mono", monospace; font-size: 16px; color: var(--gold-hi); }
+.ov-pc-first { margin-top: 14px; font-size: 22px; color: #ecdcbc; }
+
+/* showcase reel: its title on the badge, and which clip of how many */
+.rp-of { margin-left: 12px; font-size: 16px; font-weight: 600; letter-spacing: .08em; opacity: .8; }
+.rp-bug.is-reel { font-size: 28px; letter-spacing: .1em; }

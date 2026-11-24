@@ -6,6 +6,7 @@ import { LahoreStage, sceneParam, type LahoreScene } from "./Lahore";
 import { TeamCrest } from "../../lib/teamLogos";
 import { StingerFrame, useStingerClock } from "./Stinger";
 import { useLook, V2, VideoBg } from "./Look";
+import { PlayerCardLayer } from "./PlayerCardLayer";
 import "./overlays.css";
 
 installPaper();
@@ -145,9 +146,15 @@ function useLowerThirdOn(l: { visible: boolean; until: number | null }) {
 export function LowerThirdOverlay() {
   const { state } = useHubState();
   const l = state.lowerThird;
-  const on = useLowerThirdOn(l);
+  // a player card takes the lower third's place while it's up
+  // ?card=Name previews one (Overlay gallery, checks)
+  const preview = new URLSearchParams(location.search).get("card");
+  const card = preview ? { name: preview, until: null, at: 1 } : state.show.playerCard;
+  const cardOn = !!card && (!card.until || Date.now() < card.until);
+  const on = useLowerThirdOn(l) && !cardOn;
   return (
     <Stage>
+      <PlayerCardLayer card={card} />
       <div className={`ov-lt ${on ? "in" : "out"}`}>
         <img className="ov-lt-crest" src="/brand/logo-icon-192.webp" alt="" />
         <div className="ov-lt-body">
@@ -347,9 +354,9 @@ export function ReplayOverlay() {
       <AnimatePresence mode="wait">
         {!r.out && (
           <motion.div key={onAir} className="rp is-left" exit={{ opacity: 0, x: -40, transition: { duration: 0.2, ease: "easeIn" } }}>
-            <motion.div className="rp-bug" initial={{ opacity: 0, x: -70, clipPath: "inset(0 100% 0 0)" }}
+            <motion.div className={`rp-bug${r.reel ? " is-reel" : ""}`} initial={{ opacity: 0, x: -70, clipPath: "inset(0 100% 0 0)" }}
               animate={{ opacity: 1, x: 0, clipPath: "inset(0 0% 0 0%)", transition: { delay: 0.15, duration: 0.45, ease } }}>
-              <span className="rp-dot" />Replay
+              <span className="rp-dot" />{r.reel || "Replay"}{r.reel && r.of && <small className="rp-of">{r.of}</small>}
             </motion.div>
             <AnimatePresence mode="wait">
               {(r.label || r.sub) && (

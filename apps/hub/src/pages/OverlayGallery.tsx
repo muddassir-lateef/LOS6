@@ -16,6 +16,9 @@ const PAGES = [
   { name: "Casters' tablet", path: "/casters", note: "On the casters' desk" },
   { name: "Day recap", path: "/recap", note: "Public, for WhatsApp" },
   { name: "Phone replay remote", path: "/remote", note: "Crew sign-in" },
+  { name: "Standings · Road to the Grand Final", path: "/overlay/standings?view=bracket", note: "Each team's chance, what it needs, what the next set decides" },
+  { name: "Standings · Head to head", path: "/overlay/standings?view=h2h", note: "The set on air (or next); ?set=M7 for another" },
+  { name: "Break · later today", path: "/overlay/break?corner=today", note: "The corner pinned to the sets coming up, with likely times" },
 ];
 
 function Card({ name, path, note, all }: { name: string; path: string; note?: string; all: boolean }) {

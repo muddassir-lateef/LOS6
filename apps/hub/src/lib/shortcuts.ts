@@ -10,8 +10,8 @@ export type ShortcutId =
 export type Shortcut = { id: ShortcutId; label: string; def: string | null; where: string };
 
 export const SHORTCUTS: Shortcut[] = [
-  { id: "nextStep", label: "Do the next step (the big Next step button)", def: null, where: "Live" },
-  ...([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((n) => ({ id: `scene${n}` as ShortcutId, label: `Put scene ${n} on air`, def: String(n), where: "Live → On air" })),
+  { id: "nextStep", label: "Do the next step (the big button in Show flow, or Next step in On air)", def: "Space", where: "Live" },
+  ...([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((n) => ({ id: `scene${n}` as ShortcutId, label: n <= 4 ? `Put scene ${n} on air (in Show flow: other choice ${n})` : `Put scene ${n} on air`, def: String(n), where: n <= 4 ? "Live → On air / Show flow" : "Live → On air" })),
   { id: "replay", label: "Instant replay (the length you used last)", def: "R", where: "Live → On air" },
   { id: "replaySlow", label: "Instant replay in slow motion", def: "Shift+R", where: "Live → On air" },
   { id: "clip", label: "Save a clip (no replay)", def: "H", where: "Live → On air" },
@@ -59,6 +59,8 @@ export function shortcutFor(e: KeyboardEvent): ShortcutId | null {
   if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true]")) return null;
   const combo = comboOf(e);
   if (!combo) return null;
+  // Space and Enter on a focused button press that button, not a shortcut
+  if ((combo === "Space" || combo === "Enter") && (e.target as HTMLElement | null)?.closest?.("button, a, summary, [role=button], [role=dialog]")) return null;
   const b = bindings();
   return (Object.keys(b) as ShortcutId[]).find((id) => b[id] === combo) ?? null;
 }

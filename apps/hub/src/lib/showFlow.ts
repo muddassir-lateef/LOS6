@@ -62,6 +62,11 @@ export function showFlow(x: FlowInput): Flow {
   const go = (scene: string, hint: string, label = scene): FlowOption | null =>
     obs && has(scene) && x.program !== scene ? { label, id: "scene.go", args: { scene }, obs: true, hint } : null;
   const opts = (...l: (FlowOption | null | false)[]) => l.filter((o): o is FlowOption => !!o).slice(0, 4);
+  // a Standings view and the Standings scene in one go (flow.standings: ShowFlow runs both)
+  const stand = (view: "h2h" | "bracket" | "table", label: string, hint: string): FlowOption | null =>
+    obs && has("Standings") ? { label, id: "flow.standings", args: { view }, obs: true, hint } : null;
+  const road = () => stand("bracket", "Road to the Grand Final", "Who's in, who needs what, on Standings");
+  const h2h = () => stand("h2h", "Head to head", "The two teams side by side, on Standings");
   const live = x.series.find((s) => s.status === "live") ?? null;
   const openPoll = (q: (p: Poll) => boolean) => x.polls.some((p) => p.kind === "predict" && p.answer === null && p.status !== "closed" && q(p));
 
@@ -77,7 +82,7 @@ export function showFlow(x: FlowInput): Flow {
         phase: "after", rail: railFor(done, null, x, "after"), title: `${done.code} is over`, gameLive: false,
         why: "Let the crowd pick the set's MVP, show the table, then a break until the next set.",
         primary: { label: `Open the MVP vote for ${done.code}`, id: "mvp.open", args: { series: done.code }, hint: "On every phone and on stream" },
-        options: opts(go("Standings", "The table after this result", "Standings"), breakOpt(obs, has), putNext && { ...putNext, label: `Skip the vote: ${putNext.label}` }),
+        options: opts(road(), breakOpt(obs, has), putNext && { ...putNext, label: `Skip the vote: ${putNext.label}` }, stand("table", "Standings", "The table after this result")),
         scenes: sceneList("Casters", "Standings", "Break", "Champions"),
       };
     }
@@ -87,7 +92,7 @@ export function showFlow(x: FlowInput): Flow {
       phase: "before", rail, title: `Before ${next.code}`, gameLive: false,
       why: `${next.code} (${next.label}) is next. Put it on air when the teams are at their PCs: the scoreboard, drafts and game log follow it.`,
       primary: putNext,
-      options: opts(go("Starting Soon", "With the countdown"), breakOpt(obs, has), go("Standings", "The table so far"), go("Map Pool", "The maps and the event's stats")),
+      options: opts(go("Starting Soon", "With the countdown"), breakOpt(obs, has), h2h(), road()),
       scenes: sceneList("Starting Soon", "Casters", "Break", "Standings", "Map Pool"),
     };
   }
@@ -128,7 +133,7 @@ export function showFlow(x: FlowInput): Flow {
       phase: "wrap", rail: railFor(live, null, x, "wrap"), title: `${live.code} is decided`, gameLive: false,
       why: `${live.score_a}–${live.score_b}. End the series: it finishes, the standings move, then the MVP vote.`,
       primary: { label: `End ${live.code}`, id: "game.timer", args: { do: "finish", series: live.code }, hint: "Finishes the set and moves the standings" },
-      options: opts(go("Casters", "The casters wrap up"), loopGame("all", "Loop the whole set's clips"), go("Standings", "The table")),
+      options: opts(go("Casters", "The casters wrap up"), loopGame("all", "Loop the whole set's clips"), road() ?? go("Standings", "The table")),
       scenes: sceneList("Casters", "Standings", "Replay", "Champions"),
     };
   }
@@ -141,7 +146,7 @@ export function showFlow(x: FlowInput): Flow {
       primary: go("Draft", "Bans and picks live on stream", "Show the draft") ?? { label: "Fill in game 1's line-up", id: "record", args: { series: live.code, game: 1 }, hint: "Saved for later; it starts after the drafts" },
       options: opts(go("Versus", "The versus intro"),
         !seriesPredicted && { label: "Prediction: who wins the set?", id: "poll.open", args: { kind: "predict", question: "Who wins the series?", options: `${x.names.a} | ${x.names.b}` }, hint: "Indy Coins on every phone" },
-        go("Map Pool", "The maps and what teams pick"),
+        h2h() ?? go("Map Pool", "The maps and what teams pick"),
         { label: "Game 1 line-up", id: "record", args: { series: live.code, game: 1 }, hint: "Fill it in now, it starts after the drafts" }),
       scenes: sceneList("Draft", "Versus", "Casters", "Map Pool"),
     };

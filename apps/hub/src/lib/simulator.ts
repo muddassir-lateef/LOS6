@@ -1,0 +1,297 @@
+// The simulator (Live → Simulator, migration 0065): rehearse sets on the real system and put the
+// event back afterwards. Start takes a copy of everything a set changes; End puts it all back.
+// Inside, Next plays the set on air (or the next one) one step at a time, the way the crew would:
+// put it on air, random drafts, line-up and start, the game ends, the winner is saved (the prediction
+// pays out), End series. The controls say who wins, how close it is and how long each part takes;
+// with "realistic time" on, each step moves the clock (sim_jump), so the Timing card, the schedule
+// and the Break screen see a 40-minute game in a second. Jump buttons move time by hand.
+
+import { useEffect, useState } from "react";
+import { supabase } from "./auth";
+import { ADMIN_MAP, CIVS, DRAFT_MAPS } from "./cmPresets";
+import type { LiveDraft } from "./draft";
+import type { PublishedTeam } from "./publishedTeams";
+import { planAt, seriesOf, type PlanItem } from "./runOfShow";
+import { nextSeries, putOnScoreboard, sideName, sideTeam, teamAt, teamSize, type Poll, type Series } from "./series";
+import { endGame, endSeries, startGameRows, type ClockRow } from "./seriesClock";
+import { draftPicks, randomSeriesDrafts, type SeriesDraft } from "./seriesDrafts";
+import { payoutFor, saveGame, settlePoll, type GameCiv, type SeriesGame, type Side } from "./seriesGames";
+import type { useHubState } from "./state";
+
+type Hub = ReturnType<typeof useHubState>;
+const MIN = 60_000;
+
+export type SimState = { started_at: string | null; started_by: string | null; shifted_min: number };
+
+/** Whether a simulation is running (crew and admins can read it), live. */
+export function useSim() {
+  const [st, setSt] = useState<SimState | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => supabase.from("sim_state").select("started_at, started_by, shifted_min").eq("id", 1).maybeSingle()
+      .then(({ data }) => { if (alive) setSt((data as SimState | null) ?? { started_at: null, started_by: null, shifted_min: 0 }); });
+    load();
+    const ch = supabase.channel("sim_state-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "sim_state" }, load)
+      .subscribe((s) => s === "SUBSCRIBED" && load());
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, []);
+  return st;
+}
+
+const rpc = async (fn: string, args?: Record<string, unknown>) => {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as Record<string, unknown>;
+};
+export const startSim = () => rpc("sim_start");
+export const endSim = () => rpc("sim_end");
+/** Time passes: every timer, poll and countdown moves `minutes` into the past. */
+export const simJump = (minutes: number) => rpc("sim_jump", { p_minutes: Math.round(minutes) });
+
+// ---------------------------------------------------------------- the controls
+
+export type SimOptions = {
+  /** who wins the set */
+  winner: "a" | "b" | "random";
+  /** sweep = 2–0 (3–0), close = goes the distance, random = every game a coin flip */
+  result: "sweep" | "close" | "random";
+  /** minutes: a game (0 = random 25–55), the changeover, the drafts */
+  game: number;
+  gap: number;
+  draft: number;
+  /** each step moves the clock by its length (else the steps happen in real time) */
+  realistic: boolean;
+};
+export const SIM_DEFAULTS: SimOptions = { winner: "random", result: "random", game: 40, gap: 10, draft: 15, realistic: true };
+
+const pick = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)];
+const shuffle = <T,>(l: T[]) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/** The order of game winners for a set, from the controls (e.g. close, A wins a Bo3: B A A or A B A). */
+export function setPlan(o: Pick<SimOptions, "winner" | "result">, bestOf: number): Side[] | null {
+  if (o.result === "random") return null; // each game a coin flip (or the winner's side, below)
+  const need = Math.floor(bestOf / 2) + 1;
+  const w: Side = o.winner === "random" ? pick(["a", "b"]) : o.winner;
+  const l: Side = w === "a" ? "b" : "a";
+  if (o.result === "sweep") return Array(need).fill(w);
+  // goes the distance: the loser takes need-1 of the first bestOf-1 games, the winner the last
+  return [...shuffle([...Array(need - 1).fill(w), ...Array(need - 1).fill(l)]), w];
+}
+
+/** A plan per set, kept while the controls stay the same. */
+const plans = new Map<string, { key: string; order: Side[] | null; winner: Side | null }>();
+export const resetPlans = () => plans.clear();
+
+function winnerFor(s: Series, n: number, o: SimOptions): Side {
+  const key = `${o.winner}|${o.result}`;
+  let p = plans.get(s.id);
+  if (!p || p.key !== key) { p = { key, order: setPlan(o, s.best_of), winner: o.winner === "random" ? null : o.winner }; plans.set(s.id, p); }
+  if (p.order) return p.order[n - 1] ?? p.order[p.order.length - 1];
+  // random result: a coin flip each game; with a chosen winner, they win half of the rest
+  if (p.winner) return Math.random() < 0.65 ? p.winner : p.winner === "a" ? "b" : "a";
+  return pick(["a", "b"]);
+}
+
+// ---------------------------------------------------------------- a line-up
+
+/**
+ * A valid line-up for game n: game 1 on Arabia, later games on a drafted map not played yet; each
+ * team's drafted civs not played yet (never the same civ on both sides); players and flank/pocket
+ * dealt at random for game 1 (one pocket; two in 4v4), copied from the game before after that.
+ */
+export function simLineup(x: {
+  n: number; size: number; maps: string[]; civs: Record<Side, string[]>; rosters: Record<Side, string[]>; before: SeriesGame[];
+}): { map: string; civs: GameCiv[] } {
+  const playedMaps = new Set(x.before.map((g) => g.map).filter(Boolean));
+  const map = x.n === 1 ? ADMIN_MAP : pick(x.maps.filter((m) => !playedMaps.has(m) && m !== ADMIN_MAP)) ?? pick(DRAFT_MAPS.filter((m) => !playedMaps.has(m))) ?? ADMIN_MAP;
+  const prev = [...x.before].sort((a, b) => b.game - a.game).find((g) => g.civs.length);
+  const out: GameCiv[] = [];
+  const taken = new Set<string>();
+  for (const side of ["a", "b"] as Side[]) {
+    const played = new Set(x.before.flatMap((g) => g.civs.filter((c) => c.side === side).map((c) => c.civ)));
+    let left = shuffle(x.civs[side].filter((c) => !played.has(c) && !taken.has(c)));
+    if (left.length < x.size) left = [...left, ...shuffle(CIVS.filter((c) => !played.has(c) && !taken.has(c) && !left.includes(c)))];
+    const was = prev?.civs.filter((c) => c.side === side) ?? [];
+    const who = was.length ? was.map((c) => c.player ?? null) : shuffle(x.rosters[side]);
+    const pockets = was.length ? null : new Set(shuffle(Array.from({ length: x.size }, (_, i) => i)).slice(0, x.size - 2));
+    for (let i = 0; i < x.size; i++) {
+      const civ = left[i];
+      taken.add(civ);
+      out.push({ side, civ, player: who[i] ?? x.rosters[side][i] ?? null, position: was[i]?.position ?? (pockets!.has(i) ? "pocket" : "flank") });
+    }
+  }
+  return { map, civs: out };
+}
+
+// ---------------------------------------------------------------- one step
+
+export type SimWorld = { hub: Hub; teams: PublishedTeam[]; by: string | null };
+
+async function fresh() {
+  const [s, g, c, d, p] = await Promise.all([
+    supabase.from("series").select("*").order("position"),
+    supabase.from("series_games").select("*"),
+    supabase.from("series_clock").select("*"),
+    supabase.from("series_drafts").select("*").eq("practice", false).is("voided_at", null),
+    supabase.from("polls").select("*").order("created_at", { ascending: false }).limit(200),
+  ]);
+  for (const r of [s, g, c, d, p]) if (r.error) throw new Error(r.error.message);
+  return { series: s.data as Series[], games: g.data as SeriesGame[], clock: c.data as ClockRow[], drafts: d.data as SeriesDraft[], polls: p.data as Poll[] };
+}
+
+/** How many minutes to jump so a part that started `since` lasts `want` minutes (0 if it already has). */
+const topUp = (since: number | null, want: number) => (since === null ? want : Math.max(0, Math.round(want - (Date.now() - since) / MIN)));
+
+/** Plays one step of the set on air (or puts the next one on air). Returns what happened, in words. */
+export async function simNext(w: SimWorld, o: SimOptions): Promise<string> {
+  const d = await fresh();
+  const live = d.series.find((s) => s.status === "live") ?? null;
+  const names = (s: Series) => ({ a: sideName(s, "a", d.series, w.teams), b: sideName(s, "b", d.series, w.teams) });
+  if (!live) {
+    const next = nextSeries(d.series);
+    if (!next) return "Every set is played: nothing left to simulate.";
+    const sb = w.hub.state.scoreboard;
+    await putOnScoreboard(next, d.series, w.teams, w.hub.patch, { colorA: sb.colorA, colorB: sb.colorB });
+    const n = names(next);
+    return `${next.code} on air: ${n.a} vs ${n.b}.`;
+  }
+  const s = live, n = names(s);
+  const rows = d.clock.filter((r) => r.series_id === s.id);
+  const games = d.games.filter((g) => g.series_id === s.id).sort((a, b) => a.game - b.game);
+  const recorded = games.filter((g) => g.winner);
+  const need = Math.floor(s.best_of / 2) + 1;
+  const wins = { a: recorded.filter((g) => g.winner === "a").length, b: recorded.filter((g) => g.winner === "b").length };
+
+  // a game running: it ends (after its length)
+  const running = rows.find((r) => r.game > 0 && !r.ended_at);
+  if (running) {
+    const len = o.game || 25 + Math.round(Math.random() * 30);
+    const j = o.realistic ? topUp(Date.parse(running.started_at), len) : 0;
+    if (j) await simJump(j);
+    await endGame(s, running.game);
+    return `Game ${running.game} is over${o.realistic ? ` after ${len} min` : ""}: the flow asks for the winner.`;
+  }
+  // a game over without its winner: the winner is saved (the prediction pays out)
+  const ended = rows.filter((r) => r.game > 0 && r.ended_at).map((r) => r.game).find((g) => !recorded.some((x) => x.game === g));
+  if (ended) {
+    const g = games.find((x) => x.game === ended);
+    const winner = winnerFor(s, ended, o);
+    await saveGame({ series_id: s.id, game: ended, map: g?.map ?? null, winner, civs: g?.civs ?? [] });
+    const pay = payoutFor(d.polls, n, winner, s.id, ended);
+    if (pay && pay.answer >= 0) await settlePoll(pay.poll.id, pay.answer);
+    const a = wins.a + (winner === "a" ? 1 : 0), b = wins.b + (winner === "b" ? 1 : 0);
+    return `Game ${ended}: ${winner === "a" ? n.a : n.b} win${g?.map ? ` on ${g.map}` : ""}. ${s.code} is ${a}–${b}${pay && pay.answer >= 0 ? "; the prediction paid out" : ""}.`;
+  }
+  // the set is decided: End series
+  if (wins.a >= need || wins.b >= need) {
+    await endSeries({ ...s, score_a: wins.a, score_b: wins.b });
+    return `${s.code} finished ${wins.a}–${wins.b}: ${wins.a > wins.b ? n.a : n.b} win the set. Next puts the next set on air.`;
+  }
+  // the drafts first
+  const mine = d.drafts.filter((r) => r.series_id === s.id);
+  const done = (k: "maps" | "civs") => (mine.find((r) => r.kind === k)?.result as LiveDraft | null)?.done;
+  if (!done("maps") || !done("civs")) {
+    await randomSeriesDrafts({ seriesId: s.id, code: s.code, host: n.a, guest: n.b, bestOf: s.best_of, size: teamSize(s), by: w.by });
+    const set = (await supabase.from("series_clock").select("started_at").eq("series_id", s.id).eq("game", 0).maybeSingle()).data as { started_at: string } | null;
+    const j = o.realistic ? topUp(set ? Date.parse(set.started_at) : null, o.draft) : 0;
+    if (j) await simJump(j);
+    return `Drafts done (random picks)${o.realistic ? ` after ${o.draft} min` : ""}: game 1 can start.`;
+  }
+  // the next game: line-up saved, game starts
+  const nGame = recorded.length + 1;
+  const civDraft = mine.find((r) => r.kind === "civs")?.result as LiveDraft;
+  const mapDraft = mine.find((r) => r.kind === "maps")?.result as LiveDraft;
+  const roster = (side: Side) => teamAt(w.teams, sideTeam(s, side, d.series, w.teams.length))?.players.map((p) => p.name) ?? [];
+  const lu = simLineup({
+    n: nGame, size: teamSize(s), maps: [...draftPicks(mapDraft, "a"), ...draftPicks(mapDraft, "b")],
+    civs: { a: draftPicks(civDraft, "a"), b: draftPicks(civDraft, "b") }, rosters: { a: roster("a"), b: roster("b") }, before: recorded,
+  });
+  if (o.realistic && nGame > 1) {
+    const lastEnd = rows.filter((r) => r.game > 0 && r.ended_at).map((r) => Date.parse(r.ended_at!)).sort((a, b) => b - a)[0] ?? null;
+    const j = topUp(lastEnd, o.gap);
+    if (j) await simJump(j);
+  }
+  await saveGame({ series_id: s.id, game: nGame, map: lu.map, winner: null, civs: lu.civs });
+  await startGameRows(s, nGame);
+  return `Game ${nGame} started on ${lu.map}${o.realistic && nGame > 1 ? ` after a ${o.gap} min changeover` : ""}: ${lu.civs.filter((c) => c.side === "a").map((c) => c.civ).join(", ")} vs ${lu.civs.filter((c) => c.side === "b").map((c) => c.civ).join(", ")}.`;
+}
+
+/** Plays steps until the set on air is finished (or `sets` sets are), then stops. */
+export async function simPlay(w: SimWorld, o: SimOptions, sets = 1, onStep?: (t: string) => void) {
+  let finished = 0, steps = 0;
+  while (finished < sets && steps < 200) {
+    const t = await simNext(w, o);
+    steps++;
+    onStep?.(t);
+    if (/finished \d–\d/.test(t)) finished++;
+    if (/nothing left to simulate/.test(t)) break;
+  }
+  return `${finished} set${finished === 1 ? "" : "s"} played in ${steps} steps.`;
+}
+
+// ---------------------------------------------------------------- the schedule around now
+
+/** "2026-11-24" and "15:30" in Pakistan time for a moment (times before 06:00 belong to the day before). */
+function pkDayTime(ms: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  let day = `${p.year}-${p.month}-${p.day}`;
+  if (Number(p.hour) < 6) day = new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  return { day, time: `${p.hour}:${p.minute}` };
+}
+
+/**
+ * Moves the day of a set's slot so that slot starts `offsetMin` from now (negative = it was due that
+ * long ago): every item that day moves by the same amount, so the rest of the day keeps its shape.
+ * The schedule comes back when the simulation ends.
+ */
+export async function lineUpSchedule(items: PlanItem[], series: Series[], s: Series, offsetMin: number) {
+  const slot = items.find((i) => seriesOf(i, series)?.id === s.id);
+  if (!slot) throw new Error(`${s.code} isn't on the schedule (Schedule tab).`);
+  const delta = Date.now() + offsetMin * MIN - planAt(slot.day, slot.starts);
+  const day = items.filter((i) => i.day === slot.day);
+  for (const i of day) {
+    const st = pkDayTime(planAt(i.day, i.starts) + delta);
+    let ends: string | null = null;
+    if (i.ends) { let e = planAt(i.day, i.ends); if (e <= planAt(i.day, i.starts)) e += 86_400_000; ends = pkDayTime(e + delta).time; }
+    const { error } = await supabase.from("schedule_items").update({ day: st.day, starts: st.time, ends }).eq("id", i.id);
+    if (error) throw new Error(error.message);
+  }
+  if (typeof dispatchEvent === "function") dispatchEvent(new Event("los6:plan"));
+  return `${day.length} item${day.length === 1 ? "" : "s"} moved: ${s.code}'s slot now ${offsetMin === 0 ? "starts now" : offsetMin < 0 ? `was due ${-offsetMin} min ago` : `starts in ${offsetMin} min`}.`;
+}
+
+// ---------------------------------------------------------------- Copilot
+
+/**
+ * Copilot: the simulator. status (read), start / end (sensitive: they change what everyone sees, and
+ * end puts the event back), next (one step), play (whole sets), jump (time passes).
+ */
+export function simActions(ctx: { world: SimWorld; on: boolean; shifted: number }): import("./actions").BroadcastAction[] {
+  return [{
+    id: "sim.run", label: "Simulator", risk: "sensitive",
+    description: `The rehearsal simulator (Live → Simulator). Now: ${ctx.on ? `a simulation is running (${ctx.shifted} min of time simulated)` : "off"}. do=status reads it; start copies the event (everything after is real for viewers until end); next plays one step of the set on air (put on air, drafts, line-up and start, game over, winner saved, End series); play plays whole sets (sets, default 1); jump moves time by minutes; end puts every result, draft, timer, poll, coin and schedule time back. winner a/b/random, result sweep/close/random, game minutes (0 = random) for next/play.`,
+    params: [
+      { name: "do", type: "string", description: "What to do", enum: ["status", "start", "next", "play", "jump", "end"] },
+      { name: "sets", type: "number", description: "play: how many sets", optional: true, min: 1, max: 15 },
+      { name: "minutes", type: "number", description: "jump: minutes", optional: true, min: 1, max: 1440 },
+      { name: "winner", type: "string", description: "Who wins the set", optional: true, enum: ["a", "b", "random"] },
+      { name: "result", type: "string", description: "How close", optional: true, enum: ["sweep", "close", "random"] },
+      { name: "game", type: "number", description: "Game length in minutes (0 = random)", optional: true, min: 0, max: 120 },
+    ],
+    preview: (a) => (a?.do === "end" ? "End the simulation and put the event back as it was" : a?.do === "start" ? "Start a simulation (viewers see it until it ends)" : `Simulator: ${a?.do}`),
+    run: async (a) => {
+      const what = String(a?.do ?? "status");
+      if (what === "status") return ctx.on ? `A simulation is running: ${ctx.shifted} min of time simulated. End puts the event back.` : "No simulation is running.";
+      if (what === "start") { await startSim(); return "Simulation started: the event as it is now is saved."; }
+      if (what === "end") { await endSim(); return "Simulation ended: the event is back as it was."; }
+      if (!ctx.on) throw new Error("Start a simulation first (do=start).");
+      const o: SimOptions = { ...SIM_DEFAULTS, ...(a?.winner ? { winner: a.winner as SimOptions["winner"] } : {}), ...(a?.result ? { result: a.result as SimOptions["result"] } : {}), ...(a?.game !== undefined ? { game: Number(a.game) } : {}) };
+      if (what === "next") return simNext(ctx.world, o);
+      if (what === "play") return simPlay(ctx.world, o, Math.max(1, Math.min(15, Number(a?.sets ?? 1))));
+      if (what === "jump") { const m = Math.round(Number(a?.minutes ?? 0)); if (!(m >= 1 && m <= 1440)) throw new Error("Say how many minutes (1 to 1440)."); await simJump(m); return `${m} min passed.`; }
+      throw new Error(`Unknown: ${what}`);
+    },
+  }];
+}

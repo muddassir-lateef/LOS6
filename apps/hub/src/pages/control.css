@@ -1258,3 +1258,21 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .flow-pc { box-shadow: inset 0 -2px 0 var(--c); }
 .hl-showcase { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hl-showcase select { max-width: 220px; }
+
+/* Live → Simulator */
+.live-sim { margin-left: auto; }
+.live-sim.is-on { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
+.sim { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.sim-on { border-color: var(--warn); background: color-mix(in srgb, var(--warn-soft) 35%, var(--surface)); }
+.sim-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sim-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; }
+.sim-on .sim-title { color: var(--warn); }
+.sim-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sim-next { min-width: 140px; justify-content: center; font-size: 16px; }
+.sim-l { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-left: 6px; }
+.sim-controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.sim-controls > label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.sim-controls .seg button { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim-check { flex-direction: row !important; align-items: center; gap: 6px !important; font-size: 13px !important; color: var(--text) !important; }
+.sim-log { list-style: none; margin: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); font: 12.5px/1.5 var(--font-mono); max-height: 170px; overflow: auto; }
+.sim-log li:first-child { font-weight: 700; }

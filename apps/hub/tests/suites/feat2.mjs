@@ -21,6 +21,7 @@ const { gameActions } = await load("/src/lib/gameActions.ts");
 const { adminActions } = await load("/src/lib/adminActions.ts");
 const { photoActions } = await load("/src/lib/photos.ts");
 const AU = await load("/src/lib/automations.ts");
+const SIMU = await load("/src/lib/simulator.ts");
 const { data: sess } = await supabase.auth.signInWithPassword({ email, password: pw });
 const me = sess.user.id;
 U.setActivityUser(me, "FN Admin");
@@ -288,7 +289,7 @@ const fakeO = { status: "connected", obs: { call: async () => ({}), on() {}, off
 const replay = { clip: async () => null, instant: async () => {}, playStarred: async () => {}, playLast: () => "", clipVote: async () => "", playClipWinner: () => "", loop: () => "", stop: () => {}, items: [] };
 const all = [...A.broadcastActions({ obs: fakeO, hub, config: cfg, replay }), ...A.showActions({ hub, series: [], teams: [], polls: [] }), ...gameActions({ hub, series: [], teams: [], games: [], polls: [], clock: [] }),
   ...AU.automationActions({ rows: [], catalog: [], asking: null, localRuns: [], stopAll: async () => 0, cancel: async () => {}, test: async () => "", connected: true }), ...U.undoActions(), ...photoActions(me), ...P.predictorActions(hub),
-  { id: "status.read" }, { id: "recap.read" }, ...adminActions({ id: me })].filter((a) => a.id !== "mvp.read" && a.id !== "predictor.read").concat([{ id: "awards.read" }]);
+  { id: "status.read" }, { id: "recap.read" }, ...adminActions({ id: me }), ...SIMU.simActions({ world: { hub, teams: [], by: me }, on: false, shifted: 0 })].filter((a) => a.id !== "mvp.read" && a.id !== "predictor.read").concat([{ id: "awards.read" }]);
 ok(`admin Copilot tools stay under MAX_TOOLS (${all.length} of ${MAX_TOOLS})`, all.length <= MAX_TOOLS);
 const ri = all.find((a) => a.id === "replay.instant");
 ok("replay.instant takes slow", ri.params.some((p) => p.name === "slow"));

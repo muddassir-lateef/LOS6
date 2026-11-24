@@ -94,7 +94,7 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
 
 ## Afterwards
 - [ ] Note what went wrong; fix or add it to [When it goes wrong](/help/trouble).
-- [ ] **Setup → Tournament reset** (admins): series, game log, drafts, polls and coins back to the start (and the test clips, if you tick that). Automations, teams and settings stay.
+- [ ] **Setup → Tournament reset** (admins): series, game log, drafts, polls and coins back to the start (and the test clips, if you tick that). Automations, teams and settings stay. (For a rehearsal you want undone afterwards, use **Live → Simulator** instead: it puts everything back when it ends.)
 `,
   },
   {

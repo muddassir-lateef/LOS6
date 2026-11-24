@@ -1,0 +1,126 @@
+// Live → Simulator: rehearse sets on the real system, then put the event back (lib/simulator.ts,
+// migration 0065). Start copies the event; Next plays the set one step at a time (as the crew would);
+// the controls choose who wins, how close and how long; Jump moves time; the schedule can be lined
+// up around now so "late" and "overdue" can be tried. End puts everything back as it was.
+
+import { FastForward, FlaskConical, Play, RotateCcw, SkipForward, Timer } from "lucide-react";
+import { useState } from "react";
+import { ask } from "../lib/confirm";
+import { usePlan } from "../lib/runOfShow";
+import { nextSeries, sideName, useSeries, useTeamsOrPlaceholders } from "../lib/series";
+import { endSim, lineUpSchedule, resetPlans, SIM_DEFAULTS, simJump, simNext, simPlay, startSim, useSim, type SimOptions } from "../lib/simulator";
+import type { useHubState } from "../lib/state";
+import { HelpLink } from "./HelpDrawer";
+
+type Hub = ReturnType<typeof useHubState>;
+const KEY = "los6.sim.options";
+const load = (): SimOptions => { try { return { ...SIM_DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return SIM_DEFAULTS; } };
+
+export function SimulatorBar({ hub, me, onClose }: { hub: Hub; me: string | null; onClose?: () => void }) {
+  const sim = useSim();
+  const series = useSeries() ?? [];
+  const teams = useTeamsOrPlaceholders();
+  const plan = usePlan();
+  const [o, setO] = useState<SimOptions>(load);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const on = !!sim?.started_at;
+  const set = (p: Partial<SimOptions>) => { const n = { ...o, ...p }; setO(n); resetPlans(); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} };
+  const say = (t: string) => setLog((l) => [`${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}  ${t}`, ...l].slice(0, 8));
+  const run = async (label: string, f: () => Promise<unknown>) => {
+    setBusy(label);
+    try { const r = await f(); if (typeof r === "string") say(r); } catch (e) { say(`Couldn't: ${(e as Error).message}`); }
+    setBusy(null);
+  };
+  const world = { hub, teams, by: me };
+  const focus = series.find((s) => s.status === "live") ?? nextSeries(series);
+  const nm = focus ? { a: sideName(focus, "a", series, teams), b: sideName(focus, "b", series, teams) } : { a: "Team A", b: "Team B" };
+
+  if (!sim) return null;
+  if (!on) {
+    return (
+      <section className="card sim sim-off" aria-label="Simulator">
+        <div className="sim-head">
+          <span className="sim-title"><FlaskConical size={16} /> Simulator <HelpLink slug="simulator" label="Simulator" /></span>
+          <span className="muted small">Rehearse whole sets on the real system: drafts, games, results, predictions, the overlays and the Road to the Grand Final. Start copies the event as it is now; <b>End</b> puts every result, draft, timer, poll, coin and schedule time back exactly.</span>
+          <span className="spacer" />
+          <button className="btn btn-primary" disabled={!!busy} onClick={() => run("start", async () => {
+            if (!(await ask("Start a simulation?\n\nEverything you do from now on is real for everyone watching (phones get the predictions, overlays show it) until you End the simulation, which puts the event back as it is now.\n\nNot during the real event."))) return null;
+            await startSim(); setLog([]); resetPlans(); return "Simulation started: the event as it was is saved. Press Next.";
+          })}><FlaskConical size={15} /> Start simulation</button>
+          {onClose && <button className="btn btn-ghost btn-sm" onClick={onClose}>Hide</button>}
+        </div>
+        {log.length > 0 && <ol className="sim-log">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
+      </section>
+    );
+  }
+
+  const mins = sim.shifted_min;
+  return (
+    <section className="card sim sim-on" aria-label="Simulator">
+      <div className="sim-head">
+        <span className="sim-title"><FlaskConical size={16} /> Simulation running <HelpLink slug="simulator" label="Simulator" /></span>
+        <span className="small">since {new Date(sim.started_at!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{mins ? ` · ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`} of time simulated` : ""} · everything comes back when you end it</span>
+        <span className="spacer" />
+        <button className="btn btn-danger" disabled={!!busy} onClick={() => run("end", async () => {
+          if (!(await ask("End the simulation?\n\nEvery result, draft, timer, prediction (and its coins) and schedule time goes back to how it was when you started. Clips saved during it are removed from the list."))) return null;
+          const r = await endSim(); resetPlans();
+          return `Simulation ended: the event is back as it was${r?.clips_removed ? ` (${r.clips_removed} clip${r.clips_removed === 1 ? "" : "s"} from the simulation removed)` : ""}.`;
+        })}><RotateCcw size={15} /> End and put everything back</button>
+      </div>
+
+      <div className="sim-row">
+        <button className="btn btn-primary sim-next" disabled={!!busy} onClick={() => run("next", () => simNext(world, o))}>
+          <SkipForward size={18} /> {busy === "next" ? "Working…" : "Next"}
+        </button>
+        <button className="btn" disabled={!!busy} onClick={() => run("set", () => simPlay(world, o, 1, say))} title="Every step until the set on air is finished"><Play size={15} /> Play out this set</button>
+        <button className="btn" disabled={!!busy} onClick={() => run("sets", () => simPlay(world, o, 3, say))} title="Three whole sets, one after another (for the Road to the Grand Final)"><FastForward size={15} /> Play 3 sets</button>
+        <span className="muted small">{focus ? `${focus.status === "live" ? "On air" : "Next"}: ${focus.code} · ${nm.a} vs ${nm.b} · ${focus.score_a}–${focus.score_b}` : "No sets left"}{busy && busy !== "next" ? ` · ${busy === "start" || busy === "end" ? "" : "playing…"}` : ""}</span>
+      </div>
+
+      <div className="sim-controls">
+        <label>Who wins the set
+          <div className="seg" role="group">
+            {([["a", nm.a], ["b", nm.b], ["random", "Random"]] as const).map(([v, l]) => <button key={v} aria-pressed={o.winner === v} onClick={() => set({ winner: v })}>{l}</button>)}
+          </div>
+        </label>
+        <label>How close
+          <div className="seg" role="group">
+            {([["sweep", focus?.best_of === 5 ? "3–0" : "2–0"], ["close", "Goes the distance"], ["random", "Random"]] as const).map(([v, l]) => <button key={v} aria-pressed={o.result === v} onClick={() => set({ result: v })}>{l}</button>)}
+          </div>
+        </label>
+        <label>Game length
+          <select className="input input-sm" value={o.game} onChange={(e) => set({ game: Number(e.target.value) })}>
+            {[[20, "20 min"], [30, "30 min"], [40, "40 min"], [55, "55 min"], [75, "75 min"], [0, "Random 25–55"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+        <label>Changeover
+          <select className="input input-sm" value={o.gap} onChange={(e) => set({ gap: Number(e.target.value) })}>
+            {[3, 5, 10, 15, 25].map((v) => <option key={v} value={v}>{v} min</option>)}
+          </select>
+        </label>
+        <label>Drafts
+          <select className="input input-sm" value={o.draft} onChange={(e) => set({ draft: Number(e.target.value) })}>
+            {[5, 10, 15, 25, 40].map((v) => <option key={v} value={v}>{v} min</option>)}
+          </select>
+        </label>
+        <label className="sim-check" title="Each step moves the clock by its length, so the Timing card sees real durations">
+          <input type="checkbox" checked={o.realistic} onChange={(e) => set({ realistic: e.target.checked })} /> Realistic time
+        </label>
+      </div>
+
+      <div className="sim-row">
+        <span className="sim-l"><Timer size={14} /> Time passes</span>
+        {[5, 15, 30, 60, 120].map((m) => (
+          <button key={m} className="btn btn-sm" disabled={!!busy} onClick={() => run("jump", async () => { await simJump(m); return `${m >= 60 ? `${m / 60} h` : `${m} min`} passed: the timers, predictions and countdowns moved on.`; })}>+{m >= 60 ? `${m / 60} h` : `${m} min`}</button>
+        ))}
+        <span className="sim-l">Schedule: {focus?.code ?? "the set"}'s slot</span>
+        {([[0, "starts now"], [-15, "was due 15 min ago"], [-45, "45 min ago"], [20, "in 20 min"]] as const).map(([m, l]) => (
+          <button key={m} className="btn btn-sm" disabled={!!busy || !focus || !plan} onClick={() => run("plan", () => lineUpSchedule(plan ?? [], series, focus!, m))}>{l}</button>
+        ))}
+      </div>
+
+      {log.length > 0 && <ol className="sim-log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
+    </section>
+  );
+}

@@ -53,6 +53,7 @@ Screenshots, downloads and logs go to `tests/.out/` (git-ignored).
 | `invite` | Getting people in: invite links (made in Users, opened, used, expired, never lowering a role), a role change reaching an open app, the Home role cards, the shorter sign-up form, the help wiki's "I'm a…" front door and search | 5 personas |
 | `showmatch` | The spectators' 4v4 show match: Dashboard → Show match (pick, rename, captain, Undo), the player's Home card, who may change the teams, four civs a team in the game log, show players can't stake on it, the 4v4 civ draft. Saves and puts back the real show teams | 5 personas |
 | `showcase` | Good-play tags on clips: the database rule, tag / clear / Undo, a team's and a player's showcase list, the Copilot tool (clips.goodplay). Throwaway FN clips, removed after | admin |
+| `sim` | The simulator on the real database: start, play a whole set with realistic time (drafts 15, games 40, changeovers 10), jump time, line the schedule up around now, end, and every table is back exactly as it was (fingerprints). Skipped if someone else's simulation is on | admin |
 | `ui6` | With OBS: status pill, Graphics groups, player cards, recap | admin |
 | `e2e` | With OBS: stream health, mic warning, phone remote, line-up | admin |
 | `loop` | With OBS: no black frames between looped clips (with a control run) | admin |

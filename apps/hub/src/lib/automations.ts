@@ -660,7 +660,8 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
         game: String(r.game), nextGame: String(r.game + 1), series: s.label, seriesCode: s.code,
         teamA: sideName(s, "a", series, teams), teamB: sideName(s, "b", series, teams), map: g?.map ?? "",
       };
-      if (!r.ended_at && (!was || was.started !== r.started_at || was.ended)) {
+      // a restart re-stamps the start later; an earlier start is the simulator moving time (sim_jump)
+      if (!r.ended_at && (!was || Date.parse(r.started_at) > Date.parse(was.started) || was.ended)) {
         emit({ kind: "game.started", key: `gstart:${r.series_id}:${r.game}:${r.started_at}`, vars, ...base });
         if (r.game === 1 && !was && !matchStarted.current.has(s.id)) {
           matchStarted.current.add(s.id);

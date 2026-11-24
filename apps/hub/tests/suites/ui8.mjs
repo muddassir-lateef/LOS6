@@ -237,6 +237,12 @@ ok("…the big button and the other choices show their keys (Space / 1-4 unless 
 ok("…Before a set: the Pre-show check lists what's ready", !/Before/.test(fl.now) || (keys.pre && /ready|All set/.test(keys.preHead)), JSON.stringify({ now: fl.now, pre: keys.preHead }));
 await ev(`[...document.querySelectorAll('.flow-more button')][0]?.click(); true`); await sleep(500);
 ok("…Full controls goes to On air", /On air/.test(await ev(`document.querySelector('.live-part[aria-current=page]')?.textContent ?? ''`)));
+// the simulator: the button opens its bar (not started here: the sim suite runs one end to end)
+await ev(`document.querySelector('.live-sim')?.click(); true`); await sleep(800);
+const simBar = await ev(`({ bar: !!document.querySelector('.sim'), start: [...document.querySelectorAll('.sim button')].some(b => /Start simulation/.test(b.textContent)) || [...document.querySelectorAll('.sim button')].some(b => /End and put/.test(b.textContent)) })`);
+ok("Simulator: the button opens the bar with Start (or End, if one is running)", simBar.bar && simBar.start, JSON.stringify(simBar));
+await shot("u8-sim", false);
+await ev(`localStorage.setItem("los6.simOpen","0"); true`);
 
 await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);
 ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('.rc-series')].some(a => a.textContent.includes('FN2') && a.querySelector('.rc-card-btn'))`));

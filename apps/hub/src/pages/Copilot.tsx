@@ -32,6 +32,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChatText } from "../components/ChatText";
 import { actionId, ask, logAction, toolDefs, type ChatMsg } from "../lib/assistant";
 import { adminActions } from "../lib/adminActions";
+import { simActions, useSim } from "../lib/simulator";
 import { gameActions } from "../lib/gameActions";
 import { useOnAirDrafts, useSeriesGames } from "../lib/seriesGames";
 import { draftsBlock, draftSteps } from "../lib/seriesDrafts";
@@ -106,6 +107,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const connected = obs.status === "connected";
   // "Ready for show?" (the same checks as the top bar), for status.read
   const ready = useReadyChecks(obs, hub, config, 60_000);
+  const sim = useSim();
   const readyRef = useRef(ready.checks);
   readyRef.current = ready.checks;
 
@@ -123,6 +125,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...exportActions(),
     ...cardActions(),
     ...showMatchActions(),
+    ...simActions({ world: { hub, teams: published ?? [], by: meId ?? null }, on: !!sim?.started_at, shifted: sim?.shifted_min ?? 0 }),
     ...clipActions({ items: hlItems, teams, series, reload: hl.reload }),
     { id: "recap.read", label: "A day's recap", risk: "safe",
       description: "A day's recap as WhatsApp-ready text (results, MVPs, longest game, clip and predictor of the day) with the public link to the recap page (/recap). Read-only.",
@@ -176,7 +179,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
         return parts.join("\n\n") || "Say what: next, schedule, ready, stream, audio, data or all.";
       } } as BroadcastAction,
     ...(admin ? adminActions({ id: meId }) : []),
-  ].filter((a) => toolOn(hub.state, a.id))), [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto]);
+  ].filter((a) => toolOn(hub.state, a.id))), [connected, obs, hub, config, hl, series, teams, polls, games, clock, admin, meId, auto, sim, published]);
   const live = useRef({ actions, context: () => ({}) as unknown });
   live.current.actions = actions;
   live.current.context = () => {

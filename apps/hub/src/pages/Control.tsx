@@ -1,5 +1,5 @@
 import {
-  Route, ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  FlaskConical, Route, ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -45,6 +45,8 @@ import { NetBanner } from "../components/NetBanner";
 import { ResumeBanner } from "../components/ResumeBanner";
 import { RunOfShow } from "../components/RunOfShow";
 import { shortcutFor } from "../lib/shortcuts";
+import { useSim } from "../lib/simulator";
+import { SimulatorBar } from "../components/SimulatorBar";
 import { CommandPalette } from "../components/CommandPalette";
 import "../styles/theme.css";
 import "./portal.css";
@@ -576,6 +578,11 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
   }, [info.studioMode]);
 
   const hasLos6 = info.slots.length > 0;
+  // the simulator: shown while a simulation runs (for everyone), or when someone opens it
+  const sim = useSim();
+  const [simOpen, setSimOpenState] = useState(() => { try { return localStorage.getItem("los6.simOpen") === "1"; } catch { return false; } });
+  const setSimOpen = (v: boolean) => { setSimOpenState(v); try { localStorage.setItem("los6.simOpen", v ? "1" : "0"); } catch {} };
+  const simOn = !!sim?.started_at;
 
   return (
     <div className="live-grid">
@@ -585,7 +592,11 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
             <Icon size={16} /> <span>{label}</span>
           </button>
         ))}
+        <button className={`live-part live-sim${simOn ? " is-on" : ""}`} aria-pressed={simOn || simOpen} onClick={() => setSimOpen(!simOpen)} title="Rehearse sets on the real system, then put the event back">
+          <FlaskConical size={16} /> <span>{simOn ? "Simulation on" : "Simulator"}</span>
+        </button>
       </nav>
+      {(simOn || simOpen) && <SimulatorBar hub={hub} me={me ?? null} onClose={simOn ? undefined : () => setSimOpen(false)} />}
       <RunOfShow />
       {part !== "flow" && <NextStep obs={obs} hub={hub} config={config} hl={hl} onRecord={(series, game) => { setPart("match"); setRecord({ series, game, key: Date.now() }); }} />}
       {part === "flow" && (

@@ -63,5 +63,6 @@ The Supabase schema, in order (`supabase/migrations`, applied with `npm run migr
 | `0057_prize_ceremony.sql` | The prize ceremony (dashboard → Prizes, overlay /overlay/prizes). |
 | `0058_prize_pools.sql` | Prize pools, set by admins (Dashboard → Prizes → Prize pools): which item goes where. |
 | `0064_clip_showcase.sql` | Clips can be tagged as a good play by a team or a player (Dashboard → Replays, or Copilot), for a Showcase scene later. |
+| `0065_simulator.sql` | The simulator (Live → Simulator): sim_start copies the event, sim_jump moves every timer and poll back in time, sim_end puts results, drafts, timers, polls, votes, coins, the schedule and the broadcast state back exactly. |
 
 Add a line here with each new migration (see `docs/ARCHITECTURE.md` → Working on it).

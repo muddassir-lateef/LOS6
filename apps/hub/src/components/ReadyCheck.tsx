@@ -12,6 +12,7 @@ import { usePublishedTeams } from "../lib/publishedTeams";
 import { useSeriesGames } from "../lib/seriesGames";
 import type { Obs } from "../lib/obs";
 import { useSeries } from "../lib/series";
+import { useSim } from "../lib/simulator";
 import type { useHubState } from "../lib/state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -22,6 +23,7 @@ const GB = 1024; // OBS reports disk space in MB
 
 export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: number) {
   const series = useSeries();
+  const sim = useSim();
   const published = usePublishedTeams();
   const loggedGames = useSeriesGames();
   const [extra, setExtra] = useState<{ diskMb: number | null; inputs: string[] | null; published: boolean | null }>({ diskMb: null, inputs: null, published: null });
@@ -59,6 +61,7 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
   const disk = extra.diskMb;
 
   const checks: Check[] = [
+    ...(sim?.started_at ? [{ key: "sim", label: "Simulation running", level: "bad" as Level, note: "Results, polls and timers are simulated: Live → Simulator → End and put everything back before the real show." }] : []),
     { key: "obs", label: "OBS connected", level: on ? "ok" : "bad", note: on ? "This dashboard controls OBS." : "Live → On air → connect to the OBS PC." },
     { key: "scenes", label: "LOS6 scenes built", level: !on ? "warn" : i.slots.length ? "ok" : "bad", note: !on ? "Needs OBS." : i.slots.length ? `${i.scenes.length} scenes in OBS.` : "Setup → Build the LOS6 scenes." },
     { key: "buffer", label: "Replay buffer running", level: !on ? "warn" : i.replayBuffer ? "ok" : "bad", note: !on ? "Needs OBS." : i.replayBuffer ? "Clips and instant replays work." : i.replayBuffer === null ? "Enable it in OBS: Settings → Output → Replay Buffer." : "Live → On air → Replays → Start." },

@@ -187,6 +187,42 @@ In game 1's form, the drafts notice has **Random drafts (test)**: it finishes th
 `,
   },
   {
+    slug: "simulator", audience: "crew", title: "Rehearsing with the simulator",
+    summary: "Live → Simulator: play whole sets on the real system (drafts, results, timing, predictions), then put the event back exactly.",
+    keywords: "simulator simulation rehearsal test practice next play out jump time schedule fake results restore",
+    body: `
+**Live → Simulator** (the button at the end of the Live row) lets you rehearse on the real system: Show flow, the overlays, predictions on phones, the Timing card, the Road to the Grand Final. It plays sets for you, one step at a time, and afterwards puts the event back exactly as it was.
+
+## Start and End
+- **Start simulation** saves a copy of the event as it is now: every series result, the game log, the drafts, the series timers, polls with their votes and Indy Coins, predictor crowns, the run sheet's times and the broadcast state (scoreboard, countdown...).
+- From then on everything is **real for everyone watching**: the overlays show it, the who-wins predictions go to phones. So never during the real event, and tell anyone watching the stream that it's a rehearsal.
+- While it runs, the Live row says **Simulation on**, the bar stays at the top of Live for every crew member, and the Ready check shows a red **Simulation running**.
+- **End and put everything back** restores the copy: results, drafts, timers, predictions and their coins, schedule times and the broadcast state are back to the moment you pressed Start. Clips saved during the simulation are taken off the list (their files stay on the OBS PC). Teams, players, automations and settings are never touched.
+
+## Next, step by step
+**Next** does the next thing for the set on air (or puts the next set on air), the way the crew would:
+1. Put the next set on air.
+2. Drafts: finished with random bans and picks.
+3. Game N: a valid line-up (Arabia for game 1, then drafted maps; drafted civs not played yet; game 1's players and positions dealt at random, then kept) is saved and the game starts. The who-wins prediction opens by itself, as in the real show.
+4. The game is over (the flow asks for the winner).
+5. The winner is saved: the score moves, the prediction pays out and its result goes on stream.
+6. Once a team has won: End series. Then Next puts the next set on air.
+
+Watch Show flow, the overlays and phones between steps. **Play out this set** runs every step until the set is finished; **Play 3 sets** plays three whole sets (good for the Road to the Grand Final).
+
+## The controls
+- **Who wins the set**: Team A, Team B or Random. **How close**: 2–0 (3–0 in the Grand Final), **Goes the distance** (2–1 / 3–2, in a random order), or Random (every game a coin flip).
+- **Game length**, **Changeover**, **Drafts**: how long each part takes.
+- **Realistic time** (on by default): each step moves the clock by its length, so a 40-minute game passes in a second and the Timing card, the schedule and the Break screen see real durations. Off: the steps happen in real time.
+
+## Time and the schedule
+- **Time passes** (+5 min to +2 h): every series timer, prediction and countdown moves that far into the past, as if that much time had gone by. Try a game running past its usual length, a break countdown running out, a prediction closing.
+- **Schedule: the set's slot starts now / was due 15 min ago / 45 min ago / in 20 min**: moves that set's whole day on the run sheet so its slot sits around now (the event is weeks away, so otherwise nothing is due). Then the Run of show bar, Timing (**Overdue**, **Will run over**), the next set's likely start and the Break screen's "Later today" all have something real to measure. End puts the schedule back.
+
+Copilot can run it too ("simulate the next step", "play out two sets", "jump 30 minutes"); starting and ending ask first.
+`,
+  },
+  {
     slug: "match", audience: "crew", title: "Running a match",
     summary: "Before game 1, each game, after the set and end of day: the order of buttons.",
     keywords: "series match scoreboard draft start game end game record game log result civs players flank pocket end series mvp recap",

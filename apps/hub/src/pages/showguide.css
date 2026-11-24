@@ -13,7 +13,10 @@
 .sg-badge b { font-family: var(--font-display); font-size: 17pt; font-weight: 800; border-bottom: 1mm solid var(--c); padding-bottom: 1mm; }
 .sg-badge small { font-size: 8.5pt; color: var(--mute); }
 .sg-faces { display: flex; align-items: flex-end; justify-content: center; height: 34mm; }
-.sg-faces img.cut, .sg-faces img.round { height: 34mm; width: 18mm; object-fit: cover; object-position: 50% 0; margin: 0 -1.5mm; filter: drop-shadow(0 1mm 2mm rgba(40,20,5,.35)); }
+.sg-faces img.cut, .sg-faces img.round { height: 34mm; width: 20mm; object-fit: cover; object-position: 50% 0; margin: 0 -2.5mm; }
+/* the strip: each one fades out at the sides (where the next one overlaps) and at the bottom, never a hard edge */
+.sg-faces img.cut { -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent), linear-gradient(to bottom, #000 64%, transparent); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent), linear-gradient(to bottom, #000 64%, transparent); mask-composite: intersect; }
 .sg-faces img.round { width: 14mm; height: 14mm; margin: 0 1mm 6mm; border-radius: 50%; box-shadow: 0 0 0 0.6mm var(--c); }
 .sg-faces > .sg-init, .sg-faces > span { width: 14mm; height: 14mm; margin: 0 1mm 6mm; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 13pt; }
 .sg-points { list-style: none; margin: 5mm 0 0; padding: 0; max-width: 160mm; text-align: left; display: flex; flex-direction: column; gap: 2.5mm; font-size: 10.5pt; }
@@ -28,7 +31,7 @@
 .sg-players { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm 3mm; margin-top: 6mm; }
 .sg-players figure { margin: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .sg-photo { width: 42mm; height: 56mm; display: flex; align-items: flex-end; justify-content: center; border-bottom: 0.8mm solid var(--c); background: radial-gradient(closest-side at 50% 70%, rgba(184,137,58,.18), transparent); }
-.sg-photo img.cut { max-height: 56mm; max-width: 42mm; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 1mm 2mm rgba(40,20,5,.3)); }
+.sg-photo img.cut { max-height: 56mm; max-width: 42mm; object-fit: contain; object-position: 50% 100%; -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent); mask-image: linear-gradient(to bottom, #000 68%, transparent); }
 .sg-photo img.round { width: 30mm; height: 30mm; border-radius: 50%; object-fit: cover; margin-bottom: 6mm; box-shadow: 0 0 0 0.8mm var(--c); }
 .sg-photo > .sg-init, .sg-photo > span { width: 30mm; height: 30mm; margin-bottom: 7mm; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 20pt; }
 .sg-players figcaption { margin-top: 1.5mm; display: flex; flex-direction: column; }

@@ -1,5 +1,6 @@
 import {
   FlaskConical, Route, ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
+  Image as ImageIcon,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -97,6 +98,27 @@ type Hub = ReturnType<typeof useHubState>;
 type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "casting" | "showmatch" | "prizes" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
 
 // adminOnly: hidden from the broadcast crew (and the database refuses them too).
+// The app's other pages, each one entry in the sidebar's Pages group (opens in a new tab): the screens
+// for the venue and the desk, what's shared with the public, and the printouts.
+const PAGES: { href: string; label: string; icon: typeof Radio; group: "Screens" | "Public" | "Printouts"; hint: string; adminOnly?: true }[] = [
+  { href: "/draft", label: "Captains' draft", icon: Swords, group: "Screens", hint: "Start the map and civ drafts, the captains' links" },
+  { href: "/overlays", label: "Overlay gallery", icon: Palette, group: "Screens", hint: "Every overlay and scene with its link, to preview or copy into OBS" },
+  { href: "/tv?screen=1", label: "Venue TV 1", icon: Tv, group: "Screens", hint: "The first venue TV's page (full screen, F11)" },
+  { href: "/tv?screen=2", label: "Venue TV 2", icon: Tv, group: "Screens", hint: "The second venue TV's page (full screen, F11)" },
+  { href: "/casters", label: "Casters' tablet", icon: Mic, group: "Screens", hint: "The desk's tablet: on air, talking points, rosters (no sign-in)" },
+  { href: "/remote", label: "Phone remote", icon: Radio, group: "Screens", hint: "Instant replay, clips and mute from a phone" },
+  { href: "/public", label: "Public page", icon: Eye, group: "Public", hint: "Live score, schedule, standings, teams, for anyone" },
+  { href: "/food", label: "Food guide", icon: UtensilsCrossed, group: "Public", hint: "The meals, where and when" },
+  { href: "/guide", label: "Event info", icon: BookOpen, group: "Public", hint: "The venue, the days, the rules, what to bring" },
+  { href: "/recap", label: "Day recap", icon: History, group: "Public", hint: "The day's results, MVPs and clips, to share in WhatsApp" },
+  { href: "/posters", label: "Posters", icon: ImageIcon, group: "Public", hint: "Match, team and result posters to post and print" },
+  { href: "/handbook", label: "Handbook", icon: BookOpen, group: "Printouts", hint: "Schedule, teams, food and rules (Print, or the PDF from /help)" },
+  { href: "/guides", label: "Show & Role Guides", icon: HardHat, group: "Printouts", hint: "One page per role" },
+  { href: "/daysheets", label: "Day Sheets", icon: ClipboardList, group: "Printouts", hint: "One page per day: who plays and casts, meals, checks" },
+  { href: "/showmatch-guide", label: "Show Match guide", icon: Swords, group: "Printouts", hint: "The show match players' guide" },
+  { href: "/prize-plan", label: "Prize plan", icon: Gift, group: "Printouts", hint: "The prizes and how they're given out", adminOnly: true },
+];
+
 // setupOnly: hidden in event-day mode (the sidebar switch), so the crew sees what they need on the day.
 const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true; setupOnly?: true }[] = [
   { id: "live", label: "Live", icon: Radio },
@@ -233,7 +255,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       nav.classList.toggle("more-right", more && nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 2);
     };
     const wheel = (e: WheelEvent) => {
-      if (nav.scrollWidth - nav.clientWidth <= 2 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (nav.scrollWidth - nav.clientWidth <= 2 || nav.scrollHeight - nav.clientHeight > 2 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       e.preventDefault();
       nav.scrollLeft += e.deltaY;
     };
@@ -266,6 +288,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
               <Icon size={18} /> <span>{label}</span>
             </button>
           ))}
+          <PagesNav admin={admin} />
           {moreNav.length > 0 && (
             <button className="dash-nav-item dash-more" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen} title="The other tabs (event-day mode shows only the day's)">
               <CircleHelp size={18} /> <span>{moreOpen ? "Fewer" : `More (${moreNav.length})`}</span>
@@ -536,6 +559,28 @@ export function ConnectPanel({ obs, config, setConfig }: { obs: Obs; config: Hub
 }
 
 const sceneLabel = (s: string | null) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
+
+/** Sidebar → Pages: the app's other pages, grouped, each opening in a new tab. Folds away (remembered). */
+function PagesNav({ admin }: { admin: boolean }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem("los6.pagesOpen") !== "0"; } catch { return true; } });
+  const toggle = () => { const n = !open; setOpen(n); try { localStorage.setItem("los6.pagesOpen", n ? "1" : "0"); } catch {} };
+  const list = PAGES.filter((p) => admin || !p.adminOnly);
+  return (
+    <div className="dash-pages">
+      <button className="dash-pages-head" onClick={toggle} aria-expanded={open}>Pages <span className="muted">{open ? "" : `(${list.length})`}</span></button>
+      {open && (["Screens", "Public", "Printouts"] as const).map((g) => (
+        <div key={g} className="dash-pages-group" role="group" aria-label={g}>
+          <span className="dash-pages-l">{g}</span>
+          {list.filter((p) => p.group === g).map(({ href, label, icon: Icon, hint }) => (
+            <a key={href} className="dash-nav-item dash-page" href={href} target="_blank" rel="noreferrer" title={hint}>
+              <Icon size={16} /> <span>{label}</span>
+            </a>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 type LivePart = "flow" | "air" | "match" | "graphics";
 const LIVE_PARTS: { id: LivePart; label: string; icon: typeof Radio; hint: string }[] = [

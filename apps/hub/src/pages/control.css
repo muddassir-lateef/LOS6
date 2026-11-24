@@ -1376,3 +1376,19 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .tvs-dot.on { background: var(--ok, #3ba55d); box-shadow: 0 0 6px var(--ok, #3ba55d); }
 .tvs-on { color: var(--ok, #3ba55d); }
 .tvs-off { color: var(--warn); }
+
+/* Sidebar → Pages: the app's other pages (new tabs), grouped, slightly smaller than the tabs */
+.dash-pages { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.dash-pages-head { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.dash-pages-head::after { content: "▾"; margin-left: auto; font-size: 10px; }
+.dash-pages-head[aria-expanded="false"]::after { content: "▸"; }
+.dash-pages-group { display: flex; flex-direction: column; }
+.dash-pages-l { padding: 6px 12px 2px; font-size: 10.5px; font-weight: 700; color: var(--muted); opacity: .8; }
+.dash-nav-item.dash-page { min-height: 32px; font-size: 13px; }
+
+/* desktop: the sidebar is as tall as the window; the list of tabs and pages scrolls inside it (the
+   brand stays at the top, Settings and the account at the bottom) */
+@media (min-width: 1001px) {
+  .dash-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin-right: -8px; padding-right: 6px; }
+  .dash-side-foot { flex: none; }
+}

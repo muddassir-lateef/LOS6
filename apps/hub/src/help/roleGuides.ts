@@ -94,7 +94,8 @@ export const GUIDE = {
 - Replay the best moment, then the **Casters** scene, then **Loop** that game's clips. **Clip sound** is off by default: the casters talk over the highlights.
 
 ## After the match
-- **End series**, open the **MVP vote**, **Standings**.
+- **End series**, open the **MVP vote**, then the Standings scene on **What just changed** (Show flow offers it), then the table.
+- For the break, **Rotate views** (Graphics → Standings scene) plays the table, the Road, the results grid and more by itself.
 - **Room Cam** for the interviews (lower third with the name), winners first.
 - **Show flow** (or the **Next step** card in On air) always says what to press next.
 
@@ -138,6 +139,12 @@ export const GUIDE = {
 - **The game**: call the action; let the replays breathe; the observer listens to you.
 - **After each game**: a short recap over the replay and the highlights loop.
 - **After the match**: the interviews, winners then losers.
+
+## The big screens to talk over
+- **Tonight's scenarios** (before a set): who goes into the Grand Final or out with which result. Read one line, then ask your co-caster what they expect.
+- **What just changed** (after a set): lead with the **biggest swing**, then who went up or down the table.
+- **Road to the final**: "In with 2 more wins" is the **clinch number**: win that many of the sets left, any score, and they're in whatever anyone else does. "In if they win out" means every set left.
+- **Team profile**, **Player leaders**, **Records**: good while a team sets up or during a pause.
 
 ## Good casting
 - Two casters: one calls the play, the other explains why. Hand over with a question.

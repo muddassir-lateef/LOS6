@@ -304,7 +304,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             <ErrorBoundary key={tab} name={(nav.find((n) => n.id === tab) ?? NAV[0]).label}>
             <Suspense fallback={<TabLoading />}>
             {tab === "setup" && obs.status !== "connected" && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
-            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl}  me={auth.profile?.id ?? null} />}
+            {tab === "live" && <Live obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl}  me={auth.profile?.id ?? null} admin={admin} />}
             {tab === "automations" && <AutomationsPanel engine={auto} />}
             {tab === "crew" && <CrewGuide />}
             {tab === "setup" && <Setup obs={obs} config={config} setConfig={setConfig} auth={auth} />}
@@ -537,7 +537,7 @@ const LIVE_PARTS: { id: LivePart; label: string; icon: typeof Radio; hint: strin
 ];
 
 /** Live: On air (OBS), Match (the result and everything around it), Graphics (what's drawn on screen). */
-function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights>; me?: string | null }) {
+function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: ReturnType<typeof useHighlights>; me?: string | null; admin?: boolean }) {
   const { info } = obs;
   const call = obs.obs.call.bind(obs.obs);
   const on = obs.status === "connected";
@@ -596,7 +596,7 @@ function Live({ obs, hub, config, setConfig, hl, me }: { obs: Obs; hub: Hub; con
           <FlaskConical size={16} /> <span>{simOn ? "Simulation on" : "Simulator"}</span>
         </button>
       </nav>
-      {(simOn || simOpen) && <SimulatorBar hub={hub} me={me ?? null} onClose={simOn ? undefined : () => setSimOpen(false)} />}
+      {(simOn || simOpen) && <SimulatorBar hub={hub} me={me ?? null} admin={admin} onClose={simOn ? undefined : () => setSimOpen(false)} />}
       <RunOfShow />
       {part !== "flow" && <NextStep obs={obs} hub={hub} config={config} hl={hl} onRecord={(series, game) => { setPart("match"); setRecord({ series, game, key: Date.now() }); }} />}
       {part === "flow" && (

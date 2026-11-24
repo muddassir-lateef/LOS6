@@ -1293,3 +1293,20 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .st-cyc-views { display: flex; flex-wrap: wrap; gap: 5px; }
 .st-cyc-views .chip { min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
 .st-cyc-views .chip[aria-pressed="true"] { background: var(--surface); color: var(--text); border-color: var(--accent-text, var(--accent)); }
+
+/* Live → Simulator → Checkpoints */
+.cp { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cp-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font-weight: 800; font-size: 14px; cursor: pointer; }
+.cp-toggle[aria-expanded="false"]::after { content: "Show"; margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--accent-text, var(--accent)); }
+.cp-save { display: flex; gap: 8px; flex-wrap: wrap; }
+.cp-save .input { flex: 1 1 260px; min-width: 0; }
+.cp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cp-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; }
+.cp-row + .cp-row { border-top: 1px solid var(--line); }
+.cp-what { flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.cp-what b { font-size: 14px; }
+.cp-what small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.cp-tag { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.cp-tag.sim { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
+.cp-acts { display: flex; gap: 6px; flex-wrap: wrap; }

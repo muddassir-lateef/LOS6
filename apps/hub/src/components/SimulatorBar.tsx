@@ -11,12 +11,13 @@ import { nextSeries, sideName, useSeries, useTeamsOrPlaceholders } from "../lib/
 import { endSim, lineUpSchedule, resetPlans, SIM_DEFAULTS, simJump, simNext, simPlay, startSim, useSim, type SimOptions } from "../lib/simulator";
 import type { useHubState } from "../lib/state";
 import { HelpLink } from "./HelpDrawer";
+import { CheckpointsPanel } from "./Checkpoints";
 
 type Hub = ReturnType<typeof useHubState>;
 const KEY = "los6.sim.options";
 const load = (): SimOptions => { try { return { ...SIM_DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return SIM_DEFAULTS; } };
 
-export function SimulatorBar({ hub, me, onClose }: { hub: Hub; me: string | null; onClose?: () => void }) {
+export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me: string | null; admin?: boolean; onClose?: () => void }) {
   const sim = useSim();
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
@@ -50,6 +51,7 @@ export function SimulatorBar({ hub, me, onClose }: { hub: Hub; me: string | null
           })}><FlaskConical size={15} /> Start simulation</button>
           {onClose && <button className="btn btn-ghost btn-sm" onClick={onClose}>Hide</button>}
         </div>
+        <CheckpointsPanel simOn={false} admin={admin} say={say} />
         {log.length > 0 && <ol className="sim-log">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
       </section>
     );
@@ -120,6 +122,7 @@ export function SimulatorBar({ hub, me, onClose }: { hub: Hub; me: string | null
         ))}
       </div>
 
+      <CheckpointsPanel simOn admin={admin} say={say} />
       {log.length > 0 && <ol className="sim-log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
     </section>
   );

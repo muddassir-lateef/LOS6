@@ -55,6 +55,9 @@ Start with the **status pill** in the top bar ("All good" / "2 to check"): click
 - [ ] Settings → Event-day mode on (hides the setup-only tabs).
 - [ ] Teams → People: every player has the name we call them by, and a photo if they sent one.
 - [ ] Setup → Data check says All good.
+- [ ] No **Simulation running** in the Ready check (red) and the Live row doesn't say **Simulation on**. If it does, someone left a rehearsal on: Live → Simulator → **End and put everything back**.
+- [ ] Graphics → Standings scene: **Rotate views** is the way you want it (off, or the views for today's breaks).
+- [ ] Yesterday's last checkpoint is there (Live → Simulator → Checkpoints, e.g. "End of day 1"). If not, an admin saves one now, before the first match.
 - [ ] Using a Stream Deck or macro pad? Press each button once and check it does the right thing (? → Change keys).
 - [ ] Cut between two scenes once to check the transition plays.
 - [ ] Camera batteries charged, memory cards empty, yesterday's files backed up.
@@ -187,6 +190,27 @@ In game 1's form, the drafts notice has **Random drafts (test)**: it finishes th
 `,
   },
   {
+    slug: "checkpoints", audience: "crew", title: "Checkpoints: save the event, load it back",
+    summary: "Live → Simulator → Checkpoints: save everything under a name (End of day 1), then rehearse from it or, for admins, load it for real.",
+    keywords: "checkpoint save load restore snapshot backup day state rehearse rewind undo",
+    body: `
+**Live → Simulator → Checkpoints** saves the whole event as it is now under a name, and loads it back later. It's the same copy the [simulator](/help/simulator) takes: every series result, the game log, the drafts, the series timers, polls with their votes and Indy Coins, predictor crowns, the coin race, the run sheet's times and the broadcast state. Teams, players, automations' rules and clip files are never touched.
+
+## Save
+- Type a name (or keep the suggested one, like "After M6 · Fri 18 Dec, 4:10 pm") and **Save checkpoint**. Saving changes nothing. **Undo** deletes it.
+- Good moments: the end of each day, before the Grand Final, before you try something risky, and during a rehearsal at a point you'll want to come back to.
+- A checkpoint saved while a simulation runs is marked **simulated**: its results are made up.
+
+## Load
+- **Rehearse from here**: starts a simulation and loads the checkpoint into it. Everyone watching sees it, as with any simulation; **End and put everything back** returns today's event. With a simulation already running the button is **Load into simulation**: the simulation jumps to that checkpoint, and End still returns today's event.
+- **Load for real** (admins, only with no simulation running): the event becomes the checkpoint. The event as it was is saved first as **Before loading …** (marked *undo point*), so **Undo**, or loading that one, puts it back. Use it to recover from a mistake on the day, e.g. a set ended by accident and recorded wrongly beyond fixing by hand.
+- Clips saved after the checkpoint stay in the list after a load.
+
+## Tidy up
+The bin deletes a checkpoint (the event isn't changed). Copilot can list, save, load and delete them too ("save a checkpoint called End of day 1", "rehearse from End of day 1").
+`,
+  },
+  {
     slug: "simulator", audience: "crew", title: "Rehearsing with the simulator",
     summary: "Live → Simulator: play whole sets on the real system (drafts, results, timing, predictions), then put the event back exactly.",
     keywords: "simulator simulation rehearsal test practice next play out jump time schedule fake results restore",
@@ -220,6 +244,9 @@ Watch Show flow, the overlays and phones between steps. **Play out this set** ru
 - **Schedule: the set's slot starts now / was due 15 min ago / 45 min ago / in 20 min**: moves that set's whole day on the run sheet so its slot sits around now (the event is weeks away, so otherwise nothing is due). Then the Run of show bar, Timing (**Overdue**, **Will run over**), the next set's likely start and the Break screen's "Later today" all have something real to measure. End puts the schedule back.
 
 Copilot can run it too ("simulate the next step", "play out two sets", "jump 30 minutes"); starting and ending ask first.
+
+## Checkpoints
+Under the controls, **Checkpoints** saves the event (or the simulation) at a moment under a name and loads it back: rehearse the Grand Final from "End of day 2" without playing two days again. See [Checkpoints](/help/checkpoints).
 `,
   },
   {
@@ -260,13 +287,14 @@ The easy way is **Live → Show flow**, which walks you through these steps one 
 ## After the set
 1. **End series** (Next step shows it as soon as a team has won). Ending early (a forfeit) works too; it asks first. Undo takes it back.
 2. **MVP votes → Open MVP vote** for that series.
-3. **Standings** scene, then Indy Coins or Civ & map stats.
+3. **Standings** scene: **What just changed** first (the result and every team's chance moving), then the table. For the break, switch **Rotate views** on (Graphics → Standings scene; e.g. Table, Road to the final, Results grid, Player leaders) and cut to Standings: it changes by itself. See [The Standings screens](/help/standings-views).
 4. **Card** on the series row makes a picture of the result to post.
 5. **Break** or **BRB** until the next set, with a countdown.
 
 ## End of the day
 1. **Graphics → Predictor of the day**: check the list and **Crown** the top one (${PREDICTOR_BONUS} bonus coins and a lower third; Undo takes it back).
 2. **Day recap**: **Copy link** and post it in the WhatsApp groups ({site}/recap).
+3. **Live → Simulator → Checkpoints**: save one called "End of day N". If something goes badly wrong tomorrow, an admin can load it back ([Checkpoints](/help/checkpoints)).
 
 With automations on, some steps happen by themselves; watch the strip under the top bar and don't do a step by hand that an automation is about to do.
 `,
@@ -329,7 +357,7 @@ Switch **Rotate views** on and tick the views to play in turn (at least two), an
 Three groups that open and close (your dashboard remembers which), each saying in its header if something waits.
 
 ## On stream
-The **Scoreboard** look (the score itself comes from the game log), **Lower third**, **Caster names**, **Countdown**, the **Versus** intro, the **Standings** screen, the **Champions** reveal and the **Clock**. Things that come and go have a time box; 0 means "until I hide it".
+The **Scoreboard** look (the score itself comes from the game log), **Lower third**, **Caster names**, **Countdown**, the **Versus** intro, the **Standings** scene (fifteen views and a rotation: [The Standings screens](/help/standings-views)), the **Champions** reveal and the **Clock**. Things that come and go have a time box; 0 means "until I hide it".
 
 ## Audience
 - **Crowd photos** ("3 photos waiting"): spectators share photos from the app. Approve only event photos that are fine on a big screen; **Take off the wall** removes one (Undo works).
@@ -422,6 +450,9 @@ Shoot between games and during breaks, never while you're the only one at the st
 | OBS says disconnected | Is the LOS6 Connector window still open on the stream PC? Then Live → **Connect**. |
 | Red **Offline** bar | The internet dropped. Keep going: changes are held and sent when it's back. Check the Wi-Fi or use a phone hotspot. The stream doesn't need it. |
 | Overlays offline | That PC lost internet. Reconnect; it catches up by itself. |
+| The Standings scene keeps changing by itself | **Rotate views** is on (Graphics → Standings scene). Pick the view you want: that stops the rotation on it. |
+| Results, times or predictions look made up; the Live row says **Simulation on** | A rehearsal was left running. Live → Simulator → **End and put everything back**. |
+| A set was ended, recorded or reset by mistake and Undo is gone | An admin loads the last good checkpoint for real (Live → Simulator → Checkpoints); the state before is saved first, so it can be undone. Anything played since that checkpoint has to be recorded again. |
 | Silent scene / wrong mics | Click the scene again. Still wrong: unmute in the Mixer. No game sound: **LOS6 Game Sound** needs the game/CaptureAge open. |
 | "Caster mics silent" blinking | Check the mic is on and unmuted, now. |
 | No "Start game N" | Record the game before it first. |

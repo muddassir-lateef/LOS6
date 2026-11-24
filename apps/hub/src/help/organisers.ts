@@ -73,7 +73,7 @@ Then do a [test day](/help/org-test-day).
     summary: "A full dry run with the real features, a week before, then put everything back.",
     keywords: "rehearsal dry run test practice demo reset",
     body: `
-Do this about a week before, with the crew, on the real PCs and network. It uses the real features; the **tournament reset** (Setup, admins) puts everything back to before Match 1 afterwards.
+Do this about a week before, with the crew, on the real PCs and network. It uses the real features. Start it with **Live → Simulator → Start simulation** (or save a checkpoint called "Before the test day"): **End and put everything back** returns the event exactly as it was, so the **tournament reset** is only needed if you rehearsed without one.
 
 ## Script (about 2 hours)
 - [ ] Everyone signs in; the crew take the **tour**.
@@ -90,11 +90,21 @@ Do this about a week before, with the crew, on the real PCs and network. It uses
 - [ ] Reload the dashboard during a replay: **Back to Game**.
 - [ ] **End series**, MVP vote, **Card**, crown a predictor, copy the **recap**.
 - [ ] Venue TVs and the casters' tablet the whole time.
+
+## Rehearse the timing and the big screens (simulator, about 30 minutes)
+The event is weeks away, so nothing is "due" yet: the [simulator](/help/simulator) makes it so.
+- [ ] **Schedule: was due 15 min ago** for the next set: the Run of show bar and the **Timing** card say **Overdue**; the Break screen's "Later today" moves the times.
+- [ ] **Time passes +1 h** during a game: "past the usual length", and the casters' tablet talking points about the longest game.
+- [ ] **Play 3 sets**, then the Standings scene: **Road to the final**, **Tonight's scenarios**, **What just changed**, **The race**, **Results grid**, **Player leaders**, **Records** ([The Standings screens](/help/standings-views)).
+- [ ] **Rotate views** on for a break, then off.
+- [ ] **Save a checkpoint** ("Test day · after 3 sets"), play another set, then **Load into simulation** to jump back ([Checkpoints](/help/checkpoints)).
+- [ ] **End and put everything back**: the results and schedule are as they were before the test day.
 - [ ] Settings → **Export everything** and open the spreadsheets.
 
 ## Afterwards
 - [ ] Note what went wrong; fix or add it to [When it goes wrong](/help/trouble).
-- [ ] **Setup → Tournament reset** (admins): series, game log, drafts, polls and coins back to the start (and the test clips, if you tick that). Automations, teams and settings stay. (For a rehearsal you want undone afterwards, use **Live → Simulator** instead: it puts everything back when it ends.)
+- [ ] If the test day ran in a simulation: **End and put everything back** is all it takes (the clips saved during it go too). Delete the test day's checkpoints.
+- [ ] Otherwise **Setup → Tournament reset** (admins): series, game log, drafts, polls and coins back to the start (and the test clips, if you tick that). Automations, teams and settings stay.
 `,
   },
   {

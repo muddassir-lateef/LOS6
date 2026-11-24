@@ -43,6 +43,7 @@ import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
 import { page, PUBLIC_SITE } from "../../lib/site";
 import { faceFor, useFace } from "../../lib/faces";
+import { VictoryShow, useVictory } from "./TvVictory";
 import { mirrorSlide, overlayDef, panelSlide, parseSlide, pickScreen, screensOf, takeoverOn, type TvSlide } from "../../lib/tvScreens";
 
 /** The event day a moment belongs to, in Lahore (play runs past midnight, so before 6 am counts as the day before). */
@@ -150,7 +151,10 @@ export function TvScreen() {
   const mirrored = screen.mode === "mirror" ? mirrorSlide(state.show.onAir, state.show.standingsView, state.show.teamsView) : null;
   // ?slide=standings:grid (or food, text:Hello|World…) previews one slide, e.g. from the Overlay gallery
   const forced = useMemo(() => (q.get("slide") ? parseSlide(q.get("slide")!) : null), []);
-  const fixed = forced ?? takeover ?? pinned ?? held ?? mirrored;
+  // a set just won: the victory takeover, on every TV that celebrates wins (Venue TVs → Celebrate wins)
+  const victory = useVictory(series, screen.celebrate !== false && !forced);
+  const won: TvSlide | null = victory ? { id: `victory-${victory.code}`, kind: "victory", series: victory.code } : null;
+  const fixed = forced ?? won ?? takeover ?? pinned ?? held ?? mirrored;
 
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -182,13 +186,14 @@ export function TvScreen() {
   const ticker = screen.ticker === "off" ? null : screen.ticker === "own" ? screen.message : state.tv.message;
   // overlay scenes play in frames; the current one and the next (loaded early, so the switch is instant)
   const frames = [current, next].filter((x): x is TvSlide & { kind: "overlay" } => !!x && x.kind === "overlay");
-  const full = current.kind === "overlay";
+  const full = current.kind === "overlay" || current.kind === "victory";
 
   return (
     <Stage solid>
       <div className="tv-zoom" style={screen.zoom && screen.zoom < 100 ? { transform: `scale(${screen.zoom / 100})` } : undefined}>
         <BrandStage corners={false} />
         {frames.map((f) => <OverlayFrame key={f.id + f.overlay} slide={f} look={look} shown={f.id === current.id} />)}
+        {current.kind === "victory" && <VictoryShow key={current.id} code={current.series} series={series} teams={teams} />}
         {!full && <div className="tv-frame" />}
         {!full && screen.header && <TvHeader now={now} />}
         {!full && (

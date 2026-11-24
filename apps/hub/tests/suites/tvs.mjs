@@ -22,6 +22,7 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
 const p = (s) => T.parseSlide(s);
 ok("slides: a panel, a Standings view, a scene, big text, a QR code", p("food")?.panel === "food" && p("standings:grid")?.overlay === "standings:grid" && p("break")?.overlay === "break" && p("text:Food is served|Upstairs")?.sub === "Upstairs" && p("qr:Vote|https://x.org")?.url === "https://x.org");
 ok("slides: nonsense and a QR without a link are refused; 'standings' alone is the TV panel", p("standings")?.kind === "panel" && !p("nope") && !p("standings:nope") && !p("qr:Vote|not a link") && !p("text:"));
+ok("slides: the victory showcase of a set", p("victory:m7")?.kind === "victory" && p("victory:m7").series === "M7" && T.slideLabel(p("victory:M7")) === "Victory showcase: M7" && !p("victory:"));
 ok("every overlay slide has a page", T.TV_OVERLAYS.every((o) => o.path.startsWith("/overlay/")) && T.TV_OVERLAYS.filter((o) => o.group === "Standings").length === 12 && T.TV_OVERLAYS.filter((o) => o.group === "Teams" && o.path.startsWith("/overlay/teams?view=")).length === 3);
 ok("mirror: the Teams scene shows its view", T.mirrorSlide("Teams", "table", "players").overlay === "standings:players");
 
@@ -88,6 +89,12 @@ await shot("tvs-text");
 await go("/tv?slide=" + encodeURIComponent("qr:Vote for the best caster|https://www.aoepak.com/los6/vote"));
 const qr = await ev(`({ img: !!document.querySelector('.tv-qr img'), title: document.querySelector('.tv-join .tv-h2')?.textContent })`);
 ok("TV: a QR slide to any link", qr?.img && qr.title === "Vote for the best caster" && !errors.length, JSON.stringify(qr));
+// the victory takeover: the last set won, in the browser
+const won = await ev(`fetch(${JSON.stringify(page("/"))}).then(() => true)`);
+await go("/tv?slide=victory:M1", 6500);
+const vic = await ev(`({ show: !!document.querySelector('.tvv'), title: document.querySelector('.tvv-title')?.textContent, team: document.querySelector('.tvv-team')?.textContent, players: document.querySelectorAll('.tvv-players figure').length, flash: !!document.querySelector('.tvv-flash'), rays: document.querySelectorAll('.tvv-rays').length, header: !!document.querySelector('.tv-head'), over: [...document.querySelectorAll('.tvv > *:not(.tvv-bg):not(.tvv-rays):not(.tvv-ring):not(.tvv-sparks):not(.tvv-flash)')].filter((e) => e.getBoundingClientRect().bottom > 1081).length })`);
+ok("TV: the victory showcase (flash, rays, VICTORY, the winner, its players), full screen, nothing off the bottom", won && vic?.show && /Victory|Champions/i.test(vic.title ?? "") && !!vic.team && vic.players >= 3 && vic.flash && vic.rays === 2 && !vic.header && vic.over === 0 && !errors.length, JSON.stringify({ ...vic, errors }));
+await shot("tvs-victory");
 await go("/tv?screen=2");
 ok("TV 2 opens on its own setup, no page errors", (await ev(`!!document.querySelector('.tv-panel, .tv-ovl.is-shown')`)) && !errors.length, errors.join(" | "));
 await shot("tvs-screen2");

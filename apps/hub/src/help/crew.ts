@@ -367,6 +367,9 @@ Each scene has its own. Switch **Rotate views** on and tick the views to play in
 - **Your own**: **Big text** (a title and a second line: "Food is served · Upstairs") or a **QR code** to any link (a vote, a form, a sponsor).
 - Order them with the arrows; the bin takes one off (Undo puts it back).
 
+## Victory takeover
+The moment a set is won (its winning result is saved), every TV jumps to a 30-second celebration: white flashes, light rays and shockwaves in the winning team's colour, the crest crashing in, **VICTORY** (**CHAMPIONS** after the Grand Final), the score, the players rising up with their photos, gold sparks, and what it means ("Into the Grand Final!", or the points, the place and the Grand Final chance). Then each TV carries on. Each TV does it by itself, so it works with no dashboard open. **Celebrate wins** (a TV's settings) switches it off for that TV; **Test the celebration** plays the last win on every TV. Try it with the [simulator](/help/simulator): every set it plays to the end sets it off.
+
 ## Takeover
 One slide on every TV (or one TV) for 30 seconds up to 15 minutes, or until you end it; then each TV carries on where it was. Good for "Food is served", the Grand Final score, the champions, or What just changed right after a set.
 

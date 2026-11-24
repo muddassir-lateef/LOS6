@@ -14,6 +14,8 @@ export type TvSlide = { id: string; secs?: number } & (
   | { kind: "overlay"; overlay: string }
   | { kind: "text"; title: string; sub?: string }
   | { kind: "qr"; title: string; url: string }
+  /** the victory showcase of a set (code, e.g. M7): what a TV plays by itself when a set is won */
+  | { kind: "victory"; series: string }
 );
 export type TvMode = "rotate" | "hold" | "mirror";
 export type TvScreenConfig = {
@@ -34,6 +36,8 @@ export type TvScreenConfig = {
   header: boolean;
   /** shrink to fit a TV that cuts off its edges (90–100 %) */
   zoom: number;
+  /** the victory takeover the moment a set is won (missing = on) */
+  celebrate?: boolean;
 };
 export type TvPreset = { id: string; name: string; slides: TvSlide[]; secs: number };
 /** One slide on some or all TVs until `until` (ms; null = until ended), then they carry on. */
@@ -76,14 +80,14 @@ export function mirrorSlide(onAir: string | null | undefined, standingsView: str
 }
 
 export const slideLabel = (s: TvSlide) =>
-  s.kind === "panel" ? TV_PANEL_LABEL[s.panel] : s.kind === "overlay" ? (overlayDef(s.overlay)?.label ?? s.overlay) : s.kind === "text" ? `Text: ${s.title}` : `QR: ${s.title}`;
+  s.kind === "panel" ? TV_PANEL_LABEL[s.panel] : s.kind === "overlay" ? (overlayDef(s.overlay)?.label ?? s.overlay) : s.kind === "text" ? `Text: ${s.title}` : s.kind === "victory" ? `Victory showcase: ${s.series}` : `QR: ${s.title}`;
 
 let n = 0;
 export const newId = (p = "s") => `${p}${Date.now().toString(36)}${(n++).toString(36)}`;
 export const panelSlide = (panel: TvPanel): TvSlide => ({ id: `p-${panel}`, kind: "panel", panel });
 
 export function defaultScreen(id: string, name: string, slides?: TvSlide[]): TvScreenConfig {
-  return { id, name, mode: "rotate", slides: slides ?? TV_PANELS.map(panelSlide), hold: null, secs: 0, ticker: "shared", message: "", stinger: true, look: "auto", header: true, zoom: 100 };
+  return { id, name, mode: "rotate", slides: slides ?? TV_PANELS.map(panelSlide), hold: null, secs: 0, ticker: "shared", message: "", stinger: true, look: "auto", header: true, zoom: 100, celebrate: true };
 }
 /** Two TVs to start with: the main hall (everything) and the players' area (the games, standings, food). */
 export const DEFAULT_SCREENS: TvScreenConfig[] = [
@@ -125,10 +129,11 @@ export function parseSlide(spec: string): TvSlide | null {
   if (overlayDef(k)) return { id: newId("o"), kind: "overlay", overlay: k };
   if (k === "overlay" && overlayDef(v)) return { id: newId("o"), kind: "overlay", overlay: v };
   if (k === "text" && v) { const [title, sub] = v.split("|"); return { id: newId("t"), kind: "text", title: title.trim().slice(0, 60), sub: sub?.trim().slice(0, 120) || undefined }; }
+  if (k === "victory" && v) return { id: newId("v"), kind: "victory", series: v.toUpperCase() };
   if (k === "qr" && v.includes("|")) { const [title, url] = v.split("|"); if (/^https?:\/\//.test(url.trim())) return { id: newId("q"), kind: "qr", title: title.trim().slice(0, 60), url: url.trim() }; }
   return null;
 }
-export const SLIDE_SPEC_HELP = `panel names (${TV_PANELS.join(", ")}), standings:<view> (${STANDINGS_VIEWS.map((v) => v.id).join(", ")}), scenes (${TV_OVERLAYS.filter((o) => o.group === "Scenes").map((o) => o.id).join(", ")}), text:Title|optional line, qr:Title|https://link`;
+export const SLIDE_SPEC_HELP = `victory:<set code> (the victory showcase, e.g. victory:M7), panel names (${TV_PANELS.join(", ")}), standings:<view> (${STANDINGS_VIEWS.map((v) => v.id).join(", ")}), scenes (${TV_OVERLAYS.filter((o) => o.group === "Scenes").map((o) => o.id).join(", ")}), text:Title|optional line, qr:Title|https://link`;
 
 // ---------------------------------------------------------------- Copilot and automations
 

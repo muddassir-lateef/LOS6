@@ -11,6 +11,7 @@ import { SITE_URL, page } from "../lib/site";
 import { TV_PANEL_LABEL, TV_PANELS, type TvPanel, type useHubState } from "../lib/state";
 import { newId, overlayDef, presetsOf, screensOf, slideLabel, TV_OVERLAYS, defaultScreen, type TvMode, type TvScreenConfig, type TvSlide } from "../lib/tvScreens";
 import { offerUndo } from "../lib/undo";
+import { useSeries } from "../lib/series";
 import { TimingField } from "./TimingField";
 import { HelpLink } from "./HelpDrawer";
 
@@ -63,6 +64,9 @@ export function VenueTvs({ hub }: { hub: Hub }) {
   const ix = screens.indexOf(cur);
   const [presetName, setPresetName] = useState("");
   const [take, setTake] = useState<{ secs: number; who: string }>({ secs: 60, who: "all" });
+  const series = useSeries() ?? [];
+  // the last set won (for "Test the celebration")
+  const lastWon = [...series].filter((s) => s.status === "done" && s.score_a !== s.score_b).sort((a, b) => b.position - a.position)[0] ?? null;
 
   const setScreens = (list: TvScreenConfig[], undo?: string) => {
     const was = tv.screens;
@@ -144,6 +148,14 @@ export function VenueTvs({ hub }: { hub: Hub }) {
             <SlidePicker onPick={startTakeover} label="Take over" compact />
           </>
         )}
+      </div>
+
+      <div className="row tvs-victory">
+        <span className="muted small">When a set is won, every TV with <b>Celebrate wins</b> on plays a 30-second victory takeover by itself.</span>
+        <button className="btn btn-sm" disabled={!lastWon} title={lastWon ? `The victory showcase of ${lastWon.code} on every TV for 30 seconds` : "No set has been won yet"}
+          onClick={() => { const was = tv.takeover; patch({ tv: { takeover: { slide: { id: newId("v"), kind: "victory", series: lastWon!.code }, at: Date.now(), until: Date.now() + 30_000, screens: "all" } } }); offerUndo("Celebration test", () => patch({ tv: { takeover: was } })); }}>
+          Test the celebration{lastWon ? ` (${lastWon.code})` : ""}
+        </button>
       </div>
 
       {tv.pin && (
@@ -244,6 +256,7 @@ export function VenueTvs({ hub }: { hub: Hub }) {
             </label>
             <label className="row"><input type="checkbox" checked={cur.stinger} onChange={(e) => upd({ stinger: e.target.checked })} /> Stinger between slides</label>
             <label className="row"><input type="checkbox" checked={cur.header} onChange={(e) => upd({ header: e.target.checked })} /> Header with the day and clock</label>
+            <label className="row" title="A 30-second victory takeover the moment a set is won"><input type="checkbox" checked={cur.celebrate !== false} onChange={(e) => upd({ celebrate: e.target.checked })} /> Celebrate wins</label>
           </div>
           <TimingField k="tvRotateSecs" value={state.timing.tvRotateSecs} onCommit={(v) => patch({ timing: { tvRotateSecs: v } })} compact />
         </details>

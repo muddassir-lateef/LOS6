@@ -118,6 +118,8 @@ export function HelpPageRoute() {
               <a className="help-extra-link" href="/guide"><BookOpen size={18} /><span><b>Event info, rules and what to bring</b><small>The venue, the days, the full rules</small></span></a>
               <a className="help-extra-link" href="/LOS6-Handbook.pdf" download><Download size={18} /><span><b>Handbook (PDF)</b><small>Schedule, teams, food and rules, to print</small></span></a>
               <a className="help-extra-link" href="/LOS6-Guides.pdf" download><Download size={18} /><span><b>Show &amp; Role Guides (PDF)</b><small>One page per role, to print</small></span></a>
+              <a className="help-extra-link" href="/LOS6-Day-Sheets.pdf" download><Download size={18} /><span><b>Day Sheets (PDF)</b><small>One page per day: who plays and casts, meals, checks</small></span></a>
+              <a className="help-extra-link" href="/LOS6-Show-Match-Guide.pdf" download><Download size={18} /><span><b>Show Match players' guide (PDF)</b><small>The two teams, the draft, the evening</small></span></a>
             </section>
             <h2 className="help-every">Every page</h2>
             {AUDIENCES.map((a) => (

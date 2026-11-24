@@ -43,8 +43,12 @@ export type TvScreenConfig = {
   celebrate?: boolean;
 };
 export type TvPreset = { id: string; name: string; slides: TvSlide[]; secs: number };
-/** One slide on some or all TVs until `until` (ms; null = until ended), then they carry on. */
-export type TvTakeover = { slide: TvSlide; until: number | null; at: number; screens: "all" | string[] } | null;
+/**
+ * One slide on some or all TVs until `until` (ms; null = until ended), then they carry on. `then`: one
+ * more that waits for this one to end (an automation's takeover arriving during a victory showcase).
+ */
+export type TvTakeoverOne = { slide: TvSlide; until: number | null; at: number; screens: "all" | string[] };
+export type TvTakeover = (TvTakeoverOne & { then?: TvTakeoverOne | null }) | null;
 
 // ---------------------------------------------------------------- the catalog
 
@@ -118,8 +122,30 @@ export function pickScreen(screens: TvScreenConfig[], q: string | null): TvScree
   return list.find((x) => x.id.toLowerCase() === s) ?? list.find((x) => x.name.toLowerCase() === s) ?? list.find((x) => x.name.toLowerCase().includes(s)) ?? list[0];
 }
 
-export const takeoverOn = (t: TvTakeover, screenId: string, now: number) =>
-  !!t && (t.until === null || now < t.until) && (t.screens === "all" || t.screens.includes(screenId));
+/** The takeover on now: this one, or the one waiting after it once its time has come. */
+export function currentTakeover(t: TvTakeover, now: number): TvTakeoverOne | null {
+  if (!t) return null;
+  if (now >= t.at - 60_000 && (t.until === null || now < t.until)) return t;
+  const n = t.then;
+  return n && now >= n.at && (n.until === null || now < n.until) ? n : null;
+}
+export const takeoverOn = (t: TvTakeover, screenId: string, now: number) => {
+  const c = currentTakeover(t, now);
+  return !!c && (c.screens === "all" || c.screens.includes(screenId));
+};
+/**
+ * A takeover from an automation: a victory showcase is never cut short. Anything else arriving while
+ * one is on waits and starts the moment it ends; a new victory replaces anything. (By hand, the crew's
+ * takeover always replaces what's on.)
+ */
+export function queueTakeover(cur: TvTakeover, next: TvTakeoverOne, now: number): TvTakeover {
+  const on = currentTakeover(cur, now);
+  if (on && on.slide.kind === "victory" && next.slide.kind !== "victory" && on.until !== null) {
+    const secs = next.until === null ? null : next.until - next.at;
+    return { ...on, then: { ...next, at: on.until, until: secs === null ? null : on.until + secs } };
+  }
+  return { ...next, then: null };
+}
 
 /** The slide from a short description ("standings:grid", "panel:food", "text:Food is served|Upstairs", "qr:Vote|https://…"). */
 export function parseSlide(spec: string): TvSlide | null {
@@ -206,7 +232,8 @@ export function tvControlAction(hub: HubLike, undo?: (text: string, f: () => unk
       if (what === "takeover") {
         const s = slideArg();
         const secs = Math.max(0, Math.min(3600, Math.round(Number(a?.seconds ?? 60))));
-        hub.patch({ tv: { takeover: { slide: s, at: Date.now(), until: secs ? Date.now() + secs * 1000 : null, screens: targets.length === all.length ? "all" : targets.map((t) => t.id) } } });
+        const one = { slide: s, at: Date.now(), until: secs ? Date.now() + secs * 1000 : null, screens: (targets.length === all.length ? "all" : targets.map((t) => t.id)) as TvTakeoverOne["screens"] };
+        hub.patch({ tv: { takeover: queueTakeover(tv.takeover, one, Date.now()) } });
         undo?.("TV takeover", () => hub.patch({ tv: { takeover: wasTake } }));
         return `${slideLabel(s)} on ${targets.length === all.length ? "every TV" : names}${secs ? ` for ${secs} s` : " until ended"}.`;
       }

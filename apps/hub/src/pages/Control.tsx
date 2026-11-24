@@ -47,6 +47,8 @@ import { shortcutFor } from "../lib/shortcuts";
 import { useSim } from "../lib/simulator";
 import { SimulatorBar } from "../components/SimulatorBar";
 import { VenueTvs } from "../components/VenueTvs";
+import { useTvsOnline } from "../lib/tvPresence";
+import { screensOf } from "../lib/tvScreens";
 import { CommandPalette } from "../components/CommandPalette";
 import "../styles/theme.css";
 import "./portal.css";
@@ -599,6 +601,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
             <Icon size={16} /> <span>{label}</span>
           </button>
         ))}
+        <StatusChips obs={obs} hub={hub} />
         <button className={`live-part live-sim${simOn ? " is-on" : ""}`} aria-pressed={simOn || simOpen} onClick={() => setSimOpen(!simOpen)} title="Rehearse sets on the real system, then put the event back">
           <FlaskConical size={16} /> <span>{simOn ? "Simulation on" : "Simulator"}</span>
         </button>
@@ -635,6 +638,22 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
       </>}
       {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<VenueTvs hub={hub} />} />}
     </div>
+  );
+}
+
+/** Live's status at a glance, in the row with the parts: OBS, the stream, the venue TVs. */
+function StatusChips({ obs, hub }: { obs: Obs; hub: Hub }) {
+  const tvs = useTvsOnline();
+  const want = screensOf(hub.state.tv);
+  const tvOn = want.filter((w) => tvs?.some((t) => t.screen === w.id)).length;
+  const on = obs.status === "connected";
+  const streaming = on && !!obs.info.streaming;
+  return (
+    <span className="live-status" aria-label="Status">
+      <span className={`ls-chip ${on ? "ok" : "bad"}`} title={on ? "This dashboard controls OBS" : "Not connected to OBS (On air → Connect)"}>OBS {on ? "on" : "off"}</span>
+      <span className={`ls-chip ${streaming ? "live" : ""}`} title={streaming ? "The stream is live" : "Not streaming"}>{streaming ? "Live" : "Not live"}</span>
+      <span className={`ls-chip ${tvs === null ? "" : tvOn === want.length ? "ok" : "warn"}`} title={tvs === null ? "Checking the TVs" : `${tvOn} of ${want.length} venue TVs on`}>TVs {tvs === null ? "…" : `${tvOn}/${want.length}`}</span>
+    </span>
   );
 }
 

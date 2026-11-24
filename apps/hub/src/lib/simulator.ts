@@ -16,7 +16,7 @@ import { nextSeries, putOnScoreboard, sideName, sideTeam, teamAt, teamSize, type
 import { endGame, endSeries, startGameRows, type ClockRow } from "./seriesClock";
 import { draftPicks, randomSeriesDrafts, type SeriesDraft } from "./seriesDrafts";
 import { payoutFor, saveGame, settlePoll, type GameCiv, type SeriesGame, type Side } from "./seriesGames";
-import type { useHubState } from "./state";
+import { DEFAULT_STATE, type useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
 const MIN = 60_000;
@@ -151,7 +151,7 @@ export async function simNext(w: SimWorld, o: SimOptions): Promise<string> {
   if (!live) {
     const next = nextSeries(d.series);
     if (!next) return "Every set is played: nothing left to simulate.";
-    const sb = w.hub.state.scoreboard;
+    const sb = { ...DEFAULT_STATE.scoreboard, ...w.hub.state.scoreboard }; // a stored state can lack it (the app fills in the defaults)
     await putOnScoreboard(next, d.series, w.teams, w.hub.patch, { colorA: sb.colorA, colorB: sb.colorB });
     const n = names(next);
     return `${next.code} on air: ${n.a} vs ${n.b}.`;

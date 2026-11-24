@@ -199,6 +199,8 @@ ok("timing: with another timed set, its pace counts (game 36 min, drafts 10)", t
   ok("…and with both done, nothing left to press", end3.phase === "dayend" && end3.primary === null);
   const nextDay = F.showFlow({ ...fb, mvp: false, series: dayDone, streaming: false, today: days[1], days });
   ok("flow: the next morning, Doors open again", nextDay.phase === "doors", nextDay.phase);
+  const noObs = F.showFlow({ ...fb, program: null, series: dayOne, streaming: undefined, today: days[0], days });
+  ok("flow: Doors open without OBS too (its Ready list says to connect)", noObs.phase === "doors", noObs.phase);
 
   // the ready-made automations: valid recipes, unique keys, the victory takeover among them
   const AU2 = await load("/src/lib/automations.ts");

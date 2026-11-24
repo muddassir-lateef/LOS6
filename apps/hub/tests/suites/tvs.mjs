@@ -32,6 +32,19 @@ ok("which TV: ?screen=2, its id, its name, anything else = the first", T.pickScr
 ok("the two default TVs until the crew changes anything", T.screensOf({ screens: [] }).length === 2 && T.presetsOf({ presets: null }).map((x) => x.name).join() === "Match on,Break,Lunch,Day end");
 const tk = { slide: p("food"), at: 0, until: 10_000, screens: ["tv2"] };
 ok("takeover: only its TVs, only until it ends", T.takeoverOn(tk, "tv2", 5_000) && !T.takeoverOn(tk, "tv1", 5_000) && !T.takeoverOn(tk, "tv2", 11_000) && T.takeoverOn({ ...tk, until: null, screens: "all" }, "tv1", 9e12));
+// takeovers from automations: a victory showcase is never cut short; the next waits for it
+{
+  const t0 = 1_000_000;
+  const vic = { slide: T.parseSlide("victory:M7"), at: t0, until: t0 + 30_000, screens: "all" };
+  const chg = { slide: T.parseSlide("standings:changed"), at: t0 + 8_000, until: t0 + 98_000, screens: "all" };
+  const q = T.queueTakeover(vic, chg, t0 + 8_000);
+  ok("takeover: What changed arriving 8 s into a victory waits for it (starts at 30 s, still 90 s long)", q.slide.kind === "victory" && q.then?.at === t0 + 30_000 && q.then.until === t0 + 120_000);
+  ok("…the TVs show the victory until 30 s, then What changed", T.currentTakeover(q, t0 + 20_000)?.slide.kind === "victory" && T.currentTakeover(q, t0 + 31_000)?.slide.overlay === "standings:changed" && T.currentTakeover(q, t0 + 121_000) === null);
+  const q2 = T.queueTakeover(chg, vic, t0 + 9_000);
+  ok("…a new victory replaces anything at once", q2.slide.kind === "victory" && !q2.then);
+  const q3 = T.queueTakeover({ ...vic, until: t0 + 1 }, chg, t0 + 8_000);
+  ok("…and after the victory is over, the next starts straight away", q3.slide.overlay === "standings:changed" && !q3.then);
+}
 ok("mirror: Standings shows its view, Break the break, the game the score", T.mirrorSlide("Standings", "grid").overlay === "standings:grid" && T.mirrorSlide("Break", "table").overlay === "break" && T.mirrorSlide("Game", "table").panel === "live" && T.mirrorSlide(null, "table").panel === "live");
 
 // ---------------- the tv.control tool on a made-up hub
@@ -104,6 +117,16 @@ await go("/tv?screen=1", 5000);
 const tr = await ev(`document.querySelector('.tv-zoom')?.dataset.transition`);
 ok(`TV: ${running ? "a game is being played: a quiet fade, no stinger" : "no game being played: the stinger between slides"}`, tr === (running ? "quiet" : "stinger"), `${tr} (live: ${live?.code ?? "none"}, game running: ${running})`);
 await go("/tv?screen=2");
+// the TV is counted on the dashboard (realtime presence): it says which TV it is and what it shows
+const { createClient } = await import("file:///" + process.env.LOS6_ROOT + "/node_modules/@supabase/supabase-js/dist/index.mjs");
+const watcher = createClient(envT.SUPABASE_URL, envT.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+const pres = watcher.channel("los6-tvs");
+pres.on("presence", { event: "sync" }, () => {}); // presence is only sent to a channel that listens for it
+await new Promise((res) => pres.subscribe((st) => st === "SUBSCRIBED" && res()));
+await sleep(2500);
+const tvsHere = Object.values(pres.presenceState()).flat();
+ok("TV 2 is counted as on, with what it shows", tvsHere.some((t) => t.screen === "tv2" && t.name && t.slide), JSON.stringify(tvsHere).slice(0, 200));
+await watcher.removeChannel(pres);
 ok("TV 2 opens on its own setup, no page errors", (await ev(`!!document.querySelector('.tv-panel, .tv-ovl.is-shown')`)) && !errors.length, errors.join(" | "));
 await shot("tvs-screen2");
 

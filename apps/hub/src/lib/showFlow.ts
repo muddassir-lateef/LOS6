@@ -131,7 +131,8 @@ export function showFlow(x: FlowInput): Flow {
       options: opts(go("Champions", "The champions reveal"), go("Prizes", "The prize ceremony"), go("Ending", "Thanks for watching")), scenes: sceneList("Casters", "Champions", "Prizes", "Ending") };
     // ---------------- the start of the day: nothing played today and the stream isn't live yet
     const playedToday = !!x.today && x.series.some((s) => s.status === "done" && dayOf(s) === x.today);
-    if (x.streaming === false && !playedToday) {
+    // (without OBS too: its Ready list is what says OBS isn't connected)
+    if (x.today && x.streaming !== true && !playedToday) {
       return {
         phase: "doors", rail, title: "Doors open", gameLive: false,
         why: `Today starts with ${next.code} (${next.label}). Go through the Ready list below, then go live on Starting Soon with the countdown.`,

@@ -1,4 +1,4 @@
-// Dashboard → Crew guide: the help wiki's crew pages (src/help/crew.ts) in two parts (read once before
+// Dashboard → Help (the Crew guide): the help wiki's crew pages (src/help/crew.ts) in two parts (read once before
 // day 1, then the pages for the day: help/roles.ts CREW_PARTS), with a contents list and Print (A4). The same pages are at /help and behind every "?" on the dashboard,
 // and Copilot answers from them, so there's one copy of the text. The morning checklist ticks
 // are kept for the day on this device.

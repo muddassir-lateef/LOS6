@@ -14,6 +14,8 @@ import type { Obs } from "../lib/obs";
 import { useSeries } from "../lib/series";
 import { useSim } from "../lib/simulator";
 import { useCheckpoints } from "../lib/checkpoints";
+import { useTvsOnline } from "../lib/tvPresence";
+import { screensOf } from "../lib/tvScreens";
 import type { useHubState } from "../lib/state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -28,6 +30,7 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
   const published = usePublishedTeams();
   const loggedGames = useSeriesGames();
   const checkpoints = useCheckpoints();
+  const tvsOn = useTvsOnline();
   const [extra, setExtra] = useState<{ diskMb: number | null; inputs: string[] | null; published: boolean | null }>({ diskMb: null, inputs: null, published: null });
   const on = obs.status === "connected";
   const refresh = useCallback(async () => {
@@ -74,6 +77,13 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
       note: !on ? "Needs OBS." : !cams.length ? "No cameras set up (Setup → Cameras)." : missingCams.length ? `Not in OBS: ${missingCams.map((c) => c.name).join(", ")}. Setup → Rebuild.` : `All ${cams.length} cameras are in OBS (check the Monitors show a picture).` },
     { key: "mics", label: "Audio", level: !on ? "warn" : !mics.length ? "bad" : audioProblems.length ? "warn" : "ok",
       note: !on ? "Needs OBS." : audioProblems.length ? audioProblems.join(" ") : `Caster mic${mics.length === 1 ? "" : "s"} (${mics.map((m) => m.name).join(", ")}) and game sound found; Desktop Audio muted. Scenes switch them on and off.` },
+    (() => {
+      const want = screensOf(hub.state.tv);
+      const on = want.filter((w) => tvsOn?.some((t) => t.screen === w.id));
+      const off = want.filter((w) => !on.includes(w));
+      return { key: "tvs", label: "Venue TVs on", level: (tvsOn === null ? "warn" : off.length ? "warn" : "ok") as Level,
+        note: tvsOn === null ? "Checking…" : off.length ? `Not showing: ${off.map((w) => `${w.name} (/tv?screen=${want.indexOf(w) + 1})`).join(", ")}. Open its link full screen on that TV.` : `${on.length} TV${on.length === 1 ? "" : "s"} on: ${on.map((w) => w.name).join(", ")}.` };
+    })(),
     { key: "teams", label: "Teams published", level: extra.published === null ? "warn" : extra.published ? "ok" : "bad", note: extra.published ? "Players and overlays see the teams." : "Teams → Publish." },
     (() => {
       const issues = series ? checkData({ teams: published, series, games: loggedGames ?? [] }) : [];

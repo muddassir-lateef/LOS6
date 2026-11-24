@@ -1,4 +1,4 @@
-// Help pages for the broadcast crew (also the dashboard's Crew guide tab, in this order).
+// Help pages for the broadcast crew (also the dashboard's Help tab, in this order).
 // Keep labels the same as on screen.
 import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules.js";
 import { EVENT } from "../lib/event.js";
@@ -372,7 +372,7 @@ Each scene has its own. Switch **Rotate views** on and tick the views to play in
 The moment a set is won (its winning result is saved), every TV jumps to a 30-second celebration: white flashes, light rays and shockwaves in the winning team's colour, the crest crashing in, **VICTORY** (**CHAMPIONS** after the Grand Final), the score, the players rising up with their photos, gold sparks, and what it means ("Into the Grand Final!", or the points, the place and the Grand Final chance). Then each TV carries on. Each TV does it by itself, so it works with no dashboard open. **Celebrate wins** (a TV's settings) switches it off for that TV; **Test the celebration** plays the last win on every TV. Try it with the [simulator](/help/simulator): every set it plays to the end sets it off.
 
 ## Takeover
-One slide on every TV (or one TV) for 30 seconds up to 15 minutes, or until you end it; then each TV carries on where it was. Good for "Food is served", the Grand Final score, the champions, or What just changed right after a set.
+One slide on every TV (or one TV) for 30 seconds up to 15 minutes, or until you end it; then each TV carries on where it was. Good for "Food is served", the Grand Final score, the champions, or What just changed right after a set. **Two at once?** There is one takeover at a time. A victory showcase is never cut short by an automation: a takeover an automation starts during it (e.g. What just changed after End series) waits and begins the moment it ends. A takeover you start by hand replaces whatever is on.
 
 ## Saved lists
 One click switches a TV to a whole list: **Match on**, **Break**, **Lunch**, **Day end** to start with. **Save list** keeps the TV's current list under a name; the bin next to a list deletes it.
@@ -381,7 +381,7 @@ One click switches a TV to a whole list: **Match on**, **Break**, **Lunch**, **D
 Seconds per slide, the **ticker** (the shared announcement, this TV's own line, or none), the look (as the stream, v1 or v2), **Between slides** (the stinger, but a quiet fade while a game is being played, so it doesn't pull eyes off the game; or the stinger always; or a quiet fade always), the header with the day and clock, and **Fit** for a TV that cuts off its edges (90 to 97 %).
 
 ## Automations and Copilot
-Automations can drive the TVs with the **tv.control** step, and these are **ready-made** (Live → Automations, switch any off): a finished set puts What just changed on every TV for 90 s; a game starting makes TV 2 hold the score (and rotate again when it ends); cutting to Break switches the TVs to the Break list, back to Game to Match on. Copilot does the same in words ("TV 2 holds the results grid", "take over every TV with Food is served for 2 minutes"). The older **Pin** (every TV holds one panel) still works; the card shows it with an **Unpin** button.
+Automations can drive the TVs with the **tv.control** step, and these are **ready-made** (Live → Automations, switch any off): a set won plays the victory takeover on every TV; End series puts What just changed on every TV for 90 s; cutting to Break switches the TVs to the Break list, back to Game to Match on (all on); and, off until you switch it on, TV 2 holding the score while a game runs. Copilot does the same in words ("TV 2 holds the results grid", "take over every TV with Food is served for 2 minutes"). The older **Pin** (every TV holds one panel) still works; the card shows it with an **Unpin** button.
 
 To check a slide on any screen: **{site}/tv?slide=standings:grid** (or food, records, text:Hello|World).
 `,
@@ -435,7 +435,7 @@ The **Automations** tab. Something starts one and it does its steps in order. Ea
 | Draft done, scene changed, poll opened / closed / paid out, every few minutes | As it says |
 
 - Each one carries the game it's about: its number, the teams, the map, the winner, the score. A prediction opened by an automation is **tied to that game**, so saving that game's result pays out exactly that prediction, and a second one for the same game is never opened.
-- **Draw your own** (**Draw a new one**, or **Edit** on any of them) on the whiteboard. **When** cards (what starts it), **Do** cards (an action) and **Check** cards (e.g. {winner} is Falcons, {game} is more than 2) with a **yes** and a **no** way out. Drag from a card's dot to the next card to link them, or let go on empty board for a new card there. Click a link's label to put a wait on it. Several When cards on the same card: any one starts it; on different cards: each does its own. One card linked to several: each way in turn, top first. The top bar says what's missing and the card it's on lights up. A new one is saved **off** until you test it; editing one keeps its switch as it was.
+- **Draw your own** (the **Draw your own** button, or **Edit** on any of your own) on the whiteboard. **When** cards (what starts it), **Do** cards (an action) and **Check** cards (e.g. {winner} is Falcons, {game} is more than 2) with a **yes** and a **no** way out. Drag from a card's dot to the next card to link them, or let go on empty board for a new card there. Click a link's label to put a wait on it. Several When cards on the same card: any one starts it; on different cards: each does its own. One card linked to several: each way in turn, top first. The top bar says what's missing and the card it's on lights up. A new one is saved **off** until you test it; editing one keeps its switch as it was.
 - **Ready-made** (marked *Ready-made*, dashed outline): everything the app does by itself, grouped (the core of a set, the venue TVs, the stream), each with what it does and why. The app keeps them as defined: switch them on or off and **Test** them; to change one, **Copy to change** makes **your own** copy (off) to edit on the whiteboard, then switch the ready-made one off. They can't be deleted and don't count toward the limit.
 - **Your own** (marked *Your own*): drawn on the whiteboard, copied, or described to Copilot; up to 20; Edit and Delete as you like.
 - **Test** runs it once for real; watch Program. Happy? Switch it **On**.

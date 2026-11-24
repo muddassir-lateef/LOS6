@@ -257,6 +257,22 @@ await ev(`[...document.querySelectorAll('.dash-nav-item')].find(b => /Automation
 const au = await ev(`({ ready: document.querySelectorAll('.auto-item.is-ready').length, readyTags: document.querySelectorAll('.auto-kind.ready').length, readyDelete: document.querySelectorAll('.auto-item.is-ready button[aria-label^=Delete]').length, copy: [...document.querySelectorAll('.auto-item.is-ready button')].filter(b => /Copy to change/.test(b.textContent)).length, secs: [...document.querySelectorAll('.auto-sec')].map(h => h.textContent.trim()).join('|'), victory: [...document.querySelectorAll('.auto-item.is-ready .auto-name')].some(n => /victory takeover/.test(n.textContent)) })`);
 ok("Automations: all 18 ready-made ones, marked, no Delete, Copy to change; Your own apart; the victory takeover among them", au.ready >= 18 && au.readyTags === au.ready && au.readyDelete === 0 && au.copy === au.ready && /Ready-made/.test(au.secs) && /Your/.test(au.secs) && au.victory, JSON.stringify(au));
 await shot("u8-automations", false);
+// Live → Show flow before anything is played today: Doors open with the Ready list; the status chips in the Live row
+await ev(`[...document.querySelectorAll('.dash-nav-item')].find(b => /Live/.test(b.textContent)).click(); true`); await sleep(800);
+await ev(`[...document.querySelectorAll('.live-part')].find(b => /Show flow/.test(b.textContent))?.click(); true`); await sleep(2500);
+const doors = await ev(`({ title: document.querySelector('.flow-title')?.textContent ?? '', ready: document.querySelectorAll('.flow-ready .ready-list li').length, tvs: !!document.querySelector('.flow-ready li') && [...document.querySelectorAll('.flow-ready li b')].some(b => /Venue TVs/.test(b.textContent)), chips: [...document.querySelectorAll('.live-status .ls-chip')].map(c => c.textContent).join('|') })`);
+ok("Live: status chips OBS / stream / TVs in the row with the parts", /OBS (on|off)/.test(doors.chips) && /live/i.test(doors.chips) && /TVs \d+\/\d+/.test(doors.chips), doors.chips);
+// (this suite has a finished test set, FN2, so the flow is on its MVP step; Doors open itself is checked in feat2)
+if (/Doors open/.test(doors.title)) ok("Show flow: Doors open shows the Ready list, with the venue TVs", doors.ready >= 10 && doors.tvs, JSON.stringify(doors));
+await shot("u8-doors", false);
+// event-day mode: the day's tabs, the rest under More
+await ev(`localStorage.setItem("los6.eventDay", "1"); location.reload(); true`); await sleep(6000);
+const ed = await ev(`({ items: [...document.querySelectorAll('.dash-nav button.dash-nav-item')].map(b => b.textContent.trim()), more: !!document.querySelector('.dash-more') })`);
+ok("event-day mode: Live, Automations, Schedule, Casting, Show match, Checklist, Help, and More", ed.more && ["Live", "Automations", "Schedule", "Casting", "Show match", "Checklist", "Help"].every((x) => ed.items.some((i) => i.startsWith(x))) && !ed.items.some((i) => /^Users|^Prizes|^Food/.test(i)), JSON.stringify(ed.items));
+await shot("u8-eventday", false);
+await ev(`document.querySelector('.dash-more')?.click(); true`); await sleep(400);
+ok("…More shows the rest", await ev(`[...document.querySelectorAll('.dash-nav button.dash-nav-item')].some(b => /Users|Prizes|Food/.test(b.textContent))`));
+await ev(`localStorage.setItem("los6.eventDay", "0"); location.reload(); true`); await sleep(6000);
 
 await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);
 ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('.rc-series')].some(a => a.textContent.includes('FN2') && a.querySelector('.rc-card-btn'))`));

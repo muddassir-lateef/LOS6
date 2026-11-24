@@ -46,7 +46,8 @@ import { useSeriesClock } from "../../lib/seriesClock";
 import { page, PUBLIC_SITE } from "../../lib/site";
 import { faceFor, useFace } from "../../lib/faces";
 import { VictoryShow } from "./TvVictory";
-import { mirrorSlide, overlayDef, panelSlide, parseSlide, pickScreen, screensOf, takeoverOn, type TvSlide } from "../../lib/tvScreens";
+import { useTvBeacon } from "../../lib/tvPresence";
+import { mirrorSlide, overlayDef, panelSlide, parseSlide, pickScreen, slideLabel, screensOf, takeoverOn, currentTakeover, type TvSlide } from "../../lib/tvScreens";
 
 /** The event day a moment belongs to, in Lahore (play runs past midnight, so before 6 am counts as the day before). */
 function eventDay(t: Date | string) {
@@ -152,7 +153,7 @@ export function TvScreen() {
 
   // what's on: a takeover, else the old "pin" (every TV), else this TV's mode
   // a takeover (a TV with Celebrate wins off skips the victory showcase)
-  const tk = takeoverOn(state.tv.takeover, screen.id, now.getTime()) ? state.tv.takeover!.slide : null;
+  const tk = takeoverOn(state.tv.takeover, screen.id, now.getTime()) ? currentTakeover(state.tv.takeover, now.getTime())!.slide : null;
   const takeover = tk && tk.kind === "victory" && screen.celebrate === false ? null : tk;
   const pinned = state.tv.pin && has[state.tv.pin] ? panelSlide(state.tv.pin) : null;
   const held = screen.mode === "hold" ? (screen.slides.find((x) => x.id === screen.hold && playable(x)) ?? list[0] ?? null) : null;
@@ -188,6 +189,8 @@ export function TvScreen() {
     const i = sideTeam(s, side, series, teams.length);
     return teamAt(teams, i) ?? { name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a45", players: [] };
   };
+  // be counted as this TV on the dashboard (status line, Ready list, Venue TVs), with what it shows
+  useTvBeacon(screen.id, screen.name, slideLabel(current));
   const look = screen.look === "auto" ? null : screen.look;
   const ticker = screen.ticker === "off" ? null : screen.ticker === "own" ? screen.message : state.tv.message;
   // overlay scenes play in frames; the current one and the next (loaded early, so the switch is instant)

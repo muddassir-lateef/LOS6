@@ -1,5 +1,5 @@
 // The LOS6 help wiki (/help): short pages in Markdown, one topic each. The same text is shown in
-// the app (/help, the dashboard's "?" buttons, the Crew guide tab) and given to Ask Shaheen and
+// the app (/help, the dashboard's "?" buttons, the Help tab) and given to Ask Shaheen and
 // Copilot (server/assistant.ts), so the app, the guide and the AI never disagree.
 //
 // Markdown supported (components/HelpArticle.tsx): ## and ### headings, paragraphs, - and 1. lists,

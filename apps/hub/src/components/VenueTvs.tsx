@@ -9,9 +9,10 @@ import { ask } from "../lib/confirm";
 import { fit, TEXT } from "../lib/limits";
 import { SITE_URL, page } from "../lib/site";
 import { TV_PANEL_LABEL, TV_PANELS, type TvPanel, type useHubState } from "../lib/state";
-import { newId, overlayDef, presetsOf, screensOf, slideLabel, TV_OVERLAYS, defaultScreen, type TvMode, type TvScreenConfig, type TvSlide } from "../lib/tvScreens";
+import { currentTakeover, newId, overlayDef, presetsOf, screensOf, slideLabel, TV_OVERLAYS, defaultScreen, type TvMode, type TvScreenConfig, type TvSlide } from "../lib/tvScreens";
 import { offerUndo } from "../lib/undo";
 import { useSeries } from "../lib/series";
+import { useTvsOnline } from "../lib/tvPresence";
 import { TimingField } from "./TimingField";
 import { HelpLink } from "./HelpDrawer";
 
@@ -65,6 +66,8 @@ export function VenueTvs({ hub }: { hub: Hub }) {
   const [presetName, setPresetName] = useState("");
   const [take, setTake] = useState<{ secs: number; who: string }>({ secs: 60, who: "all" });
   const series = useSeries() ?? [];
+  const tvsOn = useTvsOnline();
+  const here = (id: string) => tvsOn?.find((t) => t.screen === id) ?? null;
   // the last set won (for "Test the celebration")
   const lastWon = [...series].filter((s) => s.status === "done" && s.score_a !== s.score_b).sort((a, b) => b.position - a.position)[0] ?? null;
 
@@ -78,7 +81,8 @@ export function VenueTvs({ hub }: { hub: Hub }) {
   const move = (i: number, d: number) => { const l = [...cur.slides]; const [x] = l.splice(i, 1); l.splice(i + d, 0, x); setSlides(l); };
   const link = (i: number) => `${SITE_URL}/tv?screen=${i + 1}`;
   const now = Date.now();
-  const tk = tv.takeover && (tv.takeover.until === null || now < tv.takeover.until) ? tv.takeover : null;
+  const tk = currentTakeover(tv.takeover, now);
+  const waiting = tv.takeover?.then && tk !== tv.takeover?.then && (tv.takeover.then.until === null || now < tv.takeover.then.until) ? tv.takeover.then : null;
 
   const addTv = () => {
     const id = newId("tv");
@@ -132,6 +136,7 @@ export function VenueTvs({ hub }: { hub: Hub }) {
           <span className="row">
             <b>{slideLabel(tk.slide)}</b>
             <span className="muted small">on {tk.screens === "all" ? "every TV" : tk.screens.map((id) => screens.find((s) => s.id === id)?.name ?? id).join(", ")}{tk.until ? ` until ${new Date(tk.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}` : ", until you end it"}</span>
+            {waiting && <span className="muted small">then {slideLabel(waiting.slide)}</span>}
             <button className="btn btn-sm btn-danger" onClick={() => patch({ tv: { takeover: null } })}>End takeover</button>
           </span>
         ) : (
@@ -166,7 +171,7 @@ export function VenueTvs({ hub }: { hub: Hub }) {
       )}
 
       <div className="tvs-tabs" role="tablist" aria-label="TVs">
-        {screens.map((s, i) => <button key={s.id} role="tab" aria-selected={s.id === cur.id} onClick={() => setTab(s.id)}>{i + 1}. {s.name}</button>)}
+        {screens.map((s, i) => <button key={s.id} role="tab" aria-selected={s.id === cur.id} onClick={() => setTab(s.id)} title={here(s.id) ? `On: showing ${here(s.id)!.slide}` : "Not on: open its link on that TV"}><i className={`tvs-dot${here(s.id) ? " on" : ""}`} />{i + 1}. {s.name}</button>)}
         <button className="tvs-add" onClick={addTv} title="Add a TV"><Plus size={14} /> TV</button>
       </div>
 
@@ -177,7 +182,7 @@ export function VenueTvs({ hub }: { hub: Hub }) {
           <a className="btn btn-sm btn-ghost" href={page(`/tv?screen=${ix + 1}`)} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open</a>
           {screens.length > 1 && <button className="btn btn-sm btn-ghost" onClick={removeTv} aria-label={`Remove ${cur.name}`}><Trash2 size={14} /></button>}
         </div>
-        <p className="muted xs">Open <b>{link(ix).replace(/^https?:\/\//, "")}</b> full screen (F11) on this TV.</p>
+        <p className="muted xs">{here(cur.id) ? <><b className="tvs-on">On</b> · showing <b>{here(cur.id)!.slide}</b> · </> : <><b className="tvs-off">Not on</b> · </>}Open <b>{link(ix).replace(/^https?:\/\//, "")}</b> full screen (F11) on this TV.</p>
 
         <div className="seg seg-grid tvs-modes" role="group" aria-label="What this TV does">
           {MODES.map((m) => <button key={m.id} aria-pressed={cur.mode === m.id} title={m.hint} onClick={() => upd({ mode: m.id, hold: m.id === "hold" ? cur.hold ?? cur.slides[0]?.id ?? null : cur.hold })}>{m.label}</button>)}

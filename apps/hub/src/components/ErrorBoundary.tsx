@@ -9,7 +9,7 @@
 // A part that failed to load because the site was deployed again reloads the page once (lib/lazyRetry.ts).
 
 import { Component, type ReactNode } from "react";
-import { isChunkError, reloadForNewFiles } from "../lib/lazyRetry";
+import { isChunkError, reloadForNewFiles, reloadFresh } from "../lib/lazyRetry";
 
 type Props = { mode?: "page" | "panel" | "silent"; children: ReactNode; /** what this is, for the message and the console */ name?: string };
 type State = { error: Error | null; tries: number };
@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
     console.error(`[${this.props.name ?? "page"}]`, error, info.componentStack);
-    if (isChunkError(error) && navigator.onLine !== false && reloadForNewFiles()) return;
+    if (isChunkError(error) && navigator.onLine !== false && reloadForNewFiles(error)) return;
     if (this.props.mode === "silent") {
       const ms = Math.min(60_000, 5000 * 2 ** this.state.tries);
       this.timer = setTimeout(() => this.setState((s) => ({ error: null, tries: s.tries + 1 })), ms);
@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   // a part that failed to download stays failed in React's cache: only a fresh page gets it again
-  private retry = () => (isChunkError(this.state.error) ? location.reload() : this.setState((s) => ({ error: null, tries: s.tries + 1 })));
+  private retry = () => (isChunkError(this.state.error) ? void reloadFresh(this.state.error) : this.setState((s) => ({ error: null, tries: s.tries + 1 })));
 
   render() {
     const { error } = this.state;
@@ -54,7 +54,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <span className="muted small mono" style={{ overflowWrap: "anywhere" }}>{error.message}</span>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="btn btn-primary btn-sm" onClick={this.retry}>Try again</button>
-            <button className="btn btn-sm" onClick={() => location.reload()}>Reload the page</button>
+            <button className="btn btn-sm" onClick={() => void reloadFresh(this.state.error)}>Reload the page</button>
           </span>
         </div>
       );
@@ -67,7 +67,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <span style={{ opacity: 0.6, fontSize: 12, overflowWrap: "anywhere" }}>{error.message}</span>
           <span style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <button onClick={this.retry} style={btn}>Try again</button>
-            <button onClick={() => location.reload()} style={{ ...btn, background: "#e0b27a", color: "#140e0a" }}>Reload the page</button>
+            <button onClick={() => void reloadFresh(this.state.error)} style={{ ...btn, background: "#e0b27a", color: "#140e0a" }}>Reload the page</button>
           </span>
         </div>
       </div>

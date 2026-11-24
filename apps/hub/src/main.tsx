@@ -82,7 +82,8 @@ if (path.startsWith("/overlay/") || path === "/tv") selfUpdate();
 
 // A file of the old deploy that's gone (Vite says so before a page's code runs): a fresh page has the new ones.
 addEventListener("vite:preloadError", (e) => {
-  if (isChunkError((e as Event & { payload?: unknown }).payload) && navigator.onLine !== false && reloadForNewFiles()) e.preventDefault();
+  const err = (e as Event & { payload?: unknown }).payload;
+  if (isChunkError(err) && navigator.onLine !== false && reloadForNewFiles(err)) e.preventDefault();
 });
 
 // Overlays and TV screens never show an error on stream: they go blank and try again by themselves.

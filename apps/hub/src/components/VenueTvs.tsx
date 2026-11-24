@@ -254,7 +254,13 @@ export function VenueTvs({ hub }: { hub: Hub }) {
                 {[100, 97, 95, 92, 90].map((v) => <option key={v} value={v}>{v === 100 ? "Full (100 %)" : `${v} %`}</option>)}
               </select>
             </label>
-            <label className="row"><input type="checkbox" checked={cur.stinger} onChange={(e) => upd({ stinger: e.target.checked })} /> Stinger between slides</label>
+            <label>Between slides
+              <select className="input input-sm" value={!cur.stinger ? "fade" : cur.stingerInGames ? "always" : "auto"} onChange={(e) => upd({ stinger: e.target.value !== "fade", stingerInGames: e.target.value === "always" })}>
+                <option value="auto">Stinger, but a quiet fade during games</option>
+                <option value="always">Stinger, always</option>
+                <option value="fade">A quiet fade, always</option>
+              </select>
+            </label>
             <label className="row"><input type="checkbox" checked={cur.header} onChange={(e) => upd({ header: e.target.checked })} /> Header with the day and clock</label>
             <label className="row" title="A 30-second victory takeover the moment a set is won"><input type="checkbox" checked={cur.celebrate !== false} onChange={(e) => upd({ celebrate: e.target.checked })} /> Celebrate wins</label>
           </div>

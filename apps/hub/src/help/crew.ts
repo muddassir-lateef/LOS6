@@ -377,7 +377,7 @@ One slide on every TV (or one TV) for 30 seconds up to 15 minutes, or until you 
 One click switches a TV to a whole list: **Match on**, **Break**, **Lunch**, **Day end** to start with. **Save list** keeps the TV's current list under a name; the bin next to a list deletes it.
 
 ## This TV's settings
-Seconds per slide, the **ticker** (the shared announcement, this TV's own line, or none), the look (as the stream, v1 or v2), the stinger between slides, the header with the day and clock, and **Fit** for a TV that cuts off its edges (90 to 97 %).
+Seconds per slide, the **ticker** (the shared announcement, this TV's own line, or none), the look (as the stream, v1 or v2), **Between slides** (the stinger, but a quiet fade while a game is being played, so it doesn't pull eyes off the game; or the stinger always; or a quiet fade always), the header with the day and clock, and **Fit** for a TV that cuts off its edges (90 to 97 %).
 
 ## Automations and Copilot
 Automations can drive the TVs with the **tv.control** step, and there are ready-made ones: a finished set puts What just changed on every TV for 90 s; a game starting makes TV 2 hold the score (and rotate again when it ends); cutting to Break switches the TVs to the Break list, back to Game to Match on. Copilot does the same in words ("TV 2 holds the results grid", "take over every TV with Food is served for 2 minutes"). The older **Pin** (every TV holds one panel) still works; the card shows it with an **Unpin** button.

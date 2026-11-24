@@ -95,6 +95,14 @@ await go("/tv?slide=victory:M1", 6500);
 const vic = await ev(`({ show: !!document.querySelector('.tvv'), title: document.querySelector('.tvv-title')?.textContent, team: document.querySelector('.tvv-team')?.textContent, players: document.querySelectorAll('.tvv-players figure').length, flash: !!document.querySelector('.tvv-flash'), rays: document.querySelectorAll('.tvv-rays').length, header: !!document.querySelector('.tv-head'), over: [...document.querySelectorAll('.tvv > *:not(.tvv-bg):not(.tvv-rays):not(.tvv-ring):not(.tvv-sparks):not(.tvv-flash)')].filter((e) => e.getBoundingClientRect().bottom > 1081).length })`);
 ok("TV: the victory showcase (flash, rays, VICTORY, the winner, its players), full screen, nothing off the bottom", won && vic?.show && /Victory|Champions/i.test(vic.title ?? "") && !!vic.team && vic.players >= 3 && vic.flash && vic.rays === 2 && !vic.header && vic.over === 0 && !errors.length, JSON.stringify({ ...vic, errors }));
 await shot("tvs-victory");
+// transitions: the stinger between slides, but a quiet fade while a game is being played
+const envT = Object.fromEntries((await import("node:fs")).readFileSync(process.env.LOS6_ROOT + "/.env", "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).replace(/^"|"$/g, "")]));
+const rest = async (q) => (await fetch(`${envT.SUPABASE_URL}/rest/v1/${q}`, { headers: { apikey: envT.SUPABASE_PUBLISHABLE_KEY } })).json();
+const live = (await rest("series?status=eq.live&select=id,code"))[0];
+const running = live ? (await rest(`series_clock?series_id=eq.${live.id}&game=gt.0&ended_at=is.null&select=game`)).length > 0 : false;
+await go("/tv?screen=1", 5000);
+const tr = await ev(`document.querySelector('.tv-zoom')?.dataset.transition`);
+ok(`TV: ${running ? "a game is being played: a quiet fade, no stinger" : "no game being played: the stinger between slides"}`, tr === (running ? "quiet" : "stinger"), `${tr} (live: ${live?.code ?? "none"}, game running: ${running})`);
 await go("/tv?screen=2");
 ok("TV 2 opens on its own setup, no page errors", (await ev(`!!document.querySelector('.tv-panel, .tv-ovl.is-shown')`)) && !errors.length, errors.join(" | "));
 await shot("tvs-screen2");

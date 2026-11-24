@@ -16,7 +16,8 @@
 // (Live → Venue TV): announcements in the ticker, panels on/off, and "pin" to hold
 // one panel (e.g. the score during the Grand Final).
 //
-// Options (query string): ?rotate=15 seconds per panel · ?stinger=0 plain
+// While a game is being played the TVs switch with a quiet fade, not the stinger (each TV can choose).
+// Options (query string): ?rotate=15 seconds per panel · ?stinger=0 plain (1: always the stinger)
 // crossfade · ?panels=live,join,... only these · ?join=<url for the QR code>
 // · ?screen=2 which TV (its setup in Live → Graphics → Venue TVs) · ?slide=standings:grid one slide only
 // · ?at=2026-12-17T15:00 pretend it's that time (to preview a match day)
@@ -41,6 +42,7 @@ import type { DraftEntry, LiveDraft } from "../../lib/draft";
 import { StatsBoard } from "./Broadcast";
 import { BrandStage, Stage } from "./Overlays";
 import { StingerFrame, useStingerClock } from "./Stinger";
+import { useSeriesClock } from "../../lib/seriesClock";
 import { page, PUBLIC_SITE } from "../../lib/site";
 import { faceFor, useFace } from "../../lib/faces";
 import { VictoryShow, useVictory } from "./TvVictory";
@@ -108,7 +110,6 @@ export function TvScreen() {
   const { state, connected } = useHubState();
   // which TV this is (?screen=2, its id or its name) and its own setup (Live → Graphics → Venue TVs)
   const screen = pickScreen(screensOf(state.tv), q.get("screen"));
-  const useStinger = q.get("stinger") === "0" ? false : screen.stinger;
   // ?rotate= wins (for one TV); then this TV's seconds; then the crew's usual (Timing → Venue TV)
   const baseSecs = rotateParam ? clampTiming("tvRotateSecs", rotateParam) : screen.secs > 0 ? screen.secs : clampTiming("tvRotateSecs", state.timing.tvRotateSecs);
   const now = useNow(1000);
@@ -119,6 +120,11 @@ export function TvScreen() {
   const meals = useMeals();
   const liveSeries = series.find((s) => s.status === "live") ?? null;
   const drafts = useOnAirDrafts(liveSeries?.id ?? null);
+  // while a game is being played the room is watching it: no stinger (a quiet fade), unless the TV asks for it
+  const liveClock = useSeriesClock(liveSeries?.id ?? null);
+  const gameOn = !!liveSeries && (liveClock ?? []).some((r) => r.series_id === liveSeries.id && r.game > 0 && !r.ended_at);
+  const quiet = gameOn && !screen.stingerInGames;
+  const useStinger = q.get("stinger") === "0" ? false : q.get("stinger") === "1" ? true : screen.stinger && !quiet;
   const anyGame = (useSeriesGames() ?? []).some((g) => g.winner);
   const photos = usePhotos("approved", 24) ?? [];
 
@@ -190,7 +196,7 @@ export function TvScreen() {
 
   return (
     <Stage solid>
-      <div className="tv-zoom" style={screen.zoom && screen.zoom < 100 ? { transform: `scale(${screen.zoom / 100})` } : undefined}>
+      <div className="tv-zoom" data-transition={useStinger ? "stinger" : quiet ? "quiet" : "fade"} style={screen.zoom && screen.zoom < 100 ? { transform: `scale(${screen.zoom / 100})` } : undefined}>
         <BrandStage corners={false} />
         {frames.map((f) => <OverlayFrame key={f.id + f.overlay} slide={f} look={look} shown={f.id === current.id} />)}
         {current.kind === "victory" && <VictoryShow key={current.id} code={current.series} series={series} teams={teams} />}
@@ -202,10 +208,10 @@ export function TvScreen() {
               <motion.div
                 key={current.id + (useStinger ? "" : idx)}
                 className="tv-panel"
-                initial={{ opacity: 0, y: useStinger ? 0 : 24 }}
+                initial={{ opacity: 0, y: useStinger || quiet ? 0 : 24 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, transition: { duration: useStinger ? 0 : 0.35 } }}
-                transition={{ duration: useStinger ? 0.01 : 0.5 }}
+                exit={{ opacity: 0, transition: { duration: useStinger ? 0 : quiet ? 0.7 : 0.35 } }}
+                transition={{ duration: useStinger ? 0.01 : quiet ? 0.9 : 0.5 }}
               >
                 {current.kind === "panel" && (() => {
                   const panel = current.panel;

@@ -30,7 +30,10 @@ export type TvScreenConfig = {
   /** the ticker: the shared announcement, this TV's own, or none */
   ticker: "shared" | "own" | "off";
   message: string;
+  /** the stinger between slides (off = always a soft fade) */
   stinger: boolean;
+  /** with the stinger on: also while a game is being played (missing = no: a quiet fade during games) */
+  stingerInGames?: boolean;
   look: "auto" | "v1" | "v2";
   /** the header with the event, the day and the clock */
   header: boolean;
@@ -87,7 +90,7 @@ export const newId = (p = "s") => `${p}${Date.now().toString(36)}${(n++).toStrin
 export const panelSlide = (panel: TvPanel): TvSlide => ({ id: `p-${panel}`, kind: "panel", panel });
 
 export function defaultScreen(id: string, name: string, slides?: TvSlide[]): TvScreenConfig {
-  return { id, name, mode: "rotate", slides: slides ?? TV_PANELS.map(panelSlide), hold: null, secs: 0, ticker: "shared", message: "", stinger: true, look: "auto", header: true, zoom: 100, celebrate: true };
+  return { id, name, mode: "rotate", slides: slides ?? TV_PANELS.map(panelSlide), hold: null, secs: 0, ticker: "shared", message: "", stinger: true, stingerInGames: false, look: "auto", header: true, zoom: 100, celebrate: true };
 }
 /** Two TVs to start with: the main hall (everything) and the players' area (the games, standings, food). */
 export const DEFAULT_SCREENS: TvScreenConfig[] = [

@@ -1279,3 +1279,17 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .sim-check { flex-direction: row !important; align-items: center; gap: 6px !important; font-size: 13px !important; color: var(--text) !important; }
 .sim-log { list-style: none; margin: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); font: 12.5px/1.5 var(--font-mono); max-height: 170px; overflow: auto; }
 .sim-log li:first-child { font-weight: 700; }
+
+/* Graphics → Standings scene: views in groups, the team picker, the rotation */
+.st-card .st-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.st-group-l { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.st-card .seg-grid button { position: relative; }
+.st-dot { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text, var(--accent)); }
+.st-team, .st-secs { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 10px; font-size: 13px; font-weight: 600; }
+.st-cycle { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.st-switch { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; cursor: pointer; }
+.st-switch input { grid-row: 1 / 3; width: 18px; height: 18px; }
+.st-switch b { font-size: 14px; }
+.st-cyc-views { display: flex; flex-wrap: wrap; gap: 5px; }
+.st-cyc-views .chip { min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+.st-cyc-views .chip[aria-pressed="true"] { background: var(--surface); color: var(--text); border-color: var(--accent-text, var(--accent)); }

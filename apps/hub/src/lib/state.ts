@@ -3,6 +3,7 @@ import { ALL_ON, type Features } from "./features";
 import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { clampTiming, DEFAULT_TIMING, type Timing, type TimingKey } from "./limits";
+import { DEFAULT_CYCLE, isStandingsView, type StandingsCycle, type StandingsView } from "./standingsViews";
 
 export type Scoreboard = {
   visible: boolean;
@@ -52,7 +53,11 @@ export type Show = {
   introKey: number;
   /** bracket: the road to the Grand Final (chances, what each team needs); coins: the Indy Coin leaderboard and the last prediction result;
    *  stats: civ & map stats from the game log; h2h: head to head of the set on air (or next). */
-  standingsView: "table" | "bracket" | "towers" | "coins" | "stats" | "h2h";
+  standingsView: StandingsView;
+  /** Team profile view: which team (null = side A of the set on air, or of the next set). */
+  standingsTeam: number | null;
+  /** The Standings scene plays these views in turn while on (lib/standingsViews.ts). */
+  standingsCycle: StandingsCycle;
   trophyKey: number;
   champion: number | null;
   poll: string | null;
@@ -114,13 +119,23 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [] },
-  show: { introKey: 0, standingsView: "table", trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false, playerCard: null, onAir: "" },
+  show: { introKey: 0, standingsView: "table", standingsTeam: null, standingsCycle: DEFAULT_CYCLE, trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false, playerCard: null, onAir: "" },
   timing: DEFAULT_TIMING,
   cue: { text: "", at: null },
   features: ALL_ON,
 };
 
 type Patch = { [K in keyof HubState]?: Partial<HubState[K]> };
+
+/** show, read back safely: an unknown Standings view becomes the table, the rotation gets every field. */
+function showDefaults(s: Partial<Show> | undefined): Show {
+  const show = { ...DEFAULT_STATE.show, ...s };
+  return {
+    ...show,
+    standingsView: isStandingsView(show.standingsView) ? show.standingsView : "table",
+    standingsCycle: { ...DEFAULT_CYCLE, ...(show.standingsCycle ?? {}), views: (show.standingsCycle?.views ?? DEFAULT_CYCLE.views).filter(isStandingsView) },
+  };
+}
 
 function withDefaults(s: Partial<HubState>): HubState {
   return {
@@ -130,7 +145,7 @@ function withDefaults(s: Partial<HubState>): HubState {
     countdown: { ...DEFAULT_STATE.countdown, ...s.countdown },
     replay: { ...DEFAULT_STATE.replay, ...s.replay },
     tv: { ...DEFAULT_STATE.tv, ...s.tv },
-    show: { ...DEFAULT_STATE.show, ...s.show },
+    show: showDefaults(s.show),
     cue: { ...DEFAULT_STATE.cue, ...s.cue },
     features: { ...ALL_ON, ...s.features },
     // whatever is stored, read it back in range

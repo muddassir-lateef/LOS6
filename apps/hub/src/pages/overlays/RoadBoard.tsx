@@ -5,7 +5,7 @@
 import { motion } from "motion/react";
 import { useMemo } from "react";
 import { FINALISTS, lahoreTime, type Series } from "../../lib/series";
-import { chanceText, needsText, placeText, road, type Road, type RoadTeam, type Stake } from "../../lib/road";
+import { chanceText, clinchShort, needsText, placeText, road, type Road, type RoadTeam, type Stake } from "../../lib/road";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest } from "../../lib/teamLogos";
 import { FitText } from "./Overlays";
@@ -76,6 +76,7 @@ function TeamRow({ t, i, r, name, team }: { t: RoadTeam; i: number; r: Road; nam
       <span className="bc-rd-chance">
         {t.status === "in" ? <b className="bc-rd-chip in">In</b> : t.status === "out" ? <b className="bc-rd-chip out">Out</b> : <b className="mono">{chanceText(t.chance)}</b>}
         <span className="bc-rd-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${Math.round(t.chance * 100)}%` }} transition={{ delay: 0.5 + i * 0.08, duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }} /></span>
+        {clinchShort(t) && <small className="bc-rd-clinch">{clinchShort(t)}</small>}
       </span>
     </motion.div>
   );

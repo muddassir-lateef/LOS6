@@ -16,6 +16,7 @@ import type { HubConfig } from "./cameras";
 import type { PublishedTeam } from "./publishedTeams";
 import { putOnScoreboard, updateSeries, type Poll, type Series } from "./series";
 import { TV_PANELS, type HubState } from "./state";
+import { isStandingsView, STANDINGS_VIEW_IDS, STANDINGS_VIEWS, viewInfo, type StandingsView } from "./standingsViews";
 import { clampTiming, describeTiming, fit, rangeText, TEXT, TIMING, untilFrom, type TimingKey } from "./limits";
 import { SCENE_PREFIX, type Obs } from "./obs";
 import { audioPlan, holdCasters, roleOf } from "./sceneProfiles";
@@ -370,9 +371,51 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         offerUndo(`Overlay look ${look}`, () => hub.patch({ show: { look: was } }));
         return `Overlays now use look ${look}.`;
       } },
-    { id: "standings.view", label: "Change the Standings screen", risk: "safe", description: "What the Standings scene shows: table; bracket = the road to the Grand Final (each team's chance, what it needs, what the next set decides); 3D towers; the Indy Coin leaderboard (results screen); civ & map stats from the game log; h2h = head to head of the set on air (or the next one).",
-      params: [{ name: "view", type: "string", description: "Which view", enum: ["table", "bracket", "towers", "coins", "stats", "h2h"] }],
-      run: async (a) => hub.patch({ show: { standingsView: (["table", "bracket", "towers", "coins", "stats", "h2h"].includes(String(a?.view)) ? a?.view : "table") as HubState["show"]["standingsView"] } }) },
+    { id: "standings.view", label: "Change the Standings screen", risk: "safe",
+      description: "What the Standings scene shows, and its rotation. Views: " + STANDINGS_VIEWS.map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
+        + ". team: whose Team profile (a team name, or 'auto' = side A of the set on air or next). rotate on/off plays the views listed in views (comma separated ids) in turn, each for secs seconds; choosing a view stops the rotation on it. "
+        + `Now: ${hub.state.show.standingsCycle.on ? `rotating ${hub.state.show.standingsCycle.views.join(", ")} every ${hub.state.show.standingsCycle.secs} s` : `showing ${hub.state.show.standingsView}`}.`,
+      params: [
+        { name: "view", type: "string", description: "Which view", enum: STANDINGS_VIEW_IDS, optional: true },
+        { name: "team", type: "string", description: "Team profile: a team name, or auto", optional: true },
+        { name: "rotate", type: "string", description: "Rotation on or off", enum: ["on", "off"], optional: true },
+        { name: "views", type: "string", description: "Rotation: view ids, comma separated (at least two)", optional: true },
+        { name: "secs", type: "number", description: "Rotation: seconds per view", optional: true, min: 5, max: 120 },
+      ],
+      run: async (a) => {
+        const show = hub.state.show;
+        const was = { standingsView: show.standingsView, standingsTeam: show.standingsTeam, standingsCycle: show.standingsCycle };
+        const next: Partial<HubState["show"]> = {};
+        const cycle = { ...show.standingsCycle };
+        if (a?.view !== undefined && a?.view !== "") {
+          if (!isStandingsView(a.view)) throw new Error(`No view "${a.view}". Views: ${STANDINGS_VIEW_IDS.join(", ")}.`);
+          next.standingsView = a.view;
+          if (a?.rotate === undefined) cycle.on = false; // a chosen view shows now
+        }
+        if (a?.team !== undefined && a?.team !== "") {
+          const q = String(a.team).trim().toLowerCase();
+          if (q === "auto") next.standingsTeam = null;
+          else {
+            const i = ctx.teams.findIndex((t) => t.name.toLowerCase() === q) >= 0 ? ctx.teams.findIndex((t) => t.name.toLowerCase() === q) : ctx.teams.findIndex((t) => t.name.toLowerCase().includes(q));
+            if (i < 0) throw new Error(`No team "${a.team}". Teams: ${ctx.teams.map((t) => t.name).join(", ")}.`);
+            next.standingsTeam = i;
+          }
+        }
+        if (a?.views !== undefined && a?.views !== "") {
+          const list = String(a.views).split(/[,\s]+/).filter(Boolean);
+          const bad = list.filter((x) => !isStandingsView(x));
+          if (bad.length) throw new Error(`Unknown view${bad.length === 1 ? "" : "s"}: ${bad.join(", ")}. Views: ${STANDINGS_VIEW_IDS.join(", ")}.`);
+          cycle.views = list as StandingsView[];
+        }
+        if (a?.secs !== undefined) cycle.secs = Math.max(5, Math.min(120, Math.round(Number(a.secs)) || 20));
+        if (a?.rotate === "on") { if (cycle.views.length < 2) throw new Error("The rotation needs at least two views (views=table,bracket,...)."); cycle.on = true; }
+        if (a?.rotate === "off") cycle.on = false;
+        next.standingsCycle = cycle;
+        hub.patch({ show: next });
+        offerUndo("Standings screen", () => hub.patch({ show: was }));
+        const team = next.standingsTeam !== undefined ? (next.standingsTeam === null ? " (team profile: the set on air)" : ` (team profile: ${ctx.teams[next.standingsTeam]?.name})`) : "";
+        return cycle.on ? `Standings rotates ${cycle.views.map((v) => viewInfo(v).label).join(", ")}, ${cycle.secs} s each${team}.` : `Standings shows ${viewInfo(next.standingsView ?? show.standingsView).label}${team}.`;
+      } },
     {
       id: "timing.set", label: "Change a timing", risk: "safe",
       description: "Change one of the crew's timing settings. Values outside the allowed range are pulled back into it. Ranges: "

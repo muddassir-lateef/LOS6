@@ -10,7 +10,7 @@ import { useSeriesGames, type SeriesGame } from "./seriesGames";
 
 export type CivStat = { civ: string; played: number; wins: number; picks: number; bans: number };
 export type MapStat = { map: string; played: number };
-export type PlayerStat = { player: string; games: number; wins: number; civs: { civ: string; games: number; wins: number }[]; pocket: number; flank: number };
+export type PlayerStat = { player: string; games: number; wins: number; civs: { civ: string; games: number; wins: number }[]; pocket: number; flank: number; pocketWins: number; flankWins: number };
 export type Stats = { games: number; civs: CivStat[]; maps: MapStat[]; players: PlayerStat[]; length: LengthStats | null };
 /** Game lengths from the series timer (Start game → End game), finished games only. Seconds. */
 export type GameLen = { secs: number; map: string | null; series_id: string; game: number };
@@ -54,9 +54,9 @@ export function computeStats(games: SeriesGame[], drafts: LiveDraft[], clock: Cl
       const s = getCiv(c.civ);
       s.played++; if (won) s.wins++;
       if (c.player) {
-        const p = player.get(c.player) ?? player.set(c.player, { player: c.player, games: 0, wins: 0, civs: [], pocket: 0, flank: 0 }).get(c.player)!;
+        const p = player.get(c.player) ?? player.set(c.player, { player: c.player, games: 0, wins: 0, civs: [], pocket: 0, flank: 0, pocketWins: 0, flankWins: 0 }).get(c.player)!;
         p.games++; if (won) p.wins++;
-        if (c.position === "pocket") p.pocket++; else if (c.position === "flank") p.flank++;
+        if (c.position === "pocket") { p.pocket++; if (won) p.pocketWins++; } else if (c.position === "flank") { p.flank++; if (won) p.flankWins++; }
         const pc = p.civs.find((x) => x.civ === c.civ) ?? (p.civs.push({ civ: c.civ, games: 0, wins: 0 }), p.civs[p.civs.length - 1]);
         pc.games++; if (won) pc.wins++;
       }

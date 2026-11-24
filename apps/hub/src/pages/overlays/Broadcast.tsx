@@ -35,6 +35,9 @@ import { RoadBoard, useRoad } from "./RoadBoard";
 import { comingUp, type Coming } from "../../lib/flowTime";
 import { pkTime, usePublicPlan } from "../../lib/runOfShow";
 import { h2hSet, HeadToHeadBoard } from "./HeadToHeadBoard";
+import { ChangedBoard, DraftBoard, GridBoard, PlayersBoard, profileTeam, RaceBoard, RecordsBoard, ScenariosBoard, TeamBoard, TodayBoard, useTodayTitle } from "./StandingsBoards";
+import { cycleView, isStandingsView, viewInfo } from "../../lib/standingsViews";
+import { serverNow } from "../../lib/serverTime";
 
 const VersusBanners = lazy(() => import("./three/Banners").then((m) => ({ default: m.VersusBanners })));
 const StandingsTowers = lazy(() => import("./three/Towers").then((m) => ({ default: m.StandingsTowers })));
@@ -1166,7 +1169,15 @@ export function StandingsOverlay() {
   const teams = useTeamsOrPlaceholders();
   const series = useSeries() ?? [];
   const q = new URLSearchParams(location.search).get("view");
-  const view = (q === "table" || q === "bracket" || q === "towers" || q === "coins" || q === "stats" || q === "h2h" ? q : null) ?? state.show.standingsView;
+  // the rotation (show.standingsCycle) works the view out from the clock, so every screen agrees
+  const [now, setNow] = useState(() => serverNow());
+  const cycling = !!state.show.standingsCycle?.on && !isStandingsView(q);
+  useEffect(() => {
+    if (!cycling) return;
+    const t = setInterval(() => setNow(serverNow()), 1000);
+    return () => clearInterval(t);
+  }, [cycling]);
+  const view = isStandingsView(q) ? q : cycleView(state.show.standingsCycle, state.show.standingsView, now);
   const demo = new URLSearchParams(location.search).has("demo");
   const rows = standings(series, teams.length);
   const group = series.filter((s) => s.stage === "group");
@@ -1176,14 +1187,24 @@ export function StandingsOverlay() {
   const clock = useSeriesClock() ?? [];
   const h2h = view === "h2h" ? h2hSet(series) : null;
   const h2hTitle = h2h ? `${h2h.code} · ${h2h.stage === "group" ? STAGE_LABEL.group : h2h.label} · Best of ${h2h.best_of}` : "Next set";
+  const team = view === "team" ? profileTeam(series, teams, state.show.standingsTeam ?? null) : null;
+  const today = useTodayTitle(series);
+  const groupLine = `Group stage · ${played} of ${group.length} played`;
+  const kicker = view === "coins" ? "Predictions & polls" : view === "stats" || view === "players" ? "From every game played" : view === "h2h" ? h2hTitle
+    : view === "draft" ? "From every finished draft" : view === "records" ? "So far at LOS6" : view === "today" ? today : view === "team" ? "Team profile"
+    : view === "changed" ? "After the last result" : groupLine;
+  const title = view === "team" && team !== null ? teams[team]?.name ?? "Team profile" : viewInfo(view).title;
+  // the numbers read better on a still background: everything but the 3D towers covers the moving one
+  const look = useLook(state);
+  const still = view !== "towers" && look === "v2";
 
   return (
     <Stage>
       <div className="bc-st">
-        <div className="bc-scrim" />
+        {still ? <div className="bc-still" /> : <div className="bc-scrim" />}
         <header className="bc-st-head">
-          <Kicker>{view === "bracket" ? `Group stage · ${played} of ${group.length} played` : view === "coins" ? "Predictions & polls" : view === "stats" ? "From every game played" : view === "h2h" ? h2hTitle : `Group stage · ${played} of ${group.length} played`}</Kicker>
-          <h1 className="bc-st-title">{view === "bracket" ? "Road to the Grand Final" : view === "coins" ? "Indy Coin leaderboard" : view === "stats" ? "Civs & maps" : view === "h2h" ? "Head to head" : "Standings"}</h1>
+          <Kicker>{kicker}</Kicker>
+          <h1 className="bc-st-title">{title}</h1>
         </header>
         <Torch n={2} flip style={{ left: 300, top: 34, height: 200 }} />
         <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
@@ -1195,6 +1216,15 @@ export function StandingsOverlay() {
             {view === "towers" && <Towers rows={rows} teams={teams} />}
             {view === "coins" && <CoinBoard demo={demo} />}
             {view === "stats" && <StatsBoard />}
+            {view === "scenarios" && <ScenariosBoard series={series} teams={teams} r={road} />}
+            {view === "changed" && <ChangedBoard series={series} teams={teams} r={road} games={games} clock={clock} />}
+            {view === "race" && <RaceBoard teams={teams} r={road} />}
+            {view === "grid" && <GridBoard series={series} teams={teams} />}
+            {view === "team" && <TeamBoard series={series} teams={teams} r={road} games={games} clock={clock} team={team} />}
+            {view === "players" && <PlayersBoard series={series} teams={teams} />}
+            {view === "draft" && <DraftBoard games={games} />}
+            {view === "records" && <RecordsBoard series={series} teams={teams} games={games} clock={clock} />}
+            {view === "today" && <TodayBoard series={series} teams={teams} games={games} clock={clock} />}
           </motion.div>
         </AnimatePresence>
       </div>

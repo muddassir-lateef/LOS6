@@ -14,6 +14,8 @@ export const EXACT_MAX = 70_000;
 const HISTORY_EXACT_MAX = 4_096;
 const SAMPLES = 12_000;
 const HISTORY_SAMPLES = 1_500;
+/** how many of the next sets get a "what's at stake" */
+const STAKES = 4;
 
 type Score = [number, number];
 const BO3: Score[] = [[2, 0], [2, 1], [1, 2], [0, 2]];
@@ -122,6 +124,11 @@ export type RoadTeam = {
   waits: { series: Series; a: number; b: number; in: Score[]; out: Score[] } | null;
   /** its chance after each finished set, oldest first (the last is now) */
   history: number[];
+  /**
+   * The clinch number: this many more set wins (any score, of the `left` it has) put it in the Grand
+   * Final whatever else happens. null: its own results can't make sure (it needs help), or it's in/out.
+   */
+  clinch: number | null;
 };
 
 export type Road = {
@@ -134,6 +141,10 @@ export type Road = {
   ways: number;
   /** the next group set (the one on air first) and what each result does */
   stake: Stake | null;
+  /** the same for the next few sets (stakes[0] is stake) */
+  stakes: Stake[];
+  /** the finished sets in running order: history[k] is each team's chance after historyCodes[k] */
+  historyCodes: string[];
   /** the group stage is over */
   done: boolean;
 };
@@ -179,6 +190,8 @@ export function road(all: Series[], teamCount: number): Road {
   const wo = Array.from({ length: n }, () => ({ w: 0, q: 0 }));                       // when t wins out
   const woHelp = Array.from({ length: n }, () => left.map(() => [{ w: 0, q: 0 }, { w: 0, q: 0 }])); // ... and set k's winner is a (0) / b (1)
   const setsOf = Array.from({ length: n }, (_, t) => left.map((l, k) => (l.a === t || l.b === t ? k : -1)).filter((k) => k >= 0));
+  // outAt[t][w]: some way with exactly w more set wins for t leaves it out of the top FINALISTS
+  const outAt = setsOf.map((ks) => Array(ks.length + 1).fill(false));
 
   const pts = Array(n).fill(0), gw = Array(n).fill(0), gl = Array(n).fill(0);
   const run = scenarios(left, (pick, w) => {
@@ -196,7 +209,9 @@ export function road(all: Series[], teamCount: number): Road {
     for (const t of top) q[t] += w;
     left.forEach((_, k) => { const acc = byOut[k][pick[k]]; acc.w += w; for (const t of top) acc.q[t] += w; });
     for (let t = 0; t < n; t++) {
-      const won = setsOf[t].every((k) => { const [sa, sb] = left[k].odds[pick[k]].score; return left[k].a === t ? sa > sb : sb > sa; });
+      const wins = setsOf[t].filter((k) => { const [sa, sb] = left[k].odds[pick[k]].score; return left[k].a === t ? sa > sb : sb > sa; }).length;
+      if (!top.has(t)) outAt[t][wins] = true;
+      const won = wins === setsOf[t].length;
       if (!won) continue;
       wo[t].w += w; if (top.has(t)) wo[t].q += w;
       left.forEach((l, k) => {
@@ -286,34 +301,47 @@ export function road(all: Series[], teamCount: number): Road {
     const chance = Math.min(1, Math.max(0, q[t]));
     const status: RoadTeam["status"] = surelyIn(t) || (run.exact && chance > 1 - 1e-9) ? "in" : surelyOut(t) || (run.exact && chance < 1e-9) ? "out" : "race";
     const r = rec(t);
+    // the clinch number: counted exactly when every way was counted; else from points alone (a win is at
+    // least 2 points, a loss maybe 0; a team that could still reach as many points counts as a threat)
+    let clinch: number | null = null;
+    if (status === "race" && ks.length) {
+      if (run.exact) {
+        for (let k = ks.length; k >= 0 && !outAt[t].slice(k).some(Boolean); k--) clinch = k;
+      } else {
+        for (let k = 0; k <= ks.length && clinch === null; k++) {
+          const mine = base.points[t] + 2 * k;
+          if (Array.from({ length: n }, (_, u) => u).filter((u) => u !== t && maxPts[u] >= mine).length < FINALISTS) clinch = k;
+        }
+      }
+      if (clinch === 0) clinch = null; // (that would be "in" already)
+    }
     return {
       team: t, rank: now.indexOf(t) + 1, points: base.points[t], played: r.w + r.l, wins: r.w, losses: r.l, left: ks.length, maxPoints: maxPts[t],
       chance: status === "in" ? 1 : status === "out" ? 0 : chance, status,
       best: status === "out" ? Math.max(best[t], FINALISTS + 1) : best[t], worst: status === "in" ? Math.min(worst[t], FINALISTS) : worst[t],
-      next, winOut, help, waits, history: [...history[t], status === "in" ? 1 : status === "out" ? 0 : chance],
+      next, winOut, help, waits, history: [...history[t], status === "in" ? 1 : status === "out" ? 0 : chance], clinch,
     };
   });
 
-  // what the next set decides
-  let stake: Stake | null = null;
-  if (left.length) {
-    const l = left[0];
-    const before = teams.map((t) => t.status);
-    stake = {
-      series: l.s, a: l.a, b: l.b, live: l.s.status === "live",
-      outcomes: l.odds.map((o, i) => {
-        const acc = byOut[0][i];
-        const chance = acc.q.map((x) => (acc.w > EPS ? x / acc.w : 0));
-        return {
-          score: o.score, p: o.p, chance,
-          clinch: run.exact ? chance.map((c, t) => (c > 1 - 1e-9 && before[t] !== "in" ? t : -1)).filter((t) => t >= 0) : [],
-          out: run.exact ? chance.map((c, t) => (c < 1e-9 && before[t] !== "out" ? t : -1)).filter((t) => t >= 0) : [],
-        };
-      }),
-    };
-  }
+  // what the next sets decide (each on its own, the others still open)
+  const before = teams.map((t) => t.status);
+  const stakes: Stake[] = left.slice(0, STAKES).map((l, k) => ({
+    series: l.s, a: l.a, b: l.b, live: l.s.status === "live",
+    outcomes: l.odds.map((o, i) => {
+      const acc = byOut[k][i];
+      const chance = acc.q.map((x) => (acc.w > EPS ? x / acc.w : 0));
+      return {
+        score: o.score, p: o.p, chance,
+        clinch: run.exact ? chance.map((c, t) => (c > 1 - 1e-9 && before[t] !== "in" ? t : -1)).filter((t) => t >= 0) : [],
+        out: run.exact ? chance.map((c, t) => (c < 1e-9 && before[t] !== "out" ? t : -1)).filter((t) => t >= 0) : [],
+      };
+    }),
+  }));
 
-  return { teams: teams.sort((x, y) => x.rank - y.rank), left: left.length, played: done.length, exact: run.exact, ways: run.count, stake, done: !left.length && group.length > 0 };
+  return {
+    teams: teams.sort((x, y) => x.rank - y.rank), left: left.length, played: done.length, exact: run.exact, ways: run.count,
+    stake: stakes[0] ?? null, stakes, historyCodes: doneOrder.map((s) => s.code), done: !left.length && group.length > 0,
+  };
 }
 
 const pct = (x: number) => (x >= 0.995 && x < 1 ? "99%" : x > 0 && x < 0.005 ? "<1%" : `${Math.round(x * 100)}%`);
@@ -366,4 +394,78 @@ export function needsText(t: RoadTeam, r: Road, name: (team: number) => string):
   if (t.chance < 0.005) return "Needs almost everything to go its way";
   if (nx) return `Win ${nx.series.code}: ${pct(nx.ifWin)} · lose: ${pct(nx.ifLose)}`;
   return `${pct(t.chance)} chance`;
+}
+
+/** Short, under a chance bar: "In with 2 more wins" / "In if they win out" (null: no clinch number). */
+export function clinchShort(t: RoadTeam): string | null {
+  if (t.status !== "race" || t.clinch === null || !t.left) return null;
+  return t.clinch >= t.left ? "In if they win out" : `In with ${t.clinch} more win${t.clinch === 1 ? "" : "s"}`;
+}
+
+/** "2 more wins → in for sure" (null: in, out, or its own results can't make sure). */
+export function clinchText(t: RoadTeam): string | null {
+  if (t.status !== "race" || t.clinch === null || !t.left) return null;
+  if (t.clinch >= t.left) return t.left === 1 ? "Win the last set → in for sure" : `Win all ${t.left} left → in for sure`;
+  return `${t.clinch} more win${t.clinch === 1 ? "" : "s"} of ${t.left} → in for sure`;
+}
+
+/** "Lahore win M4", "Lahore lose M4 0–2", "M4 ends 2–1 or 1–2": the condition, from `team`'s side. */
+function ifClause(team: string, code: string, scores: Score[]) {
+  const k = new Set(scores.map(([x, y]) => `${x}-${y}`));
+  const has = (...l: string[]) => l.length === k.size && l.every((x) => k.has(x));
+  if (has("2-0", "2-1")) return `${team} win ${code}`;
+  if (has("2-0")) return `${team} win ${code} 2–0`;
+  if (has("2-1")) return `${team} win ${code} 2–1`;
+  if (has("2-0", "2-1", "1-2")) return `${team} take a map in ${code}`;
+  if (has("1-2", "0-2")) return `${team} lose ${code}`;
+  if (has("0-2")) return `${team} lose ${code} 0–2`;
+  if (has("1-2")) return `${team} lose ${code} 1–2`;
+  if (has("2-1", "1-2", "0-2")) return `${team} don't win ${code} 2–0`;
+  return `${code} ends ${scores.map(([x, y]) => `${x}–${y}`).join(" or ")} for ${team}`;
+}
+
+export type ScenarioLine = { kind: "in" | "out" | "up" | "down" | "watch"; text: string; team: number };
+
+/**
+ * What one set decides, in sentences for the stream: who goes into the Grand Final or out with which
+ * result (when every way was counted), else how far a win or a loss moves the two teams, and the team
+ * watching that has most riding on it.
+ */
+export function stakeLines(s: Stake, r: Road, name: (t: number) => string): ScenarioLine[] {
+  const code = s.series.code;
+  const out: ScenarioLine[] = [];
+  const view = (t: number, sc: Score): Score => (t === s.b ? [sc[1], sc[0]] : sc);
+  const teamsHit = new Set<number>();
+  for (const kind of ["in", "out"] as const) {
+    const hit = new Map<number, Score[]>();
+    for (const o of s.outcomes) for (const t of kind === "in" ? o.clinch : o.out) (hit.get(t) ?? hit.set(t, []).get(t)!).push(o.score);
+    for (const [t, scores] of hit) {
+      teamsHit.add(t);
+      const end = kind === "in" ? "into the Grand Final" : "out";
+      if (t === s.a || t === s.b) {
+        out.push({ kind, team: t, text: `If ${ifClause(name(t), code, scores.map((sc) => view(t, sc)))}, they're ${end}.` });
+      } else {
+        const by = scores.every((sc) => sc[0] > sc[1]) ? s.a : scores.every((sc) => sc[1] > sc[0]) ? s.b : s.a;
+        out.push({ kind, team: t, text: `If ${ifClause(name(by), code, scores.map((sc) => view(by, sc)))}, ${name(t)} are ${end}.` });
+      }
+    }
+  }
+  // the two teams playing: a win and a loss, in chances (when nothing is certain for them)
+  for (const t of [s.a, s.b]) {
+    const rt = r.teams.find((x) => x.team === t);
+    if (!rt || rt.status !== "race" || teamsHit.has(t) || rt.next?.series.id !== s.series.id) continue;
+    const { ifWin, ifLose } = rt.next;
+    if (Math.abs(ifWin - ifLose) < 0.04) continue;
+    out.push({ kind: "up", team: t, text: `A win takes ${name(t)} from ${chanceText(rt.chance)} to ${chanceText(ifWin)}; a loss drops them to ${chanceText(ifLose)}.` });
+  }
+  // the team watching with most riding on it
+  const pA = s.outcomes.filter((o) => o.score[0] > o.score[1]), pB = s.outcomes.filter((o) => o.score[1] > o.score[0]);
+  const avg = (l: OutcomeEffect[], t: number) => { const w = l.reduce((a, o) => a + o.p, 0); return w ? l.reduce((a, o) => a + o.p * o.chance[t], 0) / w : 0; };
+  const watch = r.teams.filter((t) => t.team !== s.a && t.team !== s.b && t.status === "race" && !teamsHit.has(t.team))
+    .map((t) => ({ t: t.team, a: avg(pA, t.team), b: avg(pB, t.team) })).sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b))[0];
+  if (watch && Math.abs(watch.a - watch.b) >= 0.06) {
+    const fan = watch.a > watch.b ? s.a : s.b;
+    out.push({ kind: "watch", team: watch.t, text: `${name(watch.t)} want ${name(fan)} to win: ${chanceText(Math.max(watch.a, watch.b))} if they do, ${chanceText(Math.min(watch.a, watch.b))} if not.` });
+  }
+  return out;
 }

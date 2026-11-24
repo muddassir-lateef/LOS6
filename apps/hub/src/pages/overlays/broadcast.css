@@ -752,3 +752,13 @@
 .bc-today-what i { font-style: normal; color: var(--gold); margin: 0 4px; font-size: 18px; }
 .bc-today-at { display: flex; align-items: baseline; gap: 8px; color: var(--gold-hi); font-weight: 700; }
 .bc-today-at small { font-family: Inter, sans-serif; font-size: 16px; color: #f08a7e; }
+
+/* road: the clinch number under the chance bar */
+.bc-rd-chance { gap: 6px; }
+.bc-rd-clinch { text-align: right; font-size: 14.5px; font-weight: 700; letter-spacing: .02em; color: var(--gold-hi); white-space: nowrap; }
+
+/* data views of the Standings scene: a still, darkened background instead of the moving one, with a
+   darker middle where the numbers sit (the moving video stays on Break, Draft and the Map Pool) */
+.bc-still { position: absolute; inset: 0; overflow: hidden; }
+.bc-still::before { content: ""; position: absolute; inset: -24px; background: url(/brand/v2/stone-still.webp) center / cover no-repeat; filter: blur(6px) brightness(.38) saturate(.85); }
+.bc-still::after { content: ""; position: absolute; inset: 0; background: radial-gradient(1250px 720px at 50% 60%, rgba(10,6,4,.62), rgba(10,6,4,.25) 70%, rgba(10,6,4,.5)); }

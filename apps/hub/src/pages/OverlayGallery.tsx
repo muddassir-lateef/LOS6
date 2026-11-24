@@ -18,6 +18,15 @@ const PAGES = [
   { name: "Phone replay remote", path: "/remote", note: "Crew sign-in" },
   { name: "Standings · Road to the Grand Final", path: "/overlay/standings?view=bracket", note: "Each team's chance, what it needs, what the next set decides" },
   { name: "Standings · Head to head", path: "/overlay/standings?view=h2h", note: "The set on air (or next); ?set=M7 for another" },
+  { name: "Standings · Tonight's scenarios", path: "/overlay/standings?view=scenarios", note: "Who goes through or out with which result, the next three sets" },
+  { name: "Standings · What just changed", path: "/overlay/standings?view=changed", note: "The last result and how every team's chance moved" },
+  { name: "Standings · The race", path: "/overlay/standings?view=race", note: "Every team's chance after each set, as a chart" },
+  { name: "Standings · Results grid", path: "/overlay/standings?view=grid", note: "Every pairing: scores, and the sets still to play" },
+  { name: "Standings · Team profile", path: "/overlay/standings?view=team", note: "One team; ?team=2 or ?team=Lahore for another" },
+  { name: "Standings · Player leaders", path: "/overlay/standings?view=players", note: "Most wins, win rates, pocket and flank, MVPs" },
+  { name: "Standings · Draft meta", path: "/overlay/standings?view=draft", note: "Picked and banned civs and maps, first bans" },
+  { name: "Standings · Records", path: "/overlay/standings?view=records", note: "Longest and fastest games, comebacks, runs" },
+  { name: "Standings · Today", path: "/overlay/standings?view=today", note: "Every set of the day" },
   { name: "Break · later today", path: "/overlay/break?corner=today", note: "The corner pinned to the sets coming up, with likely times" },
 ];
 

@@ -73,7 +73,7 @@ export const GUIDE = {
 - **Live → Show flow** walks you through a whole set one button at a time: the big button is the usual next move, with a few other choices under it.
 - **Space** presses the big button, **1** to **4** the other choices.
 - Before each set, the **Pre-show check** turns green when the mics hear sound, the scoreboard shows the set, its casters are named and its drafts are started.
-- **Player card** buttons put a player's card on stream for 12 s; **Head to head** and **Road to the Grand Final** are choices before and after a set.
+- **Player card** buttons put a player's card on stream for 12 s; **Head to head** and **Tonight's scenarios** are choices before a set, **What just changed** after one (Graphics → Standings scene has all fifteen views and **Rotate views**).
 - The Replays panel stays on the right; **R** and **H** work there too. **Showcase…** plays a team's or player's good plays.
 - **Automatic** shows the who-wins prediction (opens by itself when a game starts, 60 s) and the payout (its result on stream for 30 s).
 - The sections below are the same steps by hand.

@@ -150,13 +150,13 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 ## A set, step by step
 | Step | Big button | Other choices |
 |---|---|---|
-| **Before** | **Put M3 on air** (scoreboard, teams, colours) | Starting Soon, Break with a countdown, Head to head, Road to the Grand Final |
+| **Before** | **Put M3 on air** (scoreboard, teams, colours) | Starting Soon, Break with a countdown, Head to head, Tonight's scenarios (Road to the Grand Final before the final) |
 | **Drafts** | **Show the draft** (and **Open /draft** to start them) | Versus intro, Who wins the set? prediction, Head to head, fill in game 1's line-up early |
 | **Game N next** | **Start game N** (opens the line-up) | Versus (game 1), loop the last game's clips, Line-up scene, Casters |
 | **Game N live** | **Game N over: record the winner** | Back to Game, Game + PiP, Team A cams, Team B cams |
 | **Game N ended** (not recorded) | **Record game N** | Replay its last clip, Casters |
 | **Wrap-up** | **End M3** (finishes the set, the standings move) | Casters, loop the whole set's clips, Road to the Grand Final |
-| **After the set** | **Open the MVP vote** | Road to the Grand Final, Break with a countdown, skip the vote and put the next set on air, Standings |
+| **After the set** | **Open the MVP vote** | What just changed (after a group set), Break with a countdown, skip the vote and put the next set on air, Standings |
 
 1. **Before:** when the teams are at their PCs, **Put M3 on air**. Starting Soon or a Break with the countdown while you wait.
 2. **Drafts:** start both drafts at **/draft** and send the captains their links ([captain's guide](/help/captains)). **Show the draft** puts the Draft scene on air. Game 1 can't start until both drafts are finished; the step says where each one is.
@@ -166,7 +166,7 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 6. **Wrap-up:** once a team has won the set, **End M3**, then the MVP vote, Standings and a break.
 
 ## The story screens (Standings scene)
-**Head to head** and **Road to the Grand Final** are views of the Standings scene: the flow's choice switches the view and cuts to it in one go (or Graphics → Standings screen).
+**Head to head**, **Road to the Grand Final**, **Tonight's scenarios** and **What just changed** are views of the Standings scene: the flow's choice switches the view and cuts to it in one go (or Graphics → Standings scene, which has [all fifteen views and the rotation](/help/standings-views)).
 - **Head to head**: the set on air (or next): each team's place and points, sets and maps won, form, average game length, Grand Final chance and what it needs, their most played civs, best civ, each player's record and civ, their records on the same maps, and every earlier meeting map by map.
 - **Road to the Grand Final**: for every team its chance of the top 2, a line showing how that chance moved after each set, the places it can still finish, and **what it needs** in plain words ("Win M7 → into the Grand Final", "Lose M9 0–2 → out", "Win out, and needs Hawks to beat Lions (M12)", "Done on 9 pts · needs Hawks to win M14"). **In** and **Out** are certain. Beside it, **what's at stake** in the next set: each of the four results (2–0, 2–1, 1–2, 0–2) and what it does: who goes through, who's out, whose chance jumps.
 - How the chances work: every game is a coin flip, so each set ends 2–0, 2–1, 1–2 or 0–2 equally often (a set already under way starts from its score). With 8 sets or fewer left, every way the rest can go is counted, so "into the Grand Final" and "out" are certain. Earlier it uses 12,000 simulated ways (the footer says which).
@@ -289,6 +289,36 @@ With automations on, some steps happen by themselves; watch the strip under the 
 - Anyone under ${COMEBACK} coins gets topped back up to ${COMEBACK} once a day (comeback coins). The predictor of the day bonus is a fixed ${PREDICTOR_BONUS}.
 
 Viewers' side: [Predictions & Indy Coins](/help/predictions).
+`,
+  },
+  {
+    slug: "standings-views", audience: "crew", title: "The Standings screens",
+    summary: "Live → Graphics → Standings scene: fifteen views (the table, the race, teams, players, drafts, records, today) and a rotation you can switch on.",
+    keywords: "standings views road race scenarios what changed results grid team profile player leaders draft meta records today rotate rotation cycle background",
+    body: `
+**Live → Graphics → Standings scene** picks what the Standings scene shows. Switching animates on stream. Hover a view for a one-line description. Every view sits on a still, darkened background (in the v2 look) so the numbers read well; the moving video stays on Break, Draft and the Map Pool. Preview any view at **/overlay/standings?view=…** (Overlay gallery).
+
+## The race
+- **Table**: points, sets, maps, form.
+- **Road to the final**: each team's chance of the Grand Final, what it needs, what the next set decides. Under the chance, the **clinch number** when there is one: "In with 2 more wins" (that many set wins, any score, and it's in whatever else happens) or "In if they win out".
+- **Scenarios** (Tonight's scenarios): the next three sets in plain sentences: "If Lahore win M7, they're into the Grand Final", "If Quetta lose M8 0–2, they're out", how far a win or a loss moves each team, and the team watching that has most riding on it. Beside it, where every team stands. Before a group set, Show flow offers it.
+- **What changed** (What just changed): the last result, its maps, who went through or out, and every team's chance moving from before to after, with the biggest swing marked. After a group set, Show flow offers it.
+- **The race**: a chart of every team's chance after each set, from the start.
+- **Results grid**: every pairing: scores (green won, red lost, read across), the set live now, and the match number and time of the ones still to play.
+
+## Teams & players
+- **Head to head**: the set on air (or next), side by side.
+- **Team profile**: one team: chance and what it needs, players (record, main civ, pocket or flank), their civs, results, sets still to play, maps, average game. **Team profile shows** picks the team; by default it's team A of the set on air (or the next set).
+- **Player leaders**: most wins, best win rate (with a minimum of games), best pocket and best flank, and set MVPs from the MVP votes.
+
+## Numbers
+- **Today**: every set of the day: results, the one on air, up next, and the day's games and lengths.
+- **Draft meta**: most picked civs (and how they did), most banned (and how often picked or banned), the most common first ban, and the maps: picked, banned, played.
+- **Records**: longest game, fastest win, comebacks from 0–1, sets that went the distance, the longest set, winning runs (team and player), a civ specialist, the slowest map.
+- **Civ & map stats**, **Indy Coins** (the coin leaderboard and the last prediction's winners) and **3D towers**, as before.
+
+## Rotate views
+Switch **Rotate views** on and tick the views to play in turn (at least two), and how long each stays (12 to 60 seconds). Every screen shows the same view at the same moment. A dot marks the ticked views. Picking a view while it rotates stops the rotation on that view; **Undo** starts it again. Switch it off to stay on one view. Copilot can do it too ("rotate the table, road and results grid every 20 seconds").
 `,
   },
   {

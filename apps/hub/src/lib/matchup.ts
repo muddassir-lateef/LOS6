@@ -188,3 +188,8 @@ export function talkingPoints(x: {
 }
 
 const ordinal = (k: number) => `${k}${k === 1 ? "st" : k === 2 ? "nd" : k === 3 ? "rd" : "th"}`;
+
+/** One team's profile (Standings → Team profile): the same numbers as one side of the Head to head. */
+export function teamProfile(team: number, x: Omit<Parameters<typeof matchup>[0], "a" | "b">): Profile {
+  return matchup({ ...x, a: team, b: team }).a;
+}

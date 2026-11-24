@@ -243,10 +243,11 @@ const simBar = await ev(`({ bar: !!document.querySelector('.sim'), start: [...do
 ok("Simulator: the button opens the bar with Start (or End, if one is running)", simBar.bar && simBar.start, JSON.stringify(simBar));
 await shot("u8-sim", false);
 await ev(`localStorage.setItem("los6.simOpen","0"); true`);
-// Graphics → Standings scene: six views in a narrow card stay one line each (they used to squeeze into a pill and wrap)
+// Graphics → Standings scene: fifteen views in three groups, one line each, the rotation switch (not
+// switched on here: it would change what the real Standings scene shows)
 await ev(`[...document.querySelectorAll('.live-part')].find(b => b.textContent.includes('Graphics'))?.click(); true`); await sleep(1200);
-const stv = await ev(`(() => { const g = document.querySelector('[aria-label="Standings view"]'); if (!g) return null; g.scrollIntoView({ block: "center" }); const b = [...g.querySelectorAll('button')]; return { n: b.length, tallest: Math.max(...b.map(x => x.getBoundingClientRect().height)), spill: g.scrollWidth > g.clientWidth + 1 }; })()`);
-ok("Standings scene: every view is a one-line button that fits the card", !stv || (stv.n >= 6 && stv.tallest <= 44 && !stv.spill), JSON.stringify(stv));
+const stv = await ev(`(() => { const gs = [...document.querySelectorAll('[aria-label^="Standings view"]')]; if (!gs.length) return null; gs[0].scrollIntoView({ block: "center" }); const b = gs.flatMap(g => [...g.querySelectorAll('button')]); return { groups: gs.length, n: b.length, tallest: Math.max(...b.map(x => x.getBoundingClientRect().height)), spill: gs.some(g => g.scrollWidth > g.clientWidth + 1), rotate: !!document.querySelector('.st-switch input[type=checkbox]'), hints: b.every(x => x.title) }; })()`);
+ok("Standings scene: 15 views in 3 groups, one-line buttons that fit, each with a hint, and the Rotate views switch", stv && stv.groups === 3 && stv.n === 15 && stv.tallest <= 44 && !stv.spill && stv.rotate && stv.hints, JSON.stringify(stv));
 await shot("u8-standings-views", false);
 
 await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);

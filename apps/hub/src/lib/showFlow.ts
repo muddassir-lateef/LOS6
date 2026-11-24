@@ -63,10 +63,12 @@ export function showFlow(x: FlowInput): Flow {
     obs && has(scene) && x.program !== scene ? { label, id: "scene.go", args: { scene }, obs: true, hint } : null;
   const opts = (...l: (FlowOption | null | false)[]) => l.filter((o): o is FlowOption => !!o).slice(0, 4);
   // a Standings view and the Standings scene in one go (flow.standings: ShowFlow runs both)
-  const stand = (view: "h2h" | "bracket" | "table", label: string, hint: string): FlowOption | null =>
+  const stand = (view: "h2h" | "bracket" | "table" | "scenarios" | "changed", label: string, hint: string): FlowOption | null =>
     obs && has("Standings") ? { label, id: "flow.standings", args: { view }, obs: true, hint } : null;
   const road = () => stand("bracket", "Road to the Grand Final", "Who's in, who needs what, on Standings");
   const h2h = () => stand("h2h", "Head to head", "The two teams side by side, on Standings");
+  const scenarios = () => stand("scenarios", "Tonight's scenarios", "Who goes through or out with which result, on Standings");
+  const changed = () => stand("changed", "What just changed", "The result and how every team's chance moved, on Standings");
   const live = x.series.find((s) => s.status === "live") ?? null;
   const openPoll = (q: (p: Poll) => boolean) => x.polls.some((p) => p.kind === "predict" && p.answer === null && p.status !== "closed" && q(p));
 
@@ -82,7 +84,7 @@ export function showFlow(x: FlowInput): Flow {
         phase: "after", rail: railFor(done, null, x, "after"), title: `${done.code} is over`, gameLive: false,
         why: "Let the crowd pick the set's MVP, show the table, then a break until the next set.",
         primary: { label: `Open the MVP vote for ${done.code}`, id: "mvp.open", args: { series: done.code }, hint: "On every phone and on stream" },
-        options: opts(road(), breakOpt(obs, has), putNext && { ...putNext, label: `Skip the vote: ${putNext.label}` }, stand("table", "Standings", "The table after this result")),
+        options: opts(done.stage === "group" ? changed() : road(), breakOpt(obs, has), putNext && { ...putNext, label: `Skip the vote: ${putNext.label}` }, stand("table", "Standings", "The table after this result")),
         scenes: sceneList("Casters", "Standings", "Break", "Champions"),
       };
     }
@@ -92,7 +94,7 @@ export function showFlow(x: FlowInput): Flow {
       phase: "before", rail, title: `Before ${next.code}`, gameLive: false,
       why: `${next.code} (${next.label}) is next. Put it on air when the teams are at their PCs: the scoreboard, drafts and game log follow it.`,
       primary: putNext,
-      options: opts(go("Starting Soon", "With the countdown"), breakOpt(obs, has), h2h(), road()),
+      options: opts(go("Starting Soon", "With the countdown"), breakOpt(obs, has), h2h(), next.stage === "group" ? scenarios() : road()),
       scenes: sceneList("Starting Soon", "Casters", "Break", "Standings", "Map Pool"),
     };
   }

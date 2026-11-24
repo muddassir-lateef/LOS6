@@ -177,7 +177,9 @@ ok("timing: with another timed set, its pace counts (game 36 min, drafts 10)", t
   // show flow: the story screens as choices; keys
   const before = F.showFlow({ ...fb, series: [S({ code: "M1", position: 1 }), S({ code: "M2", position: 2 })] });
   const after = F.showFlow({ ...fb, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "M2", position: 2 })] });
-  ok("flow: Before offers Head to head and Road; After offers Road", before.options.some((o) => o.id === "flow.standings" && o.args.view === "h2h") && before.options.some((o) => o.args?.view === "bracket") && after.options.some((o) => o.args?.view === "bracket"), before.options.map((o) => o.label).join(", "));
+  ok("flow: Before a group set offers Head to head and Tonight's scenarios; after one, What just changed", before.options.some((o) => o.id === "flow.standings" && o.args.view === "h2h") && before.options.some((o) => o.args?.view === "scenarios") && after.options.some((o) => o.args?.view === "changed"), before.options.map((o) => o.label).join(", ") + " / " + after.options.map((o) => o.label).join(", "));
+  const beforeGF = F.showFlow({ ...fb, mvp: false, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "GF", position: 2, stage: "final", best_of: 5 })] });
+  ok("flow: before the Grand Final, Road to the Grand Final instead of scenarios", beforeGF.options.some((o) => o.args?.view === "bracket") && !beforeGF.options.some((o) => o.args?.view === "scenarios"), beforeGF.options.map((o) => o.label).join(", "));
   const K = await load("/src/lib/shortcuts.ts");
   const keyEv = (code, target) => ({ code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target });
   const onButton = { closest: (sel) => (sel.includes("button") ? {} : null) }, onPage = { closest: () => null };

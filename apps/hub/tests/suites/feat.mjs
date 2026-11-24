@@ -115,8 +115,9 @@ await supabase.storage.from("crowd").remove([path]);
 
 // ---- automation recipes check out against the real catalog
 const replay = { clip: async () => {}, instant: async () => {}, playStarred: async () => {}, stop: () => {}, loop: () => "", playLast: () => "", clipVote: async () => "", playClipWinner: () => "" };
-const catalog = [...A.broadcastActions({ obs: { obs: { call: async () => ({}) }, info: { audio: [], scenes: [] } }, hub, config: { autoAudio: false }, replay }), ...A.showActions({ hub, series: [s], teams, polls: [] })];
-for (const key of ["game-start", "game-end", "series-mvp"]) {
+const GA = await load("/src/lib/gameActions.ts");
+const catalog = [...A.broadcastActions({ obs: { obs: { call: async () => ({}) }, info: { audio: [], scenes: [] } }, hub, config: { autoAudio: false }, replay }), ...A.showActions({ hub, series: [s], teams, polls: [] }), ...GA.gameActions({ hub, series: [s], teams, games: [], polls: [], clock: [] })];
+for (const key of AU.READY.map((r) => r.key)) {
   const tp = AU.TEMPLATES.find((x) => x.key === key);
   let e = ""; try { AU.normalize({ trigger: tp.trigger, steps: tp.steps, cooldown: tp.cooldown }, catalog); } catch (x) { e = x.message; }
   ok(`recipe “${tp?.name}” is valid`, !!tp && !e, e);

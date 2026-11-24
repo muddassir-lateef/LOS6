@@ -181,6 +181,31 @@ ok("timing: with another timed set, its pace counts (game 36 min, drafts 10)", t
   ok("flow: Before a group set offers Head to head and Tonight's scenarios; after one, What just changed", before.options.some((o) => o.id === "flow.standings" && o.args.view === "h2h" && o.args.scene === "Teams") && before.options.some((o) => o.args?.view === "scenarios") && after.options.some((o) => o.args?.view === "changed"), before.options.map((o) => o.label).join(", ") + " / " + after.options.map((o) => o.label).join(", "));
   const beforeGF = F.showFlow({ ...fb, mvp: false, series: [S({ code: "M1", status: "done", score_a: 2 }), S({ code: "GF", position: 2, stage: "final", best_of: 5 })] });
   ok("flow: before the Grand Final, Road to the Grand Final instead of scenarios", beforeGF.options.some((o) => o.args?.view === "bracket") && !beforeGF.options.some((o) => o.args?.view === "scenarios"), beforeGF.options.map((o) => o.label).join(", "));
+  // the day's start and end
+  const days = ["2026-12-17", "2026-12-18"];
+  const pkAt = (d, h) => `${d}T${String(h - 5).padStart(2, "0")}:00:00Z`; // Pakistan hour h on day d
+  const dayOne = [S({ code: "M1", position: 1, starts_at: pkAt(days[0], 14) }), S({ code: "M2", position: 2, starts_at: pkAt(days[0], 17) }), S({ code: "M3", position: 3, starts_at: pkAt(days[1], 14) })];
+  const doors = F.showFlow({ ...fb, series: dayOne, streaming: false, today: days[0], days });
+  ok("flow: Doors open before the day's first set while the stream isn't live: Go live", doors.phase === "doors" && doors.primary?.id === "stream.start", `${doors.phase} ${doors.primary?.label}`);
+  const live1 = F.showFlow({ ...fb, series: dayOne, streaming: true, today: days[0], days });
+  ok("flow: once live, Before the first set", live1.phase === "before" && live1.primary?.id === "series.scoreboard", live1.phase);
+  const dayDone = [S({ code: "M1", position: 1, starts_at: pkAt(days[0], 14), status: "done", score_a: 2 }), S({ code: "M2", position: 2, starts_at: pkAt(days[0], 17), status: "done", score_b: 2 }), S({ code: "M3", position: 3, starts_at: pkAt(days[1], 14) })];
+  const end1 = F.showFlow({ ...fb, mvp: false, series: dayDone, streaming: true, today: days[0], days, checkpoints: [] });
+  ok("flow: End of day after the day's last set: save \"End of day 1\" first", end1.phase === "dayend" && end1.primary?.id === "flow.checkpoint" && end1.primary.args?.name === "End of day 1", `${end1.phase} ${end1.primary?.label}`);
+  ok("…with the predictor of the day and the recap link beside it", ["predictor.crown", "flow.recap"].every((id) => end1.options.some((o) => o.id === id)), end1.options.map((o) => o.label).join(", "));
+  const end2 = F.showFlow({ ...fb, mvp: false, series: dayDone, streaming: true, today: days[0], days, checkpoints: ["End of day 1 · Thu"] });
+  ok("…then End the stream", end2.primary?.id === "stream.stop", end2.primary?.label);
+  const end3 = F.showFlow({ ...fb, mvp: false, series: dayDone, streaming: false, today: days[0], days, checkpoints: ["End of day 1"] });
+  ok("…and with both done, nothing left to press", end3.phase === "dayend" && end3.primary === null);
+  const nextDay = F.showFlow({ ...fb, mvp: false, series: dayDone, streaming: false, today: days[1], days });
+  ok("flow: the next morning, Doors open again", nextDay.phase === "doors", nextDay.phase);
+
+  // the ready-made automations: valid recipes, unique keys, the victory takeover among them
+  const AU2 = await load("/src/lib/automations.ts");
+  const keys = AU2.READY.map((r) => r.key);
+  ok("ready-made automations: unique keys, each in a group", new Set(keys).size === keys.length && AU2.READY.every((r) => AU2.READY_GROUPS.some((g) => g.id === r.group)), keys.join(", "));
+  ok("…the victory takeover is one of them (on), not hidden in the TVs", AU2.READY.some((r) => r.key === "victory-tvs" && r.on && r.trigger.on === "match.decided" && r.steps.some((st) => st.do === "tv.control" && /victory:/.test(st.args?.slide))));
+  ok("…no ready-made one uses the retired tv.pin", !AU2.READY.some((r) => r.steps.some((st) => st.do === "tv.pin")));
   const K = await load("/src/lib/shortcuts.ts");
   const keyEv = (code, target) => ({ code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target });
   const onButton = { closest: (sel) => (sel.includes("button") ? {} : null) }, onPage = { closest: () => null };

@@ -45,7 +45,7 @@ import { StingerFrame, useStingerClock } from "./Stinger";
 import { useSeriesClock } from "../../lib/seriesClock";
 import { page, PUBLIC_SITE } from "../../lib/site";
 import { faceFor, useFace } from "../../lib/faces";
-import { VictoryShow, useVictory } from "./TvVictory";
+import { VictoryShow } from "./TvVictory";
 import { mirrorSlide, overlayDef, panelSlide, parseSlide, pickScreen, screensOf, takeoverOn, type TvSlide } from "../../lib/tvScreens";
 
 /** The event day a moment belongs to, in Lahore (play runs past midnight, so before 6 am counts as the day before). */
@@ -151,16 +151,16 @@ export function TvScreen() {
   const list = (only ? only.map(panelSlide) : screen.slides).filter(playable);
 
   // what's on: a takeover, else the old "pin" (every TV), else this TV's mode
-  const takeover = takeoverOn(state.tv.takeover, screen.id, now.getTime()) ? state.tv.takeover!.slide : null;
+  // a takeover (a TV with Celebrate wins off skips the victory showcase)
+  const tk = takeoverOn(state.tv.takeover, screen.id, now.getTime()) ? state.tv.takeover!.slide : null;
+  const takeover = tk && tk.kind === "victory" && screen.celebrate === false ? null : tk;
   const pinned = state.tv.pin && has[state.tv.pin] ? panelSlide(state.tv.pin) : null;
   const held = screen.mode === "hold" ? (screen.slides.find((x) => x.id === screen.hold && playable(x)) ?? list[0] ?? null) : null;
   const mirrored = screen.mode === "mirror" ? mirrorSlide(state.show.onAir, state.show.standingsView, state.show.teamsView) : null;
   // ?slide=standings:grid (or food, text:Hello|World…) previews one slide, e.g. from the Overlay gallery
   const forced = useMemo(() => (q.get("slide") ? parseSlide(q.get("slide")!) : null), []);
-  // a set just won: the victory takeover, on every TV that celebrates wins (Venue TVs → Celebrate wins)
-  const victory = useVictory(series, screen.celebrate !== false && !forced);
-  const won: TvSlide | null = victory ? { id: `victory-${victory.code}`, kind: "victory", series: victory.code } : null;
-  const fixed = forced ?? won ?? takeover ?? pinned ?? held ?? mirrored;
+  // a set won: the ready-made automation "Set won → victory takeover on the TVs" puts it on as a takeover
+  const fixed = forced ?? takeover ?? pinned ?? held ?? mirrored;
 
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);

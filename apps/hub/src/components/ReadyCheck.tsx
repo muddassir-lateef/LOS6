@@ -13,6 +13,7 @@ import { useSeriesGames } from "../lib/seriesGames";
 import type { Obs } from "../lib/obs";
 import { useSeries } from "../lib/series";
 import { useSim } from "../lib/simulator";
+import { useCheckpoints } from "../lib/checkpoints";
 import type { useHubState } from "../lib/state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -26,6 +27,7 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
   const sim = useSim();
   const published = usePublishedTeams();
   const loggedGames = useSeriesGames();
+  const checkpoints = useCheckpoints();
   const [extra, setExtra] = useState<{ diskMb: number | null; inputs: string[] | null; published: boolean | null }>({ diskMb: null, inputs: null, published: null });
   const on = obs.status === "connected";
   const refresh = useCallback(async () => {
@@ -79,6 +81,13 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
       return { key: "data", label: "Data check", level: (bad.length ? "bad" : issues.length ? "warn" : "ok") as Level,
         note: issues.length ? `${issues.slice(0, 3).map((x) => x.text).join("; ")}${issues.length > 3 ? ` (+${issues.length - 3} more: Setup → Data check)` : ""}.` : "Teams, players, series and the game log look right." };
     })(),
+    (() => {
+      // the last finished set should be inside a checkpoint (End of day N) before a new day starts
+      const lastDone = (series ?? []).filter((s) => s.status === "done").sort((a, b) => b.position - a.position)[0] ?? null;
+      const cpAfter = !!lastDone && (checkpoints ?? []).some((c) => !c.during_sim && !c.auto);
+      return { key: "checkpoint", label: "Yesterday saved", level: (!lastDone || cpAfter ? "ok" : "warn") as Level,
+        note: !lastDone ? "Nothing played yet." : cpAfter ? `Latest checkpoint: “${(checkpoints ?? []).find((c) => !c.during_sim && !c.auto)?.name}”.` : "No checkpoint of the real event yet: Live → Simulator → Checkpoints → Save (Show flow offers it at the end of each day)." };
+    })(),
     { key: "series", label: "Next series set", level: live ? "ok" : next ? "warn" : "bad",
       note: live ? `${live.label} is on the scoreboard.` : next ? `${next.label} is next: Live → Match → Put on scoreboard.` : "No series left to play." },
   ];
@@ -114,5 +123,29 @@ export function ReadyCheck({ obs, hub, config }: { obs: Obs; hub: Hub; config: H
         </div>
       )}
     </div>
+  );
+}
+
+
+/** The same checks as a list on the page (Show flow → Doors open): the one "are we ready?" for the day. */
+export function ReadyList({ obs, hub, config }: { obs: Obs; hub: Hub; config: HubConfig }) {
+  const { checks, refresh } = useReadyChecks(obs, hub, config, 30_000);
+  const good = checks.filter((c) => c.level === "ok").length;
+  return (
+    <section className="flow-ready" aria-label="Ready for show?">
+      <div className="ready-head">
+        <b>Ready for show? {good}/{checks.length}</b>
+        <span className="spacer" />
+        <button className="btn btn-ghost btn-icon btn-sm" aria-label="Check again" onClick={refresh}><RefreshCw size={14} /></button>
+      </div>
+      <ul className="ready-list">
+        {checks.map((c) => (
+          <li key={c.key} className={`is-${c.level}`}>
+            {c.level === "ok" ? <CheckCircle2 size={16} /> : c.level === "warn" ? <CircleAlert size={16} /> : <XCircle size={16} />}
+            <span><b>{c.label}</b><small>{c.note}</small></span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

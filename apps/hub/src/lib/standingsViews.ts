@@ -18,7 +18,6 @@ export const STANDINGS_VIEWS = [
   { id: "today", label: "Today", title: "Today's results", group: "numbers", hint: "Every set of the day: results, on air, still to come" },
   { id: "draft", label: "Draft meta", title: "The draft meta", group: "numbers", hint: "Most picked and banned civs and maps, first bans" },
   { id: "records", label: "Records", title: "LOS6 records", group: "numbers", hint: "Longest and fastest games, comebacks, streaks" },
-  { id: "stats", label: "Civ & map stats", title: "Civs & maps", group: "numbers", hint: "Most played civs and win rates, maps, top players" },
   { id: "coins", label: "Indy Coins", title: "Indy Coin leaderboard", group: "numbers", hint: "The coin leaderboard and the last prediction's winners" },
   { id: "towers", label: "3D towers", title: "Standings", group: "numbers", hint: "The table as 3D towers" },
 ] as const;

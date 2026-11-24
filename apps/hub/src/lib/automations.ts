@@ -25,6 +25,7 @@
 // sensitive one asks again). With no dashboard open, nothing runs.
 
 import { toolOn } from "./features";
+import { gameActions } from "./gameActions";
 import { useSeriesClock } from "./seriesClock";
 import { asSource } from "./undo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -109,6 +110,8 @@ export type Automation = {
   run_tab?: string | null; run_heartbeat?: string | null; run_event?: Event | null; run_wait_until?: string | null;
   /** migration 0061: the whiteboard drawing (components/AutomationBoard.tsx); the engine ignores it */
   board?: unknown;
+  /** migration 0069: which ready-made one this is (null: your own) */
+  ready_key?: string | null;
 };
 
 // This browser tab's id. sessionStorage survives a reload, so after one PREV_TAB is the id the
@@ -285,12 +288,76 @@ function fill(v: unknown, vars: Record<string, string>, missing: string[]) {
   });
 }
 
-// ---------------------------------------------------------------- ready-made recipes
+// ---------------------------------------------------------------- ready-made automations
+// What the app does by itself on the day, as automations everyone can see, switch on or off and test
+// (Live → Automations → Ready-made; migration 0069). Defined here, each with a key: every dashboard
+// adds any that are missing and keeps them as defined (ensureReadyMade). on: switched on when first
+// added. To change one, copy it into your own (Copy to edit) and switch the ready-made one off.
 
-export type Template = { key: string; name: string; why: string; trigger: Trigger; steps: Step[]; cooldown?: number };
-export const TEMPLATES: Template[] = [
+export type Template = { key: string; name: string; why: string; trigger: Trigger; steps: Step[]; cooldown?: number; on?: boolean; group: "core" | "tvs" | "stream" };
+export const READY: Template[] = [
+  // ---- the core of a set
   {
-    key: "draft-to-game", name: "Civ draft done → scoreboard and game 1 prediction",
+    key: "game-predict", group: "core", on: true, name: "Game starts → who-wins prediction (60 s)",
+    why: "Saving a game's line-up (that starts it) opens “Who wins game N?” on every phone and on stream: 60 s to vote, 60 s on screen. Tied to that game, so its result pays out exactly this one; never a second one for the same game.",
+    trigger: { on: "game.started" },
+    steps: [{ do: "poll.open", args: { game: "{game}", kind: "predict", series: "{seriesCode}", options: "{teamA} | {teamB}", question: "Who wins game {game}?", showSeconds: 60, voteSeconds: 60 } }],
+    cooldown: 10,
+  },
+  {
+    key: "payout-result", group: "core", on: true, name: "Payout → show the result on stream (30 s)",
+    why: "Saving a game's winner pays out its prediction; then the result (the right answer, the pot, the biggest winners) comes back on stream for 30 s.",
+    trigger: { on: "poll.settled" },
+    steps: [{ do: "poll.show", args: { poll: "{poll}", seconds: 30 } }],
+    cooldown: 5,
+  },
+  // ---- the venue TVs follow the show
+  {
+    key: "victory-tvs", group: "tvs", on: true, name: "Set won → victory takeover on the TVs",
+    why: "The moment the winning result of a set is saved: every venue TV plays the 30-second victory showcase of the winner (its banner, VICTORY, the players), then carries on. A TV with Celebrate wins off skips it.",
+    trigger: { on: "match.decided" },
+    steps: [{ do: "tv.control", args: { do: "takeover", slide: "victory:{seriesCode}", seconds: 30, screen: "all" } }],
+    cooldown: 20,
+  },
+  {
+    key: "tv-changed", group: "tvs", on: true, name: "Set finished → What just changed on every TV",
+    why: "When you press End series: every venue TV shows What just changed (the result and every team's chance moving) for 90 seconds, then carries on.",
+    trigger: { on: "series.done" },
+    steps: [{ wait: 5 }, { do: "tv.control", args: { do: "takeover", slide: "standings:changed", seconds: 90, screen: "all" } }],
+  },
+  {
+    key: "tv-break-list", group: "tvs", on: true, name: "Break → TVs on the Break list",
+    why: "When the stream cuts to Break: every venue TV switches to the saved Break list (What changed, the table, coins, the grid, photos).",
+    trigger: { on: "scene.changed", scene: "Break" },
+    steps: [{ do: "tv.control", args: { do: "preset", preset: "Break", screen: "all" } }],
+  },
+  {
+    key: "tv-match-list", group: "tvs", on: true, name: "Back to Game → TVs on the Match on list",
+    why: "When the stream cuts back to Game: every venue TV switches to the saved Match on list (score, draft, poll, today, the Road).",
+    trigger: { on: "scene.changed", scene: "Game" },
+    steps: [{ do: "tv.control", args: { do: "preset", preset: "Match on", screen: "all" } }],
+  },
+  {
+    key: "tv-game-score", group: "tvs", name: "Game starts → TV 2 holds the score",
+    why: "When a game starts: the second venue TV (the players' area) holds the score and up next until the game ends.",
+    trigger: { on: "game.started" },
+    steps: [{ do: "tv.control", args: { do: "hold", slide: "live", screen: "2" } }],
+  },
+  {
+    key: "tv-game-rotate", group: "tvs", name: "Game over → TV 2 rotates again",
+    why: "When a game ends: the second venue TV goes back to rotating its list.",
+    trigger: { on: "game.ended" },
+    steps: [{ do: "tv.control", args: { do: "mode", mode: "rotate", screen: "2" } }],
+  },
+  // ---- the stream
+  {
+    key: "break-rotate", group: "stream", on: true, name: "Break → Standings views rotate",
+    why: "When the stream cuts to Break: the Standings scene plays the table, the Road, the results grid and the records in turn, 20 s each, so a cut to Standings during the break needs no clicks.",
+    trigger: { on: "scene.changed", scene: "Break" },
+    steps: [{ do: "standings.view", args: { rotate: "on", views: "table,bracket,grid,records", secs: 20 } }],
+  },
+  {
+    key: "draft-to-game", group: "stream", name: "Civ draft done → scoreboard and game 1 prediction",
     why: "When the civ draft finishes: the series goes on the scoreboard and a who-wins-game-1 prediction opens for 3 minutes, before the game. Tied to game 1: its result pays out exactly this one.",
     trigger: { on: "draft.done", draft: "civs" },
     steps: [
@@ -300,128 +367,86 @@ export const TEMPLATES: Template[] = [
     ],
   },
   {
-    key: "game-start", name: "Game started → Line-up, then Game",
+    key: "game-start", group: "stream", name: "Game started → Line-up, then Game",
     why: "When a game's line-up is saved (that starts it): the lower third goes, the Line-up scene shows the matchup for 20 seconds, then it cuts to Game.",
     trigger: { on: "game.started" },
-    steps: [
-      { do: "lowerthird.hide" },
-      { do: "scene.go", args: { scene: "Line-up" } },
-      { wait: 20 },
-      { do: "scene.go", args: { scene: "Game" } },
-    ],
+    steps: [{ do: "lowerthird.hide" }, { do: "scene.go", args: { scene: "Line-up" } }, { wait: 20 }, { do: "scene.go", args: { scene: "Game" } }],
     cooldown: 10,
   },
   {
-    key: "game-predict", name: "Game started → who-wins prediction",
-    why: "When a game starts: “Who wins game N?” opens for 3 minutes (the Dark Age), tied to that game, so saving its result pays out exactly this one. Never a second one for the same game.",
-    trigger: { on: "game.started" },
-    steps: [{ do: "poll.open", args: { kind: "predict", question: "Who wins game {game}?", options: "{teamA} | {teamB}", voteSeconds: 180, series: "{seriesCode}", game: "{game}" } }],
-    cooldown: 10,
-  },
-  {
-    key: "game-end", name: "Game over → replay, then its highlights",
+    key: "game-end", group: "stream", name: "Game over → replay, then its highlights",
     why: "When a game is over (End game, or its result saved): after 3 seconds its last clip replays, then that game's clips loop until you cut away.",
     trigger: { on: "game.ended" },
     steps: [{ wait: 3 }, { do: "replay.last", args: { game: "{game}" } }, { wait: 20 }, { do: "replay.loop", args: { game: "{game}" } }],
     cooldown: 20,
   },
   {
-    key: "game-won", name: "Game won → winner's lower third",
+    key: "game-won", group: "stream", name: "Game won → winner's lower third",
     why: "When a game's result is saved: a lower third with the winner and the series score. (Its prediction is paid out in the same save.)",
     trigger: { on: "game.won" },
     steps: [{ do: "lowerthird.show", args: { title: "{winner} take game {game}!", subtitle: "{teamA} {score} {teamB}", seconds: 8 } }],
     cooldown: 10,
   },
   {
-    key: "match-started", name: "Match started → on the scoreboard",
+    key: "match-started", group: "stream", name: "Match started → on the scoreboard",
     why: "When a match's game 1 starts: that match goes on the scoreboard (teams, colours, best-of), if it isn't already.",
     trigger: { on: "match.started" },
     steps: [{ do: "series.scoreboard", args: { code: "{seriesCode}" } }],
   },
   {
-    key: "match-decided", name: "Match won → End series and MVP vote",
+    key: "match-decided", group: "stream", name: "Match won → End series and MVP vote",
     why: "When the result that wins the match is saved (2-0, 2-1, or 3 wins in the final): End series (asks first), then the MVP vote opens. Use it instead of “Series finished → MVP vote”.",
     trigger: { on: "match.decided" },
     steps: [{ wait: 3 }, { do: "game.timer", args: { do: "finish", series: "{seriesCode}" } }, { wait: 10 }, { do: "mvp.open", args: { series: "{seriesCode}" } }],
   },
   {
-    key: "series-mvp", name: "Series finished → MVP vote",
+    key: "series-mvp", group: "stream", name: "Series finished → MVP vote",
     why: "When you press End series: spectators get an MVP vote with its six players (on stream; voting earns Indy Coins).",
     trigger: { on: "series.done" },
     steps: [{ wait: 10 }, { do: "mvp.open", args: { series: "{seriesCode}" } }],
   },
   {
-    key: "series-wrap", name: "Series finished → standings",
-    why: "When a series is finished: cut to Standings with the table, then show the Indy Coin results after 20 seconds.",
+    key: "series-wrap", group: "stream", name: "Series finished → What just changed on Standings",
+    why: "When a series is finished: the Standings scene shows What just changed and the stream cuts to it.",
     trigger: { on: "series.done" },
-    steps: [
-      { wait: 5 },
-      { do: "standings.view", args: { view: "table" } },
-      { do: "scene.go", args: { scene: "Standings" } },
-      { wait: 20 },
-      { do: "standings.view", args: { view: "coins" } },
-    ],
+    steps: [{ wait: 5 }, { do: "standings.view", args: { view: "changed" } }, { do: "scene.go", args: { scene: "Standings" } }],
   },
   {
-    key: "break-on", name: "Break → countdown and coin ranks",
-    why: "When you cut to Break: a 10-minute countdown and the venue TVs hold the Indy Coin ranks.",
-    trigger: { on: "scene.changed", scene: "Break" },
-    steps: [{ do: "countdown.start", args: { minutes: 10 } }, { do: "tv.pin", args: { panel: "coins" } }],
-  },
-  {
-    key: "break-off", name: "Back to Game → TVs rotate again",
-    why: "When you cut back to Game: the venue TVs go back to rotating.",
-    trigger: { on: "scene.changed", scene: "Game" },
-    steps: [{ do: "tv.pin", args: { panel: "none" } }],
-  },
-  {
-    key: "champions", name: "Grand Final finished → champions",
+    key: "champions", group: "stream", name: "Grand Final finished → champions",
     why: "When the Grand Final is finished: the champions reveal on the Champions scene and a message on the venue TVs.",
     trigger: { on: "series.done", series: "GF" },
-    steps: [
-      { wait: 3 },
-      { do: "champion.reveal" },
-      { do: "scene.go", args: { scene: "Champions" } },
-      { do: "tv.announce", args: { message: "{winner} are the League of Shaheens VI champions!" } },
-    ],
-  },
-  {
-    key: "break-coins", name: "Every 5 min on Break → coin ranks",
-    why: "Every 5 minutes while Break is on air: the Standings screen switches to the Indy Coin results.",
-    trigger: { on: "every", minutes: 5, scene: "Break" },
-    steps: [{ do: "standings.view", args: { view: "coins" } }],
-  },
-  {
-    key: "tv-changed", name: "Set finished → What just changed on every TV",
-    why: "When a series is finished: every venue TV shows What just changed (the result and every team's chance moving) for 90 seconds, then carries on.",
-    trigger: { on: "series.done" },
-    steps: [{ wait: 5 }, { do: "tv.control", args: { do: "takeover", slide: "standings:changed", seconds: 90, screen: "all" } }],
-  },
-  {
-    key: "tv-game-score", name: "Game starts → TV 2 holds the score",
-    why: "When a game starts: the second venue TV (the players' area) holds the score and up next until the game ends.",
-    trigger: { on: "game.started" },
-    steps: [{ do: "tv.control", args: { do: "hold", slide: "live", screen: "2" } }],
-  },
-  {
-    key: "tv-game-rotate", name: "Game over → TV 2 rotates again",
-    why: "When a game ends: the second venue TV goes back to rotating its list.",
-    trigger: { on: "game.ended" },
-    steps: [{ do: "tv.control", args: { do: "mode", mode: "rotate", screen: "2" } }],
-  },
-  {
-    key: "tv-break-list", name: "Break → TVs on the Break list",
-    why: "When you cut to Break: every venue TV switches to the saved Break list (What changed, the table, coins, the grid, photos).",
-    trigger: { on: "scene.changed", scene: "Break" },
-    steps: [{ do: "tv.control", args: { do: "preset", preset: "Break", screen: "all" } }],
-  },
-  {
-    key: "tv-match-list", name: "Back to Game → TVs on the Match on list",
-    why: "When you cut back to Game: every venue TV switches to the saved Match on list (score, draft, poll, today, the Road).",
-    trigger: { on: "scene.changed", scene: "Game" },
-    steps: [{ do: "tv.control", args: { do: "preset", preset: "Match on", screen: "all" } }],
+    steps: [{ wait: 3 }, { do: "champion.reveal" }, { do: "scene.go", args: { scene: "Champions" } }, { do: "tv.announce", args: { message: "{winner} are the League of Shaheens VI champions!" } }],
   },
 ];
+/** (older name) */
+export const TEMPLATES = READY;
+export const READY_GROUPS: { id: Template["group"]; label: string; hint: string }[] = [
+  { id: "core", label: "The core of a set", hint: "Predictions and their results" },
+  { id: "tvs", label: "The venue TVs", hint: "What the TVs do by themselves" },
+  { id: "stream", label: "The stream", hint: "Scenes, standings and lower thirds that can run by themselves" },
+];
+export const readyOf = (a: { ready_key?: string | null }) => (a.ready_key ? READY.find((r) => r.key === a.ready_key) ?? null : null);
+export const isCustom = (a: { ready_key?: string | null }) => !a.ready_key;
+
+/**
+ * Adds the ready-made automations that are missing (switched on or off as defined) and keeps the
+ * others as defined (name, trigger, steps, cooldown; never the switch). Once per page load.
+ */
+let readyChecked = false;
+export async function ensureReadyMade(rows: Automation[]) {
+  if (readyChecked) return;
+  readyChecked = true;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  for (const t of READY) {
+    const row = rows.find((r) => r.ready_key === t.key);
+    const def = { name: t.name, trigger: t.trigger, steps: t.steps, cooldown_secs: t.cooldown ?? AUTO.cooldown.def };
+    if (!row) {
+      await supabase.from("automations").insert({ ...def, enabled: !!t.on, ready_key: t.key }); // a twin dashboard adding it too: the unique key keeps one
+    } else if (row.name !== def.name || !same(row.trigger, def.trigger) || !same(row.steps, def.steps) || row.cooldown_secs !== def.cooldown_secs) {
+      await supabase.from("automations").update({ ...def, updated_at: new Date().toISOString() }).eq("id", row.id);
+    }
+  }
+}
 
 // ---------------------------------------------------------------- data
 
@@ -502,14 +527,28 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const teams = useTeamsOrPlaceholders();
   const polls = usePolls();
   const connected = obs.status === "connected";
+  // the ready-made automations: added if missing, kept as defined (once per page load, staff only)
+  useEffect(() => { if (rows && ctx.enabled) void ensureReadyMade(rows).catch(() => {}); }, [!!rows, ctx.enabled]);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [localRuns, setLocalRuns] = useState<string[]>([]);
 
+  // The drafts of the series on air, only watched when a recipe needs them.
+  const wants = (on: (k: TriggerKind) => boolean) => !!rows?.some((r) => r.enabled && triggersOf(r.trigger).some((t) => on(t.on)));
+  const wantsDraft = wants((k) => k === "draft.done");
+  const onAir = series?.find((x) => x.status === "live") ?? null;
+  const drafts = useSeriesDraftPair(wantsDraft ? onAir?.id ?? null : null);
+  const wantsGameSteps = !!rows?.some((r) => r.enabled && r.steps.some((st) => isAction(st) && st.do.startsWith("game.")));
+  const wantsClock = wantsGameSteps || wants((k) => CLOCK_TRIGGERS.includes(k));
+  const clock = useClockWhen(wantsClock);
+  const wantsLog = wantsGameSteps || wants((k) => LOG_TRIGGERS.includes(k));
+  const gameLog = useGameLogWhen(wantsLog);
   // Every action steps can use (OBS ones too, so recipes can be checked while OBS is off).
   const catalog = useMemo(() => [
     ...broadcastActions({ obs, hub, config, replay: hl }),
     ...showActions({ hub, series: series ?? [], teams, polls: polls ?? [] }),
-  ].filter((a) => toolOn(hub.state, a.id)), [obs, hub, config, hl, series, teams, polls]);
+    // the game log and the series timer (game.record, game.timer: e.g. End series when a match is won)
+    ...gameActions({ hub, series: series ?? [], teams, games: gameLog ?? [], polls: polls ?? [], clock: clock ?? [] }),
+  ].filter((a) => toolOn(hub.state, a.id)), [obs, hub, config, hl, series, teams, polls, gameLog, clock]);
 
   // The runner outlives renders: it reads the latest of everything from here.
   const live = useRef({ rows: rows ?? [], catalog, hub, series: series ?? [], teams, polls: polls ?? [], obs, connected });
@@ -520,15 +559,6 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
   const localRunsRef = useRef<string[]>([]);
   localRunsRef.current = localRuns;
 
-  // The drafts of the series on air, only watched when a recipe needs them.
-  const wants = (on: (k: TriggerKind) => boolean) => !!rows?.some((r) => r.enabled && triggersOf(r.trigger).some((t) => on(t.on)));
-  const wantsDraft = wants((k) => k === "draft.done");
-  const onAir = series?.find((x) => x.status === "live") ?? null;
-  const drafts = useSeriesDraftPair(wantsDraft ? onAir?.id ?? null : null);
-  const wantsClock = wants((k) => CLOCK_TRIGGERS.includes(k));
-  const clock = useClockWhen(wantsClock);
-  const wantsLog = wants((k) => LOG_TRIGGERS.includes(k));
-  const gameLog = useGameLogWhen(wantsLog);
   const logRef = useRef(gameLog);
   logRef.current = gameLog;
   const clockRef = useRef(clock);
@@ -943,7 +973,7 @@ export function automationActions(engine: AutomationEngine): BroadcastAction[] {
     {
       id: "automation.list", label: "List the automations", risk: "safe",
       description: "Every automation with what it does, whether it's on, and its last run.",
-      run: async () => rows.length ? rows.map((r) => `- ${r.name} [${r.enabled ? "on" : "off"}] (id ${r.id}): ${describe(r, catalog)}. Last run: ${r.last_run_at ? `${lahoreTime(r.last_run_at)}, ${r.run_status}${r.run_note ? ` (${r.run_note})` : ""}` : "never"}.`).join("\n") : "No automations yet.",
+      run: async () => rows.length ? rows.map((r) => `- ${r.name} [${r.enabled ? "on" : "off"}${r.ready_key ? ", ready-made" : ", your own"}] (id ${r.id}): ${describe(r, catalog)}. Last run: ${r.last_run_at ? `${lahoreTime(r.last_run_at)}, ${r.run_status}${r.run_note ? ` (${r.run_note})` : ""}` : "never"}.`).join("\n") : "No automations yet.",
     },
     {
       id: "automation.create", label: "Create an automation", risk: "sensitive",
@@ -955,7 +985,7 @@ export function automationActions(engine: AutomationEngine): BroadcastAction[] {
       ],
       preview: previewOf,
       run: async (a) => {
-        if (rows.length >= AUTO.max) throw new Error(`There are already ${AUTO.max} automations. A person can delete one in Live → Automations.`);
+        if (rows.filter(isCustom).length >= AUTO.max) throw new Error(`There are already ${AUTO.max} of your own automations. A person can delete one in Live → Automations.`);
         const r = parse(a?.recipe);
         const id = await saveAutomation({ name: String(a?.name ?? "Automation"), enabled: a?.enabled !== false, ...r });
         return `Created “${a?.name}” (id ${id}), ${a?.enabled !== false ? "switched on" : "switched off"}: ${describe(r, catalog)}.`;
@@ -972,6 +1002,7 @@ export function automationActions(engine: AutomationEngine): BroadcastAction[] {
       preview: (a) => (a.recipe ? previewOf(a) : `Rename to “${a.name}”`),
       run: async (a) => {
         const cur = find(a?.automation);
+        if (cur.ready_key) throw new Error(`“${cur.name}” is ready-made: it stays as the app defines it. Create your own with automation.create (copy its recipe), and switch the ready-made one off.`);
         const r = a?.recipe ? parse(a.recipe) : { trigger: cur.trigger, steps: cur.steps, cooldown_secs: cur.cooldown_secs };
         await saveAutomation({ id: cur.id, name: String(a?.name || cur.name), enabled: cur.enabled, ...r });
         return `Updated “${a?.name || cur.name}”: ${describe(r, catalog)}.`;

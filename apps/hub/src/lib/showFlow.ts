@@ -8,6 +8,7 @@
 import { clockState, recordedGames, type ClockRow } from "./seriesClock";
 import type { SeriesGame } from "./seriesGames";
 import { nextSeries, type Poll, type Series } from "./series";
+import { eventDay as eventDayOf } from "./event";
 import type { Step } from "./nextStep";
 
 /** The automation triggers that can fire from this step on (shown in the flow, with their switches). */
@@ -19,7 +20,8 @@ export function flowTriggers(f: Pick<Flow, "phase" | "gameLive" | "primary">): s
   return [];
 }
 
-export type FlowPhase = "before" | "drafts" | "game" | "wrap" | "after" | "done";
+/** doors: the start of the day (ready? go live); dayend: the day's last set is over (checkpoint, recap, end the stream) */
+export type FlowPhase = "doors" | "before" | "drafts" | "game" | "wrap" | "after" | "dayend" | "done";
 export type FlowOption = Step & { hint: string };
 export type RailStop = { key: string; label: string; state: "done" | "now" | "next" | "skip" };
 export type Flow = {
@@ -51,6 +53,19 @@ export type FlowInput = {
   mvp?: boolean;
   /** an automation opens the who-wins prediction when a game starts: don't offer opening one by hand */
   autoPredict?: boolean;
+  /** the stream is live (undefined without OBS: the day's start and end steps aren't shown) */
+  streaming?: boolean;
+  /** today's event day (YYYY-MM-DD, lib/event eventDay) and the event's days, for Doors open / End of day */
+  today?: string;
+  days?: readonly string[];
+  /** the saved checkpoints' names (End of day N saved?) */
+  checkpoints?: string[];
+};
+
+/** "End of day 2" for today (or "End of the day" outside the event's days) */
+export const dayCheckpointName = (today: string | undefined, days: readonly string[] | undefined) => {
+  const n = today && days ? days.indexOf(today) + 1 : 0;
+  return n ? `End of day ${n}` : "End of the day";
 };
 
 const GAME_SCENES = ["Game", "Game + PiP", "Team A", "Team B"];
@@ -89,8 +104,42 @@ export function showFlow(x: FlowInput): Flow {
         scenes: sceneList("Casters", "Standings", "Break", "Champions"),
       };
     }
+    // ---------------- the day's last set is over: the end of the day (or of the event)
+    const dayOf = (s: Series | null) => (s?.starts_at && x.today ? eventDayOf(s.starts_at) : null);
+    const lastToday = !!done && !!x.today && dayOf(done) === x.today;
+    if (lastToday && (!next || dayOf(next) !== x.today)) {
+      const cp = dayCheckpointName(x.today, x.days);
+      const saved = (x.checkpoints ?? []).some((n) => n.toLowerCase().startsWith(cp.toLowerCase()));
+      const primary: FlowOption | null = !saved ? { label: `Save the checkpoint “${cp}”`, id: "flow.checkpoint", args: { name: cp }, hint: "The whole event as it is now: if tomorrow goes wrong, an admin can load it back" }
+        : x.streaming ? { label: "End the stream", id: "stream.stop", obs: true, hint: "After the Ending scene; it asks first" }
+        : null;
+      return {
+        phase: "dayend", rail, title: next ? "That's the day" : "That's LOS6", gameLive: false,
+        why: next ? `${done!.code} was today's last set; ${next.code} is next, on another day. Crown the predictor of the day, share the recap, save the day, then the Ending scene and end the stream.`
+          : "Every set is played. Champions, prizes, the predictor of the day, the recap, save it all, then Ending.",
+        primary,
+        options: opts(
+          !next && go("Champions", "The champions reveal"), !next && go("Prizes", "The prize ceremony"),
+          { label: "Crown the predictor of the day", id: "predictor.crown", hint: "Bonus coins and a lower third; asks first" },
+          { label: "Copy the day's recap link", id: "flow.recap", hint: "For the WhatsApp groups" },
+          go("Ending", "Thanks for watching"),
+        ),
+        scenes: sceneList("Casters", "Standings", ...(next ? [] : ["Champions", "Prizes"]), "Ending"),
+      };
+    }
     if (!next) return { phase: "done", rail, title: "No sets left", why: "Every set is played. Champions, prizes, then Ending.", primary: null, gameLive: false,
       options: opts(go("Champions", "The champions reveal"), go("Prizes", "The prize ceremony"), go("Ending", "Thanks for watching")), scenes: sceneList("Casters", "Champions", "Prizes", "Ending") };
+    // ---------------- the start of the day: nothing played today and the stream isn't live yet
+    const playedToday = !!x.today && x.series.some((s) => s.status === "done" && dayOf(s) === x.today);
+    if (x.streaming === false && !playedToday) {
+      return {
+        phase: "doors", rail, title: "Doors open", gameLive: false,
+        why: `Today starts with ${next.code} (${next.label}). Go through the Ready list below, then go live on Starting Soon with the countdown.`,
+        primary: { label: "Go live", id: "stream.start", obs: true, hint: "Starts the stream; it asks first. Cut to Starting Soon first" },
+        options: opts(go("Starting Soon", "With the countdown"), putNext && { ...putNext, label: `${putNext.label} (before going live)` }, breakOpt(obs, has)),
+        scenes: sceneList("Starting Soon", "Casters", "Break"),
+      };
+    }
     return {
       phase: "before", rail, title: `Before ${next.code}`, gameLive: false,
       why: `${next.code} (${next.label}) is next. Put it on air when the teams are at their PCs: the scoreboard, drafts and game log follow it.`,

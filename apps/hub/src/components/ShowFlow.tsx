@@ -27,6 +27,11 @@ import { GameLog } from "./GameLog";
 import { FlowTiming } from "./FlowTiming";
 import { usePlan } from "../lib/runOfShow";
 import { HelpLink } from "./HelpDrawer";
+import { saveCheckpoint, useCheckpoints } from "../lib/checkpoints";
+import { eventDay, EVENT } from "../lib/event";
+import { predictorActions } from "../lib/predictors";
+import { PUBLIC_SITE } from "../lib/site";
+import { ReadyList } from "./ReadyCheck";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -44,6 +49,7 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
   const upNext = live ?? (series ? nextSeries(series) : null);
   const pair = useSeriesDraftPair(upNext?.id ?? null);
   const autos = useAutomations();
+  const checkpoints = useCheckpoints();
   const plan = usePlan();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -84,7 +90,8 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
   const upNames = upNext ? { a: sideName(upNext, "a", series, teams), b: sideName(upNext, "b", series, teams) } : names;
   // an enabled automation opens the who-wins prediction when a game starts
   const autoPredict = !!autos?.some((r) => r.enabled && triggersOf(r.trigger).some((t) => t.on === "game.started") && r.steps.some((st) => isAction(st) && st.do === "poll.open"));
-  const f = showFlow({ series, clock, games, polls, names, program, scenes, clips: hl.items, draftsBlock: live ? draftsBlock(draftSteps(pair)) : null, mvp: featureOn(hub.state, "mvp"), autoPredict });
+  const f = showFlow({ series, clock, games, polls, names, program, scenes, clips: hl.items, draftsBlock: live ? draftsBlock(draftSteps(pair)) : null, mvp: featureOn(hub.state, "mvp"), autoPredict,
+    streaming: on ? !!obs.info.streaming : undefined, today: eventDay(), days: EVENT.days, checkpoints: (checkpoints ?? []).map((c) => c.name) });
   // the automations that fire from this step on, and the game's prediction (opened by one, paid out by the result)
   const kinds = flowTriggers(f);
   const here = (autos ?? []).filter((r) => triggersOf(r.trigger).some((t) => kinds.includes(t.on)));
@@ -96,6 +103,7 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
     ...(on ? broadcastActions({ obs, hub, config, replay: hl }) : []),
     ...showActions({ hub, series, teams, polls }),
     ...gameActions({ hub, series, teams, games, polls, clock }),
+    ...predictorActions(hub),
   ].filter((x) => toolOn(hub.state, x.id));
   const runId = async (id: string, args?: Record<string, unknown>) => {
     const a = catalog().find((x) => x.id === id);
@@ -113,7 +121,14 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
     setBusy(st.label);
     try {
       let r: unknown;
-      if (st.id === "flow.standings") {
+      if (st.id === "flow.checkpoint") {
+        const name = String(st.args?.name ?? "End of the day");
+        await saveCheckpoint(name);
+        r = `Checkpoint “${name}” saved (Live → Simulator → Checkpoints).`;
+      } else if (st.id === "flow.recap") {
+        await navigator.clipboard?.writeText(`${PUBLIC_SITE}/recap`);
+        r = `Copied: ${PUBLIC_SITE}/recap. Paste it in the WhatsApp groups.`;
+      } else if (st.id === "flow.standings") {
         await runId("standings.view", { view: st.args?.view });
         await runId("scene.go", { scene: String(st.args?.scene ?? "Standings") });
         r = `Standings: ${st.label}.`;
@@ -179,6 +194,7 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
         {(busy || msg) && <p className="muted small flow-msg" role="status">{busy ? `${busy}…` : msg}</p>}
       </div>
 
+      {f.phase === "doors" && <ReadyList obs={obs} hub={hub} config={config} />}
       {f.phase === "before" && upNext && <PreShowCheck obs={obs} hub={hub} config={config} s={upNext} names={upNames} pair={pair} plan={plan} series={series} clock={clock} />}
 
       <FlowTiming items={plan} series={series} clock={clock} />

@@ -112,7 +112,6 @@ ros = await txt(".ros");
 const late = Number(ros.match(/(\d+) min behind/)?.[1]);
 ok("12 min late: says how far behind", late >= 12 && late <= 13, ros.slice(0, 120));
 ok("…the heads-up says FN1 was due", /FN1 was due \d+ min ago/.test(ros));
-ok("…Next step mentions it", /Running \d+ min behind the schedule/.test(await txt(".next-step")));
 await ev(`[...document.querySelectorAll('.dash-top button')].find(b => /Waiting for you/.test(b.getAttribute('aria-label') ?? '')).click(); true`); await sleep(500);
 ok("…and so does Waiting for you", /FN1 was due/.test(await txt(".wait-list")));
 await shot("u8-ros-late", false);
@@ -219,7 +218,7 @@ await bindBtn("Do the next step"); await sleep(200); await press("F13", "F13", 1
 await ev(`[...document.querySelectorAll('.kb-foot button')].find(b => /Done/.test(b.textContent)).click(); true`);
 await press("Escape", "Escape", 27);
 // (on another tab, so the real Next step button isn't pressed: M1 is live data)
-await ev(`[...document.querySelectorAll('.dash-nav-item')].find(b => /Crew guide/.test(b.textContent)).click(); true`); await sleep(800);
+await ev(`[...document.querySelectorAll('.dash-nav-item')].find(b => /Help/.test(b.textContent)).click(); true`); await sleep(800);
 await ev(`window.__ns = 0; addEventListener('los6:nextstep', () => window.__ns++); true`);
 await press("F13", "F13", 124);
 ok("pressing F13 presses the Next step button", await ev(`window.__ns`) === 1);
@@ -247,12 +246,17 @@ await ev(`localStorage.setItem("los6.simOpen","0"); true`);
 // switch on each (not switched on here: it would change what the real scenes show)
 await ev(`[...document.querySelectorAll('.live-part')].find(b => b.textContent.includes('Graphics'))?.click(); true`); await sleep(1200);
 const stv = await ev(`(() => { const gs = [...document.querySelectorAll('[aria-label^="Standings view"]')]; const ts = [...document.querySelectorAll('[aria-label^="Teams view"]')]; if (!gs.length) return null; gs[0].scrollIntoView({ block: "center" }); const b = gs.flatMap(g => [...g.querySelectorAll('button')]); const t = ts.flatMap(g => [...g.querySelectorAll('button')]); return { groups: gs.length, n: b.length, teams: t.map(x => x.textContent).join(), tallest: Math.max(...b.concat(t).map(x => x.getBoundingClientRect().height)), spill: gs.concat(ts).some(g => g.scrollWidth > g.clientWidth + 1), rotate: document.querySelectorAll('.st-switch input[type=checkbox]').length, hints: b.concat(t).every(x => x.title) }; })()`);
-ok("Standings scene: 12 views in 2 groups; Teams scene: Head to head, Team profile, Player leaders; one-line buttons, hints, a Rotate switch each", stv && stv.groups === 2 && stv.n === 12 && stv.teams === "Head to head,Team profile,Player leaders" && stv.tallest <= 44 && !stv.spill && stv.rotate === 2 && stv.hints, JSON.stringify(stv));
+ok("Standings scene: 11 views in 2 groups; Teams scene: Head to head, Team profile, Player leaders; one-line buttons, hints, a Rotate switch each", stv && stv.groups === 2 && stv.n === 11 && stv.teams === "Head to head,Team profile,Player leaders" && stv.tallest <= 44 && !stv.spill && stv.rotate === 2 && stv.hints, JSON.stringify(stv));
 await shot("u8-standings-views", false);
 // Graphics → Venue TVs: a tab per TV, the three modes, the slide picker with overlay scenes, takeover, saved lists
 const tvc = await ev(`(() => { const c = document.querySelector('.tvs'); if (!c) return null; c.scrollIntoView({ block: "start" }); const opts = [...c.querySelectorAll('.tvs-pick select option')].map(o => o.value); return { tabs: c.querySelectorAll('.tvs-tabs [role=tab]').length, modes: c.querySelectorAll('.tvs-modes button').length, overlays: opts.filter(v => v.startsWith('ovl:')).length, custom: opts.includes('text:') && opts.includes('qr:'), take: !!c.querySelector('.tvs-take'), presets: c.querySelectorAll('.tvs-preset').length }; })()`);
 ok("Venue TVs: a tab per TV (2), 3 modes, overlay scenes and custom slides to add, takeover, saved lists", tvc && tvc.tabs >= 2 && tvc.modes === 3 && tvc.overlays >= 25 && tvc.custom && tvc.take && tvc.presets >= 4, JSON.stringify(tvc));
 await shot("u8-venue-tvs", false);
+// Live → Automations: every ready-made one listed (marked Ready-made, no Delete, Copy to change), apart from your own
+await ev(`[...document.querySelectorAll('.dash-nav-item')].find(b => /Automations/.test(b.textContent)).click(); true`); await sleep(2500);
+const au = await ev(`({ ready: document.querySelectorAll('.auto-item.is-ready').length, readyTags: document.querySelectorAll('.auto-kind.ready').length, readyDelete: document.querySelectorAll('.auto-item.is-ready button[aria-label^=Delete]').length, copy: [...document.querySelectorAll('.auto-item.is-ready button')].filter(b => /Copy to change/.test(b.textContent)).length, secs: [...document.querySelectorAll('.auto-sec')].map(h => h.textContent.trim()).join('|'), victory: [...document.querySelectorAll('.auto-item.is-ready .auto-name')].some(n => /victory takeover/.test(n.textContent)) })`);
+ok("Automations: all 18 ready-made ones, marked, no Delete, Copy to change; Your own apart; the victory takeover among them", au.ready >= 18 && au.readyTags === au.ready && au.readyDelete === 0 && au.copy === au.ready && /Ready-made/.test(au.secs) && /Your/.test(au.secs) && au.victory, JSON.stringify(au));
+await shot("u8-automations", false);
 
 await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);
 ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('.rc-series')].some(a => a.textContent.includes('FN2') && a.querySelector('.rc-card-btn'))`));

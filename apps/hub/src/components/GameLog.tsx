@@ -5,6 +5,7 @@
 // and "Save line-up and start game N" starts its timer in the same save ("Save, start later" for a
 // line-up known early). Saving a result pays out that game's prediction in the same step.
 
+import { useSim } from "../lib/simulator";
 import { ask } from "../lib/confirm";
 import { Coins, Crown, Eraser, Lock, Play, Save, ScrollText, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -141,6 +142,8 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
   /** "a:Franks": civs each team played in the earlier games of the set (each drafted civ is played once). */
   prev?: SeriesGame | null; playedCivs?: Set<string>;
 }) {
+  // the random drafts are for rehearsals: only while a simulation runs (Live → Simulator does them too)
+  const simOn = !!useSim()?.started_at;
   // A new game starts filled in: each slot keeps last game's player and flank/pocket (teams
   // rarely change seats), and gets a drafted civ that hasn't been played yet. Every field
   // stays a normal menu, so anything that changed is one click to fix.
@@ -335,8 +338,8 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
             onClick={async () => (await ask(`Start game 1 without the drafts?\n\n${draftBlock}\n\nOnly do this if the drafts were done some other way (aoe2cm was down, or on paper). The stream's Draft scene will be empty for this set.`, { ok: "Start game 1 anyway", danger: true })) && save(true, true)}>
             Start without drafts
           </button>
-          <button className="btn btn-sm btn-ghost" disabled={busy}
-            title="For testing: finishes this set's map and civ drafts with random bans and picks (no aoe2cm). Undo removes them."
+          {simOn && <button className="btn btn-sm btn-ghost" disabled={busy}
+            title="In a simulation: finishes this set's map and civ drafts with random bans and picks (no aoe2cm). Undo removes them."
             onClick={async () => {
               if (!(await ask(`Fill ${s.code}'s drafts with random bans and picks?
 
@@ -348,8 +351,8 @@ For testing: the map and civ drafts that aren't finished get finished random one
               } catch (e) { setErr((e as Error).message); }
               setBusy(false);
             }}>
-            Random drafts (test)
-          </button>
+            Random drafts (simulation)
+          </button>}
         </div>
       )}
       <div className="row gl-actions">

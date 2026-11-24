@@ -4,14 +4,14 @@
 
 import { offerUndo } from "../lib/undo";
 import { supabase } from "../lib/auth";
-import { CircleAlert, Hand, Loader2, OctagonX, PenLine, Play, Plus, ShieldQuestion, Trash2, Workflow } from "lucide-react";
+import { CircleAlert, Copy, Hand, Loader2, OctagonX, PenLine, Play, Plus, ShieldQuestion, Sparkles, Trash2, Workflow } from "lucide-react";
 import { lazyNamed } from "../lib/lazyRetry";
 import { ErrorBoundary } from "./ErrorBoundary";
 // the whiteboard loads when first opened
 const AutomationBoard = lazyNamed(() => import("./AutomationBoard"), "AutomationBoard");
 import { Suspense, useEffect, useState } from "react";
 import {
-  AUTO, deleteAutomation, describeStep, describeTrigger, saveAutomation, switchAutomation, TEMPLATES, normalize,
+  AUTO, deleteAutomation, describeStep, describeTrigger, isCustom, normalize, READY_GROUPS, readyOf, saveAutomation, switchAutomation,
   type Automation, type AutomationEngine,
 } from "../lib/automations";
 import { lahoreTime } from "../lib/series";
@@ -23,23 +23,21 @@ const isRunning = (a: Automation) =>
 export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
   const { rows, catalog } = engine;
   const [err, setErr] = useState<string | null>(null);
-  const [pick, setPick] = useState("");
   /** the whiteboard: "new", or the automation being edited */
   const [board, setBoard] = useState<"new" | string | null>(null);
   const list = rows ?? [];
+  const ready = list.filter((a) => !!a.ready_key);
+  const mine = list.filter(isCustom);
   const on = list.filter((a) => a.enabled).length;
   const tryIt = (p: Promise<unknown>) => p.then(() => setErr(null), (e) => setErr((e as Error).message));
 
-  const addTemplate = (key: string) => {
-    const t = TEMPLATES.find((x) => x.key === key);
-    if (!t) return;
-    setPick("");
-    tryIt((async () => {
-      const r = normalize({ trigger: t.trigger, steps: t.steps, cooldown: t.cooldown }, catalog);
-      const id = await saveAutomation({ name: t.name, enabled: false, ...r });
-      offerUndo(`Automation “${t.name}” added`, () => deleteAutomation(id));
-    })());
-  };
+  /** a ready-made one, as your own (switched off), to change on the whiteboard */
+  const copy = (a: Automation) => tryIt((async () => {
+    const r = normalize({ trigger: a.trigger, steps: a.steps, cooldown: a.cooldown_secs }, catalog);
+    const id = await saveAutomation({ name: `${a.name} (my copy)`.slice(0, 60), enabled: false, ...r });
+    offerUndo(`Copied “${a.name}”`, () => deleteAutomation(id));
+    setBoard(id);
+  })());
 
   return (
     <section className="card auto-card" aria-labelledby="auto-title">
@@ -48,15 +46,9 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
         <HelpLink slug="copilot" label="Automations" />
         <span className={`pill ${on ? "pill-ok" : ""}`}>{on} on</span>
         <div className="auto-head-actions">
-          <button className="btn btn-sm btn-primary" onClick={() => setBoard("new")} disabled={list.length >= AUTO.max} title="Draw one on the whiteboard: triggers, checks and actions, linked up">
-            <Plus size={14} /> Draw a new one
+          <button className="btn btn-sm btn-primary" onClick={() => setBoard("new")} disabled={mine.length >= AUTO.max} title="Draw one on the whiteboard: triggers, checks and actions, linked up">
+            <Plus size={14} /> Draw your own
           </button>
-          <label className="sr-only" htmlFor="auto-add">Add a ready-made automation</label>
-          <select id="auto-add" className="select" value={pick} disabled={list.length >= AUTO.max}
-            onChange={(e) => { setPick(e.target.value); addTemplate(e.target.value); }}>
-            <option value="">{list.length >= AUTO.max ? `Full (${AUTO.max})` : "+ Add a ready-made one…"}</option>
-            {TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
-          </select>
           <button className="btn btn-sm btn-danger" onClick={() => tryIt(engine.stopAll())} disabled={!list.some((a) => a.enabled || isRunning(a))}>
             <OctagonX size={14} /> Stop all
           </button>
@@ -66,14 +58,29 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
         <p className="muted xs">
           “When this happens → do these steps.” They run while a dashboard is open (the one connected to OBS goes first) and fire once,
           however many dashboards are open. What an automation changes never sets off another one. Steps that need your OK (going live,
-          paying out, finishing a series) stop and ask on the dashboard running it. New ones start <b>off</b>: press Test, then switch on.
-          <b> Draw a new one</b> (or <b>Edit</b> any of them) opens the whiteboard: When cards, Do cards and Check cards with yes / no ways, linked up, with waits on the links.
-          Or ask Copilot: “when a game is won, show the winner’s lower third”.
+          paying out, finishing a series) stop and ask on the dashboard running it.
         </p>
         {err && <p className="error-text small" role="alert">{err}</p>}
-        {!list.length && <p className="small muted">No automations yet. Add a ready-made one above, or describe one to Copilot.</p>}
+
+        <h3 className="auto-sec"><Sparkles size={15} /> Ready-made <span className="muted xs">what the app does by itself, all of it here: switch any off, Test it, or copy one to change it</span></h3>
+        {!rows && <p className="small muted">Loading…</p>}
+        {READY_GROUPS.map((g) => {
+          const inGroup = ready.filter((a) => readyOf(a)?.group === g.id);
+          if (!inGroup.length) return null;
+          return (
+            <div key={g.id} className="auto-group">
+              <span className="auto-group-l">{g.label} <span className="muted">· {g.hint}</span></span>
+              <ul className="auto-list">
+                {inGroup.map((a) => <AutomationRow key={a.id} a={a} engine={engine} onError={setErr} onEdit={() => setBoard(a.id)} onCopy={() => copy(a)} />)}
+              </ul>
+            </div>
+          );
+        })}
+
+        <h3 className="auto-sec"><PenLine size={15} /> Your own <span className="muted xs">{mine.length} of {AUTO.max} · drawn on the whiteboard, copied from a ready-made one, or described to Copilot</span></h3>
+        {!mine.length && <p className="small muted">None yet. <b>Draw your own</b>, <b>Copy to change</b> a ready-made one, or ask Copilot: “when a game is won, show the winner's lower third”. New ones start <b>off</b>: press Test, then switch on.</p>}
         <ul className="auto-list">
-          {list.map((a) => <AutomationRow key={a.id} a={a} engine={engine} onError={setErr} onEdit={() => setBoard(a.id)} />)}
+          {mine.map((a) => <AutomationRow key={a.id} a={a} engine={engine} onError={setErr} onEdit={() => setBoard(a.id)} />)}
         </ul>
       </div>
       {board && (
@@ -87,24 +94,30 @@ export function AutomationsPanel({ engine }: { engine: AutomationEngine }) {
   );
 }
 
-function AutomationRow({ a, engine, onError, onEdit }: { a: Automation; engine: AutomationEngine; onError: (e: string | null) => void; onEdit: () => void }) {
+function AutomationRow({ a, engine, onError, onEdit, onCopy }: { a: Automation; engine: AutomationEngine; onError: (e: string | null) => void; onEdit: () => void; onCopy?: () => void }) {
   const running = isRunning(a);
+  const def = readyOf(a);
   const tryIt = (p: Promise<unknown>) => p.then(() => onError(null), (e) => onError((e as Error).message));
   return (
-    <li className={`auto-item${a.enabled ? " is-on" : ""}${running ? " is-running" : ""}`}>
+    <li className={`auto-item${a.enabled ? " is-on" : ""}${running ? " is-running" : ""}${def ? " is-ready" : " is-mine"}`}>
       <div className="auto-item-head">
         <button className={`btn btn-sm auto-switch ${a.enabled ? "btn-on" : ""}`} aria-pressed={a.enabled} onClick={() => tryIt(switchAutomation(a.id, !a.enabled).then(() => offerUndo(`“${a.name}” switched ${a.enabled ? "off" : "on"}`, () => switchAutomation(a.id, a.enabled))))}
           title={a.enabled ? "Switch off" : "Switch on"}>{a.enabled ? "On" : "Off"}</button>
         <b className="auto-name">{a.name}</b>
+        <span className={`auto-kind ${def ? "ready" : "mine"}`}>{def ? "Ready-made" : "Your own"}</span>
         <span className="auto-actions">
           {running
             ? <button className="btn btn-sm btn-danger" onClick={() => tryIt(engine.cancel(a.id))}><Hand size={13} /> Cancel</button>
             : <button className="btn btn-sm" onClick={() => tryIt(engine.test(a.id))} title="Run it once now (its steps really happen)"><Play size={13} /> Test</button>}
-          <button className="btn btn-sm" onClick={onEdit} disabled={running} title={running ? "Wait for it to finish" : "Open it on the whiteboard"}><PenLine size={13} /> Edit</button>
-          <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Delete ${a.name}`} title="Delete"
-            onClick={() => tryIt(deleteAutomationUndoable(a))}><Trash2 size={14} /></button>
+          {def
+            ? <button className="btn btn-sm" onClick={onCopy} title="Make your own copy (off) to change on the whiteboard; then switch this one off"><Copy size={13} /> Copy to change</button>
+            : <>
+                <button className="btn btn-sm" onClick={onEdit} disabled={running} title={running ? "Wait for it to finish" : "Open it on the whiteboard"}><PenLine size={13} /> Edit</button>
+                <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Delete ${a.name}`} title="Delete" onClick={() => tryIt(deleteAutomationUndoable(a))}><Trash2 size={14} /></button>
+              </>}
         </span>
       </div>
+      {def && <p className="xs muted auto-why">{def.why}</p>}
       <b className="auto-when">{describeTrigger(a.trigger)}</b>
       <ol className="auto-steps">
         {a.steps.map((s, i) => (

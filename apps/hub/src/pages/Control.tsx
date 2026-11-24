@@ -38,7 +38,6 @@ import { ShortcutSheet } from "../components/ShortcutSheet";
 import { Tour } from "../components/Tour";
 import "../lib/confirm.css";
 import { WaitingList, type Go } from "../components/WaitingList";
-import { NextStep } from "../components/NextStep";
 import { ShowFlow } from "../components/ShowFlow";
 import { useRemoteRunner } from "../lib/remote";
 import { NetBanner } from "../components/NetBanner";
@@ -100,7 +99,7 @@ type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "sc
 const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true; setupOnly?: true }[] = [
   { id: "live", label: "Live", icon: Radio },
   { id: "automations", label: "Automations", icon: Workflow },
-  { id: "crew", label: "Crew guide", icon: HardHat },
+  { id: "crew", label: "Help", icon: HardHat },
   { id: "setup", label: "Setup", icon: Wrench, setupOnly: true },
   { id: "signups", label: "Sign-ups", icon: ClipboardList, setupOnly: true },
   { id: "teams", label: "Teams", icon: Flag, setupOnly: true },
@@ -140,7 +139,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   // event-day mode: this dashboard hides the tabs only needed while setting up
   const [eventDay, setEventDayState] = useState(() => { try { return localStorage.getItem("los6.eventDay") === "1"; } catch { return false; } });
   const setEventDay = (v: boolean) => { setEventDayState(v); try { localStorage.setItem("los6.eventDay", v ? "1" : "0"); } catch {} };
-  const nav = NAV.filter((n) => (admin || !n.adminOnly) && !(eventDay && n.setupOnly));
+  const allNav = NAV.filter((n) => (admin || !n.adminOnly) && !(eventDay && n.setupOnly));
   useEffect(() => { setActivityUser(auth.profile?.id ?? null, displayName(auth.profile)); }, [auth.profile]);
   const [activity, setActivity] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -153,7 +152,12 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
-  const [tab, setTabState] = useState<Tab>(() => (nav.find((n) => "#" + n.id === location.hash)?.id ?? "live"));
+  const [tab, setTabState] = useState<Tab>(() => (allNav.find((n) => "#" + n.id === location.hash)?.id ?? "live"));
+  // event day: only the tabs of the day; the rest under More (open while one of them is in use)
+  const [moreOpen, setMoreOpen] = useState(false);
+  const DAY_TABS: Tab[] = ["live", "automations", "schedule", "casting", "showmatch", "checklist", "crew"];
+  const moreNav = eventDay ? allNav.filter((n) => !DAY_TABS.includes(n.id)) : [];
+  const nav = eventDay ? allNav.filter((n) => DAY_TABS.includes(n.id) || moreOpen || n.id === tab) : allNav;
   // a tab hidden by event-day mode: back to Live
   useEffect(() => { if (!nav.some((n) => n.id === tab)) setTab("live"); }); // eslint-disable-line react-hooks/exhaustive-deps
   const setTab = (t: Tab) => {
@@ -260,9 +264,11 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
               <Icon size={18} /> <span>{label}</span>
             </button>
           ))}
-          <a className="dash-nav-item" href="/help" target="_blank" rel="noreferrer">
-            <CircleHelp size={18} /> <span>Help &amp; wiki</span>
-          </a>
+          {moreNav.length > 0 && (
+            <button className="dash-nav-item dash-more" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen} title="The other tabs (event-day mode shows only the day's)">
+              <CircleHelp size={18} /> <span>{moreOpen ? "Fewer" : `More (${moreNav.length})`}</span>
+            </button>
+          )}
           <a className="dash-nav-item" href="/spectator">
             <Eye size={18} /> <span>Spectator view</span>
           </a>
@@ -599,7 +605,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
       </nav>
       {(simOn || simOpen) && <SimulatorBar hub={hub} me={me ?? null} admin={admin} onClose={simOn ? undefined : () => setSimOpen(false)} />}
       <RunOfShow />
-      {part !== "flow" && <NextStep obs={obs} hub={hub} config={config} hl={hl} onRecord={(series, game) => { setPart("match"); setRecord({ series, game, key: Date.now() }); }} />}
+      {part !== "flow" && <p className="muted small live-back">Full controls, for special needs. The usual steps are in <button className="btn btn-sm btn-ghost" onClick={() => setPart("flow")}><Route size={14} /> Show flow</button></p>}
       {part === "flow" && (
         // the flow on the left; the whole Replays panel stays on the right (sticky), whatever the step
         <div className="flow-layout">

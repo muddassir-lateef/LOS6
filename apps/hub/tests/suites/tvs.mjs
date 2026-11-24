@@ -23,7 +23,7 @@ const p = (s) => T.parseSlide(s);
 ok("slides: a panel, a Standings view, a scene, big text, a QR code", p("food")?.panel === "food" && p("standings:grid")?.overlay === "standings:grid" && p("break")?.overlay === "break" && p("text:Food is served|Upstairs")?.sub === "Upstairs" && p("qr:Vote|https://x.org")?.url === "https://x.org");
 ok("slides: nonsense and a QR without a link are refused; 'standings' alone is the TV panel", p("standings")?.kind === "panel" && !p("nope") && !p("standings:nope") && !p("qr:Vote|not a link") && !p("text:"));
 ok("slides: the victory showcase of a set", p("victory:m7")?.kind === "victory" && p("victory:m7").series === "M7" && T.slideLabel(p("victory:M7")) === "Victory showcase: M7" && !p("victory:"));
-ok("every overlay slide has a page", T.TV_OVERLAYS.every((o) => o.path.startsWith("/overlay/")) && T.TV_OVERLAYS.filter((o) => o.group === "Standings").length === 12 && T.TV_OVERLAYS.filter((o) => o.group === "Teams" && o.path.startsWith("/overlay/teams?view=")).length === 3);
+ok("every overlay slide has a page", T.TV_OVERLAYS.every((o) => o.path.startsWith("/overlay/")) && T.TV_OVERLAYS.filter((o) => o.group === "Standings").length === 11 && T.TV_OVERLAYS.filter((o) => o.group === "Teams" && o.path.startsWith("/overlay/teams?view=")).length === 3);
 ok("mirror: the Teams scene shows its view", T.mirrorSlide("Teams", "table", "players").overlay === "standings:players");
 
 // ---------------- which TV, takeovers, mirror

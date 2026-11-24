@@ -1346,3 +1346,21 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .tvs-grid > label.row { flex-direction: row; color: var(--text); font-weight: 600; }
 .tvs-grid > label.wide { grid-column: 1 / -1; }
 .tvs-take .row > .input { flex: 1 1 150px; width: auto; min-width: 0; }
+
+/* Automations: ready-made (the app's own) and your own, told apart */
+.auto-sec { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 0; font-size: 15px; }
+.auto-sec svg { align-self: center; color: var(--accent-text, var(--accent)); }
+.auto-group { display: flex; flex-direction: column; gap: 6px; }
+.auto-group-l { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.auto-group-l .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.auto-kind { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.auto-kind.ready { color: var(--accent-text, var(--accent)); box-shadow: inset 0 0 0 1px currentColor; }
+.auto-kind.mine { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.auto-item.is-ready { border-style: dashed; }
+.auto-why { margin: 0; }
+.flow-ready { margin-top: 12px; padding: 12px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+.flow-ready .ready-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+/* the head wraps: the name keeps its width, the buttons go under it when there's no room */
+.auto-item-head { flex-wrap: wrap; row-gap: 6px; }
+.auto-item-head .auto-name { flex: 1 1 180px; min-width: 140px; }
+.auto-item-head .auto-actions { flex-wrap: wrap; }

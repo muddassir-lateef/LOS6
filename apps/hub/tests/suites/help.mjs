@@ -108,10 +108,10 @@ const open0 = await ev(`[...document.querySelectorAll('details.gfx-group')].map(
 await ev(`document.querySelector('details.gfx-group .help-link').click(); true`); await sleep(600);
 ok("“?” in a Graphics group header opens help without folding the group", /Graphics/.test(await ev(`document.querySelector('.help-drawer')?.textContent ?? ''`)) && await ev(`[...document.querySelectorAll('details.gfx-group')].map(d => d.open).join(',')`) === open0);
 await ev(`document.querySelector('.help-drawer button[aria-label=Close]').click(); true`); await sleep(300);
-ok("sidebar: Help & wiki opens /help", /^(\/los6)?\/help$/.test(await ev(`[...document.querySelectorAll('.dash-nav-item')].find(a => /Help/.test(a.textContent))?.getAttribute('href')`)));
-await ev(`[...document.querySelectorAll('.dash-nav-item')].find(b => /Crew guide/.test(b.textContent)).click(); true`); await sleep(1500);
+ok("sidebar: one Help (no separate Help & wiki link)", await ev(`[...document.querySelectorAll('.dash-nav-item')].filter(a => /Help/.test(a.textContent)).length`) === 1);
+await ev(`[...document.querySelectorAll('.dash-nav-item')].find(b => /Help/.test(b.textContent)).click(); true`); await sleep(1500);
 const crew = await ev(`({ secs: document.querySelectorAll('.crew-sec').length, ticks: document.querySelectorAll('#crew-crew-morning .help-tasks input').length, toc: document.querySelectorAll('.crew-toc a').length })`);
-ok("the Crew guide tab is the wiki's crew pages, with the morning checklist", crew.secs >= 12 && crew.ticks >= 15 && crew.toc >= 12, JSON.stringify(crew));
+ok("the Help tab is the wiki's crew pages, with the morning checklist", crew.secs >= 12 && crew.ticks >= 15 && crew.toc >= 12, JSON.stringify(crew));
 await shot("help-crewguide", false);
 
 // ---------- the spectator app links to it

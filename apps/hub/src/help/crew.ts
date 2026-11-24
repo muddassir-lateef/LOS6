@@ -65,7 +65,7 @@ Start with the **status pill** in the top bar ("All good" / "2 to check"): click
   },
   {
     slug: "dashboard", audience: "crew", title: "The dashboard",
-    summary: "Top bar, status pill, Waiting for you, Run of show, Show flow, Next step, Settings, Undo, Offline and Resume.",
+    summary: "Top bar, status pill, Waiting for you, Run of show, Show flow and Full controls, Settings, Undo, Offline and Resume.",
     keywords: "top bar status pill bell waiting show flow guided steps next step run of show settings undo recent activity offline resume reload command box ctrl k features event day",
     body: `
 ## Top bar
@@ -81,8 +81,8 @@ The bar at the top of Live reads the **Schedule** tab: **On time** or **12 min b
 ## Show flow
 **Live → Show flow** (the first part of Live) runs a set as one guided path: one big button for the usual next move, a few other choices, the scenes that fit, and the Replays panel on the right. The whole walk-through: [Running a set with Show flow](/help/show-flow).
 
-## Next step
-Says what to press next ("Start game 2" opens its line-up, "Record game 1", "End series", "Open the MVP vote for M3") and why, with up to two handy extras. The buttons are the normal ones: big things ask first, Undo works. You can give it a key (? → Change keys → Do the next step).
+## Show flow and Full controls
+Everything usual happens in **Live → Show flow**: from **Doors open** to **End of day**, one big button for what's next. **On air**, **Match** and **Graphics** are the **Full controls**, for special needs (a scene the flow doesn't offer, the mixer, fixing a result, a TV list); each has a **Show flow** button back.
 
 ## Undo
 Every button that changes something shows **Undo** at the bottom for a few seconds; \`Ctrl\`+\`Z\` (when you're not typing) undoes the latest. **Recent** in the top bar keeps the last 8. Only two things can't be undone: deleting a poll and the tournament reset. Undo lives on the dashboard you're using.
@@ -178,15 +178,16 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 ## Showcase reels
 In the Replays pane, **Showcase…** lists every team and player with clips tagged **Good play by…** (with how many). **Play** plays them all once, oldest first, with "Showcase · their name" and "3 of 7" on the Replay badge; **Loop** plays them until Stop. Tag good plays all event and the reels build up to the Grand Final.
 
+## The day, start to end
+- **Doors open** (nothing played today, the stream not live yet): the **Ready list** right on the page (OBS, scenes, replay buffer, disk, audio, cameras, teams, the data, yesterday saved as a checkpoint, no simulation left on), and the big button **Go live**. Starting Soon with the countdown first.
+- Then each set, as below.
+- **End of day** (the day's last set is over): **Save the checkpoint "End of day N"**, then **End the stream**; on the side, **Crown the predictor of the day**, **Copy the day's recap link** and the **Ending** scene. On the last day, Champions and Prizes too.
+
 ## What happens by itself
-Two automations are on for every game (Automations tab; switch them off from the flow or there):
-- **Game starts → who-wins prediction (60 s):** saving the line-up opens "Who wins game N?" on every phone and on stream: 60 s to vote, 60 s on screen. It's tied to that game, so there's never a second one.
-- **Payout → show the result on stream (30 s):** saving the winner pays out the prediction, and the result (the right answer, the pot, the biggest winners) comes back on stream for 30 s.
+Everything the app does by itself is a **ready-made automation** in **Live → Automations** (switch any off there, or from the flow's **Automatic** row): the who-wins prediction when a game starts, its result on stream after the payout, the victory takeover on the TVs when a set is won, the TVs following the show (Break list, Match on list, What just changed), the Standings views rotating on Break. So don't open a game prediction by hand while one is on (the flow doesn't offer it then).
 
-So don't open a game prediction by hand while the first one is on (the flow doesn't offer it then).
-
-## Rehearsals only: Random drafts
-In game 1's form, the drafts notice has **Random drafts (test)**: it finishes the set's map and civ drafts with random bans and picks (no aoe2cm), so you can practise the whole set without captains. They count like real drafts (they show on the Draft scene and in the map stats). Undo removes them; the tournament reset clears them too. Never use it on a real set.
+## Rehearsals: Random drafts
+While a [simulation](/help/simulator) runs, game 1's drafts notice has **Random drafts (simulation)**: it finishes the set's drafts with random bans and picks, so you can practise without captains (the simulator's Next does it too). It isn't shown outside a simulation.
 `,
   },
   {
@@ -268,7 +269,7 @@ The easy way is **Live → Show flow**, which walks you through these steps one 
 6. **Casters** scene for the build-up.
 
 ## Starting each game: the line-up is the start
-1. As the game launches, press **Start game N** (series timer, Next step or Show flow). It opens game N's form: the map and each player's civ and flank/pocket. Only the civs that team drafted are offered, and one a team already played in this set is marked "(played)". Game 1 is dealt at random from the drafts (**Deal again** for another); from game 2 it's filled in from the last game. Fix what's different. Winner stays on **Not played yet**.
+1. As the game launches, press **Start game N** (Show flow, or the series timer). It opens game N's form: the map and each player's civ and flank/pocket. Only the civs that team drafted are offered, and one a team already played in this set is marked "(played)". Game 1 is dealt at random from the drafts (**Deal again** for another); from game 2 it's filled in from the last game. Fix what's different. Winner stays on **Not played yet**.
 2. **Save line-up and start game N**. That one save starts the game: its timer runs, clips belong to it, open predictions lock, and the "game starts" automations run. The Versus and **Line-up** scenes show the matchup (15–20 s).
 3. **Who wins game N?** opens by itself (the automation: 60 s to vote, 60 s on stream, tied to this game). Only open one by hand if that automation is switched off.
 - Know the line-up early? **Save, start later** keeps it without starting; press Start game N when it really begins and save again. Game 1's Start appears once both drafts are finished; from game 2, Start game only appears once the game before is recorded.
@@ -285,7 +286,7 @@ The easy way is **Live → Show flow**, which walks you through these steps one 
 4. **Replay** the best moment, then **Casters** or **Break**. In the break, **Loop** that game's clips.
 
 ## After the set
-1. **End series** (Next step shows it as soon as a team has won). Ending early (a forfeit) works too; it asks first. Undo takes it back.
+1. **End series** (Show flow shows it as soon as a team has won). Ending early (a forfeit) works too; it asks first. Undo takes it back.
 2. **MVP votes → Open MVP vote** for that series.
 3. **Standings** scene: **What just changed** first (the result and every team's chance moving), then the table. For the break, switch **Rotate views** on (Graphics → Standings scene; e.g. Table, Road to the final, Results grid, Player leaders) and cut to Standings: it changes by itself. See [The Standings screens](/help/standings-views).
 4. **Card** on the series row makes a picture of the result to post.
@@ -321,7 +322,7 @@ Viewers' side: [Predictions & Indy Coins](/help/predictions).
   },
   {
     slug: "standings-views", audience: "crew", title: "The Standings and Teams screens",
-    summary: "Live → Graphics: the Standings scene (the race and the numbers, twelve views) and the Teams scene (head to head, team profile, player leaders), each with a rotation you can switch on.",
+    summary: "Live → Graphics: the Standings scene (the race and the numbers, eleven views) and the Teams scene (head to head, team profile, player leaders), each with a rotation you can switch on.",
     keywords: "standings views road race scenarios what changed results grid team profile player leaders draft meta records today rotate rotation cycle background",
     body: `
 **Live → Graphics → Standings scene** picks what the Standings scene shows, and **Teams scene** what the **Teams** scene shows (its own OBS scene: **Setup → rebuild scenes** adds it once). Switching animates on stream. Hover a view for a one-line description. Every view sits on a still, darkened background (in the v2 look) so the numbers read well; the moving video stays on Break, Draft and the Map Pool. Preview any view at **/overlay/standings?view=…** (Overlay gallery).
@@ -343,7 +344,7 @@ Viewers' side: [Predictions & Indy Coins](/help/predictions).
 - **Today**: every set of the day: results, the one on air, up next, and the day's games and lengths.
 - **Draft meta**: most picked civs (and how they did), most banned (and how often picked or banned), the most common first ban, and the maps: picked, banned, played.
 - **Records**: longest game, fastest win, comebacks from 0–1, sets that went the distance, the longest set, winning runs (team and player), a civ specialist, the slowest map.
-- **Civ & map stats**, **Indy Coins** (the coin leaderboard and the last prediction's winners) and **3D towers**, as before.
+- **Indy Coins** (the coin leaderboard and the last prediction's winners) and **3D towers**. (The old Civ & map stats view is now spread over Draft meta, Player leaders and Records; the venue TVs still have their own civ & map panel.)
 
 ## Rotate views
 Each scene has its own. Switch **Rotate views** on and tick the views to play in turn (at least two), and how long each stays (12 to 60 seconds). Every screen shows the same view at the same moment. A dot marks the ticked views. Picking a view while it rotates stops the rotation on that view; **Undo** starts it again. Switch it off to stay on one view. Copilot can do it too ("rotate the table, road and results grid every 20 seconds").
@@ -380,7 +381,7 @@ One click switches a TV to a whole list: **Match on**, **Break**, **Lunch**, **D
 Seconds per slide, the **ticker** (the shared announcement, this TV's own line, or none), the look (as the stream, v1 or v2), **Between slides** (the stinger, but a quiet fade while a game is being played, so it doesn't pull eyes off the game; or the stinger always; or a quiet fade always), the header with the day and clock, and **Fit** for a TV that cuts off its edges (90 to 97 %).
 
 ## Automations and Copilot
-Automations can drive the TVs with the **tv.control** step, and there are ready-made ones: a finished set puts What just changed on every TV for 90 s; a game starting makes TV 2 hold the score (and rotate again when it ends); cutting to Break switches the TVs to the Break list, back to Game to Match on. Copilot does the same in words ("TV 2 holds the results grid", "take over every TV with Food is served for 2 minutes"). The older **Pin** (every TV holds one panel) still works; the card shows it with an **Unpin** button.
+Automations can drive the TVs with the **tv.control** step, and these are **ready-made** (Live → Automations, switch any off): a finished set puts What just changed on every TV for 90 s; a game starting makes TV 2 hold the score (and rotate again when it ends); cutting to Break switches the TVs to the Break list, back to Game to Match on. Copilot does the same in words ("TV 2 holds the results grid", "take over every TV with Food is served for 2 minutes"). The older **Pin** (every TV holds one panel) still works; the card shows it with an **Unpin** button.
 
 To check a slide on any screen: **{site}/tv?slide=standings:grid** (or food, records, text:Hello|World).
 `,
@@ -393,7 +394,7 @@ To check a slide on any screen: **{site}/tv?slide=standings:grid** (or food, rec
 Three groups that open and close (your dashboard remembers which), each saying in its header if something waits.
 
 ## On stream
-The **Scoreboard** look (the score itself comes from the game log), **Lower third**, **Caster names**, **Countdown**, the **Versus** intro, the **Standings** scene (fifteen views and a rotation: [The Standings screens](/help/standings-views)), the **Champions** reveal and the **Clock**. Things that come and go have a time box; 0 means "until I hide it".
+The **Scoreboard** look (the score itself comes from the game log), **Lower third**, **Caster names**, **Countdown**, the **Versus** intro, the **Standings** and **Teams** scenes (every view and a rotation: [The Standings screens](/help/standings-views)), the **Champions** reveal and the **Clock**. Things that come and go have a time box; 0 means "until I hide it".
 
 ## Audience
 - **Crowd photos** ("3 photos waiting"): spectators share photos from the app. Approve only event photos that are fine on a big screen; **Take off the wall** removes one (Undo works).
@@ -435,7 +436,8 @@ The **Automations** tab. Something starts one and it does its steps in order. Ea
 
 - Each one carries the game it's about: its number, the teams, the map, the winner, the score. A prediction opened by an automation is **tied to that game**, so saving that game's result pays out exactly that prediction, and a second one for the same game is never opened.
 - **Draw your own** (**Draw a new one**, or **Edit** on any of them) on the whiteboard. **When** cards (what starts it), **Do** cards (an action) and **Check** cards (e.g. {winner} is Falcons, {game} is more than 2) with a **yes** and a **no** way out. Drag from a card's dot to the next card to link them, or let go on empty board for a new card there. Click a link's label to put a wait on it. Several When cards on the same card: any one starts it; on different cards: each does its own. One card linked to several: each way in turn, top first. The top bar says what's missing and the card it's on lights up. A new one is saved **off** until you test it; editing one keeps its switch as it was.
-- Ready-made ones (added **Off**): civ draft done → scoreboard and game 1 prediction; game started → Line-up, then Game; game started → who-wins prediction; game over → replay, then its highlights; game won → winner's lower third; match started → on the scoreboard; match won → End series and MVP vote (instead of series finished → MVP vote); and more.
+- **Ready-made** (marked *Ready-made*, dashed outline): everything the app does by itself, grouped (the core of a set, the venue TVs, the stream), each with what it does and why. The app keeps them as defined: switch them on or off and **Test** them; to change one, **Copy to change** makes **your own** copy (off) to edit on the whiteboard, then switch the ready-made one off. They can't be deleted and don't count toward the limit.
+- **Your own** (marked *Your own*): drawn on the whiteboard, copied, or described to Copilot; up to 20; Edit and Delete as you like.
 - **Test** runs it once for real; watch Program. Happy? Switch it **On**.
 - Ask Copilot for new ones: "when we cut to Break, start a 5 minute countdown".
 - Going wrong? **Stop all automations** (strip under the top bar, or tell Copilot).

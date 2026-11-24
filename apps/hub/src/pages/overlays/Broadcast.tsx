@@ -1214,7 +1214,7 @@ function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
   const team = view === "team" ? profileTeam(series, teams, state.show.standingsTeam ?? null) : null;
   const today = useTodayTitle(series);
   const groupLine = `Group stage · ${played} of ${group.length} played`;
-  const kicker = view === "coins" ? "Predictions & polls" : view === "stats" || view === "players" ? "From every game played" : view === "h2h" ? h2hTitle
+  const kicker = view === "coins" ? "Predictions & polls" : view === "players" ? "From every game played" : view === "h2h" ? h2hTitle
     : view === "draft" ? "From every finished draft" : view === "records" ? "So far at LOS6" : view === "today" ? today : view === "team" ? "Team profile"
     : view === "changed" ? "After the last result" : groupLine;
   const title = view === "team" && team !== null ? teams[team]?.name ?? "Team profile" : viewInfo(view).title;
@@ -1239,7 +1239,6 @@ function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
             {view === "h2h" && <HeadToHeadBoard s={h2h} series={series} teams={teams} games={games} clock={clock} road={road} />}
             {view === "towers" && <Towers rows={rows} teams={teams} />}
             {view === "coins" && <CoinBoard demo={demo} />}
-            {view === "stats" && <StatsBoard />}
             {view === "scenarios" && <ScenariosBoard series={series} teams={teams} r={road} />}
             {view === "changed" && <ChangedBoard series={series} teams={teams} r={road} games={games} clock={clock} />}
             {view === "race" && <RaceBoard teams={teams} r={road} />}

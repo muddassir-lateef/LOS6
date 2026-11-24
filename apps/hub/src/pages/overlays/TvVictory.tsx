@@ -2,41 +2,20 @@
 // interrupts whatever it shows for VICTORY_SECS: the winner's own banner (its v2 video) with a camera
 // flash, a shake, a lens flare, gold dust, light shafts, embers and bokeh, then VICTORY, the score, the
 // players rising up with their photos, and what it means (into the Grand Final, the champions, or the points). Then the
-// TV carries on. Each TV notices by itself (useVictory: the series going from undecided to decided),
-// so it needs no dashboard or automation; Venue TVs → "Celebrate wins" switches it off per TV, and a
-// takeover slide "victory:M7" plays it on purpose (Test the celebration).
+// TV carries on. It's the ready-made automation "Set won → victory takeover on the TVs" (a takeover
+// with the slide victory:M7), so it shows in Live → Automations; Venue TVs → "Celebrate wins" skips it
+// on one TV.
 
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { road } from "../../lib/road";
 import { sideTeam, teamAt, type Series } from "../../lib/series";
-import { decided } from "../../lib/seriesClock";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest } from "../../lib/teamLogos";
 import { faceOf } from "../../lib/people";
 import { teamVideo, V2 } from "./Look";
 
 export const VICTORY_SECS = 30;
-
-/** A set just won (from undecided to decided while this page watched): its code, until when to celebrate. */
-export function useVictory(series: Series[], on: boolean) {
-  const seen = useRef<Map<string, boolean> | null>(null);
-  const [v, setV] = useState<{ code: string; until: number } | null>(null);
-  useEffect(() => {
-    const now = new Map(series.map((s) => [s.id, decided(s) || (s.status === "done" && s.score_a !== s.score_b)]));
-    const was = seen.current;
-    seen.current = now;
-    if (!was || !on) return; // the first look only remembers
-    const won = series.find((s) => now.get(s.id) && was.get(s.id) === false);
-    if (won) setV({ code: won.code, until: Date.now() + VICTORY_SECS * 1000 });
-  }, [series, on]);
-  useEffect(() => {
-    if (!v) return;
-    const t = setTimeout(() => setV(null), Math.max(0, v.until - Date.now()));
-    return () => clearTimeout(t);
-  }, [v]);
-  return v;
-}
 
 // embers rising and out-of-focus lights: the same scatter every time (no flicker between renders)
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };

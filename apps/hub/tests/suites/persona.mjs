@@ -217,7 +217,7 @@ await sleep(400);
 await click(`[...document.querySelectorAll('.dash-top button')].find((b) => /Copilot/.test(b.textContent))`);
 await step("Copilot open", { wait: 1500 });
 await click(`[...document.querySelectorAll('.dash-top button')].find((b) => /Copilot/.test(b.textContent))`);
-await click(byText(".dash-nav-item", "/Crew guide/"));
+await click(byText(".dash-nav-item", "/^\\s*Help\\s*$/"));
 await step("crew guide", { wait: 2000 });
 await step("phone remote on the crew's phone", { url: "/remote", wait: 5000, act: async () => {} });
 

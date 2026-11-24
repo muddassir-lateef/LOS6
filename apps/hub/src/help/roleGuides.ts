@@ -97,7 +97,7 @@ export const GUIDE = {
 - **End series**, open the **MVP vote**, then the Standings scene on **What just changed** (Show flow offers it), then the table.
 - For the break, **Rotate views** (Graphics → Standings scene) plays the table, the Road, the results grid and more by itself.
 - **Room Cam** for the interviews (lower third with the name), winners first.
-- **Show flow** (or the **Next step** card in On air) always says what to press next.
+- **Show flow** always says what to press next, from Doors open to End of day; On air, Match and Graphics are the full controls.
 
 ## Look and cues
 - The top bar switches the overlay look (**v1** classic, **v2** with the video backgrounds).

@@ -203,6 +203,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .hl-length-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--text-2); }
 .hl-length .seg { flex-wrap: wrap; border-radius: 12px; }
 .hl-length .seg button { padding: 0 10px; }
+/* many choices in a narrow card: an even grid of one-line chips instead of a squeezed pill row */
+.seg.seg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); border-radius: 14px; width: 100%; }
+.seg.seg-grid button { justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 10px; }
 .hl-length-msg { flex-basis: 100%; }
 
 /* sign-ups */

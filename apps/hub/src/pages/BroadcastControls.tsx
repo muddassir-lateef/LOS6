@@ -234,7 +234,7 @@ function StandingsCard({ hub }: { hub: Hub }) {
   return (
     <div className="ov-card">
       <header><BarChart3 size={16} /> Standings scene</header>
-      <div className="seg" role="group" aria-label="Standings view">
+      <div className="seg seg-grid" role="group" aria-label="Standings view">
         {opts.map(([k, label]) => <button key={k} aria-pressed={v === k} onClick={() => hub.patch({ show: { standingsView: k } })}>{label}</button>)}
       </div>
       <p className="muted xs">What the Standings scene shows. Switching animates on stream. <b>Indy Coins</b> is the results screen: the coin leaderboard and the last prediction’s winners. <b>Civ &amp; map stats</b> comes from the game log.</p>
@@ -248,7 +248,7 @@ function ClockCard({ hub }: { hub: Hub }) {
   return (
     <div className="ov-card">
       <header><Clock size={16} /> Clock</header>
-      <div className="seg" role="group" aria-label="Clock corner">
+      <div className="seg seg-grid" role="group" aria-label="Clock corner">
         {CLOCK_CORNERS.map((o) => <button key={o.id} aria-pressed={c === o.id} onClick={() => hub.patch({ show: { clock: o.id } })}>{o.label}</button>)}
       </div>
       <p className="muted xs">A small Pakistan-time clock in a corner of every scene. Pick the corner that covers nothing important, or turn it off. Rebuild the OBS scenes once (Setup) to add it.</p>

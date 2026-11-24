@@ -243,6 +243,11 @@ const simBar = await ev(`({ bar: !!document.querySelector('.sim'), start: [...do
 ok("Simulator: the button opens the bar with Start (or End, if one is running)", simBar.bar && simBar.start, JSON.stringify(simBar));
 await shot("u8-sim", false);
 await ev(`localStorage.setItem("los6.simOpen","0"); true`);
+// Graphics → Standings scene: six views in a narrow card stay one line each (they used to squeeze into a pill and wrap)
+await ev(`[...document.querySelectorAll('.live-part')].find(b => b.textContent.includes('Graphics'))?.click(); true`); await sleep(1200);
+const stv = await ev(`(() => { const g = document.querySelector('[aria-label="Standings view"]'); if (!g) return null; g.scrollIntoView({ block: "center" }); const b = [...g.querySelectorAll('button')]; return { n: b.length, tallest: Math.max(...b.map(x => x.getBoundingClientRect().height)), spill: g.scrollWidth > g.clientWidth + 1 }; })()`);
+ok("Standings scene: every view is a one-line button that fits the card", !stv || (stv.n >= 6 && stv.tallest <= 44 && !stv.spill), JSON.stringify(stv));
+await shot("u8-standings-views", false);
 
 await send("Page.navigate", { url: page(`/recap?day=${DAY}`) }); await sleep(5000);
 ok("/recap: FN2 has a Picture button", await ev(`[...document.querySelectorAll('.rc-series')].some(a => a.textContent.includes('FN2') && a.querySelector('.rc-card-btn'))`));

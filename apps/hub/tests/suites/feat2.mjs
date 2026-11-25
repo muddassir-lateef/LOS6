@@ -394,6 +394,37 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   ok("…Left starts on A2's webcam, Right on B2's, Center on the crowd", start("Left") === "a2" && start("Right") === "b2" && start("Center") === "crowd");
 }
 
+// ---- crowd scouting banter: each jab only when its condition holds, the same words every time
+{
+  const J = await load("/src/lib/jabs.ts");
+  const sk = (v, o = {}) => ({ strategy: v, macro: v, micro: v, teamwork: v, ...o });
+  const team = (players, o = {}) => ({ name: "FN Team", overall: players.reduce((a, p) => a + p.overall, 0) / players.length, sk: sk(6), players, crowdPlace: 3, teams: 6, skillRank: sk(3), fieldSk: sk(6), ...o });
+  const pl = (name, v, o) => ({ name, overall: v, sk: sk(v, o) });
+  const T = (...a) => J.teamJabs(...a).map((x) => x.text);
+  const C = (...a) => J.compareJabs(...a).map((x) => x.text);
+  const carry = T(team([pl("Star", 9.5), pl("B", 5), pl("C", 5.2)]), 8);
+  ok("banter: a carry and a big gap are called out", carry.some((x) => /Star/.test(x) && /(carrying|lucky|heavy|kandhon|dost|load|please|1v3)/i.test(x)) && carry.some((x) => /(replays|league|plays|biryani|load shedding|buffering)/i.test(x)), carry.join(" | "));
+  const even = T(team([pl("A", 7), pl("B", 7.2), pl("C", 7.4)]), 8);
+  ok("…an even team gets no carry jab, but the even one", !even.some((x) => /carrying|lucky friends|kandhon/.test(x)) && even.some((x) => /peas|no star|teen cup|zero/.test(x)), even.join(" | "));
+  ok("…last in the crowd's order: the underdog line", T(team([pl("A", 6), pl("B", 6), pl("C", 6)], { crowdPlace: 6 }), 8).some((x) => /underdog|nothing to lose|Underdog|aakhri/.test(x)));
+  ok("…the same words on every visit; Another one gives a different set", T(team([pl("Star", 9.5), pl("B", 5), pl("C", 5.2)]), 8).join() === carry.join() && T(team([pl("Star", 9.5), pl("B", 5), pl("C", 5.2)]), 8, 1).join() !== carry.join());
+  const capLow = T(team([pl("Cap", 5), pl("B", 7), pl("C", 7.5)], { captain: "Cap" }), 8);
+  ok("…a captain rated lowest on the team gets called out", capLow.some((x) => /Cap/.test(x) && /(lowest|from the back|higher|prove|kam rated|behtar|neeche|captain AND|sure about|best player)/i.test(x)), capLow.join(" | "));
+  const capCarry = T(team([pl("Cap", 9), pl("B", 6), pl("C", 6.5)], { captain: "Cap" }), 8);
+  ok("…a captain who carries: captain and carry, not the plain carry line", capCarry.some((x) => /Captain and carry|picks the civs|captain bhi|ka kaam/.test(x)) && !capCarry.some((x) => /carrying FN Team|kandhon/.test(x)), capCarry.join(" | "));
+  const over = J.teamJabs(team([pl("A", 6), pl("B", 6), pl("C", 6)], { crowdPlace: 6, tablePlace: 2, played: 3, wins: 3, losses: 0 }), 8);
+  ok("…the real table against the crowd: rated 6th, sitting 2nd, an expectation vs reality card", over.some((x) => x.meme && /6th/.test(x.text) && /2nd/.test(x.text)), over.map((x) => x.text).join(" | "));
+  const under = J.teamJabs(team([pl("A", 6), pl("B", 6), pl("C", 6)], { crowdPlace: 1, tablePlace: 5, played: 3, wins: 0, losses: 3 }), 8).map((x) => x.text);
+  ok("…rated 1st, sitting 5th and winless: called out", /1st/.test(under.join(" ")) && /5th|0–3/.test(under.join(" ")) && under.length >= 3, under.join(" | "));
+  const all = new Set();
+  for (let sp = 0; sp < 12; sp++) for (const x of T(team([pl("Star", 9.5), pl("B", 5), pl("C", 5.2)], { crowdPlace: 6, captain: "B" }), 4, sp)) all.add(x);
+  ok("…plenty of different lines (12 spins of one team)", all.size >= 10, `${all.size} different`);
+  const sweep = C({ name: "A", overall: 9, sk: sk(9) }, { name: "B", overall: 6, sk: sk(6) }, 6);
+  ok("compare banter: a sweep and a mismatch", sweep.some((x) => /all four|clean sweep|Chaaron|4, B 0/.test(x)) && sweep.some((x) => /mismatch|bigger army|class|cycle/.test(x)), sweep.join(" | "));
+  const mates = C({ name: "A", overall: 7, sk: sk(7), team: "T" }, { name: "B", overall: 7.05, sk: sk(7.05), team: "T" }, 6);
+  ok("…teammates, and too close to call", mates.some((x) => /Teammates|Same team|Ek hi team|teammate/.test(x)) && mates.some((x) => /close|separate|Barabar|toss/.test(x)), mates.join(" | "));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await vite.close();
 process.exit(fail ? 1 : 0);

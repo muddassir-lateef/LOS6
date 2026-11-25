@@ -5,11 +5,13 @@
 //   TeamProfiles   every team's four skills on one chart (a line per team)
 // Only totals, like the rest of the page.
 
-import { ArrowLeft, ArrowLeftRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Shuffle, TrendingDown, TrendingUp } from "lucide-react";
+import { useState } from "react";
+import { standings, useSeries } from "../lib/series";
 import type { PublishedTeam } from "../lib/publishedTeams";
 import { crowdTeamOrder, SKILLS, type ScoutPlayer, type ScoutResults, type Skill } from "../lib/scout";
 import { TeamCrest } from "../lib/teamLogos";
-import { compareJabs, teamJabs } from "../lib/jabs";
+import { compareJabs, teamJabs, type Jab } from "../lib/jabs";
 
 const n1 = (v: number | null | undefined) => Number(v ?? 0).toFixed(1);
 const sign = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
@@ -29,8 +31,27 @@ function allTeams(r: ScoutResults, teams: PublishedTeam[]) {
 }
 
 // ---------------------------------------------------------------- one team
-export function TeamDetail({ r, teams, t, name, back, compare }: { r: ScoutResults; teams: PublishedTeam[]; t: number; name: Name; back: () => void; compare: (a: string) => void }) {
+/** The crowd's banter: lines and meme cards, and a button for another set. */
+function Banter({ jabs, spin, setSpin, center }: { jabs: Jab[]; spin: number; setSpin: (n: number) => void; center?: boolean }) {
+  if (!jabs.length) return null;
+  return (
+    <div className={`sr-jabs${center ? " sr-jabs-c" : ""}`}>
+      <div className="sr-jabs-top"><span className="pub-title-kicker">From the crowd</span><button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}><Shuffle size={13} /> Another one</button></div>
+      {jabs.map((j, i) => j.meme
+        ? <figure key={i + j.text} className="sr-meme"><figcaption>{j.meme}</figcaption>{j.text.split("\n").map((l, k) => <p key={k}>{l}</p>)}</figure>
+        : <p key={i + j.text} className="sr-jab">{j.text}</p>)}
+    </div>
+  );
+}
+
+export function TeamDetail({ r, teams, t, name, back, compare, captain }: { r: ScoutResults; teams: PublishedTeam[]; t: number; name: Name; back: () => void; compare: (a: string) => void; captain?: string | null }) {
   const me = teamStats(r, t);
+  const [spin, setSpin] = useState(0);
+  // the real table (live): where the team stands against what the crowd expected
+  const series = useSeries() ?? [];
+  const played = series.filter((s) => s.stage === "group" && s.status === "done" && (s.team_a === t || s.team_b === t)).length;
+  const table = standings(series, teams.length);
+  const row = table.find((x) => x.team === t);
   const field = allTeams(r, teams);
   const order = crowdTeamOrder(r).map((x) => x.team);
   const color = teams[t]?.color;
@@ -59,7 +80,9 @@ export function TeamDetail({ r, teams, t, name, back, compare }: { r: ScoutResul
     players: me.ps.map((p) => ({ name: p.name, overall: Number(p.overall), sk: Object.fromEntries(SKILLS.map((s) => [s.key, Number(p[s.key])])) as Record<Skill, number> })),
     skillRank: Object.fromEntries(SKILLS.map((s) => [s.key, rankAt(s.key)])) as Record<Skill, number>,
     fieldSk: Object.fromEntries(SKILLS.map((s) => [s.key, fieldAvg(s.key)])) as Record<Skill, number>,
-  });
+    captain: me.ps.find((p) => p.id === captain)?.name ?? null,
+    tablePlace: played ? table.findIndex((x) => x.team === t) + 1 : null, played, wins: row?.wins ?? 0, losses: row?.losses ?? 0,
+  }, 4, spin);
   return (
     <div className="sr">
       <div className="sr-detail-top">
@@ -98,11 +121,12 @@ export function TeamDetail({ r, teams, t, name, back, compare }: { r: ScoutResul
           <ul className="sr-story">
             <li><TrendingUp size={16} className="sr-up" /><span>{best.d >= 0 ? "Best at" : "Closest to the field at"} <b>{best.label.toLowerCase()}</b>: {best.v.toFixed(1)}, {ord(best.rank)} of {field.length} ({sign(best.d)} vs the average team).</span></li>
             {worst.key !== best.key && <li><TrendingDown size={16} className="sr-down" /><span>{worst.d < 0 ? "Weakest at" : "Smallest edge at"} <b>{worst.label.toLowerCase()}</b>: {worst.v.toFixed(1)}, {ord(worst.rank)} of {field.length} ({sign(worst.d)}).</span></li>}
+            {(() => { const c = me.ps.find((p) => p.id === captain); return c ? <li><span className="sr-story-i" /><span>Captain <b>{c.name}</b>: {n1(c.overall)} overall, {ord(players.indexOf(c) + 1)} of {players.length} on the team in the crowd's eyes.</span></li> : null; })()}
             <li><span className="sr-story-i" /><span>The crowd's top player here: <b>{star.name}</b> ({n1(star.overall)} overall).</span></li>
             {players.length > 1 && <li><span className="sr-story-i" /><span>The lowest rated: <b>{low.name}</b> ({n1(low.overall)}), {(Number(star.overall) - Number(low.overall)).toFixed(1)} below {star.name}.</span></li>}
             {drag.slice(0, 2).map((d) => <li key={d.key}><span className="sr-story-i" /><span><b>{d.p.name}</b> pulls the team's <b>{d.label.toLowerCase()}</b> down: {n1(d.p[d.key])}, {d.below.toFixed(1)} under the team's {(me.sk[d.key] ?? 0).toFixed(1)}.</span></li>)}
           </ul>
-          {jabs.length > 0 && <div className="sr-jabs"><span className="pub-title-kicker">From the crowd</span>{jabs.map((j) => <p key={j}>{j}</p>)}</div>}
+          <Banter jabs={jabs} spin={spin} setSpin={setSpin} />
         </section>
       </div>
 
@@ -134,7 +158,7 @@ export function TeamDetail({ r, teams, t, name, back, compare }: { r: ScoutResul
         <div className="sr-roster">
           {players.map((p) => (
             <div key={p.id} className="sr-roster-p">
-              <b>{p.name}</b>
+              <b>{p.name}{p.id === captain && <span className="sr-cap" title="Captain">C</span>}</b>
               <span>{SKILLS.map((s) => <span key={s.key} className={Number(p[s.key]) < (me.sk[s.key] ?? 0) - 0.4 ? "sr-down" : Number(p[s.key]) > (me.sk[s.key] ?? 0) + 0.4 ? "sr-up" : ""}>{s.label.slice(0, 3)} {n1(p[s.key])}</span>)}</span>
               <button className="btn btn-ghost btn-sm" onClick={() => compare(`p:${p.id}`)}><ArrowLeftRight size={13} /> Compare</button>
             </div>
@@ -161,6 +185,7 @@ function sideOf(r: ScoutResults, teams: PublishedTeam[], name: Name, key: string
 }
 
 export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; teams: PublishedTeam[]; name: Name; sel: string[]; setSel: (s: string[]) => void }) {
+  const [spin, setSpin] = useState(0);
   const mode = sel[0]?.startsWith("t:") ? "teams" : "players";
   const shown = shownOf(r).sort((a, b) => a.name.localeCompare(b.name));
   const options = mode === "teams"
@@ -214,8 +239,7 @@ export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; team
           </p>
           {(() => {
             const side = (x: Side) => ({ name: x.label, overall: x.overall ?? 0, team: x.team, sk: Object.fromEntries(SKILLS.map((s) => [s.key, x.sk[s.key] ?? 0])) as Record<Skill, number> });
-            const j = compareJabs(side(a), side(b));
-            return j.length ? <div className="sr-jabs sr-jabs-c">{j.map((x) => <p key={x}>{x}</p>)}</div> : null;
+            return <Banter jabs={compareJabs(side(a), side(b), 3, spin)} spin={spin} setSpin={setSpin} center />;
           })()}
         </section>
       ) : <div className="psh-panel"><p className="muted">Pick two to compare.</p></div>}

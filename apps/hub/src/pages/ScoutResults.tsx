@@ -13,6 +13,7 @@
 
 import { ArrowLeftRight, ArrowRight, ClipboardList, Lock } from "lucide-react";
 import { Compare, TeamDetail, TeamProfiles } from "./ScoutCompare";
+import { useCaptains } from "../lib/captains";
 import { useEffect, useMemo, useState } from "react";
 import { PublicShell, PubTitle } from "../components/PublicShell";
 import { useFace } from "../lib/faces";
@@ -73,6 +74,7 @@ function useRoute(): [Route, Nav] {
 export function ScoutResultsPage() {
   const r = useScoutResults();
   const teams = usePublishedTeams() ?? [];
+  const captains = useCaptains();
   const [route, nav] = useRoute();
   const { tab } = route;
   const go = nav.go;
@@ -90,7 +92,7 @@ export function ScoutResultsPage() {
           {tab === "players" && <Players r={r} teams={teams} name={name} nav={nav} />}
           {tab === "skills" && <Skills r={r} teams={teams} />}
           {tab === "teams" && route.team === null && <Teams r={r} teams={teams} name={name} nav={nav} />}
-          {tab === "teams" && route.team !== null && <TeamDetail r={r} teams={teams} t={route.team} name={name} back={() => go("teams")} compare={(a) => nav.compare(a.startsWith("t:") ? [a, `t:${a === "t:0" ? 1 : 0}`] : [a])} />}
+          {tab === "teams" && route.team !== null && <TeamDetail r={r} teams={teams} t={route.team} name={name} captain={captains?.get(route.team) ?? null} back={() => go("teams")} compare={(a) => nav.compare(a.startsWith("t:") ? [a, `t:${a === "t:0" ? 1 : 0}`] : [a])} />}
           {tab === "talk" && <Talk r={r} teams={teams} name={name} />}
           {tab === "table" && <VsTable r={r} teams={teams} name={name} />}
           {tab === "compare" && <Compare r={r} teams={teams} name={name} sel={route.sel.length ? route.sel : defaultPair(r)} setSel={(s) => nav.compare(s, true)} />}

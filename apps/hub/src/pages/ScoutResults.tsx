@@ -16,7 +16,7 @@ import { Compare, TeamDetail, TeamProfiles } from "./ScoutCompare";
 import { useCaptains } from "../lib/captains";
 import { Lines, PicMemes, RoastCtx, rotate, useRoast } from "../components/BanterKit";
 import { teamJabs } from "../lib/jabs";
-import { fieldRoasts, playerRoasts, teamRoasts, type PicMeme } from "../lib/roastBank";
+import { fieldRoasts, isUrdu, playerRoasts, teamRoasts, type PicMeme } from "../lib/roastBank";
 import { roastInput, type RoastInput } from "../lib/roastInput";
 import { useEffect, useMemo, useState } from "react";
 import { PublicShell, PubTitle } from "../components/PublicShell";
@@ -460,7 +460,7 @@ function teamRoastLines(x: RoastInput, t: number, spin: number) {
   const bank = teamRoasts(x.teams[t], spin, 1, x).lines.map((l) => l.text);
   const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "").slice(0, 22);
   const seen = new Set(bank.map(key));
-  const own = teamJabs(x.teams[t], 99, spin).filter((j) => !j.meme).map((j) => j.text).filter((l) => !seen.has(key(l)));
+  const own = teamJabs(x.teams[t], 99, spin).filter((j) => !j.meme).map((j) => j.text).filter(isUrdu).filter((l) => !seen.has(key(l)));
   return [...new Set([...bank.slice(0, 6), ...own.slice(0, 4), ...bank.slice(6)])];
 }
 
@@ -497,7 +497,7 @@ function Roasts({ teams, name }: { teams: PublishedTeam[]; name: (t: number) => 
 
 /** A team's picture memes: its own, then its players'. */
 function teamMemes(x: RoastInput, t: number, spin: number): PicMeme[] {
-  return [...teamRoasts(x.teams[t], spin, 1, x).memes, ...x.byTeam[t].flatMap((p) => playerRoasts(p, x.players, x.byTeam[t], spin, 1, x.teams).memes)];
+  return [...teamRoasts(x.teams[t], spin, 1, x, 2).memes, ...x.byTeam[t].flatMap((p) => playerRoasts(p, x.players, x.byTeam[t], spin, 1, x.teams, 2).memes)];
 }
 
 /** Every picture meme, by team. "New memes" deals another set. */

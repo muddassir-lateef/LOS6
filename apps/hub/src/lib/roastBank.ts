@@ -13,6 +13,8 @@
 import type { JabTeam, JabPlayer } from "./jabs";
 import { SKILLS, type Skill } from "./scout";
 import { COMPARE2, compareExtra, FIELD2, fieldExtra, PLAYER2, playerExtra, TEAM2, teamExtra } from "./roastMore";
+import { expand } from "./roastShapes";
+import { COMPARE3, compareCtx, FIELD3, PLAYER3, TEAM3, type VsCtx } from "./roastVs";
 
 export type Roast = { text: string; about: string[] };
 export type PicMeme = { t: string; text: string[]; about: string[] };
@@ -28,15 +30,30 @@ const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 1
 const lbl = (k: Skill) => SKILLS.find((s) => s.key === k)!.label.toLowerCase();
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
-/** Every rule that fires: one line variant and one meme variant each, rotating with spin. */
-function run<F>(rules: Rule<F>[], f: F, v: V, seed: string, spin: number, lineN = 1): Roasts {
+/** Roman Urdu or Punjabi (the bank's voice): a line needs at least one of these words to be shown. */
+const URDU = /\b(hai|hain|ho|ka|ki|ke|ko|mein|nahi|bhi|se|aur|ne|wala|wali|kar|karo|tha|thi|gaya|raha|rahi|oye|ji|da|di|de|nu|kidda|tussi|assi|sanu|tenu|mainu|kyun|kya|jaise|yeh|woh|sab|bas|abhi|apna|apni|lekin|matlab)\b/i;
+export const isUrdu = (s: string) => URDU.test(s);
+
+/** A small seeded random: the same page reads the same until someone presses "Another one". */
+const pick = <T,>(xs: T[], seed: string) => xs[hash(seed) % xs.length];
+
+/** Every rule that fires: line variants and meme variants, rotating with spin. A meme written as a shape
+ *  ("@vs", …) comes out on one of the templates that tell that joke, picked at random. */
+function run<F>(rules: Rule<F>[], f: F, v: V, seed: string, spin: number, lineN = 1, memeN = 1): Roasts {
   const fired = rules.filter((r) => { try { return r.when(f); } catch { return false; } }).sort((a, b) => b.w - a.w);
   const lines: Roast[] = [], memes: PicMeme[] = [];
   for (const r of fired) {
     const about = (r.about ?? ["team"]).map((k) => v[k]).filter(Boolean);
     const h = hash(seed + r.id);
-    if (r.lines?.length) for (let i = 0; i < Math.min(lineN, r.lines.length); i++) lines.push({ text: fill(r.lines[(h + spin * lineN + i) % r.lines.length], v), about });
-    if (r.memes?.length) { const m = r.memes[(h + spin) % r.memes.length]; memes.push({ t: m[0], text: m.slice(1).map((s) => fill(s, v)), about }); }
+    const ls = (r.lines ?? []).filter(isUrdu);
+    if (ls.length) for (let i = 0; i < Math.min(lineN, ls.length); i++) lines.push({ text: fill(ls[(h + spin * lineN + i) % ls.length], v), about });
+    const ms = r.memes ?? [];
+    for (let i = 0; i < Math.min(memeN, ms.length); i++) {
+      const cands = expand(ms[(h + spin * memeN + i) % ms.length]);
+      if (!cands.length) continue;
+      const m = pick(cands, `${seed}|${r.id}|${spin}|${i}`);
+      memes.push({ t: m[0], text: m.slice(1).map((s) => fill(s, v)), about });
+    }
   }
   return { lines, memes };
 }
@@ -922,7 +939,7 @@ for (const [key, extra] of Object.entries(MORE)) {
 const MIN = 0.35;
 
 /** ctx (every team and player) lets the cross-team rules fire: rivals, a star stuck in a bottom team… */
-export function teamRoasts(t: JabTeam, spin = 0, lineN = 1, ctx?: { teams: JabTeam[]; players: FieldPlayer[] }): Roasts {
+export function teamRoasts(t: JabTeam, spin = 0, lineN = 1, ctx?: { teams: JabTeam[]; players: FieldPlayer[] }, memeN = 1): Roasts {
   const ps = [...t.players].sort((a, b) => b.overall - a.overall);
   if (!ps.length) return { lines: [], memes: [] };
   const star = ps[0], low = ps[ps.length - 1];
@@ -956,12 +973,12 @@ export function teamRoasts(t: JabTeam, spin = 0, lineN = 1, ctx?: { teams: JabTe
     place: t.crowdPlace ? ord(t.crowdPlace) : "", teams: String(t.teams), tp: t.tablePlace ? ord(t.tablePlace) : "", rec: `${t.wins ?? 0}–${t.losses ?? 0}`,
   };
   const x = teamExtra(t, ctx);
-  return run<TF & ReturnType<typeof teamExtra>["f"]>([...TEAM, ...TEAM2], { ...f, ...x.f }, { ...v, ...x.v }, t.name, spin, lineN);
+  return run<TF & ReturnType<typeof teamExtra>["f"]>([...TEAM, ...TEAM2, ...TEAM3], { ...f, ...x.f }, { ...v, ...x.v }, t.name, spin, lineN, memeN);
 }
 
 export type FieldPlayer = JabPlayer & { team: string; split?: number | null; crowd?: number | null; byPlayers?: number | null; captain?: boolean; n?: number };
 
-export function playerRoasts(p: FieldPlayer, all: FieldPlayer[], teamPlayers: FieldPlayer[], spin = 0, lineN = 1, teams?: JabTeam[]): Roasts {
+export function playerRoasts(p: FieldPlayer, all: FieldPlayer[], teamPlayers: FieldPlayer[], spin = 0, lineN = 1, teams?: JabTeam[], memeN = 1): Roasts {
   const order = [...all].sort((a, b) => b.overall - a.overall);
   const rank = order.findIndex((x) => x.name === p.name) + 1;
   const sk = SKILLS.map((s) => ({ k: s.key, v: p.sk[s.key] })).sort((a, b) => b.v - a.v);
@@ -982,10 +999,10 @@ export function playerRoasts(p: FieldPlayer, all: FieldPlayer[], teamPlayers: Fi
   };
   const v: V = { p: p.name, team: p.team, best: lbl(sk[0].k), worst: lbl(sk[3].k), ov: p.overall.toFixed(1), rank: ord(rank) };
   const x = playerExtra(p, all, teamPlayers, teams);
-  return run<PF & ReturnType<typeof playerExtra>["f"]>([...PLAYER, ...PLAYER2], { ...f, ...x.f }, { ...v, ...x.v }, p.name, spin, lineN);
+  return run<PF & ReturnType<typeof playerExtra>["f"]>([...PLAYER, ...PLAYER2, ...PLAYER3], { ...f, ...x.f }, { ...v, ...x.v }, p.name, spin, lineN, memeN);
 }
 
-export function fieldRoasts(teams: JabTeam[], all: FieldPlayer[], spin = 0, lineN = 1): Roasts {
+export function fieldRoasts(teams: JabTeam[], all: FieldPlayer[], spin = 0, lineN = 1, memeN = 1): Roasts {
   const ts = teams.filter((t) => t.players.length).sort((a, b) => b.overall - a.overall);
   if (!ts.length || !all.length) return { lines: [], memes: [] };
   const ps = [...all].sort((a, b) => b.overall - a.overall);
@@ -1000,12 +1017,13 @@ export function fieldRoasts(teams: JabTeam[], all: FieldPlayer[], spin = 0, line
     topCap: caps[0]?.name ?? "", lowCap: caps[caps.length - 1]?.name ?? "", soloTeam: solo.name, gapTeam: gapT?.t.name ?? "",
   };
   const x = fieldExtra(teams, all);
-  return run<FF & ReturnType<typeof fieldExtra>["f"]>([...FIELD, ...FIELD2], { ...f, ...x.f }, { ...v, ...x.v }, "field", spin, lineN);
+  return run<FF & ReturnType<typeof fieldExtra>["f"]>([...FIELD, ...FIELD2, ...FIELD3], { ...f, ...x.f }, { ...v, ...x.v }, "field", spin, lineN, memeN);
 }
 
 export type CmpSide = { name: string; overall: number; sk: Record<Skill, number>; team?: string; isTeam?: boolean; players?: FieldPlayer[] };
 
-export function compareRoasts(a: CmpSide, b: CmpSide, spin = 0, lineN = 1): Roasts {
+/** ctx (every rated player) tells who's who: teammates, a captain and his own player, captain vs captain, star vs star… */
+export function compareRoasts(a: CmpSide, b: CmpSide, spin = 0, lineN = 1, ctx?: VsCtx, memeN = 1): Roasts {
   const W = a.overall >= b.overall ? a : b, L = W === a ? b : a;
   const wins = SKILLS.filter((s) => W.sk[s.key] > L.sk[s.key] + 0.05).length, losses = SKILLS.filter((s) => L.sk[s.key] > W.sk[s.key] + 0.05).length;
   const big = SKILLS.map((s) => ({ k: s.key, d: W.sk[s.key] - L.sk[s.key] })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0];
@@ -1020,10 +1038,14 @@ export function compareRoasts(a: CmpSide, b: CmpSide, spin = 0, lineN = 1): Roas
     W: W.name, L: L.name, big: lbl(big.k), bigLead: big.d >= 0 ? W.name : L.name, bigTrail: big.d >= 0 ? L.name : W.name,
     trailBest: lbl(trailBest.k), aBest: best(W), bBest: best(L),
   };
-  const x = compareExtra(W, L);
-  return run<CF & ReturnType<typeof compareExtra>["f"]>([...COMPARE, ...COMPARE2], { ...f, ...x.f }, { ...v, ...x.v }, [a.name, b.name].sort().join("|"), spin, lineN);
+  const x = compareExtra(W, L), y = compareCtx(W, L, ctx);
+  // in context, the old generic "teammates" rule gives way to the new ones (they know who's the captain)
+  return run<CF & ReturnType<typeof compareExtra>["f"] & ReturnType<typeof compareCtx>["f"]>([...COMPARE.filter((r) => !(ctx && r.id === "mates")), ...COMPARE2, ...COMPARE3], { ...f, ...x.f, ...y.f }, { ...v, ...x.v, ...y.v }, [a.name, b.name].sort().join("|"), spin, lineN, memeN);
 }
 
 /** How big the bank is (for the record). */
-export const BANK_SIZE = [TEAM, PLAYER, FIELD, COMPARE, TEAM2, PLAYER2, FIELD2, COMPARE2].flat().reduce((a, r) => ({ lines: a.lines + (r.lines?.length ?? 0), memes: a.memes + (r.memes?.length ?? 0) }), { lines: 0, memes: 0 });
+export const BANK_SIZE = ([TEAM, PLAYER, FIELD, COMPARE, TEAM2, PLAYER2, FIELD2, COMPARE2, TEAM3, PLAYER3, FIELD3, COMPARE3] as { lines?: string[]; memes?: string[][] }[][]).flat().reduce(
+  (a, r) => ({ lines: a.lines + (r.lines ?? []).filter(isUrdu).length, memes: a.memes + (r.memes?.length ?? 0), pictures: a.pictures + (r.memes ?? []).reduce((n, m) => n + expand(m).length, 0) }),
+  { lines: 0, memes: 0, pictures: 0 },
+);
 void MIN;

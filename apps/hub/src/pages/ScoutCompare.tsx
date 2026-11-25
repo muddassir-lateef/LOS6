@@ -13,7 +13,7 @@ import { crowdTeamOrder, SKILLS, type ScoutPlayer, type ScoutResults, type Skill
 import { TeamCrest } from "../lib/teamLogos";
 import { compareJabs, teamJabs, type Jab, type JabTeam } from "../lib/jabs";
 import { Lines, PicMemes, rotate, useRoast } from "../components/BanterKit";
-import { compareRoasts, playerRoasts, teamRoasts, type PicMeme } from "../lib/roastBank";
+import { compareRoasts, isUrdu, playerRoasts, teamRoasts, type PicMeme } from "../lib/roastBank";
 
 const n1 = (v: number | null | undefined) => Number(v ?? 0).toFixed(1);
 const sign = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
@@ -50,7 +50,7 @@ function teamLines(jabs: Jab[], bank: string[]) {
   // (the two say some things alike, e.g. "Captain and carry": keep one of each)
   const key = (x: string) => x.toLowerCase().replace(/[^a-z]/g, "").slice(0, 22);
   const seen = new Set(bank.map(key));
-  const own = jabs.filter((j) => !j.meme).map((j) => j.text).filter((x) => !seen.has(key(x)));
+  const own = jabs.filter((j) => !j.meme).map((j) => j.text).filter(isUrdu).filter((x) => !seen.has(key(x)));
   const out: string[] = [];
   for (let i = 0; i < Math.max(own.length, bank.length); i++) { if (own[i]) out.push(own[i]); if (bank[i]) out.push(bank[i]); }
   return out;
@@ -267,8 +267,8 @@ export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; team
             const teamOf = (x: Side) => (x.key.startsWith("t:") ? x.label : x.team);
             const isTeam = a.key.startsWith("t:");
             const squad = (x: Side) => (isTeam ? roast?.byTeam[Number(x.key.slice(2))] : undefined);
-            const bank = compareRoasts({ ...side(a), isTeam, players: squad(a) }, { ...side(b), isTeam, players: squad(b) }, spin, 2);
-            const own = compareJabs(side(a), side(b), 99, 0).filter((j) => !j.meme).map((j) => j.text);
+            const bank = compareRoasts({ ...side(a), isTeam, players: squad(a) }, { ...side(b), isTeam, players: squad(b) }, spin, 2, roast ?? undefined, 2);
+            const own = compareJabs(side(a), side(b), 99, 0).filter((j) => !j.meme).map((j) => j.text).filter(isUrdu);
             const lines = [...bank.lines.map((l) => l.text), ...own];
             void teamOf;
             return <Banter lines={lines} memes={bank.memes} spin={spin} setSpin={setSpin} center show={3} memeShow={2} />;

@@ -291,7 +291,7 @@ export function playerExtra(p: FP, all: FP[], teamPlayers: FP[], teams?: JabTeam
 }
 
 // ================================================================ the field
-export type FX = { capsWorse: boolean; capsBetter: boolean; twinTeams: boolean; richPoor: boolean; skillMood: boolean };
+export type FX = { capsWorse: boolean; capsBetter: boolean; twinTeams: boolean; richPoor: boolean; skillMood: boolean; manyTeams: boolean };
 
 export const FIELD2: Rule<FX>[] = [
   { id: "capsWorse", w: 7, when: (f) => f.capsWorse, about: [], lines: [
@@ -346,9 +346,12 @@ export function fieldExtra(teams: JabTeam[], all: FP[]) {
     capsWorse: caps.length >= 3 && capD <= -0.3, capsBetter: caps.length >= 3 && capD >= 0.5,
     twinTeams: !!pair, richPoor: ts.length >= 3 && ts[0].overall - ts[ts.length - 1].overall >= 1.2,
     skillMood: skAvg.length === 4 && skAvg[0].v - skAvg[3].v >= 0.6,
+    manyTeams: ts.length >= 4,
   };
   const v: Record<string, string> = {
     tA: pair?.[0].name ?? "", tB: pair?.[1].name ?? "", fsBest: lbl(skAvg[0].k), fsWorst: lbl(skAvg[3].k),
+    // the three lowest teams (lo1 the lowest), for memes that need different names
+    lo1: ts[ts.length - 1]?.name ?? "", lo2: ts[ts.length - 2]?.name ?? "", lo3: ts[ts.length - 3]?.name ?? "",
   };
   return { f, v };
 }

@@ -83,7 +83,8 @@ export function AiMeme({ t, text, about }: { t: string; text: string[]; about?: 
   if (!tpl) return null;
   return (
     <div className="mm-ai">
-      <TemplateMeme tpl={tpl} lines={text} text={text.join(" / ")} who={about} />
+      {/* the "who" band only when the words don't already name them (it's there for context, not decoration) */}
+      <TemplateMeme tpl={tpl} lines={text} text={text.join(" / ")} who={about?.filter((n) => !text.join(" ").toLowerCase().includes(n.toLowerCase()))} />
     </div>
   );
 }

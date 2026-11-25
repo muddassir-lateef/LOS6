@@ -2,6 +2,8 @@
 // Run with: npm run test:ui -- feat2   (see tests/README.md). Never touches the real OBS; test rows are named FN… and removed.
 // Next step, stream health, recap, silence warning (pure, made-up data); predictor of the day,
 // streaks and the remote-command claim against the real DB on throwaway FN rows; Copilot tools.
+const { existsSync } = await import("node:fs");
+const { join } = await import("node:path");
 const { createServer } = await import("file:///" + process.env.LOS6_ROOT + "/node_modules/vite/dist/node/index.js");
 const [email, pw] = process.argv.slice(2);
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
@@ -436,7 +438,7 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   const sk = (v, o = {}) => ({ strategy: v, macro: v, micro: v, teamwork: v, ...o });
   const pl = (name, v, o) => ({ name, overall: v, sk: sk(v, o) });
   const mk = (name, players, o = {}) => ({ name, overall: players.reduce((a, p) => a + p.overall, 0) / players.length, sk: sk(players.reduce((a, p) => a + p.overall, 0) / players.length), players, crowdPlace: 3, teams: 6, skillRank: sk(3), fieldSk: sk(6.5), ...o });
-  ok("roast bank: big enough", B.BANK_SIZE.lines >= 500 && B.BANK_SIZE.memes >= 200, JSON.stringify(B.BANK_SIZE));
+  ok("roast bank: big enough (Urdu/Punjabi lines, memes, and the pictures they can come out on)", B.BANK_SIZE.lines >= 550 && B.BANK_SIZE.memes >= 300 && B.BANK_SIZE.pictures >= 500, JSON.stringify(B.BANK_SIZE));
   const teams = [
     mk("FN Lahore", [pl("Aqeel", 9.3), pl("MSultanr", 5.8, { teamwork: 2.2 }), pl("Coach", 3.9)], { captain: "Aqeel", crowdPlace: 6 }),
     mk("FN Quetta", [pl("Oxygen", 8, { teamwork: 4.8 }), pl("Daburai", 6), pl("Irtaza", 6.1)], { captain: "Oxygen", crowdPlace: 5, sk: sk(6.5, { teamwork: 5.2 }) }),
@@ -444,6 +446,8 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
     mk("FN Isb", [pl("Decade", 9.4), pl("Tiger", 6.5), pl("Zul", 6)], { captain: "Tiger", crowdPlace: 3, played: 3, tablePlace: 6, wins: 0, losses: 3 }),
   ];
   const all = teams.flatMap((t) => t.players.map((p) => ({ ...p, team: t.name, captain: t.captain === p.name, split: p.name === "Oxygen" ? 1.6 : 0.5 })));
+  const ctx = { teams, players: all };
+  const ctx0 = () => ctx;
   const memes = [], lines = [];
   for (let spin = 0; spin < 6; spin++) {
     for (const t of teams) {
@@ -465,8 +469,27 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   ok("…no religion in the bank", !lines.some((l) => /\b(dua|eid|allah|namaz|masjid|roza)\b/i.test(l)));
   ok("…plenty of different lines across 6 spins", new Set(lines).size >= 150, `${new Set(lines).size} different`);
 
+
+  // the meme composer: every shape only names real templates, with no more words than the template has slots
+  const SH = await load("/src/lib/roastShapes.ts");
+  const shapeBad = [];
+  for (const [name, fn] of Object.entries(SH.SHAPES)) for (const m of fn("a", "b", "c", "d", "e")) { const t = MT.templateById(m[0]); if (!t || m.length - 1 > t.slots.length) shapeBad.push(name + ":" + m[0]); }
+  ok("meme composer: every shape's templates exist and fit", !shapeBad.length, shapeBad.join(", "));
+  ok("…every template picture is on disk", MT.MEME_TEMPLATES.every((t) => existsSync(join(process.env.LOS6_ROOT ?? "", "apps/hub/public", t.file))), MT.MEME_TEMPLATES.filter((t) => !existsSync(join(process.env.LOS6_ROOT ?? "", "apps/hub/public", t.file))).map((t) => t.id).join(","));
+  const tpls = new Set(); for (let sp = 0; sp < 10; sp++) for (const t of teams) B.teamRoasts(t, sp, 1, ctx0(), 2).memes.forEach((m) => tpls.add(m.t));
+  ok("…the same jokes come out on many different templates (10 spins of 4 teams)", tpls.size >= 30, `${tpls.size} templates`);
+  // head-to-heads in context
+  const vctx = { players: [{ name: "Cap", team: "T1", captain: true, overall: 8, sk: sk(8) }, { name: "Mate", team: "T1", overall: 5, sk: sk(5) }, { name: "Cap2", team: "T2", captain: true, overall: 7, sk: sk(7) }, ...Array.from({ length: 8 }, (_, i) => ({ name: "X" + i, team: "T3", overall: 6 + i * 0.1, sk: sk(6) }))] };
+  const own = B.compareRoasts({ name: "Cap", overall: 8, sk: sk(8) }, { name: "Mate", overall: 5, sk: sk(5) }, 0, 4, vctx).lines.map((l) => l.text).join(" | ");
+  ok("…a captain against his own player: called out as such", /(apne hi|captain|Captain)/.test(own) && /Mate/.test(own), own.slice(0, 300));
+  const mateWins = B.compareRoasts({ name: "Mate", overall: 9, sk: sk(9) }, { name: "Cap", overall: 6, sk: sk(6) }, 0, 4, { players: vctx.players.map((p) => p.name === "Mate" ? { ...p, overall: 9 } : p.name === "Cap" ? { ...p, overall: 6 } : p) }).lines.map((l) => l.text).join(" | ");
+  ok("…a player rated above his own captain: a different roast", /(captain|Captain|kursi|armband)/.test(mateWins) && /Mate/.test(mateWins), mateWins.slice(0, 300));
+  const caps = B.compareRoasts({ name: "Cap", overall: 8, sk: sk(8) }, { name: "Cap2", overall: 7, sk: sk(7) }, 0, 4, vctx).lines.map((l) => l.text).join(" | ");
+  ok("…captain vs captain across teams", /(Captain vs captain|Do captain|captain)/i.test(caps) && /T1|T2/.test(caps), caps.slice(0, 300));
+  const shown = [];
+  for (let sp = 0; sp < 4; sp++) for (const t of teams) shown.push(...B.teamRoasts(t, sp, 3, ctx0()).lines.map((l) => l.text));
+  ok("…the lines shown are Roman Urdu / Punjabi", shown.every(B.isUrdu), shown.filter((l) => !B.isUrdu(l)).slice(0, 3).join(" | "));
   // the cross-player rules
-  const ctx = { teams, players: all };
   const brain = B.teamRoasts(mk("FN Brain", [pl("Cap", 6, { strategy: 4 }), pl("Brainy", 6.5, { strategy: 9 }), pl("Third", 6.2)], { captain: "Cap" }), 0, 3, ctx).lines.map((l) => l.text).join(" | ");
   ok("…a captain with the team's worst strategy and a teammate who's the brain: both named", /Brainy/.test(brain) && /Cap/.test(brain) && /(dimaag|plan|strategy|captain)/i.test(brain), brain.slice(0, 300));
   const duo = B.teamRoasts(mk("FN Duo", [pl("One", 8), pl("Two", 7.6), pl("Rider", 5.2)]), 0, 3, ctx).lines.map((l) => l.text).join(" | ");

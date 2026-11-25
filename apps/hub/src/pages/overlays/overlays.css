@@ -192,6 +192,14 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .fr-tab-bar { width: 22px; height: 84px; transform: skewX(-12deg); background: var(--c); }
 .fr-tab-text { display: block; max-width: 1080px; overflow: hidden; white-space: nowrap; line-height: 1; padding: 0 .04em; }
 
+/* a seat in the player-cam strip: shown ~12% size, so a heavy name and a thin line */
+.fr-seat-line { position: absolute; inset: 0; box-shadow: inset 0 0 0 22px rgba(240,212,143,.9); }
+.fr-seat-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 50px;
+  padding: 160px 90px 60px; background: linear-gradient(to top, rgba(10,6,4,.92), rgba(10,6,4,.6) 55%, transparent);
+  font-family: var(--display); font-weight: 800; color: #fff; text-shadow: 0 8px 24px #000; }
+.fr-seat-name i { flex: none; width: 70px; height: 70px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 14px rgba(255,255,255,.85); }
+.fr-seat-text { display: block; max-width: 1500px; overflow: hidden; white-space: nowrap; line-height: 1.05; }
+
 /* ---------- replay badge ---------- */
 .rp { position: absolute; right: 48px; top: 120px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .rp-bug {

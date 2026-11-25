@@ -25,7 +25,7 @@ export type NextInput = {
   draftsBlock?: string | null;
 };
 
-const GAME_SCENES = ["Game", "Game + PiP", "Team A", "Team B"];
+const GAME_SCENES = ["Game", "Game + PiP", "Player Cams", "Team A", "Team B"];
 
 export function nextStep(x: NextInput): Next {
   const n = core(x);

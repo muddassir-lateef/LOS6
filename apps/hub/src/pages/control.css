@@ -1393,3 +1393,17 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
   .dash-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin-right: -8px; padding-right: 6px; }
   .dash-side-foot { flex: none; }
 }
+
+/* Cameras: grouped by room, the player-cam seats */
+.slot-rooms { display: flex; flex-direction: column; gap: 6px; }
+.slot-rooms .chips { align-items: center; }
+.slot-room { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); min-width: 74px; }
+.cam-sub { margin: 4px 0 0; font-size: 13px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.cam-room { display: flex; flex-direction: column; gap: 8px; }
+.cam-seat-slots summary { cursor: pointer; }
+.cam-seat-slots .slots { margin-top: 10px; }
+.seat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.seat-pick { display: flex; align-items: center; gap: 8px; }
+.seat-pick .select { flex: 1; min-width: 0; }
+.seat-l { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; width: 38px; flex: none; }
+.seat-l i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }

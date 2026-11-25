@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { ask } from "../lib/confirm";
 import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, Mic, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { camInputName, casterMicPushUrl, commsPushUrl, monitorPushUrl, DEFAULT_CASTER_MIC, DEFAULT_COMMS, GAME_SOUND_INPUT, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
+import { camInputName, ROOMS, casterMicPushUrl, commsPushUrl, monitorPushUrl, DEFAULT_CASTER_MIC, DEFAULT_COMMS, GAME_SOUND_INPUT, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
 import { isFullAdmin, type Auth } from "../lib/auth";
 import { TournamentReset } from "../components/TournamentReset";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
@@ -53,7 +53,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
     const colors = ["#0891b2", "#be185d", "#4d7c0f", "#9333ea", "#c2410c"];
     change("Camera added", {
       ...config,
-      cameras: [...config.cameras, { id: `cam${Date.now()}`, name: `Camera ${n}`, kind: "test", streamId: `los6_cam${n}`, color: colors[n % colors.length] }],
+      cameras: [...config.cameras, { id: `cam${Date.now()}`, name: `Camera ${n}`, kind: "test", streamId: `los6_cam${n}`, color: colors[n % colors.length], room: config.cameras.at(-1)?.room }],
     });
   };
 
@@ -115,7 +115,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
     setConfig({ ...config, comms: comms.map((c) => (c.team === team ? { ...c, ...p } : c)) });
 
   const loadKit = async () => {
-    if (!(await ask("Replace the camera list with the LOS6 kit (main + side camera per team, Casters 4K, Crowd GoPro) as VDO.Ninja feeds?"))) return;
+    if (!(await ask("Replace the camera list with the LOS6 kit? 11 VDO.Ninja cameras: a webcam on each player's monitor (A1–A3, B1–B3), the face-off cam, Room 3, the casters, and in the lounge the crowd Insta360 and the roaming cam. Team comms come from the A2 and B2 webcams. Then Rebuild in OBS."))) return;
     change("Camera list replaced with the LOS6 kit", { ...config, cameras: LOS6_CAMERAS, comms: DEFAULT_COMMS });
   };
 
@@ -133,7 +133,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
           <div className="tbl-wrap">
             <table className="tbl">
               <thead>
-                <tr><th style={{ width: 52 }}>Colour</th><th>Name</th><th style={{ width: 160 }}>Type</th><th>VDO.Ninja stream id</th><th style={{ width: 48 }}></th></tr>
+                <tr><th style={{ width: 52 }}>Colour</th><th>Name</th><th style={{ width: 140 }}>Room</th><th style={{ width: 150 }}>Type</th><th style={{ width: 130 }}>Quality</th><th style={{ width: 70 }}>Mic</th><th>VDO.Ninja stream id</th><th style={{ width: 48 }}></th></tr>
               </thead>
               <tbody>
                 {config.cameras.map((c, i) => (
@@ -141,10 +141,26 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                     <td><input type="color" className="input-color" value={c.color} onChange={(e) => setCam(i, { color: e.target.value })} aria-label={`${c.name} test colour`} /></td>
                     <td><input className="input" value={c.name} aria-label="Camera name" onChange={(e) => setCam(i, { name: e.target.value })} /></td>
                     <td>
+                      <select className="select" value={c.room ?? ""} aria-label={`${c.name} room`} onChange={(e) => setCam(i, { room: e.target.value || undefined })}>
+                        <option value="">Other</option>
+                        {[...new Set([...ROOMS, ...(c.room ? [c.room] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    </td>
+                    <td>
                       <select className="select" value={c.kind} aria-label="Camera type" onChange={(e) => setCam(i, { kind: e.target.value as Camera["kind"] })}>
                         <option value="test">Test pattern</option>
                         <option value="vdo">VDO.Ninja</option>
                       </select>
+                    </td>
+                    <td>
+                      <select className="select" value={c.quality ?? "full"} aria-label={`${c.name} quality`} title="Light: 720p at 2 Mbps, for webcams shown small. Full: 1080p at 6 Mbps." onChange={(e) => setCam(i, { quality: e.target.value === "light" ? "light" : undefined })}>
+                        <option value="full">Full 1080p</option>
+                        <option value="light">Light 720p</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input type="checkbox" checked={c.mic !== false} aria-label={`${c.name} sends its mic`} title="Sends its mic (needed for a team's comms). Off: video only, so a cabin's webcams don't double the voices."
+                        onChange={(e) => setCam(i, { mic: e.target.checked ? undefined : false })} />
                     </td>
                     <td><input className="input mono" value={c.streamId} aria-label="Stream id" onChange={(e) => setCam(i, { streamId: e.target.value.replace(/[^\w-]/g, "") })} /></td>
                     <td>
@@ -198,9 +214,12 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                     </td>
                     <td>
                       {cm.source === "camera" ? (
-                        <select className="select" aria-label={`Team ${cm.team} comms camera`} value={cm.cameraId} onChange={(e) => setComms(cm.team, { cameraId: e.target.value })}>
-                          {config.cameras.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        </select>
+                        <>
+                          <select className="select" aria-label={`Team ${cm.team} comms camera`} value={cm.cameraId} onChange={(e) => setComms(cm.team, { cameraId: e.target.value })}>
+                            {config.cameras.map((c) => <option key={c.id} value={c.id}>{c.name}{c.mic === false ? " (mic off)" : ""}</option>)}
+                          </select>
+                          {config.cameras.find((c) => c.id === cm.cameraId)?.mic === false && <span className="error-text xs">This camera's mic is off (Cameras → Mic): the comms will be silent.</span>}
+                        </>
                       ) : (
                         <input className="input mono" aria-label={`Team ${cm.team} comms stream id`} value={cm.streamId} onChange={(e) => setComms(cm.team, { streamId: e.target.value.replace(/[^\w-]/g, "") })} />
                       )}

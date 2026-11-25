@@ -68,8 +68,10 @@ export type Show = {
   /** The Standings scene plays these views in turn while on (lib/standingsViews.ts). */
   standingsCycle: StandingsCycle;
   /** The Teams scene: head to head, a team profile or player leaders, and its own rotation. */
-  teamsView: "h2h" | "team" | "players";
+  teamsView: "h2h" | "team" | "players" | "crowd";
   teamsCycle: StandingsCycle;
+  /** Who sits at a player webcam, set by hand for one series (lib/seats.ts); otherwise from the line-up. */
+  seats?: { series: string | null; names: Partial<Record<string, string>> };
   trophyKey: number;
   champion: number | null;
   poll: string | null;
@@ -147,7 +149,7 @@ function showDefaults(s: Partial<Show> | undefined): Show {
     // a teams view left over from when they were on the Standings scene: the table there
     standingsView: isStandingsView(show.standingsView) && sceneOfView(show.standingsView) === "standings" ? show.standingsView : "table",
     standingsCycle: { ...DEFAULT_CYCLE, ...(show.standingsCycle ?? {}), views: (show.standingsCycle?.views ?? DEFAULT_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "standings") },
-    teamsView: (["h2h", "team", "players"] as const).includes(show.teamsView) ? show.teamsView : "h2h",
+    teamsView: (["h2h", "team", "players", "crowd"] as const).includes(show.teamsView) ? show.teamsView : "h2h",
     teamsCycle: { ...DEFAULT_TEAMS_CYCLE, ...(show.teamsCycle ?? {}), views: (show.teamsCycle?.views ?? DEFAULT_TEAMS_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "teams") },
   };
 }

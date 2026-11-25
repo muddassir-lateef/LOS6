@@ -2,7 +2,8 @@
 //
 //   Fixed awards: best caster (Void v2), runner-up caster (G733), coin champion (Kumara).
 //   Prize draft: the top 3 teams' players pick from the draft items in order: champions,
-//     runners-up, 3rd place (the crew picks who in a team goes next; the captain usually first).
+//     runners-up, 3rd place. Inside a team, the player with the most MVP votes over the whole event
+//     picks first (then the most MVP awards, then the roster order): see mvpVotes / draftTurn.
 //   Weighted wheel: the other 9 players (teams 4th to 6th). Tickets: 4th place 3, 5th 2, 6th 1,
 //     plus one per game their team won. The server picks (weighted) and records each spin; the
 //     winner then picks one of the wheel items. Someone already drawn leaves the wheel.
@@ -13,7 +14,7 @@ import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { PRIZES, prizeUnits, type Prize, type PrizePool } from "./prizes";
 import type { PublishedTeam } from "./publishedTeams";
-import { sideTeam, standings, winnerOf, type Series } from "./series";
+import { sideTeam, standings, winnerOf, type Poll, type Series } from "./series";
 import { offerUndo } from "./undo";
 
 export type Award = { unit: string; user_id: string | null; winner: string; category: PrizePool; pick_no: number | null; awarded_at: string };
@@ -98,9 +99,52 @@ export function wheelEntries(list: Placed[], awards: Award[]): WheelEntry[] {
   return list.filter((t) => t.place >= 4).flatMap((t) => t.players.filter((p) => !done.has(p.user_id)).map((p) => ({ user_id: p.user_id, name: p.name, tickets: ticketsFor(t.place, t.gamesWon) })));
 }
 
-/** The draft: whose turn (the first of the top 3 teams with someone still to pick), and the pick number. */
-export function draftTurn(list: Placed[], awards: Award[]) {
+/** Every MVP vote of the event (not just the latest polls), live. */
+export function useMvpPolls() {
+  const [rows, setRows] = useState<Poll[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => supabase.from("polls").select("*").eq("purpose", "mvp").then(({ data, error }) => { if (!readFailed(error, load) && alive && data) setRows(data as Poll[]); });
+    const off = live("polls", load);
+    return () => { alive = false; off(); };
+  }, []);
+  return rows;
+}
+
+export type MvpScore = { votes: number; wins: number };
+const norm = (s: string) => s.trim().toLowerCase();
+/**
+ * Every player's MVP votes over the event: the votes they got in every finished MVP vote (open
+ * ones don't count yet), and how many of those votes they won. Keyed by name, lower case.
+ */
+export function mvpVotes(polls: Poll[]): Map<string, MvpScore> {
+  const out = new Map<string, MvpScore>();
+  for (const p of polls) {
+    if (p.purpose !== "mvp" || p.status === "open" || p.status === "draft") continue;
+    const counts = p.options.map((_, i) => Number(p.counts?.[i] ?? 0));
+    const top = Math.max(0, ...counts);
+    p.options.forEach((o, i) => {
+      const who = norm(p.ref?.[i] ?? o);
+      const r = out.get(who) ?? { votes: 0, wins: 0 };
+      r.votes += counts[i];
+      if (top > 0 && counts[i] === top && counts.indexOf(top) === i) r.wins++;
+      out.set(who, r);
+    });
+  }
+  return out;
+}
+export const mvpOf = (mvp: Map<string, MvpScore>, name: string): MvpScore => mvp.get(norm(name)) ?? { votes: 0, wins: 0 };
+
+/**
+ * The draft: whose turn (the first of the top 3 teams with someone still to pick), the pick number,
+ * and that team's players still to pick, in order: most MVP votes first, then most MVP awards, then
+ * the roster order. The first of them picks now.
+ */
+export function draftTurn(list: Placed[], awards: Award[], mvp: Map<string, MvpScore> = new Map()) {
   const picked = new Set(awards.filter((a) => a.category === "draft").map((a) => a.user_id));
   const team = list.slice(0, 3).find((t) => t.players.some((p) => !picked.has(p.user_id))) ?? null;
-  return { team, waiting: team ? team.players.filter((p) => !picked.has(p.user_id)) : [], pick: awards.filter((a) => a.category === "draft").length + 1 };
+  const waiting = team ? team.players.filter((p) => !picked.has(p.user_id)) : [];
+  const rank = (p: (typeof waiting)[number]) => mvpOf(mvp, p.name);
+  const ordered = waiting.map((p, i) => ({ p, i })).sort((a, b) => rank(b.p).votes - rank(a.p).votes || rank(b.p).wins - rank(a.p).wins || a.i - b.i).map((x) => x.p);
+  return { team, waiting: ordered, pick: awards.filter((a) => a.category === "draft").length + 1 };
 }

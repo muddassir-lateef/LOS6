@@ -326,6 +326,57 @@ ok("replay.instant takes slow", ri.params.some((p) => p.name === "slow"));
 const pr = await P.predictorActions(hub)[0].run({});
 ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
 
+// ---- 11 cameras, 5 rooms, the player-cam seats
+{
+  const C = await load("/src/lib/cameras.ts");
+  const SU = await load("/src/lib/setup.ts");
+  const SE = await load("/src/lib/seats.ts");
+  const kit = C.LOS6_CAMERAS;
+  ok("camera kit: 11 cameras, unique ids and stream ids, each in a room", kit.length === 11 && new Set(kit.map((c) => c.id)).size === 11 && new Set(kit.map((c) => c.streamId)).size === 11 && kit.every((c) => c.room), kit.map((c) => c.id).join(","));
+  ok("…grouped by room in order: Cabin A, Cabin B, Room 3, Casting room, Lounge", C.camerasByRoom(kit).map((g) => g.room).join("|") === "Cabin A|Cabin B|Room 3|Casting room|Lounge", C.camerasByRoom(kit).map((g) => `${g.room}:${g.cams.length}`).join(" "));
+  ok("…six light seat webcams, only A2's and B2's mics on", kit.filter((c) => c.seat).length === 6 && kit.filter((c) => c.seat).every((c) => c.quality === "light") && kit.filter((c) => c.seat && c.mic).map((c) => c.seat).join() === "A2,B2");
+  ok("…the comms come from cameras whose mic is on", C.DEFAULT_COMMS.every((cm) => kit.find((c) => c.id === cm.cameraId)?.mic !== false));
+  const cfg = { vdoPassword: "x", overlayBase: "http://x" };
+  const a1 = kit.find((c) => c.id === "a1"), fo = kit.find((c) => c.id === "faceoff");
+  ok("light webcam: pushes 720p with no audio, OBS asks 2 Mbps; a full camera 1080p at 6 Mbps", /quality=1/.test(C.pushUrl(a1, cfg)) && /audiodevice=0/.test(C.pushUrl(a1, cfg)) && /videobitrate=2000/.test(C.viewUrl(a1, cfg)) && /quality=0/.test(C.pushUrl(fo, cfg)) && !/audiodevice/.test(C.pushUrl(fo, cfg)) && /videobitrate=6000/.test(C.viewUrl(fo, cfg)));
+  const slot = (n) => SU.SLOTS.find((s) => s.name === n);
+  const startOn = (n, cams) => cams[SU.defaultCamIndex(slot(n), cams)]?.id;
+  ok("slots start on the right camera of the new kit", startOn("Desk", kit) === "casters" && startOn("Team A Cam", kit) === "faceoff" && startOn("Team B Cam", kit) === "roaming" && startOn("Warm-up", kit) === "room3" && startOn("Seat B3", kit) === "b3" && startOn("Feature", kit) === "crowd");
+  const old = ["aMain", "aSide", "bMain", "bSide", "casters", "crowd"].map((id) => ({ id }));
+  ok("…and of the old 6-camera kit (nothing breaks before Load kit)", startOn("Team A Cam", old) === "aMain" && startOn("Team B Cam", old) === "bMain" && startOn("Warm-up", old) === "crowd" && startOn("Seat A1", old) === "aMain");
+  ok("Player Cams, Break and Draft use the new slots", SU.SLOT_USAGE["Seat A1"]?.includes("Player Cams") && SU.SLOT_USAGE["Warm-up"]?.includes("Break") && SU.SLOT_USAGE["Warm-up"]?.includes("Draft"), JSON.stringify(SU.SLOT_USAGE["Warm-up"]));
+  const base = { rosterA: ["Ali", "Bilal", "Chand"], rosterB: ["Dani", "Ejaz", "Faiz"], seriesId: "S1", teamA: "A", teamB: "B", colorA: "#00f", colorB: "#f00" };
+  const civs = [{ side: "a", civ: "Franks", player: "Chand", position: "flank" }, { side: "a", civ: "Mayans", player: "Ali", position: "pocket" }, { side: "a", civ: "Huns", player: "Bilal", position: "flank" }];
+  const n1 = SE.seatNames({ ...base, civs, set: null });
+  ok("seats: from the line-up, flank, pocket, flank", n1.slice(0, 3).map((x) => x.name).join() === "Chand,Ali,Bilal" && n1[0].fromLineup, n1.map((x) => x.name).join());
+  ok("…no line-up yet: the roster order", n1.slice(3).map((x) => x.name).join() === "Dani,Ejaz,Faiz" && !n1[3].fromLineup);
+  const n2 = SE.seatNames({ ...base, civs, set: { series: "S1", names: { A1: "Bilal" } } });
+  ok("…set by hand wins for that series", n2[0].name === "Bilal" && n2[0].manual);
+  const n3 = SE.seatNames({ ...base, civs, set: { series: "S0", names: { A1: "Bilal" } } });
+  ok("…and is forgotten when the next series starts", n3[0].name === "Chand" && !n3[0].manual);
+  const GS = await load("/src/lib/replayPip.ts");
+  ok("Player Cams counts as a game scene (replay corner, show flow)", GS.GAME_SCENES.some((n) => n.endsWith("Player Cams")));
+}
+
+// ---- the prize draft: inside a team, the most MVP votes picks first
+{
+  const PC = await load("/src/lib/prizeCeremony.ts");
+  const poll = (opts, counts, status = "closed") => ({ purpose: "mvp", status, options: opts, ref: opts, counts: Object.fromEntries(counts.map((c, i) => [i, c])) });
+  const polls = [poll(["Ali", "Bilal", "Chand", "X", "Y", "Z"], [1, 5, 2, 0, 0, 0]), poll(["Ali", "Bilal", "Chand", "Q", "R", "S"], [6, 0, 2, 0, 0, 0]), poll(["Ali", "Bilal", "Chand"], [50, 0, 0], "open")];
+  const mvp = PC.mvpVotes(polls);
+  ok("MVP votes: summed over finished votes (open ones don't count)", PC.mvpOf(mvp, "Ali").votes === 7 && PC.mvpOf(mvp, "bilal").votes === 5 && PC.mvpOf(mvp, "Chand").votes === 4, JSON.stringify([...mvp]));
+  ok("…and MVP awards counted", PC.mvpOf(mvp, "Ali").wins === 1 && PC.mvpOf(mvp, "Bilal").wins === 1 && PC.mvpOf(mvp, "Chand").wins === 0);
+  const team = (players) => ({ place: 1, team: 0, name: "T", color: "#000", players: players.map((n) => ({ user_id: n, name: n, avatar: null })), gamesWon: 0 });
+  const turn = PC.draftTurn([team(["Chand", "Bilal", "Ali"])], [], mvp);
+  ok("prize draft order in a team: most MVP votes first", turn.waiting.map((p) => p.name).join() === "Ali,Bilal,Chand", turn.waiting.map((p) => p.name).join());
+  const tie = PC.mvpVotes([poll(["Ali", "Bilal"], [2, 1]), poll(["Ali", "Bilal"], [0, 1]), poll(["Ali", "Bilal"], [0, 1])]);
+  ok("…a tie on votes: more MVP awards first", PC.mvpOf(tie, "Ali").votes === 2 && PC.mvpOf(tie, "Bilal").votes === 3 ? PC.draftTurn([team(["Ali", "Bilal"])], [], tie).waiting[0].name === "Bilal" : false);
+  const tie2 = PC.mvpVotes([poll(["Ali", "Bilal"], [2, 0]), poll(["Ali", "Bilal"], [0, 1]), poll(["Ali", "Bilal"], [0, 1])]);
+  ok("…equal votes, Bilal won 2 MVP awards to Ali's 1: Bilal first", PC.draftTurn([team(["Ali", "Bilal"])], [], tie2).waiting[0].name === "Bilal", JSON.stringify([...tie2]));
+  const after = PC.draftTurn([team(["Chand", "Bilal", "Ali"])], [{ unit: "x", user_id: "Ali", winner: "Ali", category: "draft", pick_no: 1, awarded_at: "" }], mvp);
+  ok("…once they've picked, the next in line", after.waiting[0].name === "Bilal" && after.pick === 2);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await vite.close();
 process.exit(fail ? 1 : 0);

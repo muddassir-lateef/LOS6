@@ -12,7 +12,8 @@ import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
 import { displayName, isFullAdmin, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
-import { camInputName, CASTER_MIC_INPUT, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
+import { camerasByRoom, camInputName, CASTER_MIC_INPUT, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
+import { useSeats } from "../lib/seats";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
 import { SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { TV_PANEL_LABEL, TV_PANELS, useHubState } from "../lib/state";
@@ -112,6 +113,7 @@ const PAGES: { href: string; label: string; icon: typeof Radio; group: "Screens"
   { href: "/guide", label: "Event info", icon: BookOpen, group: "Public", hint: "The venue, the days, the rules, what to bring" },
   { href: "/recap", label: "Day recap", icon: History, group: "Public", hint: "The day's results, MVPs and clips, to share in WhatsApp" },
   { href: "/posters", label: "Posters", icon: ImageIcon, group: "Public", hint: "Match, team and result posters to post and print" },
+  { href: "/scout", label: "Scouting report", icon: ClipboardList, group: "Public", hint: "The Crowd Scouting Report form (open or lock it in Graphics → Audience)" },
   { href: "/handbook", label: "Handbook", icon: BookOpen, group: "Printouts", hint: "Schedule, teams, food and rules (Print, or the PDF from /help)" },
   { href: "/guides", label: "Show & Role Guides", icon: HardHat, group: "Printouts", hint: "One page per role" },
   { href: "/daysheets", label: "Day Sheets", icon: ClipboardList, group: "Printouts", hint: "One page per day: who plays and casts, meals, checks" },
@@ -673,7 +675,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         {on && <Monitors obs={obs} config={config} />}
         {on && <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
         {on && <HighlightsPanel obs={obs} hl={hl} hub={hub} />}
-        {on && hasLos6 && <Cameras obs={obs} config={config} />}
+        {on && hasLos6 && <Cameras obs={obs} config={config} hub={hub} />}
         {on && <Mixer obs={obs} />}
         {!on && <p className="muted small">Without OBS (e.g. on your phone) the <b>Match</b> and <b>Graphics</b> parts still work.</p>}
       </>}
@@ -826,7 +828,7 @@ function Monitors({ obs, config }: { obs: Obs; config: HubConfig }) {
 
 const camLabel = (source: string) => source.replace(/^LOS6 Cam · /, "").replace(/^LOS6 /, "");
 
-function Cameras({ obs, config }: { obs: Obs; config: HubConfig }) {
+function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }) {
   const { info } = obs;
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const names = config.cameras.map(camInputName);
@@ -849,6 +851,38 @@ function Cameras({ obs, config }: { obs: Obs; config: HubConfig }) {
       }
     }
   };
+  type Slot = (typeof info.slots)[number];
+  // each slot's choices grouped by room (the camera list's rooms), your own sources last
+  const roomOf = new Map(config.cameras.map((c) => [camInputName(c), c.room ?? "Other"]));
+  const groups = camerasByRoom(config.cameras);
+  const chipsOf = (slot: Slot) => {
+    const order = [...new Set([...groups.map((g) => g.room), "Other"])];
+    const by = new Map<string, Slot["items"]>();
+    for (const it of slot.items) { const r = roomOf.get(it.source) ?? "Other"; by.set(r, [...(by.get(r) ?? []), it]); }
+    return order.filter((r) => by.has(r)).map((r) => ({ room: r, items: by.get(r)! }));
+  };
+  const seatSlots = info.slots.filter((s) => /^Seat [AB]\d$/.test(s.label));
+  const mainSlots = info.slots.filter((s) => !seatSlots.includes(s));
+  const slotCard = (slot: Slot) => (
+    <div key={slot.scene} className="slot">
+      <div className="slot-head">
+        <span className="slot-name">{slot.label}</span>
+        <span className="slot-used">{SLOT_USAGE[slot.label]?.join(" · ") ?? "custom slot"}</span>
+      </div>
+      <div className="slot-rooms">
+        {chipsOf(slot).map((g) => (
+          <div key={g.room} className="chips" role="group" aria-label={g.room}>
+            {groups.length > 1 && <span className="slot-room">{g.room}</span>}
+            {g.items.map((it) => (
+              <button key={it.id} className={`chip ${it.enabled ? "is-on" : ""}`} aria-pressed={it.enabled} onClick={() => choose(slot.scene, it.id)}>
+                {camLabel(it.source)}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <section className="card">
@@ -858,40 +892,68 @@ function Cameras({ obs, config }: { obs: Obs; config: HubConfig }) {
         <span className="muted xs">Pick what fills each spot. It changes in every scene using that slot.</span>
       </div>
       <div className="card-body stack">
-        <div className="slots">
-          {info.slots.map((slot) => (
-            <div key={slot.scene} className="slot">
-              <div className="slot-head">
-                <span className="slot-name">{slot.label}</span>
-                <span className="slot-used">{SLOT_USAGE[slot.label]?.join(" · ") ?? "custom slot"}</span>
-              </div>
-              <div className="chips">
-                {slot.items.map((it) => (
-                  <button key={it.id} className={`chip ${it.enabled ? "is-on" : ""}`} aria-pressed={it.enabled} onClick={() => choose(slot.scene, it.id)}>
-                    {camLabel(it.source)}
-                  </button>
-                ))}
-              </div>
+        <div className="slots">{mainSlots.map(slotCard)}</div>
+        {seatSlots.length > 0 && <>
+          <h3 className="cam-sub">Player cams <span className="muted xs">the Player Cams scene: the name under each seat's camera</span></h3>
+          <SeatNames hub={hub} />
+          <details className="cam-seat-slots">
+            <summary className="muted small">Which camera each seat shows</summary>
+            <div className="slots">{seatSlots.map(slotCard)}</div>
+          </details>
+        </>}
+        {groups.map((g) => (
+          <div key={g.room} className="cam-room">
+            {groups.length > 1 && <h3 className="cam-sub">{g.room}</h3>}
+            <div className="cams">
+              {g.cams.map((c) => {
+                const img = thumbs[camInputName(c)];
+                return (
+                  <div key={c.id} className="cam">
+                    <div className="cam-thumb">{img ? <img src={img} alt="" /> : <span className="xs">{img === null ? "Not in OBS" : "…"}</span>}</div>
+                    <div className="cam-meta">
+                      <span className={`dot ${img ? "ok" : img === null ? "bad" : ""}`} />
+                      <span className="cam-name">{c.name}</span>
+                      <span className="cam-kind">{c.kind === "vdo" ? (c.quality === "light" ? "Webcam" : "VDO.Ninja") : "Test"}</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </div>
-        <div className="cams">
-          {config.cameras.map((c) => {
-            const img = thumbs[camInputName(c)];
-            return (
-              <div key={c.id} className="cam">
-                <div className="cam-thumb">{img ? <img src={img} alt="" /> : <span className="xs">{img === null ? "Not in OBS" : "…"}</span>}</div>
-                <div className="cam-meta">
-                  <span className={`dot ${img ? "ok" : img === null ? "bad" : ""}`} />
-                  <span className="cam-name">{c.name}</span>
-                  <span className="cam-kind">{c.kind === "vdo" ? "VDO.Ninja" : "Test"}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+          </div>
+        ))}
       </div>
     </section>
+  );
+}
+
+/** Who sits at each player webcam: from the line-up by itself, or set by hand for this series. */
+function SeatNames({ hub }: { hub: Hub }) {
+  const { seats, seriesId, rosters } = useSeats();
+  const set = hub.state.show.seats;
+  const names = set && set.series === seriesId ? set.names : {};
+  const put = (seat: string, name: string) => {
+    const prev = hub.state.show.seats ?? { series: null, names: {} };
+    const next = { ...names };
+    if (name) next[seat] = name; else delete next[seat];
+    hub.patch({ show: { seats: { series: seriesId, names: next } } });
+    offerUndo(name ? `Seat ${seat}: ${name}` : `Seat ${seat} back to the line-up`, () => hub.patch({ show: { seats: prev } }));
+  };
+  return (
+    <div className="seat-grid">
+      {seats.map((s) => {
+        const roster = s.seat[0] === "A" ? rosters.a : rosters.b;
+        const opts = [...new Set([...roster, ...(s.name ? [s.name] : [])])];
+        return (
+          <label key={s.seat} className="seat-pick" style={{ ["--c" as any]: s.color }}>
+            <span className="seat-l"><i />{s.seat}</span>
+            <select className="select" value={s.manual ? s.name ?? "" : ""} onChange={(e) => put(s.seat, e.target.value)} aria-label={`Who sits at ${s.seat}`}>
+              <option value="">{s.name ? `${s.name} (${s.fromLineup ? "line-up" : "roster"})` : "Nobody yet"}</option>
+              {opts.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+        );
+      })}
+    </div>
   );
 }
 

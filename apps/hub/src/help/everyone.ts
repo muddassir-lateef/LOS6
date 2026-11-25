@@ -96,7 +96,15 @@ When one opens, it **pops up** on your phone or computer if you have the app ope
 - After you vote you see how everyone else voted.
 
 ## MVP votes
-After each series, its six players are on a poll: pick the one who played best. The series MVP is the most-voted player; the tournament MVP is whoever was series MVP most often.
+After each series, its six players are on a poll: pick the one who played best. The series MVP is the most-voted player; the tournament MVP is whoever was series MVP most often. MVP votes also decide the prize draft: in each of the top three teams, the player with the most MVP votes over the event picks a prize first.
+
+## The Crowd Scouting Report
+While it's open, a card on your Home screen takes you to it (or go to **/scout**). Three short steps:
+1. **Rate the players you know**: tap **I know them**, then move the sliders for **Strategy**, **Macro**, **Micro** and **Teamwork** (1 to 10). Skip anyone you don't know. You can't rate yourself.
+2. **Tiers**: tap a player, then tap a tier (S is the very best, D the lowest). On a computer you can drag them.
+3. **Teams**: tap the teams from the best down; fix the order with the arrows.
+
+**Send** when you're done. Rank every team and rate at least 3 players (or place 6 in tiers) and you get **Indy Coins** once. You can change your answers until the crew locks it. Only the totals are ever shown, never what you answered, and a player's numbers only once enough people have rated them. The casters show what the crowd thinks, and later how it compares with what really happens.
 
 ## Not signed in?
 The schedule and recap pages show a bar when a poll is open: **Vote in the app** signs you in and takes you there.

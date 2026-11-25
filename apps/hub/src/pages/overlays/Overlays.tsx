@@ -7,6 +7,7 @@ import { TeamCrest } from "../../lib/teamLogos";
 import { StingerFrame, useStingerClock } from "./Stinger";
 import { useLook, V2, VideoBg } from "./Look";
 import { PlayerCardLayer } from "./PlayerCardLayer";
+import { useSeats } from "../../lib/seats";
 import "./overlays.css";
 
 installPaper();
@@ -300,6 +301,29 @@ export function CommsOverlay() {
  * and text are drawn heavy to still read at small sizes.
  */
 export function FrameOverlay() {
+  const q = new URLSearchParams(location.search);
+  return q.get("seat") ? <SeatFrame seat={q.get("seat")!.toUpperCase()} /> : <CamFrame />;
+}
+
+/**
+ * A player webcam's frame in the player-cam strip (?seat=A1): the player sitting there, from the
+ * line-up (lib/seats.ts). Shown at about an eighth of full size, so everything is drawn huge and plain:
+ * a thin gold line round the picture, a dark fade along the bottom with the name.
+ */
+function SeatFrame({ seat }: { seat: string }) {
+  const { seats } = useSeats();
+  const s = seats.find((x) => x.seat === seat);
+  return (
+    <Stage>
+      <div className="fr fr-seat" style={{ ["--c" as any]: s?.color ?? "#8e1b1b" }}>
+        <div className="fr-seat-line" />
+        {s?.name && <div className="fr-seat-name"><i /><FitText text={s.name} className="fr-seat-text" max={200} min={120} /></div>}
+      </div>
+    </Stage>
+  );
+}
+
+function CamFrame() {
   const { state } = useHubState();
   const q = new URLSearchParams(location.search);
   const team = q.get("team");

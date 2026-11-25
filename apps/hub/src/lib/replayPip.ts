@@ -22,7 +22,7 @@ export const PIP_FULL: Box = { x: 0, y: 0, w: 1, h: 1 };
 export const PIP_BOX: Box = { x: 0.695, y: 0.075, w: 0.285, h: 0.285 };
 const SCENE = SCENE_PREFIX + REPLAY_SCENE;
 /** Scenes that show the live game full screen: coming from one, the game shrinks; going back, it grows. */
-export const GAME_SCENES = ["Game", "Game + PiP", "Team A", "Team B"].map((n) => SCENE_PREFIX + n);
+export const GAME_SCENES = ["Game", "Game + PiP", "Player Cams", "Team A", "Team B"].map((n) => SCENE_PREFIX + n);
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // ease in-out cubic
 

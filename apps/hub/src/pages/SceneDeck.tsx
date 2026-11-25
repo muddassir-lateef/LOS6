@@ -5,7 +5,7 @@
 
 import {
   Clapperboard, Coffee, Columns2, Film, Flag, Gamepad2, Headphones, Headset, Hourglass, LayoutGrid, ListChecks, ListOrdered, ListVideo,
-  Map as MapIcon, Mic, MicOff, Music, PictureInPicture2, Radio, Settings2, Square, Swords, Timer, Trophy, Users as UsersIcon, Video, Volume2, VolumeX, Zap,
+  Map as MapIcon, Mic, MicOff, Music, PictureInPicture2, ScanFace, Radio, Settings2, Square, Swords, Timer, Trophy, Users as UsersIcon, Video, Volume2, VolumeX, Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applySceneAudio, broadcastActions, sceneLabel, type ReplayControls } from "../lib/actions";
@@ -21,7 +21,7 @@ type Hub = ReturnType<typeof useHubState>;
 type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: (NonNullable<ReplayControls["items"]>[number] & { starred: boolean })[] };
 
 const SCENE_ICON: Record<string, typeof Radio> = {
-  "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2,
+  "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2, "Player Cams": ScanFace,
   "Team A": Headphones, "Team B": Headphones, "Room Cam": Video, "Both Teams": Columns2, Replay: Film, BRB: Coffee, Ending: Flag,
   Versus: Swords, Draft: ListChecks, Break: Timer, Standings: ListOrdered, "Map Pool": MapIcon, Champions: Trophy,
 };

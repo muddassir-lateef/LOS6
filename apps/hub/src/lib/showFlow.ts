@@ -68,7 +68,7 @@ export const dayCheckpointName = (today: string | undefined, days: readonly stri
   return n ? `End of day ${n}` : "End of the day";
 };
 
-const GAME_SCENES = ["Game", "Game + PiP", "Team A", "Team B"];
+const GAME_SCENES = ["Game", "Game + PiP", "Player Cams", "Team A", "Team B"];
 
 export function showFlow(x: FlowInput): Flow {
   const obs = x.program !== null;
@@ -165,8 +165,8 @@ export function showFlow(x: FlowInput): Flow {
       phase: "game", rail: railFor(live, g, x, "game"), title: `Game ${g} is live`, gameLive: true,
       why: "Replay the big moments (R), save good ones (H). When the game ends, record the winner: that ends its timer and moves the score.",
       primary: { label: `Game ${g} over: record the winner`, id: "record", args: { series: live.code, game: g }, hint: "Map, civs and players are already filled in" },
-      options: opts(obs && !GAME_SCENES.includes(x.program ?? "") && go("Game", "Back to the game"), go("Game + PiP", "Game with a player cam"), go("Team A", `${x.names.a}'s cams`), go("Team B", `${x.names.b}'s cams`)),
-      scenes: sceneList("Game", "Game + PiP", "Team A", "Team B", "Casters"),
+      options: opts(obs && !GAME_SCENES.includes(x.program ?? "") && go("Game", "Back to the game"), go("Player Cams", "Game with the player cams"), go("Game + PiP", "Game with a camera in the corner"), go("Team A", `${x.names.a}'s cams`), go("Team B", `${x.names.b}'s cams`)),
+      scenes: sceneList("Game", "Player Cams", "Game + PiP", "Team A", "Team B", "Casters"),
     };
   }
   // ---------------- a game ended but isn't recorded

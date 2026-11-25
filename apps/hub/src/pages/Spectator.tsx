@@ -37,6 +37,7 @@ import { coinShower, IndyCoin } from "../components/IndyCoin";
 import { fx, useCoinSound } from "../lib/coinFx";
 import { Volume2, VolumeX } from "lucide-react";
 import "../styles/theme.css";
+import { useScoutState } from "../lib/scout";
 import "./portal.css";
 import "./spectator.css";
 
@@ -195,6 +196,19 @@ type MyVotes = ReturnType<typeof useMyVotes>;
 
 type Coins = { wallet: Wallet | null; refresh: () => void };
 
+/** The Crowd Scouting Report, while it's open: rate the players, rank the teams, earn coins. */
+function ScoutCard() {
+  const st = useScoutState();
+  if (!st?.open) return null;
+  return (
+    <a className="card sp-info-link sp-scout" href="/scout">
+      <ClipboardList size={18} />
+      <span><b>The Crowd Scouting Report</b><span className="muted small">Rate the players, put them in tiers, rank the teams. {st.coins} Indy Coins for filling it in.</span></span>
+      <span aria-hidden="true">›</span>
+    </a>
+  );
+}
+
 function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; role?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes; coins: Coins }) {
   const openPredict = predicts.filter((p) => pollOpen(p)).slice(0, 1);
   const openPoll = polls.filter((p) => pollOpen(p)).slice(0, 1);
@@ -209,6 +223,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
         <YoureCasting me={me} />
       </ErrorBoundary>
       <HomeHero hub={hub} />
+      <ScoutCard />
       <LiveDraftCard />
       <BestCasterCard me={me} />
       <NextMealCard onOpen={() => go("food")} />

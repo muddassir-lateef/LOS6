@@ -17,7 +17,7 @@ export const ROLE_LABEL: Record<AudioRole, string> = { casters: "Caster mics", g
 /** The scene list grouped by the moment in the show, in running order. */
 export const SCENE_GROUPS: { title: string; hint: string; scenes: string[] }[] = [
   { title: "Before the match", hint: "Opening, intro and drafts", scenes: ["Starting Soon", "Trailer", "Versus", "Draft", "Line-up", "Map Pool"] },
-  { title: "Game", hint: "While a game is on", scenes: ["Game", "Game + PiP", "Team A", "Team B", "Room Cam", "Replay"] },
+  { title: "Game", hint: "While a game is on", scenes: ["Game", "Game + PiP", "Player Cams", "Team A", "Team B", "Room Cam", "Replay"] },
   { title: "Desk & cameras", hint: "Casters talking, player cams", scenes: ["Casters", "Casters + Teams", "Both Teams"] },
   { title: "Between games", hint: "Breaks and the table", scenes: ["Break", "Standings", "Teams", "BRB"] },
   { title: "Wrap-up", hint: "End of the day / event", scenes: ["Champions", "Prizes", "Ending"] },
@@ -34,6 +34,7 @@ export const DEFAULT_SCENE_AUDIO: Record<string, Record<AudioRole, boolean>> = {
   "Line-up": A(true, false, true),
   Game: A(true, true, false),
   "Game + PiP": A(true, true, false),
+  "Player Cams": A(true, true, false),
   "Team A": A(true, true, false),
   "Team B": A(true, true, false),
   "Room Cam": A(true, true, false),

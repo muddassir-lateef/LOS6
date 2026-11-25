@@ -89,6 +89,8 @@ export function sketchLayout(): Layout {
       { id: "cabinA", name: "Cabin A · Team A", x: 8.5, y: 0, w: 5.5, h: 3, color: "#e7d8d8" },
       { id: "cabinB", name: "Cabin B · Team B", x: 8.5, y: 3, w: 5.5, h: 3, color: "#d9dfe9", nameBottom: true },
       { id: "cast", name: "Casting room", x: 7.5, y: 12, w: 5, h: 7, color: "#e3dcec" },
+      // behind the counter, next to the casting room: the team playing next warms up here, and the captains draft here
+      { id: "room3", name: "Room 3 · Warm-up & draft", x: 2, y: 12, w: 5.5, h: 5, color: "#e9e0cf" },
     ],
     items: [
       // ---- lounge: crowd, TVs, interview spot
@@ -112,10 +114,18 @@ export function sketchLayout(): Layout {
       it("door", 8.5, 4.7, { rot: 90, label: "Cabin B door" }),
       ...pcRow("A", 5, 9.35, 2.55, 180, (i) => (i < 4 ? "player" : "spare")),
       ...pcRow("B", 5, 9.35, 3.45, 0, (i) => (i < 4 ? "player" : "spare")),
-      it("camera", 10.78, 2.82, { rot: 0, label: "Webcam A", lo: [0, -1.25], cameraId: "aSide", notes: "On top of the A2/A3 monitors: all four faces, lit by their screens. Its mic carries Team A's voices (comms)." }),
-      it("camera", 10.78, 3.18, { rot: 180, label: "Webcam B", lo: [-1.1, 1.6], cameraId: "bSide", notes: "On top of the B2/B3 monitors: all four faces, lit by their screens. Its mic carries Team B's voices (comms)." }),
-      it("camera", 13.7, 2.78, { rot: 275, label: "Face-off cam", lo: [-0.35, -1.0], cameraId: "aMain", notes: "Good camera, low and wide, at the end of the glass looking ALONG it: Team A side-on in front, Team B side-on through the glass. Angle it slightly off the glass and use a lens hood so it doesn't catch its own reflection." }),
-      it("camera", 11.7, 4.8, { rot: 0, label: "Roaming cam", lo: [1.0, 0.62], cameraId: "bMain", notes: "Good camera on a tripod. During matches: over the shoulder (screen, hands, neon wall). Swap cabins, or go to the interview spot, in breaks." }),
+      // a webcam on each player's monitor, facing them (the player-cam strip); only A2's and B2's mics are on: they carry the comms
+      ...[1, 2, 3].flatMap((n) => [
+        it("camera", 9.35 + (n - 1) * 0.95, 2.82, { rot: 0, label: `Cam A${n}`, lo: [0, -0.55], cameraId: `a${n}`, notes: `Webcam on the A${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team A's voices (comms)." : " Mic off."}` }),
+        it("camera", 9.35 + (n - 1) * 0.95, 3.18, { rot: 180, label: `Cam B${n}`, lo: [0, 0.55], cameraId: `b${n}`, notes: `Webcam on the B${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team B's voices (comms)." : " Mic off."}` }),
+      ]),
+      it("camera", 13.7, 2.78, { rot: 275, label: "Face-off cam", lo: [-0.35, -1.0], cameraId: "faceoff", notes: "Good camera, low and wide, at the end of the glass looking ALONG it: Team A side-on in front, Team B side-on through the glass. Angle it slightly off the glass and use a lens hood so it doesn't catch its own reflection." }),
+      it("camera", 11.7, 4.8, { rot: 0, label: "Roaming cam", lo: [1.0, 0.62], cameraId: "roaming", notes: "Good camera on a tripod. During matches: over the shoulder (screen, hands, neon wall). Swap cabins, or go to the interview spot, in breaks." }),
+      // ---- Room 3: warm-up for the team playing next, and the captains' draft
+      it("door", 4.6, 12, { label: "Room 3 door" }),
+      ...pcRow("W", 4, 2.9, 13.2, 180, () => "spare"),
+      it("zone", 4.75, 15.4, { w: 4.6, h: 2.2, label: "Warm-up & draft", notes: "The team playing next warms up on W1–W4. The captains draft here too (their phones or W1). The Room 3 cam is on the Break scene (the next team warming up) and in the corner of the Draft scene." }),
+      it("camera", 7.2, 16.6, { rot: 315, label: "Room 3 cam", cameraId: "room3", notes: "Good camera or webcam in the corner, seeing the warm-up PCs and whoever drafts. Full quality." }),
       // ---- casting room: casters sit with their backs to the neon wall
       it("door", 8.4, 12, { label: "Casting room door" }),
       ...pcRow("C", 5, 12.15, 13.5, 90, (i) => (["observer", "admin", "spare", "spare", "spare"] as PcRole[])[i], true),

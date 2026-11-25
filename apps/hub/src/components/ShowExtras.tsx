@@ -21,6 +21,7 @@ import { useSeriesClock } from "../lib/seriesClock";
 import type { useHubState } from "../lib/state";
 import { offerUndo } from "../lib/undo";
 import { mvpTally, openMvpVote } from "../lib/votes";
+import { useMvpPolls } from "../lib/prizeCeremony";
 import { SITE_URL } from "../lib/site";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -92,7 +93,7 @@ export function PhotosCard({ me }: { me: string | null }) {
 export function MvpCard({ hub }: { hub: Hub }) {
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
-  const polls = usePolls() ?? [];
+  const polls = useMvpPolls() ?? []; // every MVP vote of the event, not just the latest polls
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const t = mvpTally(polls, series);
@@ -103,7 +104,7 @@ export function MvpCard({ hub }: { hub: Hub }) {
   return (
     <div className="ov-card">
       <header><Crown size={16} /> MVP votes</header>
-      <p className="muted xs">After a series, spectators vote for its MVP from the six players (a poll on stream; voting earns Indy Coins). The series MVP is the most-voted; the tournament MVP is whoever was series MVP most often.</p>
+      <p className="muted xs">After a series, spectators vote for its MVP from the six players (a poll on stream; voting earns Indy Coins). The series MVP is the most-voted; the tournament MVP is whoever was series MVP most often. At the prize draft, the player in a team with the most MVP votes picks first.</p>
       <div className="row">
         {candidates.length ? candidates.map((s) => <button key={s.id} className="btn btn-sm" onClick={() => open(s)}>Open {s.code} MVP vote</button>) : <span className="muted small">Every played series has its vote.</span>}
       </div>

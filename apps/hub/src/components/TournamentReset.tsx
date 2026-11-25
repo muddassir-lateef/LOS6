@@ -40,7 +40,7 @@ export function TournamentReset() {
             <b className="small">Goes back to the start</b>
             <ul className="small">
               <li>Every match (the 15 group matches, the show match and the Grand Final): upcoming, 0–0, the Grand Final back to “1st vs 2nd”</li>
-              <li>Polls, predictions and votes; Indy Coins (everyone back to 1,000)</li>
+              <li>Polls, predictions and votes; Indy Coins (everyone back to 1,000, plus the Crowd Scouting Report coins: those stay)</li>
               <li>Map and civ drafts (the links stop working) and the game log (maps, civs and who played what)</li>
               <li>What’s on screen: scoreboard, lower third, poll, countdown, TV message and pin, champion</li>
             </ul>
@@ -51,6 +51,7 @@ export function TournamentReset() {
               <li>Teams and the team lock, the show match teams, sign-ups, schedule</li>
               <li>Broadcast settings: timings, cameras, audio, OBS scenes, and every automation</li>
               <li>Users, the Event fund, food &amp; stay</li>
+              <li>The Crowd Scouting Report: everyone’s answers and the 100 coins for filling it in (so you can test before the event)</li>
             </ul>
           </div>
         </div>

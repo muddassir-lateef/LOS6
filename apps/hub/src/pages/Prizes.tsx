@@ -1,7 +1,7 @@
 // Dashboard → Prizes: the prize ceremony, run on stream by an admin (lib/prizeCeremony.ts).
 //   1. On stream: what the Prizes scene shows (awards, the draft board, the wheel).
 //   2. Fixed awards: best caster, runner-up caster, coin champion: one tap once the result is in.
-//   3. Prize draft: the top 3 teams pick in order. Tap who in the team picks, then the item.
+//   3. Prize draft: the top 3 teams pick in order; in a team, the most MVP votes picks first. Tap the item.
 //   4. Weighted wheel: spin (the server picks, weighted by tickets), then the winner picks an item.
 // Every award can be undone; spins are recorded and can't be quietly redone.
 
@@ -9,7 +9,7 @@ import { Crown, Disc3, Gift, Mic, RotateCw, Trophy, Tv } from "lucide-react";
 import { useState } from "react";
 import { coinFmt } from "../lib/coins";
 import { casterPlaces, useCasterAward, useCasterResults, useCoinChampion } from "../lib/casterVote";
-import { award, draftTurn, placements, poolUnits, spinWheel, useAwards, useLatestSpin, wheelEntries, type Award } from "../lib/prizeCeremony";
+import { award, draftTurn, mvpOf, mvpVotes, useMvpPolls, placements, poolUnits, spinWheel, useAwards, useLatestSpin, wheelEntries, type Award } from "../lib/prizeCeremony";
 import { cad, POOL_NAME, prizeImage, prizeUnits, type PoolChoice, type PrizePool } from "../lib/prizes";
 import { setUnitPool, usePrizePools } from "../lib/prizePools";
 import { useSeries, useTeamsOrPlaceholders } from "../lib/series";
@@ -109,18 +109,22 @@ function FixedAwards({ byUnit, run }: { byUnit: Map<string, Award>; run: (p: Pro
 }
 
 function DraftBoard({ list, awards, byUnit, run }: { list: ReturnType<typeof placements>["list"]; awards: Award[]; byUnit: Map<string, Award>; run: (p: Promise<unknown>) => void }) {
-  const turn = draftTurn(list, awards);
+  const polls = useMvpPolls() ?? [];
+  const mvp = mvpVotes(polls);
+  const turn = draftTurn(list, awards, mvp);
   const [who, setWho] = useState<string | null>(null);
-  const picker = turn.waiting.find((p) => p.user_id === who) ?? null;
+  // the most MVP votes picks first (the crew can still tap someone else, e.g. a player who isn't there)
+  const picker = turn.waiting.find((p) => p.user_id === who) ?? turn.waiting[0] ?? null;
+  const votes = (name: string) => { const m = mvpOf(mvp, name); return `${m.votes} MVP vote${m.votes === 1 ? "" : "s"}${m.wins ? ` · MVP ×${m.wins}` : ""}`; };
   return (
     <section className="card card-pad">
       <h3 className="pz-h"><Gift size={16} /> Prize draft · top 3 teams</h3>
-      <p className="muted small">Champions pick first, then the runners-up, then 3rd place. Tap who in the team picks now (usually the captain first), then the item they choose.</p>
+      <p className="muted small">Champions pick first, then the runners-up, then 3rd place. Inside a team, the player with the most MVP votes over the event picks first (ties: more MVP awards). They're picked for you: tap the item they choose. Someone else picking? Tap their name first.</p>
       {turn.team ? (
         <div className="pz-turn" style={{ ["--c" as any]: turn.team.color }}>
           <span className="pz-turn-k">Pick {turn.pick} · {turn.team.place === 1 ? "Champions" : turn.team.place === 2 ? "Runners-up" : "3rd place"} · {turn.team.name}</span>
           <div className="row">
-            {turn.waiting.map((p) => <button key={p.user_id} className={`btn btn-sm ${who === p.user_id ? "btn-on" : ""}`} aria-pressed={who === p.user_id} onClick={() => setWho(p.user_id)}>{p.name}</button>)}
+            {turn.waiting.map((p) => <button key={p.user_id} className={`btn btn-sm ${picker?.user_id === p.user_id ? "btn-on" : ""}`} aria-pressed={picker?.user_id === p.user_id} onClick={() => setWho(p.user_id)} title={votes(p.name)}>{p.name} <span className="muted xs">{votes(p.name)}</span></button>)}
           </div>
         </div>
       ) : <p className="small"><b>The draft is done.</b></p>}

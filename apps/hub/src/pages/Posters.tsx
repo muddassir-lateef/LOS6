@@ -408,7 +408,7 @@ const POSTERS: Poster[] = [
         <ol className="ps-steps">
           <li><b>1</b><span><strong>Champions pick first</strong>Picks 1 to 3: the winning team takes first choice of every prize below.</span></li>
           <li><b>2</b><span><strong>Then the runners-up</strong>Picks 4 to 6, from what's left.</span></li>
-          <li><b>3</b><span><strong>Then 3rd place</strong>Picks 7 to 9. The captain usually picks first; each team decides its own order.</span></li>
+          <li><b>3</b><span><strong>Then 3rd place</strong>Picks 7 to 9. In each team, the most MVP votes picks first.</span></li>
         </ol>
         <div className="ps-pool big">{poolOf("draft").map((u) => <Thumb key={u.unit} u={u} />)}</div>
         <p className="ps-note">Live on stream at the prize ceremony: every pick is announced as it happens.</p>

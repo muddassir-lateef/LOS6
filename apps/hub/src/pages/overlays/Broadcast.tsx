@@ -2,6 +2,7 @@
 // standings/bracket, live poll, champions reveal and the 3D backdrop.
 // The three.js parts load lazily from ./three so the plain overlays stay light.
 
+import { CrowdBoard, ExpectBoard } from "./ScoutBoards";
 import { SHOW_BASE, useShowTeams } from "../../lib/showTeams";
 import { mvpTally } from "../../lib/votes";
 import { eventDay } from "../../lib/event";
@@ -1216,7 +1217,7 @@ function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
   const groupLine = `Group stage · ${played} of ${group.length} played`;
   const kicker = view === "coins" ? "Predictions & polls" : view === "players" ? "From every game played" : view === "h2h" ? h2hTitle
     : view === "draft" ? "From every finished draft" : view === "records" ? "So far at LOS6" : view === "today" ? today : view === "team" ? "Team profile"
-    : view === "changed" ? "After the last result" : groupLine;
+    : view === "changed" ? "After the last result" : view === "expect" || view === "crowd" ? "The Crowd Scouting Report" : groupLine;
   const title = view === "team" && team !== null ? teams[team]?.name ?? "Team profile" : viewInfo(view).title;
   // the numbers read better on a still background: everything but the 3D towers covers the moving one
   const look = useLook(state);
@@ -1248,6 +1249,8 @@ function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
             {view === "draft" && <DraftBoard games={games} />}
             {view === "records" && <RecordsBoard series={series} teams={teams} games={games} clock={clock} />}
             {view === "today" && <TodayBoard series={series} teams={teams} games={games} clock={clock} />}
+            {view === "expect" && <ExpectBoard series={series} teams={teams} />}
+            {view === "crowd" && <CrowdBoard teams={teams} />}
           </motion.div>
         </AnimatePresence>
       </div>

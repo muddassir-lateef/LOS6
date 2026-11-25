@@ -125,7 +125,7 @@ ok("today: the day of the last finished set, its sets in order", !!td.day && td.
 const cyc = { on: true, views: ["table", "bracket", "grid"], secs: 20 };
 ok("rotation: each view in turn, the same for the same moment", V.cycleView(cyc, "h2h", 0) === "table" && V.cycleView(cyc, "h2h", 20_000) === "bracket" && V.cycleView(cyc, "h2h", 45_000) === "grid" && V.cycleView(cyc, "h2h", 60_000) === "table");
 ok("rotation: off, or one view, or unknown ids", V.cycleView({ ...cyc, on: false }, "h2h", 20_000) === "h2h" && V.cycleView({ ...cyc, views: ["race"] }, "h2h", 0) === "race" && V.cycleView({ ...cyc, views: ["nope", "grid"] }, "h2h", 0) === "grid");
-ok("views: 14, every id unique, every group known", V.STANDINGS_VIEWS.length === 14 && new Set(V.STANDINGS_VIEW_IDS).size === 14 && V.STANDINGS_VIEWS.every((v) => V.STANDINGS_GROUPS.some((g) => g.id === v.group)));
+ok("views: 16, every id unique, every group known", V.STANDINGS_VIEWS.length === 16 && new Set(V.STANDINGS_VIEW_IDS).size === 16 && V.STANDINGS_VIEWS.every((v) => V.STANDINGS_GROUPS.some((g) => g.id === v.group)));
 
 // ---------------- Copilot: standings.view
 const patches = [];
@@ -145,7 +145,7 @@ const x6 = await run({ rotate: "on", views: "h2h,players", secs: 15 });
 ok("Copilot: the Teams scene's own rotation", x6.p?.teamsCycle?.on === true && x6.p.teamsCycle.views.join() === "h2h,players" && x6.p.standingsCycle === undefined, JSON.stringify(x6));
 const x7 = await run({ rotate: "on", views: "table,h2h" });
 ok("Copilot: a rotation mixing the two scenes is refused", !!x7.err && /one scene/.test(x7.err), x7.err);
-ok("views: 11 on Standings, 3 on Teams", V.viewsOfScene("standings").length === 11 && V.viewsOfScene("teams").map((v) => v.id).join() === "h2h,team,players");
+ok("views: 12 on Standings (with Crowd vs table), 4 on Teams (with Crowd ratings)", V.viewsOfScene("standings").length === 12 && V.viewsOfScene("standings").some((v) => v.id === "expect") && V.viewsOfScene("teams").map((v) => v.id).join() === "h2h,team,players,crowd");
 const x5 = await run({ view: "nope" });
 ok("Copilot: an unknown view is refused with the list", !!x5.err && /bracket/.test(x5.err), x5.err);
 

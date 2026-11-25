@@ -117,7 +117,12 @@ One click puts a scene on air. With **Mics follow scenes** on, each scene sets t
 - The replay buffer must be on (Replays → Start). Replays only cover what happened after it started.
 
 ## Cameras and audio
-**Cameras** shows each camera's picture. The **Mixer** has a level bar per channel: talk and watch it move. Discord or Windows sounds on stream? Mute **Desktop Audio**.
+**Cameras** shows each camera's picture, grouped by room: Cabin A, Cabin B, Room 3, the Casting room and the Lounge. Each spot (Desk, Team A Cam, Warm-up…) lists the cameras by room: tap one to put it there. The **Mixer** has a level bar per channel: talk and watch it move. Discord or Windows sounds on stream? Mute **Desktop Audio**.
+
+**The kit: 11 cameras.** A webcam on each player's monitor (A1–A3, B1–B3), the face-off cam at the end of the glass, the Room 3 cam, the casters cam, and in the lounge the crowd Insta360 and the roaming cam. Setup → **Load LOS6 camera kit**, then **Rebuild**.
+- The player webcams are **light** (720p, 2 Mbps): they're only shown small, and it keeps OBS's load down. Only the **A2 and B2** webcams send sound: they carry each team's comms. The others send video only, so the voices don't double.
+- **Player Cams** scene: the game with each team's three webcams down the sides, the player's name under each. The names come from the line-up (flank, pocket, flank), or from the roster before the line-up is in. Someone sitting elsewhere? **Cameras → Player cams**: pick who sits at that seat (for this series only).
+- **Room 3** (behind the counter, next to the casting room): the team playing next warms up there and the captains draft there. Its camera is on the **Break** scene and in the corner of the **Draft** scene.
 
 ## The phone remote
 Open **{site}/remote** on your phone (crew sign-in): big buttons for instant replay, save a clip, replay the last clip, Stop. The phone doesn't need OBS; the dashboard on the stream PC does the work, so keep it open.
@@ -276,7 +281,7 @@ The easy way is **Live → Show flow**, which walks you through these steps one 
 - Lobby redone? **Restart** on the timer times it from now; **Cancel** removes a start made by mistake.
 
 ## During a game
-1. **Game** scene; **Game + PiP**, **Team A/B** (their comms) and **Room Cam** for moments.
+1. **Game** scene; **Player Cams** (every player's face), **Game + PiP**, **Team A/B** (their comms) and **Room Cam** for moments.
 3. Big fight? \`H\` to keep it, \`R\` to replay it now.
 
 ## After each game
@@ -399,6 +404,7 @@ The **Scoreboard** look (the score itself comes from the game log), **Lower thir
 ## Audience
 - **Crowd photos** ("3 photos waiting"): spectators share photos from the app. Approve only event photos that are fine on a big screen; **Take off the wall** removes one (Undo works).
 - **Predictor of the day**, with the day's recap link.
+- **Crowd scouting**: the switch for the Crowd Scouting Report (**Open: taking answers** / **Locked**; Undo works) and **Copy link** ({site}/scout) to share. Anyone signed in rates the players (Strategy, Macro, Micro, Teamwork), puts them in tiers and ranks the teams, for Indy Coins (once). The card shows the totals so far: the crowd's team order, the top-rated players, who the crowd is split on, players vs crowd. On stream: Standings → **Crowd vs table** (the crowd's order against the real table) and Teams → **Crowd ratings**. Lock it before the first match so it stays the crowd's expectations. Test as much as you like: a tournament reset, loading a checkpoint or ending the simulator never takes away anyone's answers or their scouting coins.
 
 ## Venue & casters
 - **Venue TVs**: each TV has its own tab and link ({site}/tv?screen=1, 2, …): a list of slides (TV panels, any stream scene, big text, QR codes) to rotate, one page to hold, or the stream to mirror; a **Takeover** puts one slide on every TV for a while; **Saved lists** switch a TV in one click. Type an **announcement** to scroll along the bottom of every TV. See [The venue TVs](/help/venue-tvs).

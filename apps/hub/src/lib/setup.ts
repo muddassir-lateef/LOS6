@@ -18,16 +18,31 @@ import { FRAME_PREFIX, SCENE_PREFIX, SLOT_PREFIX } from "./obs";
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
 const FULL: Box = { x: 0, y: 0, w: 1, h: 1 };
 
-type SlotDef = { name: string; defaultCam: number | null };
-// defaultCam indexes the LOS6 kit: 0 A main, 1 A side, 2 B main, 3 B side, 4 casters, 5 crowd.
-const SLOTS: SlotDef[] = [
+/**
+ * defaultCam: the camera a slot starts on, the first of these ids the camera list has (the LOS6
+ * kit's ids, then the old 6-camera kit's), else the first camera. null: the game capture.
+ */
+type SlotDef = { name: string; defaultCam: string[] | null };
+export const SLOTS: SlotDef[] = [
   { name: "Game", defaultCam: null }, // game window capture (+ placeholder)
-  { name: "Desk", defaultCam: 4 },
-  { name: "Team A Cam", defaultCam: 0 },
-  { name: "Team B Cam", defaultCam: 2 },
-  { name: "PiP", defaultCam: 0 },
-  { name: "Feature", defaultCam: 5 },
+  { name: "Desk", defaultCam: ["casters"] },
+  { name: "Team A Cam", defaultCam: ["faceoff", "aMain", "a2"] },
+  { name: "Team B Cam", defaultCam: ["roaming", "bMain", "b2"] },
+  { name: "PiP", defaultCam: ["faceoff", "aMain"] },
+  { name: "Feature", defaultCam: ["crowd"] },
+  // Room 3: the team playing next warms up there, and the captains draft there (Break, Draft)
+  { name: "Warm-up", defaultCam: ["room3", "crowd"] },
+  // the player-cam strip (Player Cams scene): one per seat, named after whoever sits there
+  ...(["A1", "A2", "A3", "B1", "B2", "B3"] as const).map((seat) => ({ name: `Seat ${seat}`, defaultCam: [seat.toLowerCase()] })),
 ];
+/** Which camera a slot starts on (index into the camera list). */
+export function defaultCamIndex(slot: SlotDef, cameras: { id: string }[]) {
+  for (const id of slot.defaultCam ?? []) {
+    const i = cameras.findIndex((c) => c.id === id);
+    if (i >= 0) return i;
+  }
+  return 0;
+}
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
   | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "teams" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes";
@@ -117,6 +132,8 @@ const FRAME_STYLE: Record<string, string> = {
   Desk: "label=Casters",
   PiP: "",
   Feature: "",
+  "Warm-up": "label=Room 3",
+  ...Object.fromEntries((["A1", "A2", "A3", "B1", "B2", "B3"] as const).map((s) => [`Seat ${s}`, `seat=${s}`])),
 };
 const frameInputName = (slot: string) => `LOS6 Frame · ${slot}`;
 
@@ -156,6 +173,15 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
       { slot: "PiP", box: { x: 0.012, y: 0.5, w: 0.24, h: 0.24 } },
     ],
   },
+  // the player-cam strip: Team A's three seats down the left edge, Team B's down the right, mid-height
+  // (clear of CaptureAge's top bar and bottom panel; move them in OBS and Save layout if they cover something)
+  {
+    name: "Player Cams",
+    layers: [
+      { slot: "Game" },
+      ...(["A", "B"] as const).flatMap((t) => [1, 2, 3].map((n) => ({ slot: `Seat ${t}${n}`, box: { x: t === "A" ? 0.005 : 0.875, y: 0.27 + (n - 1) * 0.135, w: 0.12, h: 0.12 } }))),
+    ],
+  },
   teamScene("A"),
   teamScene("B"),
   { name: "Room Cam", layers: [{ slot: "Feature" }] },
@@ -173,9 +199,11 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Versus", layers: [{ overlay: "versus" }] },
   // before each game: both teams' civs, who plays each, flank/pocket and their record on it
   { name: "Line-up", layers: [{ overlay: "backdrop3d" }, { overlay: "lineup" }] },
-  { name: "Draft", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" }] },
-  // Between sets: up next, countdown, crowd cam, standings, donor ticker.
-  { name: "Break", layers: [{ overlay: "backdrop3d" }, { slot: "Feature", box: { x: 0.552, y: 0.148, w: 0.406, h: 0.406 } }, { overlay: "break" }] },
+  { name: "Draft", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" },
+    // Room 3, where the captains draft: bottom left, under Team A's bans
+    { slot: "Warm-up", box: { x: 0.036, y: 0.8, w: 0.177, h: 0.177 } }] },
+  // Between sets: up next, countdown, Room 3 (the next team warming up), standings, donor ticker.
+  { name: "Break", layers: [{ overlay: "backdrop3d" }, { slot: "Warm-up", box: { x: 0.552, y: 0.148, w: 0.406, h: 0.406 } }, { overlay: "break" }] },
   { name: "Standings", layers: [{ overlay: "backdrop3d" }, { overlay: "standings" }] },
   // the teams and players: head to head, a team profile, player leaders
   { name: "Teams", layers: [{ overlay: "backdrop3d" }, { overlay: "teams" }] },
@@ -399,7 +427,10 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
       continue;
     }
     for (const [i, cam] of cfg.cameras.entries()) {
-      await addSource(scene, camInputName(cam), browser(viewUrl(cam, cfg)), i === (slot.defaultCam < cfg.cameras.length ? slot.defaultCam : 0));
+      // a light webcam renders at 720p: a quarter less work for OBS per camera, and it's only ever shown small
+      const src = cam.quality === "light" ? { ...browser(viewUrl(cam, cfg)), width: Math.round(W * 2 / 3), height: Math.round(H * 2 / 3) } : browser(viewUrl(cam, cfg));
+      const camId = await addSource(scene, camInputName(cam), src, i === defaultCamIndex(slot, cfg.cameras));
+      if (cam.quality === "light") await place(scene, camId, FULL); // scaled up to fill the slot
     }
   }
   for (const k of kept) {

@@ -129,7 +129,7 @@ export function PrizePlanPage() {
         <Cards md={`
 ## 1. The prize draft (top 3 teams)
 - After the Grand Final, the **champions pick first**: picks 1 to 3, one per player. Then the **runners-up** (4 to 6), then **3rd place** (7 to 9).
-- Each team decides its own order; usually the captain goes first.
+- Inside a team, the order comes from the MVP votes: the player with the most MVP votes over the whole event picks first, then the next (ties: more MVP awards). Every MVP vote counts towards it.
 - **Why a draft:** winners get first choice of the whole table, which is worth more to them than any fixed prize we could assign; and nobody on a podium team leaves with nothing.
 
 ## 2. The weighted wheel (4th to 6th)

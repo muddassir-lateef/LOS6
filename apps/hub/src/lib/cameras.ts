@@ -9,7 +9,27 @@ export type Camera = {
   kind: "test" | "vdo";
   streamId: string;
   color: string;
+  /** Which room it's in (groups the cameras in Setup and On air). */
+  room?: string;
+  /** A player webcam: the seat it faces (A1–A3, B1–B3). The player-cam strip names it after whoever sits there. */
+  seat?: string;
+  /** "light": 720p at ~2 Mbps, for webcams shown small (the player cams). Default: full (1080p, 6 Mbps). */
+  quality?: "full" | "light";
+  /** Sends its mic too (for a team's comms). Off: video only, so a cabin's other webcams don't double the voices. Default on. */
+  mic?: boolean;
 };
+
+/** The rooms, in the order they're listed. */
+export const ROOMS = ["Cabin A", "Cabin B", "Room 3", "Casting room", "Lounge"] as const;
+/** Cameras grouped by room (the kit's order; cameras with no room last, as "Other"). */
+export function camerasByRoom(cams: Camera[]): { room: string; cams: Camera[] }[] {
+  const rooms = [...ROOMS, ...new Set(cams.map((c) => c.room).filter((r): r is string => !!r && !(ROOMS as readonly string[]).includes(r)))];
+  const out = rooms.map((room) => ({ room, cams: cams.filter((c) => c.room === room) }));
+  const other = cams.filter((c) => !c.room);
+  return [...out, { room: "Other", cams: other }].filter((g) => g.cams.length);
+}
+export const SEATS = ["A1", "A2", "A3", "B1", "B2", "B3"] as const;
+export type Seat = (typeof SEATS)[number];
 
 /**
  * A team room's voice comms, as a VDO.Ninja audio feed. By default it's the mic
@@ -61,25 +81,30 @@ export const GAME_SOUND_INPUT = "LOS6 Game Sound";
 const KEY = "los6.config";
 
 /**
- * The LOS6 kit. Order matters: scene slots default to these positions
- * (0 A main, 1 A side, 2 B main, 3 B side, 4 casters, 5 crowd).
- * Main = the good camera, facing the players; side = the webcam, along the desk.
+ * The LOS6 kit: 11 cameras in 5 rooms. A webcam on each player's monitor (A1–A3, B1–B3, light
+ * quality, only A2's and B2's mics on: they carry the comms), the face-off camera at the end of
+ * the glass between the cabins, Room 3 (warm-up and the captains' draft), the casters, and in the
+ * lounge the crowd Insta360 and the roaming camera. The OBS slots pick their camera by id
+ * (lib/setup.ts SLOTS).
  */
+const seatCam = (seat: Seat, color: string): Camera =>
+  ({ id: seat.toLowerCase(), name: `Seat ${seat}`, kind: "vdo", streamId: `los6_seat_${seat.toLowerCase()}`, color, room: seat[0] === "A" ? "Cabin A" : "Cabin B", seat, quality: "light", mic: seat.endsWith("2") });
 export const LOS6_CAMERAS: Camera[] = [
-  { id: "aMain", name: "Team A Main", kind: "vdo", streamId: "los6_a_main", color: "#2563eb" },
-  { id: "aSide", name: "Team A Side", kind: "vdo", streamId: "los6_a_side", color: "#60a5fa" },
-  { id: "bMain", name: "Team B Main", kind: "vdo", streamId: "los6_b_main", color: "#dc2626" },
-  { id: "bSide", name: "Team B Side", kind: "vdo", streamId: "los6_b_side", color: "#f87171" },
-  { id: "casters", name: "Casters 4K", kind: "vdo", streamId: "los6_casters", color: "#7c3aed" },
-  { id: "crowd", name: "Crowd GoPro", kind: "vdo", streamId: "los6_crowd", color: "#059669" },
+  seatCam("A1", "#1d4ed8"), seatCam("A2", "#2563eb"), seatCam("A3", "#60a5fa"),
+  { id: "faceoff", name: "Face-off cam", kind: "vdo", streamId: "los6_faceoff", color: "#0f766e", room: "Cabin A" },
+  seatCam("B1", "#b91c1c"), seatCam("B2", "#dc2626"), seatCam("B3", "#f87171"),
+  { id: "room3", name: "Room 3 cam", kind: "vdo", streamId: "los6_room3", color: "#b45309", room: "Room 3" },
+  { id: "casters", name: "Casters cam", kind: "vdo", streamId: "los6_casters", color: "#7c3aed", room: "Casting room" },
+  { id: "crowd", name: "Crowd Insta360", kind: "vdo", streamId: "los6_crowd", color: "#059669", room: "Lounge" },
+  { id: "roaming", name: "Roaming cam", kind: "vdo", streamId: "los6_roaming", color: "#be185d", room: "Lounge" },
 ];
 
 const TEST_CAMERAS: Camera[] = LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" }));
 
 export const DEFAULT_COMMS: Comms[] = [
-  // The side webcams sit on the desk, closest to the players' voices.
-  { team: "A", source: "camera", cameraId: "aSide", streamId: "los6_commsA" },
-  { team: "B", source: "camera", cameraId: "bSide", streamId: "los6_commsB" },
+  // the middle seat's webcam: closest to all three voices (the other webcams send no sound)
+  { team: "A", source: "camera", cameraId: "a2", streamId: "los6_commsA" },
+  { team: "B", source: "camera", cameraId: "b2", streamId: "los6_commsB" },
 ];
 
 /**
@@ -220,7 +245,8 @@ export function viewUrl(c: Camera, cfg: HubConfig) {
     ...pw(cfg),
     cleanoutput: true,
     noaudio: true,
-    videobitrate: "6000", // it's all on the LAN: ask for much more than VDO.Ninja's ~2.5 Mbps default
+    // it's all on the LAN: ask for much more than VDO.Ninja's ~2.5 Mbps default; a light webcam is shown small, 2 Mbps is plenty
+    videobitrate: c.quality === "light" ? "2000" : "6000",
   });
 }
 
@@ -230,7 +256,8 @@ export function pushUrl(c: Camera, cfg: HubConfig) {
     push: c.streamId,
     ...pw(cfg),
     webcam: true,
-    quality: "0", // 1080p
+    quality: c.quality === "light" ? "1" : "0", // 720p : 1080p
+    ...(c.mic === false ? { audiodevice: "0" } : {}), // no mic: video only
     label: c.name,
   });
 }

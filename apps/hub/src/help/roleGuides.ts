@@ -86,7 +86,7 @@ export const GUIDE = {
 
 ## During a game
 - Saving the line-up started the game: clips belong to it, and **Who wins game N?** opens by itself for 60 s.
-- **Game** scene; **Game + PiP**, **Team A/B** comms and **Room Cam** for moments.
+- **Game** scene; **Player Cams** (every player's face), **Game + PiP**, **Team A/B** comms and **Room Cam** for moments.
 - **R** instant replay, **H** save a clip. Watch the monitors after every switch.
 
 ## After a game

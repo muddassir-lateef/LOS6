@@ -140,13 +140,13 @@ export function TeamDetail({ r, teams, t, name, back, compare, captain }: { r: S
             {players.length > 1 && <li><span className="sr-story-i" /><span>The lowest rated: <b>{low.name}</b> ({n1(low.overall)}), {(Number(star.overall) - Number(low.overall)).toFixed(1)} below {star.name}.</span></li>}
             {drag.slice(0, 2).map((d) => <li key={d.key}><span className="sr-story-i" /><span><b>{d.p.name}</b> pulls the team's <b>{d.label.toLowerCase()}</b> down: {n1(d.p[d.key])}, {d.below.toFixed(1)} under the team's {(me.sk[d.key] ?? 0).toFixed(1)}.</span></li>)}
           </ul>
-          <Banter lines={teamLines(jabs, teamRoasts(jabTeam, 0, 3).lines.map((l) => l.text))} spin={spin} setSpin={setSpin} />
+          <Banter lines={teamLines(jabs, teamRoasts(jabTeam, 0, 3, roast ?? undefined).lines.map((l) => l.text))} spin={spin} setSpin={setSpin} />
         </section>
       </div>
 
       {roast && (() => {
         // the team's memes and its players' memes; "New memes" deals another set
-        const memes = [...teamRoasts(roast.teams[t], spin).memes, ...roast.byTeam[t].flatMap((p) => playerRoasts(p, roast.players, roast.byTeam[t], spin).memes)];
+        const memes = [...teamRoasts(roast.teams[t], spin, 1, roast).memes, ...roast.byTeam[t].flatMap((p) => playerRoasts(p, roast.players, roast.byTeam[t], spin, 1, roast.teams).memes)];
         return memes.length ? (
           <section className="psh-panel">
             <div className="sr-jabs-top"><h3>Memes about {name(t)}</h3><button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}><Shuffle size={13} /> New memes</button></div>
@@ -210,6 +210,7 @@ function sideOf(r: ScoutResults, teams: PublishedTeam[], name: Name, key: string
 
 export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; teams: PublishedTeam[]; name: Name; sel: string[]; setSel: (s: string[]) => void }) {
   const [spin, setSpin] = useState(0);
+  const roast = useRoast();
   const mode = sel[0]?.startsWith("t:") ? "teams" : "players";
   const shown = shownOf(r).sort((a, b) => a.name.localeCompare(b.name));
   const options = mode === "teams"
@@ -265,7 +266,8 @@ export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; team
             const side = (x: Side) => ({ name: x.label, overall: x.overall ?? 0, team: x.team, sk: Object.fromEntries(SKILLS.map((s) => [s.key, x.sk[s.key] ?? 0])) as Record<Skill, number> });
             const teamOf = (x: Side) => (x.key.startsWith("t:") ? x.label : x.team);
             const isTeam = a.key.startsWith("t:");
-            const bank = compareRoasts({ ...side(a), isTeam }, { ...side(b), isTeam }, spin, 2);
+            const squad = (x: Side) => (isTeam ? roast?.byTeam[Number(x.key.slice(2))] : undefined);
+            const bank = compareRoasts({ ...side(a), isTeam, players: squad(a) }, { ...side(b), isTeam, players: squad(b) }, spin, 2);
             const own = compareJabs(side(a), side(b), 99, 0).filter((j) => !j.meme).map((j) => j.text);
             const lines = [...bank.lines.map((l) => l.text), ...own];
             void teamOf;

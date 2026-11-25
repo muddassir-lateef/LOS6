@@ -12,6 +12,7 @@
 
 import type { JabTeam, JabPlayer } from "./jabs";
 import { SKILLS, type Skill } from "./scout";
+import { COMPARE2, compareExtra, FIELD2, fieldExtra, PLAYER2, playerExtra, TEAM2, teamExtra } from "./roastMore";
 
 export type Roast = { text: string; about: string[] };
 export type PicMeme = { t: string; text: string[]; about: string[] };
@@ -755,6 +756,161 @@ const MORE: Record<string, string[]> = {
     "{L} ka {W} ke liye message: 'LAN pe milte hain'. {W} ka jawab: 'seen'.",
   ],
 };
+Object.assign(MORE, {
+  "TEAM:capMid": [
+    "Captain {c} {team} ka vice-president lagta hai: kursi badi, faisle {star} ke.",
+    "{c} captain hai, {star} superstar hai. Ghar mein abbu ki chalti hai, lekin remote bhai ke paas.",
+  ],
+  "TEAM:strong": [
+    "{team} ko dekh ke doosri teams ne apne WhatsApp group ka naam 'bas izzat bacha lo' rakh diya.",
+    "{team} ki rating itni achi hai ke opponents ki civ pick bhi kaanpti hai.",
+    "{team} LAN pe aise aayegi jaise baraat: dhol, shor, aur poora mohalla saath.",
+  ],
+  "TEAM:weak": [
+    "{team} ke liye LAN ek seekhne ka mauqa hai. Bohot saari seekh, thori si jeet.",
+    "{team} ki rating dekh ke lagta hai yeh team LAN pe experience lene aa rahi hai, trophy nahi.",
+    "{team}: crowd ne kam rating di, ab LAN pe ghussa nikalna hai. Shareef tareeqe se.",
+  ],
+  "TEAM:teamTeam": [
+    "{team} ka teamwork itna acha hai ke ek ki chai thandi ho to teeno ki ho jati hai.",
+    "{team} ek doosre ki calls itni sunte hain jitna koi ammi ki bhi nahi sunta.",
+  ],
+  "TEAM:allHigh": [
+    "{team} mein bench pe baithne wala bhi doosri team mein captain hota.",
+    "{team} ki team sheet dekh ke organisers ne socha 'yeh to fixed hai'. Nahi hai, bas strong hai.",
+  ],
+  "TEAM:allLow": [
+    "{team} ki team LAN pe sirf ek cheez ke liye aa rahi hai: maze. Aur shayad free biryani.",
+    "{team} se kisi ko koi umeed nahi. Sab se khatarnak team wohi hoti hai.",
+  ],
+  "TEAM:over": [
+    "{team} ne crowd ki rating ka chalaan kaat diya: {place} se seedha {tp}.",
+    "Crowd ki rating: {place}. {team} ki performance: 'kaun crowd?'",
+  ],
+  "TEAM:under": [
+    "{team} ko crowd ne itni umeed di thi, team ne itni hi jaldi wapas kar di.",
+    "{team} ki performance us shaadi jaisi: card pe 'grand reception', venue pe 'tent mein bijli nahi'.",
+  ],
+  "TEAM:winless": [
+    "{team} ki jeet ka intezaar matric ke result jaisa: sab poochh rahe hain, kisi ko pata nahi.",
+    "{team} ka record {rec}. Haar ka bhi ek apna maza hai, lekin itna bhi nahi.",
+  ],
+  "TEAM:unbeaten": [
+    "{team} {rec}. Kisi ne inka WiFi check kiya? Itna stable kaise?",
+    "{team} haar nahi rahi. Doosri teams ab sirf ek cheez maang rahi hain: rematch.",
+  ],
+  "PLAYER:captain": [
+    "Captain {p} ka sab se bara hathiyar: 'chalo, next game'.",
+    "Captain {p} ke voice notes 3 minute ke, plan 3 second ka.",
+  ],
+  "PLAYER:top3": [
+    "{p} top 3 mein. Ab har koi isi ke flank pe jana chahta hai, aur isi ko hi maarna.",
+    "{p} ki rating dekh ke opponents ka pehla sawaal: 'yeh kis team mein hai?'",
+  ],
+  "PLAYER:split": [
+    "{p} pe crowd ki raaye aisi bati hui hai jaise doodh patti vs green tea: koi beech ka raasta nahi.",
+    "{p}: aadhay kehte hain legend, aadhay kehte hain 'kal hi to haara tha'.",
+  ],
+  "PLAYER:teamMan": [
+    "{p} team ka woh banda hai jo game ke baad sab ke liye chai bhi laata hai.",
+    "{p} ki teamwork dekh ke lagta hai yeh banda group project mein bhi sab ka kaam kar deta tha.",
+  ],
+  "PLAYER:balanced": [
+    "{p} ki chaaron skills ek jaisi: na koi shikayat, na koi tareef. Sarkari naukri wali vibes.",
+  ],
+  "PLAYER:micro": [
+    "{p} ki micro itni tez ke archers ko bhi chakkar aa jate hain.",
+    "{p} ke clicks ki awaaz se padosi bhi jaag jate hain.",
+  ],
+  "PLAYER:macro": [
+    "{p} ka economy dekh ke State Bank bhi notes le raha hai.",
+    "{p} itna boom karta hai ke villagers ko bhi overtime milta hai.",
+  ],
+  "PLAYER:strat": [
+    "{p} ka plan itna gehra ke opponents ko replay mein samajh aata hai.",
+    "{p} chess ka shauqeen hai, bas pieces ki jagah knights hain.",
+  ],
+  "FIELD:topTeam": [
+    "{topTeam} ko crowd ka pyaar, {lastTeam} ko crowd ka 'koi baat nahi'.",
+    "{lastTeam} ke paas ek hi option: {topTeam} ko hara ke crowd ka munh band karna.",
+  ],
+  "FIELD:topPlayer": [
+    "{topP} ka autograph lena ho to line abhi se lagao. {lowP} ka autograph... wo bhi le lo, dil rakh lo.",
+    "{topP} ko crowd ka salaam. {lowP} ko crowd ki best wishes, aur ek extra practice session.",
+  ],
+  "FIELD:caps": [
+    "{topCap} ki captaincy crowd ko pasand, {lowCap} ki captaincy crowd ko 'theek hai'.",
+  ],
+  "COMPARE:mates": [
+    "{W} aur {L} ek team mein, ek tent mein, lekin crowd ki rating mein alag alag kamron mein.",
+    "{L}, apne hi teammate {W} se peeche. Ghar ka bhedi, crowd ka faisla.",
+  ],
+  "COMPARE:split": [
+    "{W} aur {L}: aadhi skills tumhari, aadhi meri. Bilkul shaadi ke kharchay ki tarah.",
+  ],
+  "COMPARE:bigSkill": [
+    "{big} mein {bigLead} aur {bigTrail} ka farq itna hai jitna Lahore aur Murree ki sardi mein.",
+  ],
+  "COMPARE:teams": [
+    "{W} vs {L}: crowd ki nazar mein ek taraf baraat, ek taraf mehmaan.",
+    "{L} ke fans ka plan: {W} ke match ke din chhutti le lo, dil tootne ka risk hai.",
+  ],
+});
+
+Object.assign(MORE, {
+  "TEAM:even": [...MORE["TEAM:even"], "{team} mein agar koi haare to blame kis pe daalein? Sab ki rating ek jaisi hai. Mushkil hai.", "{team} ki team aisi hai jaise teen ek jaise kurtay: koi farq nahi, bas size."],
+  "TEAM:best": [...MORE["TEAM:best"], "{team} ki {best} dekh ke tareef, {worst} dekh ke khamoshi. Rishta aunty ki report jaisi.", "{team} ka resume: {best} mein expert, {worst} mein 'learning'."],
+  "TEAM:lowDrag": [...MORE["TEAM:lowDrag"], "{low} ki {worstLow} ki wajah se {team} ka graph Lahore ke smog jaisa: neeche hi neeche."],
+  "TEAM:anyLine": [...MORE["TEAM:anyLine"],
+    "{team} ki team bus mein {star} driving seat pe, {low} sirf horn bajata hai.",
+    "{team} ke paas ek hi hathiyar: {star}. Aur ek hi bahana: {low} ka net.",
+    "{team} ki pre-match meeting: 10 minute biryani, 2 minute strategy.",
+    "{team} ki civ pick: jo {star} kahe. Aur jo {low} kahe woh bhi sun lete hain, phir {star} wali lete hain.",
+    "{team} ki jeet ka nuskha: {star} ko chai do, {low} ko chips, aur sab ko chup.",
+  ],
+  "PLAYER:anyP": [...MORE["PLAYER:anyP"],
+    "{p} ki rating {ov}: na itni achi ke photo frame karwayein, na itni buri ke chupayein.",
+    "{p} ka {best} dekh ke crowd ne 'wah', {worst} dekh ke 'hmm'.",
+    "{p} LAN pe aayega, {best} dikhayega, {worst} chupayega. Plan simple hai.",
+  ],
+  "PLAYER:oneTrick": [...MORE["PLAYER:oneTrick"], "{p} ki {best} aur {worst} ka farq dekh ke lagta hai do alag log khel rahe hain.", "{p}: {best} mein shahi tukra, {worst} mein sookhi roti."],
+  "PLAYER:solo": [...MORE["PLAYER:solo"], "{p} team call pe sirf ek cheez bolta hai: 'main aa raha hoon'. Kabhi nahi aata."],
+  "PLAYER:bottom3": [...MORE["PLAYER:bottom3"], "{p} ki rating ko crowd ne 'under construction' ka board laga diya hai."],
+  "PLAYER:teamWorst": [...MORE["PLAYER:teamWorst"], "{p}: {team} ki team mein sab se kam rated, lekin LAN pe sab se zyada khana khane ka record shayad isi ka."],
+  "FIELD:general": [...MORE["FIELD:general"],
+    "Crowd scouting ka asar: kuch players ne raat ko practice shuru kar di, kuch ne crowd ko block.",
+    "LAN se pehle ratings, LAN ke baad bahane. Pakistani tournament ki taraqqi.",
+    "Crowd ki rating aur asli game ka utna hi rishta hai jitna weather forecast aur Lahore ki baarish ka.",
+  ],
+  "COMPARE:any": [...MORE["COMPARE:any"], "{W} aur {L} ka muqabla: crowd ke paas numbers, {L} ke paas umeed.", "{L} ka plan {W} ke against: chai pe bula ke dosti kar lo."],
+  "COMPARE:mismatch": [...MORE["COMPARE:mismatch"], "{W} vs {L}: ek taraf PSL ka opener, doosri taraf gali ka last batsman."],
+  "COMPARE:close": [...MORE["COMPARE:close"], "{W} aur {L} itne barabar hain ke crowd ne aankhein band kar ke rating di hogi."],
+});
+
+const MORE_MEMES: Record<string, M[]> = {
+  "TEAM:carry": [["pk-munna", "{team}: hum teen hain", "zaroori hai kya? {star} kaafi hai"], ["pk-babu-bhaiya", "{team} ka plan", "{star} ko de do, baba"]],
+  "TEAM:gap": [["pk-moye-moye", "{star} ke baad {low} ki rating", "moye moye"], ["trade-offer", "{star}", "{low} + extra chai"]],
+  "TEAM:capLow": [["pk-munna", "{c}: main captain hoon", "rating dekhi? zaroori hai kya?"], ["uno", "captaincy chhorna", "{c}"]],
+  "TEAM:last": [["pk-angry-fan", "{team} crowd ki ranking mein aakhri", "{team} ke fans"], ["pk-jaldi-bol", "{team}, upar kab aaoge?"]],
+  "TEAM:first": [["pk-jethalal-peek", "Baqi teams jab {team} ka #1 dekhein:"], ["pk-aunty", "{team} crowd ka #1", "nazar na lage"]],
+  "TEAM:soloTeam": [["pk-samajh-nahi", "{team} jab ek doosre ki calls sune:"], ["pk-kholi", "{team} ki team call mein har koi:"]],
+  "TEAM:anyLine": [["pk-jaldi-bol", "{team}, jaldi bolo: plan kya hai?"], ["pk-shoaib", "{team} jab {star} ko dekhe", "{team} jab {low} ko dekhe"], ["drake", "{low} ka plan", "{star} ka plan"]],
+  "PLAYER:oneTrick": [["pk-kis-line", "{p} ki {worst} dekh ke:"], ["everywhere", "{best}", "{p} ki {best} everywhere"]],
+  "PLAYER:bottom3": [["pk-moye-moye", "{p} ki rating", "moye moye"], ["pk-andar-lo", "{p} jab top 10 ki list dekhe:"]],
+  "PLAYER:teamWorst": [["pk-jethalal-peek", "{p} jab {team} ki team photo dekhe:"]],
+  "PLAYER:first": [["pk-babu-bhaiya", "{p} crowd ka #1", "bohot hua, baba"], ["pk-shoaib", "baqi sab", "{p}"]],
+  "PLAYER:solo": [["pk-game-bajana", "{p} apni team se:"]],
+  "FIELD:general": [["pk-babu-bhaiya", "crowd ki ratings", "sab ka game bajega, baba"], ["pk-angry-fan", "jab crowd ne tumhe kam rating di", "tum"]],
+  "COMPARE:mismatch": [["pk-kholi", "{L} jab {W} ke saath ek match mein:"], ["doge-cheems", "{W}", "aa jao", "{L}", "thora time chahiye"]],
+  "COMPARE:close": [["pk-jaldi-bol", "{W} ya {L}? jaldi bol!"], ["pk-shoaib", "{W}", "{L}"]],
+  "COMPARE:any": [["pk-babu-bhaiya", "{W} vs {L}", "{W}, baba"], ["pk-samajh-nahi", "{L} jab crowd ka faisla sune:"]],
+};
+for (const [key, extra] of Object.entries(MORE_MEMES)) {
+  const [group, id] = key.split(":");
+  const rule = ({ TEAM, PLAYER, FIELD, COMPARE } as Record<string, Rule<never>[]>)[group]?.find((r) => r.id === id);
+  if (rule) rule.memes = [...(rule.memes ?? []), ...extra];
+}
+
 for (const [key, extra] of Object.entries(MORE)) {
   const [group, id] = key.split(":");
   const list = ({ TEAM, PLAYER, FIELD, COMPARE } as Record<string, Rule<never>[]>)[group];
@@ -765,7 +921,8 @@ for (const [key, extra] of Object.entries(MORE)) {
 // ================================================================ entry points
 const MIN = 0.35;
 
-export function teamRoasts(t: JabTeam, spin = 0, lineN = 1): Roasts {
+/** ctx (every team and player) lets the cross-team rules fire: rivals, a star stuck in a bottom team… */
+export function teamRoasts(t: JabTeam, spin = 0, lineN = 1, ctx?: { teams: JabTeam[]; players: FieldPlayer[] }): Roasts {
   const ps = [...t.players].sort((a, b) => b.overall - a.overall);
   if (!ps.length) return { lines: [], memes: [] };
   const star = ps[0], low = ps[ps.length - 1];
@@ -798,12 +955,13 @@ export function teamRoasts(t: JabTeam, spin = 0, lineN = 1): Roasts {
     team: t.name, star: star.name, low: low.name, c: cap?.name ?? "", best: lbl(f.bestSk), worst: lbl(f.worstSk), worstLow: lbl(worstLow),
     place: t.crowdPlace ? ord(t.crowdPlace) : "", teams: String(t.teams), tp: t.tablePlace ? ord(t.tablePlace) : "", rec: `${t.wins ?? 0}–${t.losses ?? 0}`,
   };
-  return run(TEAM, f, v, t.name, spin, lineN);
+  const x = teamExtra(t, ctx);
+  return run<TF & ReturnType<typeof teamExtra>["f"]>([...TEAM, ...TEAM2], { ...f, ...x.f }, { ...v, ...x.v }, t.name, spin, lineN);
 }
 
-export type FieldPlayer = JabPlayer & { team: string; split?: number | null; crowd?: number | null; byPlayers?: number | null; captain?: boolean };
+export type FieldPlayer = JabPlayer & { team: string; split?: number | null; crowd?: number | null; byPlayers?: number | null; captain?: boolean; n?: number };
 
-export function playerRoasts(p: FieldPlayer, all: FieldPlayer[], teamPlayers: FieldPlayer[], spin = 0, lineN = 1): Roasts {
+export function playerRoasts(p: FieldPlayer, all: FieldPlayer[], teamPlayers: FieldPlayer[], spin = 0, lineN = 1, teams?: JabTeam[]): Roasts {
   const order = [...all].sort((a, b) => b.overall - a.overall);
   const rank = order.findIndex((x) => x.name === p.name) + 1;
   const sk = SKILLS.map((s) => ({ k: s.key, v: p.sk[s.key] })).sort((a, b) => b.v - a.v);
@@ -823,7 +981,8 @@ export function playerRoasts(p: FieldPlayer, all: FieldPlayer[], teamPlayers: Fi
     micro: p.sk.micro - fieldAvg("micro") >= 1.5, macro: p.sk.macro - fieldAvg("macro") >= 1.5, strat: p.sk.strategy - fieldAvg("strategy") >= 1.5,
   };
   const v: V = { p: p.name, team: p.team, best: lbl(sk[0].k), worst: lbl(sk[3].k), ov: p.overall.toFixed(1), rank: ord(rank) };
-  return run(PLAYER, f, v, p.name, spin, lineN);
+  const x = playerExtra(p, all, teamPlayers, teams);
+  return run<PF & ReturnType<typeof playerExtra>["f"]>([...PLAYER, ...PLAYER2], { ...f, ...x.f }, { ...v, ...x.v }, p.name, spin, lineN);
 }
 
 export function fieldRoasts(teams: JabTeam[], all: FieldPlayer[], spin = 0, lineN = 1): Roasts {
@@ -840,10 +999,11 @@ export function fieldRoasts(teams: JabTeam[], all: FieldPlayer[], spin = 0, line
     bestMicro: bestAt("micro"), bestMacro: bestAt("macro"), bestStrat: bestAt("strategy"), bestTeamwork: bestAt("teamwork"),
     topCap: caps[0]?.name ?? "", lowCap: caps[caps.length - 1]?.name ?? "", soloTeam: solo.name, gapTeam: gapT?.t.name ?? "",
   };
-  return run(FIELD, f, v, "field", spin, lineN);
+  const x = fieldExtra(teams, all);
+  return run<FF & ReturnType<typeof fieldExtra>["f"]>([...FIELD, ...FIELD2], { ...f, ...x.f }, { ...v, ...x.v }, "field", spin, lineN);
 }
 
-export type CmpSide = { name: string; overall: number; sk: Record<Skill, number>; team?: string; isTeam?: boolean };
+export type CmpSide = { name: string; overall: number; sk: Record<Skill, number>; team?: string; isTeam?: boolean; players?: FieldPlayer[] };
 
 export function compareRoasts(a: CmpSide, b: CmpSide, spin = 0, lineN = 1): Roasts {
   const W = a.overall >= b.overall ? a : b, L = W === a ? b : a;
@@ -860,9 +1020,10 @@ export function compareRoasts(a: CmpSide, b: CmpSide, spin = 0, lineN = 1): Roas
     W: W.name, L: L.name, big: lbl(big.k), bigLead: big.d >= 0 ? W.name : L.name, bigTrail: big.d >= 0 ? L.name : W.name,
     trailBest: lbl(trailBest.k), aBest: best(W), bBest: best(L),
   };
-  return run(COMPARE, f, v, [a.name, b.name].sort().join("|"), spin, lineN);
+  const x = compareExtra(W, L);
+  return run<CF & ReturnType<typeof compareExtra>["f"]>([...COMPARE, ...COMPARE2], { ...f, ...x.f }, { ...v, ...x.v }, [a.name, b.name].sort().join("|"), spin, lineN);
 }
 
 /** How big the bank is (for the record). */
-export const BANK_SIZE = [TEAM, PLAYER, FIELD, COMPARE].flat().reduce((a, r) => ({ lines: a.lines + (r.lines?.length ?? 0), memes: a.memes + (r.memes?.length ?? 0) }), { lines: 0, memes: 0 });
+export const BANK_SIZE = [TEAM, PLAYER, FIELD, COMPARE, TEAM2, PLAYER2, FIELD2, COMPARE2].flat().reduce((a, r) => ({ lines: a.lines + (r.lines?.length ?? 0), memes: a.memes + (r.memes?.length ?? 0) }), { lines: 0, memes: 0 });
 void MIN;

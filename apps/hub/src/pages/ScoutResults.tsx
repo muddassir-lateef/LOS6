@@ -457,7 +457,7 @@ function TeamChips({ teams, team, setTeam }: { teams: PublishedTeam[]; team: num
 
 /** A team's roasts: the jabs (lib/jabs.ts) and the bank's lines, then each player's. */
 function teamRoastLines(x: RoastInput, t: number, spin: number) {
-  const bank = teamRoasts(x.teams[t], spin, 2).lines.map((l) => l.text);
+  const bank = teamRoasts(x.teams[t], spin, 1, x).lines.map((l) => l.text);
   const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "").slice(0, 22);
   const seen = new Set(bank.map(key));
   const own = teamJabs(x.teams[t], 99, spin).filter((j) => !j.meme).map((j) => j.text).filter((l) => !seen.has(key(l)));
@@ -471,7 +471,7 @@ function Roasts({ teams, name }: { teams: PublishedTeam[]; name: (t: number) => 
   const [spin, setSpin] = useState(0);
   if (!x) return null;
   const list = team === null ? teams.map((_, i) => i) : [team];
-  const field = fieldRoasts(x.teams, x.players, spin, 2).lines.map((l) => l.text);
+  const field = fieldRoasts(x.teams, x.players, spin, 1).lines.map((l) => l.text);
   return (
     <>
       <section className="psh-panel">
@@ -487,7 +487,7 @@ function Roasts({ teams, name }: { teams: PublishedTeam[]; name: (t: number) => 
           <section key={t} className="psh-panel tinted sr-jabs" style={{ ["--c" as any]: teams[t]?.color }}>
             <h3 className="sr-roast-h"><TeamCrest name={name(t)} size={28} /> {name(t)}</h3>
             <Lines lines={teamRoastLines(x, t, spin)} />
-            {ps.map((p) => <Lines key={p.name} title={p.name} lines={playerRoasts(p, x.players, x.byTeam[t], spin, 2).lines.map((l) => l.text).slice(0, 4)} />)}
+            {ps.map((p) => <Lines key={p.name} title={p.name} lines={playerRoasts(p, x.players, x.byTeam[t], spin, 1, x.teams).lines.map((l) => l.text).slice(0, 4)} />)}
           </section>
         );
       })}
@@ -497,7 +497,7 @@ function Roasts({ teams, name }: { teams: PublishedTeam[]; name: (t: number) => 
 
 /** A team's picture memes: its own, then its players'. */
 function teamMemes(x: RoastInput, t: number, spin: number): PicMeme[] {
-  return [...teamRoasts(x.teams[t], spin).memes, ...x.byTeam[t].flatMap((p) => playerRoasts(p, x.players, x.byTeam[t], spin).memes)];
+  return [...teamRoasts(x.teams[t], spin, 1, x).memes, ...x.byTeam[t].flatMap((p) => playerRoasts(p, x.players, x.byTeam[t], spin, 1, x.teams).memes)];
 }
 
 /** Every picture meme, by team. "New memes" deals another set. */
@@ -529,7 +529,7 @@ function FieldRoast({ n }: { n: number }) {
   const [spin, setSpin] = useState(0);
   if (!x) return null;
   const f = fieldRoasts(x.teams, x.players, spin);
-  const memes = [...f.memes, ...x.teams.flatMap((_, t) => (x.byTeam[t]?.length ? teamRoasts(x.teams[t], spin).memes.slice(0, 1) : []))];
+  const memes = [...f.memes, ...x.teams.flatMap((_, t) => (x.byTeam[t]?.length ? teamRoasts(x.teams[t], spin, 1, x).memes.slice(0, 1) : []))];
   if (!f.lines.length && !memes.length) return null;
   return (
     <section className="psh-panel sr-jabs">

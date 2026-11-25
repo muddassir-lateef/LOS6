@@ -15,7 +15,7 @@ export function roastInput(r: ScoutResults, teamNames: string[], captains: Map<n
   const shown = r.players.filter((p) => p.shown && p.overall !== null);
   const players: FieldPlayer[] = shown.map((p) => ({
     name: p.name, overall: Number(p.overall), sk: skOf(p), team: teamNames[p.team] ?? `Team ${p.team + 1}`,
-    split: p.split, crowd: p.crowd, byPlayers: p.by_players, captain: captains?.get(p.team) === p.id,
+    split: p.split, crowd: p.crowd, byPlayers: p.by_players, captain: captains?.get(p.team) === p.id, n: p.n,
   }));
   const byTeam = teamNames.map((_, t) => shown.map((p, i) => (p.team === t ? players[i] : null)).filter((x): x is FieldPlayer => !!x));
   const ranked = byTeam.map((ps, t) => ({ t, ps })).filter((x) => x.ps.length);

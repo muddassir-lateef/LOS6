@@ -436,7 +436,7 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   const sk = (v, o = {}) => ({ strategy: v, macro: v, micro: v, teamwork: v, ...o });
   const pl = (name, v, o) => ({ name, overall: v, sk: sk(v, o) });
   const mk = (name, players, o = {}) => ({ name, overall: players.reduce((a, p) => a + p.overall, 0) / players.length, sk: sk(players.reduce((a, p) => a + p.overall, 0) / players.length), players, crowdPlace: 3, teams: 6, skillRank: sk(3), fieldSk: sk(6.5), ...o });
-  ok("roast bank: big enough", B.BANK_SIZE.lines >= 300 && B.BANK_SIZE.memes >= 100, JSON.stringify(B.BANK_SIZE));
+  ok("roast bank: big enough", B.BANK_SIZE.lines >= 500 && B.BANK_SIZE.memes >= 200, JSON.stringify(B.BANK_SIZE));
   const teams = [
     mk("FN Lahore", [pl("Aqeel", 9.3), pl("MSultanr", 5.8, { teamwork: 2.2 }), pl("Coach", 3.9)], { captain: "Aqeel", crowdPlace: 6 }),
     mk("FN Quetta", [pl("Oxygen", 8, { teamwork: 4.8 }), pl("Daburai", 6), pl("Irtaza", 6.1)], { captain: "Oxygen", crowdPlace: 5, sk: sk(6.5, { teamwork: 5.2 }) }),
@@ -460,10 +460,26 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   ok("…at least 5 picture memes for every team", per.every((n) => n >= 5), per.join(","));
   const lah = B.teamRoasts(teams[0], 0, 3).lines.map((l) => l.text).join(" | ");
   ok("…a carry captain is called out by name (Aqeel), and the weak link is Coach, not the captain", /Aqeel/.test(lah) && /Coach/.test(lah) && !/Captain Coach|captain Coach/.test(lah), lah.slice(0, 300));
-  const isb = B.teamRoasts(teams[3], 0, 2).lines.map((l) => l.text).join(" | ");
+  const isb = B.teamRoasts(teams[3], 0, 4).lines.map((l) => l.text).join(" | ");
   ok("…rated 3rd, sitting 6th and winless: called out", /6th/.test(isb) && /0–3/.test(isb), isb.slice(0, 300));
   ok("…no religion in the bank", !lines.some((l) => /\b(dua|eid|allah|namaz|masjid|roza)\b/i.test(l)));
   ok("…plenty of different lines across 6 spins", new Set(lines).size >= 150, `${new Set(lines).size} different`);
+
+  // the cross-player rules
+  const ctx = { teams, players: all };
+  const brain = B.teamRoasts(mk("FN Brain", [pl("Cap", 6, { strategy: 4 }), pl("Brainy", 6.5, { strategy: 9 }), pl("Third", 6.2)], { captain: "Cap" }), 0, 3, ctx).lines.map((l) => l.text).join(" | ");
+  ok("…a captain with the team's worst strategy and a teammate who's the brain: both named", /Brainy/.test(brain) && /Cap/.test(brain) && /(dimaag|plan|strategy|captain)/i.test(brain), brain.slice(0, 300));
+  const duo = B.teamRoasts(mk("FN Duo", [pl("One", 8), pl("Two", 7.6), pl("Rider", 5.2)]), 0, 3, ctx).lines.map((l) => l.text).join(" | ");
+  ok("…a duo and a passenger", /One/.test(duo) && /Two/.test(duo) && /Rider/.test(duo), duo.slice(0, 300));
+  const twinA = { ...pl("TwinA", 7), team: "FN Lahore", n: 1 }, twinB = { ...pl("TwinB", 7.03), team: "FN Quetta", n: 4 };
+  const pool = [...all, twinA, twinB];
+  const tw = B.playerRoasts(twinA, pool, [twinA], 0, 3, teams).lines.map((l) => l.text).join(" | ");
+  ok("…twins on different teams, and a player with one rating ('fan club: 1')", /TwinB/.test(tw) && /(ek bande|one rating|ek hi vote|1 member)/i.test(tw), tw.slice(0, 300));
+  const dom = B.compareRoasts({ name: "Big", overall: 9, sk: sk(9, { teamwork: 8.5 }) }, { name: "Small", overall: 5, sk: sk(5, { micro: 7 }) }, 0, 3).lines.map((l) => l.text).join(" | ");
+  ok("…total domination: the winner's worst skill beats the loser's best", /(kamzor skill bhi|worst skill beats|best skill .* worst)/i.test(dom), dom.slice(0, 300));
+  const tA = all.filter((p) => p.team === "FN Isb"), tB = all.filter((p) => p.team === "FN Lahore");
+  const cmpT = B.compareRoasts({ name: "FN Isb", overall: 7.3, sk: sk(7.3), isTeam: true, players: tA }, { name: "FN Lahore", overall: 6.3, sk: sk(6.3), isTeam: true, players: tB }, 0, 3).lines.map((l) => l.text).join(" | ");
+  ok("…team vs team: captains and stars by name", /(Tiger|Aqeel)/.test(cmpT) && /(Decade|Aqeel)/.test(cmpT), cmpT.slice(0, 300));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -15,7 +15,7 @@ import { offerUndo } from "./undo";
 import type { BroadcastAction } from "./actions";
 
 export type FantasyPrice = { id: string; team: number; name: string; price: number; rating: number | null; owned: number; captained: number };
-export type FantasyRow = { user_id: string; name: string; points: number; at: string; picks: string[] | null; captain: string | null };
+export type FantasyRow = { user_id: string; name: string; team_name: string | null; points: number; at: string; picks: string[] | null; captain: string | null };
 export type TeamPoints = Record<string, { points: number; maps: number; series: number; upsets: number }>;
 export type Fantasy = {
   open: boolean; locked: boolean; lock_at: string | null; budget: number; picks: number; entry_coins: number; prizes: number[];
@@ -50,8 +50,8 @@ export function useFantasy() {
 }
 
 export type FantasySubmit = { cost: number; coins: number; paid: boolean };
-export async function submitFantasy(picks: string[], captain: string): Promise<FantasySubmit> {
-  const { data, error } = await supabase.rpc("fantasy_submit", { p_picks: picks, p_captain: captain });
+export async function submitFantasy(picks: string[], captain: string, name: string): Promise<FantasySubmit> {
+  const { data, error } = await supabase.rpc("fantasy_submit", { p_picks: picks, p_captain: captain, p_name: name });
   if (error) throw new Error(error.message);
   return data as FantasySubmit;
 }
@@ -84,7 +84,7 @@ export function fantasyActions(): BroadcastAction[] {
       run: async () => {
         const f = await fantasyBoard();
         const most = [...f.prices].sort((a, b) => b.owned - a.owned).slice(0, 6).map((p) => `${p.name} (${p.price} cr, picked by ${p.owned}, captain of ${p.captained})`);
-        const top = f.board.slice(0, 10).map((r, i) => `${i + 1}. ${r.name}: ${r.points} pts`);
+        const top = f.board.slice(0, 10).map((r, i) => `${i + 1}. ${r.team_name ?? r.name} (${r.name}): ${r.points} pts`);
         return [
           `Fantasy league: ${f.open ? "OPEN" : "CLOSED"}${f.locked ? " · LOCKED (the tournament has started)" : f.lock_at ? ` · locks ${new Date(f.lock_at).toLocaleString("en-GB", { timeZone: "Asia/Karachi" })}` : ""} · ${f.entries} entries · budget ${f.budget} for ${f.picks} players · ${f.entry_coins} coins for entering · prizes ${f.prizes.join("/")}${f.paid_at ? " (paid)" : ""}`,
           most.length ? `Most picked: ${most.join("; ")}` : "No prices yet (the league hasn't been opened).",

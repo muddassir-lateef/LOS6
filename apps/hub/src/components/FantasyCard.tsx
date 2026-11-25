@@ -32,7 +32,7 @@ export function FantasyCard() {
         <>
           <p className="small"><b>{f.entries}</b> {f.entries === 1 ? "team" : "teams"} · {f.locked ? <b>locked</b> : <>locks {when(f.lock_at)}</>}{f.priced_at ? <> · prices frozen {when(f.priced_at)}</> : " · prices freeze when you open it"}</p>
           {most.length > 0 && <p className="small"><b>Most picked:</b> {most.map((p) => `${p.name} (${p.price} cr, ${p.owned})`).join(", ")}</p>}
-          {f.board.length > 0 && <p className="small"><b>Top 3:</b> {f.board.slice(0, 3).map((r, i) => `${i + 1}. ${r.name} ${r.points}`).join(" · ")}</p>}
+          {f.board.length > 0 && <p className="small"><b>Top 3:</b> {f.board.slice(0, 3).map((r, i) => `${i + 1}. ${r.team_name ?? r.name} (${r.name}) ${r.points}`).join(" · ")}</p>}
           <div className="row">
             <button className="btn btn-sm" disabled={busy || !!f.paid_at || !f.board.length}
               onClick={() => confirm(`Pay the fantasy league's top 3 (${f.prizes.join("/")} Indy Coins)? Do it at the end, before the coin race's final whistle. You can undo it.`) && run(() => payFantasy())}>

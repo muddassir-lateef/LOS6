@@ -53,18 +53,20 @@ export function FantasyPage({ auth }: { auth: Auth & { profile: Profile } }) {
 function Pick({ f, teams, me, mine }: { f: Fantasy; teams: PublishedTeam[]; me: string; mine: Fantasy["board"][number] | null }) {
   const [picks, setPicks] = useState<string[]>(mine?.picks ?? []);
   const [captain, setCaptain] = useState<string | null>(mine?.captain ?? null);
+  const [name, setName] = useState(mine?.team_name ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // the saved team arrives after the first render: take it once
   const savedKey = mine?.picks?.join() ?? "";
-  useEffect(() => { if (mine?.picks) { setPicks(mine.picks); setCaptain(mine.captain); } }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (mine?.picks) { setPicks(mine.picks); setCaptain(mine.captain); setName(mine.team_name ?? ""); } }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = useMemo(() => new Map(f.prices.map((p) => [p.id, p])), [f.prices]);
   const chosen = picks.map((id) => byId.get(id)).filter((p): p is FantasyPrice => !!p);
   const cost = chosen.reduce((a, p) => a + p.price, 0);
   const left = f.budget - cost;
   const editable = f.open && !f.locked && !!f.prices.length;
-  const dirty = picks.join() !== (mine?.picks ?? []).join() || captain !== (mine?.captain ?? null);
+  const dirty = picks.join() !== (mine?.picks ?? []).join() || captain !== (mine?.captain ?? null) || name.trim() !== (mine?.team_name ?? "");
+  const named = name.trim().length >= 2;
   const total = Math.max(1, f.entries);
 
   const toggle = (p: FantasyPrice) => {
@@ -78,9 +80,10 @@ function Pick({ f, teams, me, mine }: { f: Fantasy; teams: PublishedTeam[]; me: 
   };
   const save = async () => {
     if (!captain) { setMsg({ ok: false, text: "Pick your captain: tap the star on one of your players." }); return; }
+    if (!named) { setMsg({ ok: false, text: "Give your team a name." }); return; }
     setBusy(true); setMsg(null);
     try {
-      const r = await submitFantasy(picks, captain);
+      const r = await submitFantasy(picks, captain, name.trim());
       setMsg({ ok: true, text: r.coins ? `Saved! +${r.coins} Indy Coins for entering.` : "Saved." });
     } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
     setBusy(false);
@@ -98,7 +101,7 @@ function Pick({ f, teams, me, mine }: { f: Fantasy; teams: PublishedTeam[]; me: 
         </div>
         {mine?.picks ? (
           <section className="psh-panel">
-            <h3>Your team · <span className="fl-pts">{mine.points} pts</span></h3>
+            <h3>{mine.team_name ?? "Your team"} · <span className="fl-pts">{mine.points} pts</span></h3>
             <div className="fl-grid">{mine.picks.map((id) => byId.get(id)).filter((p): p is FantasyPrice => !!p).map((p) => (
               <PlayerCard key={p.id} p={p} teams={teams} picked captain={p.id === mine.captain} pct={Math.round((p.owned / total) * 100)} points={playerPoints(f, p, mine.captain)} />
             ))}</div>
@@ -129,6 +132,7 @@ function Pick({ f, teams, me, mine }: { f: Fantasy; teams: PublishedTeam[]; me: 
       ))}
       <footer className="fl-foot">
         <div className="fl-foot-in">
+          <label className="fl-name-in"><span>Team name</span><input className="input" value={name} maxLength={30} placeholder="e.g. Lahori Shaheens" onChange={(e) => { setName(e.target.value); setMsg(null); }} /></label>
           <div className="fl-slots">
             {Array.from({ length: f.picks }, (_, i) => chosen[i] ?? null).map((p, i) => p ? (
               <span key={p.id} className={`fl-slot${captain === p.id ? " is-cap" : ""}`}>
@@ -144,7 +148,7 @@ function Pick({ f, teams, me, mine }: { f: Fantasy; teams: PublishedTeam[]; me: 
           </div>
           <div className="fl-save">
             {msg && <span className={msg.ok ? "fl-ok" : "error-text"}>{msg.text}</span>}
-            <button className="btn btn-primary" disabled={busy || picks.length !== f.picks || left < 0 || !dirty} onClick={save}><Save size={15} /> {mine ? "Save changes" : "Enter"}</button>
+            <button className="btn btn-primary" disabled={busy || picks.length !== f.picks || left < 0 || !dirty || !named} title={!named ? "Give your team a name first" : undefined} onClick={save}><Save size={15} /> {mine ? "Save changes" : "Enter"}</button>
           </div>
         </div>
       </footer>
@@ -178,12 +182,12 @@ function Board({ f, me, teams }: { f: Fantasy; me: string; teams: PublishedTeam[
   if (!f.board.length) return <div className="psh-panel"><p className="muted">No entries yet. Be the first: pick your team.</p></div>;
   return (
     <section className="psh-panel">
-      <h3><Trophy size={16} /> Leaderboard <small className="muted">{f.entries} {f.entries === 1 ? "team" : "teams"}{f.locked ? "" : " · everyone's picks show once teams lock"}</small></h3>
+      <h3><Trophy size={16} /> Leaderboard <small className="muted">{f.entries} {f.entries === 1 ? "team" : "teams"}</small></h3>
       <ol className="fl-board">
         {f.board.map((r, i) => (
           <li key={r.user_id} className={r.user_id === me ? "is-me" : ""}>
             <span className="fl-rank">{i + 1}</span>
-            <span className="fl-name"><b>{r.name}{r.user_id === me && <em>you</em>}</b>
+            <span className="fl-name"><b>{r.team_name ?? `${r.name}'s team`}{r.user_id === me && <em>you</em>}</b><span className="fl-owner">by {r.name}</span>
               {r.picks && <small>{r.picks.map((id) => byId.get(id)).filter(Boolean).map((p) => (
                 <span key={p!.id} style={{ ["--c" as any]: teams[p!.team]?.color }} className={p!.id === r.captain ? "is-cap" : ""}>{p!.name}{p!.id === r.captain ? " ★" : ""}</span>
               ))}</small>}
@@ -206,6 +210,7 @@ function Rules({ f }: { f: Fantasy }) {
         <li><b>Prices come from Crowd scouting:</b> the crowd's best-rated player costs 15, the lowest 3, and everyone in between is spread evenly by their place in the crowd's order (anyone not rated yet costs 9). They were frozen when the league opened.</li>
         <li><b>Your player scores their team's points × their price.</b> The team gets +3 for every map won, +2 for winning a series, +1 more for a 2–0, and +3 for beating a team the crowd rated higher. So a map won is worth 36 for a 12-credit star and 12 for a 4-credit pick.</li>
         <li><b>Every credit earns the same,</b> so spend your budget well: a cheap player on a strong team frees credits for a star elsewhere.</li>
+        <li><b>Name your team.</b> Every team is public: anyone can see who picked whom, before the lock too.</li>
         <li><b>Change your team as often as you like until {when(f.lock_at)}</b> (the first match). Then everything locks for the whole tournament.</li>
         <li><b>Indy Coins:</b> {f.entry_coins} for entering, and {f.prizes.join(" / ")} for the top 3 at the end. Tournament players can play too, and pick themselves.</li>
       </ol>

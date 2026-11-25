@@ -3,8 +3,7 @@
 // are removed afterwards, and the league's state (open, prices) is put back as it was. If real people have
 // already entered, the league is never reopened or repriced by the test.
 // Checks: only the crew opens it (prices freeze from the crowd's ratings, 3 to 15); the rules (3 different
-// players, one per team, within the budget, the captain among them); 50 coins once; nobody sees anyone
-// else's picks before the lock; the scoring on made-up results; paying out (and undoing it) is crew only.
+// players, one per team, within the budget, the captain among them); 50 coins once; every team (named) is public; the scoring on made-up results; paying out (and undoing it) is crew only.
 import { readFileSync } from "node:fs";
 const P = JSON.parse(process.env.PEOPLE);
 const env = Object.fromEntries(readFileSync((process.env.LOS6_ROOT + "/.env"), "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).replace(/^"|"$/g, "")]));
@@ -49,7 +48,7 @@ try {
   const cheap = [...byTeam.values()].slice(0, 3);
   const sameTeam = prices.filter((p) => p.team === cheap[0].team).slice(0, 2);
   const dear = [...prices].sort((x, y) => y.price - x.price).reduce((acc, p) => (acc.length < 3 && !acc.some((q) => q.team === p.team) ? [...acc, p] : acc), []);
-  const sub = (who, picks, cap) => rpc(who, "fantasy_submit", { p_picks: picks.map((p) => p.id ?? p), p_captain: cap?.id ?? cap });
+  const sub = (who, picks, cap, name = "FN Shaheens") => rpc(who, "fantasy_submit", { p_picks: picks.map((p) => p.id ?? p), p_captain: cap?.id ?? cap, ...(name === undefined || name === null ? {} : { p_name: name }) });
 
   const two = await sub("a", cheap.slice(0, 2), cheap[0]);
   ok("rules: 2 players isn't a team", !two.ok && /Pick 3/i.test(two.msg), two.msg);
@@ -67,16 +66,21 @@ try {
   const fake = await sub("a", [cheap[0], cheap[1], "00000000-0000-0000-0000-000000000000"], cheap[0]);
   ok("rules: only players on the list", !fake.ok, fake.msg);
 
+  const noName = await sub("a", cheap, cheap[1], " ");
+  ok("rules: the team needs a name", !noName.ok && /name/i.test(noName.msg), noName.msg);
+  const longName = await sub("a", cheap, cheap[1], "x".repeat(31));
+  ok("…of 30 characters at most", !longName.ok && /30/.test(longName.msg), longName.msg);
   const good = await sub("a", cheap, cheap[1]);
   ok("a legal team is saved, +50 coins", good.ok && good.data.coins === b1.entry_coins && good.data.cost === cheap.reduce((a, p) => a + p.price, 0), JSON.stringify(good.data ?? good.msg));
-  const again = await sub("a", cheap, cheap[2]);
+  const again = await sub("a", cheap, cheap[2], null);
   ok("changing it (new captain) pays nothing more", again.ok && again.data.coins === 0 && (await coins("a", "fantasy")) === b1.entry_coins, JSON.stringify(again.data ?? again.msg));
-  const bSub = await sub("b", cheap, cheap[0]);
+  const bSub = await sub("b", cheap, cheap[0], "  FN   Falcons ");
   ok("a second person enters", bSub.ok, bSub.msg);
 
   const asB = await board("b");
   const aRow = asB.board.find((r) => r.user_id === P.a.id), bRow = asB.board.find((r) => r.user_id === P.b.id);
-  ok("before the lock: you see your own picks, not anyone else's", !asB.locked && aRow && aRow.picks === null && bRow && bRow.picks?.length === 3, JSON.stringify({ a: aRow?.picks, b: bRow?.picks }));
+  ok("every team is public, before the lock too", aRow?.picks?.length === 3 && aRow.captain === cheap[2].id && bRow?.picks?.length === 3, JSON.stringify({ a: aRow?.picks, b: bRow?.picks }));
+  ok("…with its name (kept when you change only the picks; spaces tidied)", aRow?.team_name === "FN Shaheens" && bRow?.team_name === "FN Falcons", JSON.stringify([aRow?.team_name, bRow?.team_name]));
   const want = bRow.picks.reduce((a, id) => { const p = asB.prices.find((q) => q.id === id); return a + (asB.team_points[String(p.team)]?.points ?? 0) * p.price * (id === bRow.captain ? 2 : 1); }, 0);
   ok("points: each pick scores its team's points × its price (captain ×2)", bRow.points === want, `${bRow.points} vs ${want}`);
   ok("…ownership counts the picks", asB.prices.find((p) => p.id === cheap[0].id).owned >= 2 && asB.prices.find((p) => p.id === cheap[0].id).captained >= 1);

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1392 148">
+  <!-- LOS6 scoreboard: CaptureAge's outline (so the names, scores and series line sit where they always do),
+       in walnut with a faint jali lattice, shaheen wings behind the score, a double gold rim and gold diamonds.
+       colorBar-left / colorBar-right are the team colour bars CaptureAge fills (keep their ids). -->
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a110a"/>
+      <stop offset=".55" stop-color="#2a1b10"/>
+      <stop offset="1" stop-color="#3b2716"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7a5620"/>
+      <stop offset=".25" stop-color="#d4ac5a"/>
+      <stop offset=".5" stop-color="#f6dc95"/>
+      <stop offset=".75" stop-color="#d4ac5a"/>
+      <stop offset="1" stop-color="#7a5620"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="696" cy="10" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d4ac5a" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#d4ac5a" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="jali" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M13 1 L25 13 L13 25 L1 13 Z M13 8 L18 13 L13 18 L8 13 Z" fill="none" stroke="#d4ac5a" stroke-opacity=".085" stroke-width="1.1"/>
+    </pattern>
+  </defs>
+
+  <!-- the team colour bars (CaptureAge fills these), with a gold hairline under them -->
+  <polygon id="colorBar-right" points="1316,127.4 696,127.4 696,111.4 1324,111.4"/>
+  <polygon id="colorBar-left" points="76,127.4 696,127.4 696,111.4 68,111.4"/>
+  <path d="M77 128.6 H496 M896 128.6 H1315" stroke="#d4ac5a" stroke-width="2.6" stroke-opacity=".9" fill="none"/>
+
+  <!-- body -->
+  <polygon points="24,-8.6 64,111.4 496,111.4 504,135.4 888,135.4 896,111.4 1328,111.4 1368,-8.6" fill="url(#wood)"/>
+  <polygon points="24,-8.6 64,111.4 496,111.4 504,135.4 888,135.4 896,111.4 1328,111.4 1368,-8.6" fill="url(#jali)"/>
+  <polygon points="24,-8.6 64,111.4 496,111.4 504,135.4 888,135.4 896,111.4 1328,111.4 1368,-8.6" fill="url(#glow)"/>
+
+  <!-- shaheen wings behind the score, faint -->
+  <g fill="#d4ac5a" fill-opacity=".18">
+    <path d="M668 34 C620 8 556 4 500 18 C548 18 604 26 664 46 Z"/>
+    <path d="M664 50 C612 34 548 34 492 50 C544 46 600 50 660 62 Z"/>
+    <path d="M660 66 C614 58 560 62 512 78 C556 70 606 70 656 76 Z"/>
+    <path d="M724 34 C772 8 836 4 892 18 C844 18 788 26 728 46 Z"/>
+    <path d="M728 50 C780 34 844 34 900 50 C848 46 792 50 732 62 Z"/>
+    <path d="M732 66 C778 58 832 62 880 78 C836 70 786 70 736 76 Z"/>
+  </g>
+
+  <!-- gold: an inner hairline and the outer rim -->
+  <polyline points="28.5,-8.6 67.5,107.4 499,107.4 507,131.4 885,131.4 893,107.4 1324.5,107.4 1363.5,-8.6" fill="none" stroke="#d4ac5a" stroke-opacity=".6" stroke-width="2.6"/>
+  <polyline points="20,-8.6 61,115.4 493,115.4 501,139.4 891,139.4 899,115.4 1331,115.4 1372,-8.6" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linejoin="miter"/>
+
+  <!-- diamonds at the turns and under the middle -->
+  <g fill="#f0d48f" stroke="#7a5620" stroke-width="1">
+    <path d="M61 104 L69 115.4 L61 126.8 L53 115.4 Z"/>
+    <path d="M1331 104 L1339 115.4 L1331 126.8 L1323 115.4 Z"/>
+    <path d="M696 128 L706 139.4 L696 150.8 L686 139.4 Z"/>
+  </g>
+  <g fill="#d4ac5a">
+    <circle cx="672" cy="139.4" r="2.2"/><circle cx="720" cy="139.4" r="2.2"/>
+  </g>
+</svg>

@@ -33,6 +33,12 @@
 .Table-headerCell { color: #d4ac5a !important; }
 .Table-row + .Table-row { border-top: 1px solid rgba(184, 137, 58, .14); }
 
+/* ---------------------------------------------------------------- room for the stream's cameras */
+/* The OBS game scenes put a camera left of the minimap, a big one bottom centre (between the minimap and
+   the dashboard) and one above the dashboard on the right. The dashboard is a little smaller, anchored in
+   the bottom-right corner, so the right camera never covers it. */
+.Dashboard-dashboard { transform: scale(.85); transform-origin: right bottom; }
+
 /* ---------------------------------------------------------------- type */
 .Scoreboard-teamName {
     font-family: "LOS6 Cinzel", Georgia, serif !important;

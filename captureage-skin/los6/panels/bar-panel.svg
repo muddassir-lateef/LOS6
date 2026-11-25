@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 130.5">
+  <!-- LOS6 balance panel (under the scoreboard: army, villagers, the balance bars): CaptureAge's outline in
+       walnut and jali, a gold rim, a diamond at the point. -->
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e140c"/>
+      <stop offset="1" stop-color="#3a2616"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7a5620"/>
+      <stop offset=".5" stop-color="#f0d48f"/>
+      <stop offset="1" stop-color="#7a5620"/>
+    </linearGradient>
+    <pattern id="jali" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M13 1 L25 13 L13 25 L1 13 Z" fill="none" stroke="#d4ac5a" stroke-opacity=".07" stroke-width="1.1"/>
+    </pattern>
+  </defs>
+  <polygon points="1250.8,0 1211,119.4 675,119.4 627,127.4 579,119.4 43,119.4 3.2,0" fill="url(#wood)"/>
+  <polygon points="1250.8,0 1211,119.4 675,119.4 627,127.4 579,119.4 43,119.4 3.2,0" fill="url(#jali)"/>
+  <polyline points="1244,0 1206.5,113 674.5,113 627,121 579.5,113 47.5,113 10,0" fill="none" stroke="#d4ac5a" stroke-opacity=".6" stroke-width="2.6"/>
+  <polyline points="1250.8,0 1211,119.4 675,119.4 627,127.4 579,119.4 43,119.4 3.2,0" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linejoin="miter"/>
+  <path d="M627 117 L637 127.6 L627 138.2 L617 127.6 Z" fill="#f0d48f" stroke="#7a5620" stroke-width="1"/>
+</svg>

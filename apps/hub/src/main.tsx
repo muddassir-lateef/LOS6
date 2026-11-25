@@ -53,6 +53,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlays": lazy(() => retryImport(() => import("./pages/OverlayGallery")).then((m) => ({ default: m.OverlayGallery }))),
   "/recap": lazy(() => retryImport(() => import("./pages/Recap")).then((m) => ({ default: m.RecapPage }))),
   "/posters": lazy(() => retryImport(() => import("./pages/Posters")).then((m) => ({ default: m.PostersPage }))),
+  "/scouting": lazy(() => retryImport(() => import("./pages/ScoutResults")).then((m) => ({ default: m.ScoutResultsPage }))),
 };
 
 // the help wiki: /help and /help/<page>

@@ -6,7 +6,7 @@
 // whom ("Between Aqeel (5) and Combo (8)"). Answers can be changed until the crew locks it; half-done answers are kept on this device
 // until sent.
 
-import { ArrowLeft, Check, Lock, Send, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Lock, Send, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Auth } from "../lib/auth";
 import { useFace } from "../lib/faces";
@@ -96,6 +96,7 @@ export function ScoutPage({ auth }: { auth: Auth }) {
         {open
           ? <p className="sc-coins">{sent?.paid ? <>You've earned your <b>{st.coins} Indy Coins</b>. You can still change your answers until it locks.</> : <>Rate at least {COINS_FROM} players for <b>{st.coins} Indy Coins</b>.</>}</p>
           : <p className="sc-locked"><Lock size={15} /> Locked: {sent?.at ? "your answers are in." : "answers aren't being taken right now."}</p>}
+        <a className="sc-results-link" href="/scouting">See what the crowd thinks so far <ArrowRight size={14} /></a>
       </header>
 
       <div className="sc-guide" aria-label="What the numbers mean">
@@ -122,7 +123,7 @@ export function ScoutPage({ auth }: { auth: Auth }) {
           <div className="sc-foot-in">
             <span className="small">
               {err ? <span className="error-text">{err}</span>
-                : result ? (result.coins ? <b className="sc-ok"><Check size={14} /> Sent: +{result.coins} Indy Coins</b> : result.needs === "players" ? <>Sent. Rate {COINS_FROM} players for the coins.</> : <b className="sc-ok"><Check size={14} /> Saved</b>)
+                : result ? <>{result.coins ? <b className="sc-ok"><Check size={14} /> Sent: +{result.coins} Indy Coins</b> : result.needs === "players" ? <>Sent. Rate {COINS_FROM} players for the coins.</> : <b className="sc-ok"><Check size={14} /> Saved</b>} <a className="sc-results-link" href="/scouting">See the results <ArrowRight size={13} /></a></>
                 : <>{rated} rated{!sent?.paid && rated < COINS_FROM ? ` · ${COINS_FROM - rated} more for the coins` : ""}</>}
             </span>
             <button className="btn btn-primary" disabled={busy || !rated} onClick={send}><Send size={15} /> {sent?.at ? "Save changes" : "Send"}</button>

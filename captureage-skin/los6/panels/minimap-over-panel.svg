@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 928 474">
+  <!-- LOS6 minimap frame: the two corners under the diamond map in walnut and jali, the diamond's top edges
+       in a double gold line with diamonds at the points. The map itself is the game's. -->
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1b10"/>
+      <stop offset="1" stop-color="#3b2716"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9c7425"/>
+      <stop offset=".5" stop-color="#f6dc95"/>
+      <stop offset="1" stop-color="#9c7425"/>
+    </linearGradient>
+    <pattern id="jali" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M13 1 L25 13 L13 25 L1 13 Z" fill="none" stroke="#d4ac5a" stroke-opacity=".08" stroke-width="1.1"/>
+    </pattern>
+  </defs>
+  <polygon points="0,474 464,474 0,242" fill="url(#wood)"/>
+  <polygon points="464,474 928,474 928,242" fill="url(#wood)"/>
+  <polygon points="0,474 464,474 0,242" fill="url(#jali)"/>
+  <polygon points="464,474 928,474 928,242" fill="url(#jali)"/>
+  <!-- the inner edge of the corners -->
+  <path d="M0 242 L464 474 L928 242" fill="none" stroke="#b8893a" stroke-opacity=".7" stroke-width="4"/>
+  <!-- the diamond's top edges: a hairline inside, the rim outside -->
+  <polyline points="8,238 464,14 920,238" fill="none" stroke="#d4ac5a" stroke-opacity=".6" stroke-width="3.4"/>
+  <polyline points="-4,238 0,238 464,6 928,238 932,238" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linejoin="miter"/>
+  <g fill="#f0d48f" stroke="#7a5620" stroke-width="1">
+    <path d="M464 -4 L478 10 L464 24 L450 10 Z"/>
+    <path d="M8 226 L19 238 L8 250 L-3 238 Z"/>
+    <path d="M920 226 L931 238 L920 250 L909 238 Z"/>
+  </g>
+</svg>

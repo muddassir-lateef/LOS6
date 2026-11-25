@@ -145,14 +145,15 @@ const FRAME_STYLE: Record<string, string> = {
 };
 const frameInputName = (slot: string) => `LOS6 Frame · ${slot}`;
 
-// The game scenes' cameras, along the bottom where CaptureAge leaves room: a small one bottom left
-// (above the minimap), the big one bottom centre (between the minimap and the resource table), a small
-// one bottom right (above the resource table), and in a team's scene one more above the right one.
-// Move them in OBS and Save layout if your CaptureAge layout differs.
-const CAM_LEFT: Box = { x: 0.05, y: 0.79, w: 0.12, h: 0.12 };
+// The game scenes' cameras, in the room CaptureAge leaves (measured on its 1920x1080 layout with the LOS6
+// skin, captureage-skin/): a small one left of the minimap, the big one bottom centre between the minimap
+// and the dashboard, a small one bottom right just above the dashboard (the skin makes the dashboard a
+// little smaller for it), and in a team's scene one more above that, under the player score list.
+// CaptureAge has to fill the frame at 16:9 for these to line up; otherwise move them in OBS and Save layout.
+const CAM_LEFT: Box = { x: 0.004, y: 0.732, w: 0.125, h: 0.125 };
 const CAM_CENTER: Box = { x: 0.392, y: 0.785, w: 0.215, h: 0.215 };
-const CAM_RIGHT: Box = { x: 0.831, y: 0.75, w: 0.12, h: 0.12 };
-const CAM_RIGHT_UP: Box = { x: 0.831, y: 0.615, w: 0.12, h: 0.12 };
+const CAM_RIGHT: Box = { x: 0.871, y: 0.736, w: 0.125, h: 0.125 };
+const CAM_RIGHT_UP: Box = { x: 0.871, y: 0.601, w: 0.125, h: 0.125 };
 
 // A team's scene: the game, the big centre camera as always, and that team's three players
 // (their seat webcams, each named) instead of one camera per team, plus that team's comms

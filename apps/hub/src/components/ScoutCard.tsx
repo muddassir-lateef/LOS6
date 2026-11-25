@@ -4,7 +4,7 @@
 
 import { ClipboardList, Copy, Lock, Unlock } from "lucide-react";
 import { useState } from "react";
-import { crowdRanking, crowdTeamOrder, mostSplit, playersVsCrowd, setScoutOpen, tierLetter, useScoutResults, useScoutState } from "../lib/scout";
+import { crowdRanking, crowdTeamOrder, mostSplit, playersVsCrowd, setScoutOpen, useScoutResults, useScoutState } from "../lib/scout";
 import { useTeamsOrPlaceholders } from "../lib/series";
 import { SITE_URL } from "../lib/site";
 
@@ -24,7 +24,7 @@ export function ScoutCard({ me }: { me: string | null }) {
   return (
     <div className="ov-card">
       <header><ClipboardList size={16} /> Crowd scouting</header>
-      <p className="muted xs">Anyone signed in rates the players (Strategy, Macro, Micro, Teamwork), puts them in tiers and ranks the teams, for {st?.coins ?? 100} Indy Coins. Only totals show, a player's from {st?.min_ratings ?? 5} ratings.</p>
+      <p className="muted xs">Anyone signed in picks the players they know and places them on a line for each skill (Strategy, Macro, Micro, Teamwork), for {st?.coins ?? 100} Indy Coins. The crowd's team order is each team's average. Only totals show.</p>
       <div className="row">
         <button className={`btn btn-sm toggle ${st?.open ? "btn-on" : ""}`} aria-pressed={!!st?.open} disabled={!st} onClick={toggle}>
           {st?.open ? <><Unlock size={14} /> Open: taking answers</> : <><Lock size={14} /> Locked</>}
@@ -37,7 +37,7 @@ export function ScoutCard({ me }: { me: string | null }) {
           <p className="small"><b>{r.respondents}</b> answered{r.by_players ? ` (${r.by_players} players)` : ""}.</p>
           {order.length > 0 && <p className="small"><b>Crowd's order:</b> {order.map((t, i) => `${i + 1}. ${name(t.team)}`).join(" · ")}</p>}
           {top.length > 0
-            ? <ol className="mvp-race">{top.map((p, i) => <li key={p.id}><b>{i + 1}. {p.name}</b> <span className="muted xs">{p.overall} · S {p.strategy} M {p.macro} µ {p.micro} T {p.teamwork}{p.tier !== null ? ` · tier ${tierLetter(p.tier)}` : ""} · {p.n} ratings</span></li>)}</ol>
+            ? <ol className="mvp-race">{top.map((p, i) => <li key={p.id}><b>{i + 1}. {p.name}</b> <span className="muted xs">{p.overall} · S {p.strategy} M {p.macro} µ {p.micro} T {p.teamwork} · {p.n} rating{p.n === 1 ? "" : "s"}</span></li>)}</ol>
             : <p className="muted small">No player has {r.min} ratings yet.</p>}
           {split.length > 0 && <p className="small"><b>Most split:</b> {split.map((p) => `${p.name} (±${p.split})`).join(", ")}</p>}
           {pvc.length > 0 && <p className="small"><b>Players vs crowd:</b> {pvc.map(({ p, gap }) => `${p.name} ${gap > 0 ? "+" : ""}${gap.toFixed(1)}`).join(", ")}</p>}

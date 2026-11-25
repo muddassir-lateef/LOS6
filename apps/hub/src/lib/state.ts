@@ -72,6 +72,8 @@ export type Show = {
   teamsCycle: StandingsCycle;
   /** Who sits at a player webcam, set by hand for one series (lib/seats.ts); otherwise from the line-up. */
   seats?: { series: string | null; names: Partial<Record<string, string>> };
+  /** The big camera in the game scenes: rotates between these cameras every `secs` (lib/centerCam.ts). */
+  centerCam?: { on: boolean; secs: number; cams: string[] };
   trophyKey: number;
   champion: number | null;
   poll: string | null;

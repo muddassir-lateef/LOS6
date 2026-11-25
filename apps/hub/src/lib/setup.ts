@@ -30,6 +30,11 @@ export const SLOTS: SlotDef[] = [
   { name: "Team B Cam", defaultCam: ["roaming", "bMain", "b2"] },
   { name: "PiP", defaultCam: ["faceoff", "aMain"] },
   { name: "Feature", defaultCam: ["crowd"] },
+  // the game scenes' three cameras along the bottom (Game, Team A, Team B): a team each side, and the big
+  // one in the middle rotating between the crowd and the casters (lib/centerCam.ts)
+  { name: "Left", defaultCam: ["a2", "aSide", "aMain"] },
+  { name: "Center", defaultCam: ["crowd", "casters"] },
+  { name: "Right", defaultCam: ["b2", "bSide", "bMain"] },
   // Room 3: the team playing next warms up there, and the captains draft there (Break, Draft)
   { name: "Warm-up", defaultCam: ["room3", "crowd"] },
   // the player-cam strip (Player Cams scene): one per seat, named after whoever sits there
@@ -133,17 +138,33 @@ const FRAME_STYLE: Record<string, string> = {
   PiP: "",
   Feature: "",
   "Warm-up": "label=Room 3",
+  Left: "side=A",
+  Center: "",
+  Right: "side=B",
   ...Object.fromEntries((["A1", "A2", "A3", "B1", "B2", "B3"] as const).map((s) => [`Seat ${s}`, `seat=${s}`])),
 };
 const frameInputName = (slot: string) => `LOS6 Frame · ${slot}`;
 
-// The normal game cast with that team's camera as a PiP, plus that team's comms
+// The game scenes' cameras, along the bottom where CaptureAge leaves room: a small one bottom left
+// (above the minimap), the big one bottom centre (between the minimap and the resource table), a small
+// one bottom right (above the resource table), and in a team's scene one more above the right one.
+// Move them in OBS and Save layout if your CaptureAge layout differs.
+const CAM_LEFT: Box = { x: 0.05, y: 0.79, w: 0.12, h: 0.12 };
+const CAM_CENTER: Box = { x: 0.392, y: 0.785, w: 0.215, h: 0.215 };
+const CAM_RIGHT: Box = { x: 0.831, y: 0.75, w: 0.12, h: 0.12 };
+const CAM_RIGHT_UP: Box = { x: 0.831, y: 0.615, w: 0.12, h: 0.12 };
+
+// A team's scene: the game, the big centre camera as always, and that team's three players
+// (their seat webcams, each named) instead of one camera per team, plus that team's comms
 // (and a badge saying whose comms you hear).
 const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
   name: `Team ${team}`,
   layers: [
     { slot: "Game" },
-    { slot: `Team ${team} Cam`, box: { x: 0.012, y: 0.45, w: 0.28, h: 0.28 } },
+    { slot: `Seat ${team}1`, box: CAM_LEFT },
+    { slot: "Center", box: CAM_CENTER },
+    { slot: `Seat ${team}2`, box: CAM_RIGHT_UP },
+    { slot: `Seat ${team}3`, box: CAM_RIGHT },
     { overlay: team === "A" ? "commsA" : "commsB" },
     { comms: team },
   ],
@@ -165,7 +186,8 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
     ],
   },
   // Game scenes carry no scoreboard of ours: CaptureAge (the spectator tool) draws its own.
-  { name: "Game", layers: [{ slot: "Game" }] },
+  // the game with Team A's camera bottom left, Team B's bottom right, and the crowd / casters rotating in the big one
+  { name: "Game", layers: [{ slot: "Game" }, { slot: "Left", box: CAM_LEFT }, { slot: "Center", box: CAM_CENTER }, { slot: "Right", box: CAM_RIGHT }] },
   {
     name: "Game + PiP",
     layers: [

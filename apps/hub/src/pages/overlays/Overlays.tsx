@@ -302,7 +302,23 @@ export function CommsOverlay() {
  */
 export function FrameOverlay() {
   const q = new URLSearchParams(location.search);
+  if (q.get("side") === "A" || q.get("side") === "B") return <SideFrame team={q.get("side") as "A" | "B"} />;
   return q.get("seat") ? <SeatFrame seat={q.get("seat")!.toUpperCase()} /> : <CamFrame />;
+}
+
+/** A team's small camera in the game scene (?side=A): the team's name, drawn as big as a seat's. */
+function SideFrame({ team }: { team: "A" | "B" }) {
+  const { state } = useHubState();
+  const s = state.scoreboard;
+  const name = team === "A" ? s.teamA : s.teamB;
+  return (
+    <Stage>
+      <div className="fr fr-seat" style={{ ["--c" as any]: team === "A" ? s.colorA : s.colorB }}>
+        <div className="fr-seat-line" />
+        {name && <div className="fr-seat-name"><i /><FitText text={name} className="fr-seat-text" max={200} min={110} /></div>}
+      </div>
+    </Stage>
+  );
 }
 
 /**

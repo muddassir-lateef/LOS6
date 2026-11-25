@@ -253,7 +253,7 @@
 
 /* the crowd's ratings */
 .bd-cr { display: grid; grid-template-columns: 1fr 470px; gap: 60px; }
-.bd-cr-row { display: grid; grid-template-columns: 36px 56px minmax(0, 1fr) 520px 84px 56px; gap: 14px; align-items: center; height: 86px; }
+.bd-cr-row { display: grid; grid-template-columns: 36px 56px minmax(0, 1fr) 560px 90px; gap: 14px; align-items: center; height: 86px; }
 .bd-cr-row + .bd-cr-row { border-top: 1px solid rgba(212,172,90,.16); }
 .bd-cr-head { height: 30px; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: rgba(246,236,216,.6); }
 .bd-cr-head em, .bd-cr-head > span { font-style: normal; text-align: center; }

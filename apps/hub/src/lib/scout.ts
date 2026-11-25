@@ -1,8 +1,9 @@
-// The Crowd Scouting Report (migration 0071): anyone signed in rates the players (Strategy, Macro,
-// Micro, Teamwork, 1-10), places them in tiers (S to D) and puts the teams in order. One switch
-// opens and locks it (dashboard → Graphics → Crowd scouting, or Copilot). Only totals are shown,
-// and a player's numbers only once enough people rated them (scout_state.min_ratings).
-// The totals feed the crowd views on stream: expectations vs the real table, the crowd's ratings.
+// The Crowd Scouting Report (migrations 0071, 0073): anyone signed in picks the players they know and
+// places them on one line per skill (Strategy, Macro, Micro, Teamwork), weaker to stronger: the place
+// is the rating (1 to 10), the gap between two players how much better one is. One switch opens and
+// locks it (dashboard → Graphics → Crowd scouting, or Copilot). Only totals are shown (a player's from
+// scout_state.min_ratings ratings: 1, so from the first answer). The crowd's team order is
+// each team's average rating. The totals feed the crowd views on stream.
 
 import { useEffect, useState } from "react";
 import type { BroadcastAction } from "./actions";
@@ -17,19 +18,18 @@ export const SKILLS = [
   { key: "teamwork", label: "Teamwork", hint: "Calls, helping allies, playing for the team" },
 ] as const;
 export type Skill = (typeof SKILLS)[number]["key"];
-export const TIERS = ["S", "A", "B", "C", "D"] as const;
-export type Tier = (typeof TIERS)[number];
 
 export type ScoutState = { open: boolean; coins: number; min_ratings: number; answers_at: string | null; updated_at: string };
 export type ScoutPlayer = {
-  id: string; team: number; name: string; n: number; n_crowd: number; n_players: number; tier_n: number; shown: boolean;
-  tier: number | null; strategy: number | null; macro: number | null; micro: number | null; teamwork: number | null;
+  id: string; team: number; name: string; n: number; n_crowd: number; n_players: number; shown: boolean;
+  strategy: number | null; macro: number | null; micro: number | null; teamwork: number | null;
   overall: number | null; split: number | null; crowd: number | null; by_players: number | null;
 };
-export type ScoutTeam = { team: number; n: number; avg_place: number; firsts: number };
+/** A team in the crowd's eyes: the average overall of its players with enough ratings (n of them). */
+export type ScoutTeam = { team: number; n: number; rating: number };
 export type ScoutResults = { open: boolean; coins: number; min: number; respondents: number; by_players: number; players: ScoutPlayer[]; teams: ScoutTeam[] };
 export type Rating = Record<Skill, number>;
-export type MyScout = { teamOrder: number[]; tiers: Record<string, Tier>; ratings: Record<string, Rating>; submittedAt: string | null; paid: boolean };
+export type MyScout = { ratings: Record<string, Rating>; submittedAt: string | null; paid: boolean };
 
 /** The switch (open or locked), live. */
 export function useScoutState() {
@@ -76,16 +76,18 @@ export async function loadMyScout(me: string): Promise<MyScout> {
   ]);
   if (resp.error) throw new Error(resp.error.message);
   const ratings: Record<string, Rating> = {};
-  for (const x of (rat.data ?? []) as ({ player_id: string } & Rating)[]) ratings[x.player_id] = { strategy: x.strategy, macro: x.macro, micro: x.micro, teamwork: x.teamwork };
-  const r = resp.data as { team_order: number[]; tiers: Record<string, Tier>; submitted_at: string } | null;
-  return { teamOrder: r?.team_order ?? [], tiers: r?.tiers ?? {}, ratings, submittedAt: r?.submitted_at ?? null, paid: !!paid.data?.length };
+  for (const x of (rat.data ?? []) as ({ player_id: string } & Rating)[]) ratings[x.player_id] = { strategy: Number(x.strategy), macro: Number(x.macro), micro: Number(x.micro), teamwork: Number(x.teamwork) };
+  const r = resp.data as { submitted_at: string } | null;
+  return { ratings, submittedAt: r?.submitted_at ?? null, paid: !!paid.data?.length };
 }
 
-export type SubmitResult = { rated: number; tiered: number; teams: number; coins: number; paid: boolean; needs: "teams" | "players" | null };
-export async function submitScout(m: Pick<MyScout, "teamOrder" | "tiers" | "ratings">): Promise<SubmitResult> {
+export type SubmitResult = { rated: number; coins: number; paid: boolean; needs: "players" | null };
+/** Coins need this many players placed on the lines. */
+export const COINS_FROM = 3;
+export async function submitScout(m: Pick<MyScout, "ratings">): Promise<SubmitResult> {
   const { data, error } = await supabase.rpc("scout_submit", {
-    p_team_order: m.teamOrder,
-    p_tiers: m.tiers,
+    p_team_order: [],
+    p_tiers: {},
     p_ratings: Object.entries(m.ratings).map(([player, r]) => ({ player, ...r })),
   });
   if (error) throw new Error(error.message);
@@ -102,12 +104,10 @@ export async function setScoutOpen(open: boolean, me: string | null, undo = true
 
 // ---------------------------------------------------------------- reading the totals
 
-/** S = 5 … D = 1 back to a letter (the nearest tier). */
-export const tierLetter = (score: number | null) => (score === null ? null : TIERS[Math.min(4, Math.max(0, Math.round(5 - score)))]);
 /** The crowd's ranking of the players: by overall rating (only those shown), best first. */
-export const crowdRanking = (r: ScoutResults) => r.players.filter((p) => p.shown && p.overall !== null).sort((a, b) => b.overall! - a.overall! || (b.tier ?? 0) - (a.tier ?? 0));
-/** The crowd's team order: average place, best first. */
-export const crowdTeamOrder = (r: ScoutResults) => [...r.teams].sort((a, b) => a.avg_place - b.avg_place || b.firsts - a.firsts);
+export const crowdRanking = (r: ScoutResults) => r.players.filter((p) => p.shown && p.overall !== null).sort((a, b) => Number(b.overall) - Number(a.overall));
+/** The crowd's team order: the teams' average rating, best first. */
+export const crowdTeamOrder = (r: ScoutResults) => [...r.teams].sort((a, b) => Number(b.rating) - Number(a.rating));
 /** Where the crowd disagrees most: the widest spread of overall marks. */
 export const mostSplit = (r: ScoutResults, n = 3) => r.players.filter((p) => p.shown && p.split !== null).sort((a, b) => b.split! - a.split!).slice(0, n);
 /** Players and crowd see a player differently (both counted), biggest gap first. */
@@ -126,11 +126,11 @@ export function teamGaps(r: ScoutResults, table: number[]) {
 export function scoutActions(me: string | null, names: (team: number) => string): BroadcastAction[] {
   return [
     { id: "scout.read", label: "Crowd scouting report", risk: "safe",
-      description: "The Crowd Scouting Report: open or locked, how many filled it in (and how many were players), the crowd's team order (average place), the crowd's top-rated players with Strategy/Macro/Micro/Teamwork (1-10) and tier, where the crowd is most split, and where the players see someone differently from the crowd. Only totals (never anyone's own answers). Read-only.",
+      description: "The Crowd Scouting Report: open or locked, how many filled it in (and how many were players), the crowd's team order (each team's average rating), the crowd's top-rated players with Strategy/Macro/Micro/Teamwork (1-10), where the crowd is most split, and where the players see someone differently from the crowd. Only totals (never anyone's own answers). Read-only.",
       run: async () => {
         const r = await scoutResults();
-        const top = crowdRanking(r).slice(0, 8).map((p, i) => `${i + 1}. ${p.name} (${names(p.team)}): ${p.overall} overall · strategy ${p.strategy} · macro ${p.macro} · micro ${p.micro} · teamwork ${p.teamwork}${p.tier !== null ? ` · tier ${tierLetter(p.tier)}` : ""} (${p.n} ratings)`);
-        const teams = crowdTeamOrder(r).map((t, i) => `${i + 1}. ${names(t.team)} (average place ${t.avg_place}, picked 1st by ${t.firsts})`);
+        const top = crowdRanking(r).slice(0, 8).map((p, i) => `${i + 1}. ${p.name} (${names(p.team)}): ${p.overall} overall · strategy ${p.strategy} · macro ${p.macro} · micro ${p.micro} · teamwork ${p.teamwork} (${p.n} ratings)`);
+        const teams = crowdTeamOrder(r).map((t, i) => `${i + 1}. ${names(t.team)} (team rating ${t.rating}, from ${t.n} rated players)`);
         const split = mostSplit(r).map((p) => `${p.name} (spread ${p.split})`);
         const pvc = playersVsCrowd(r).map(({ p, gap }) => `${p.name}: players ${p.by_players}, crowd ${p.crowd} (${gap > 0 ? "+" : ""}${gap.toFixed(1)})`);
         return [

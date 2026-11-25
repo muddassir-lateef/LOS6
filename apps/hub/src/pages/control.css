@@ -1407,3 +1407,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .seat-pick .select { flex: 1; min-width: 0; }
 .seat-l { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; width: 38px; flex: none; }
 .seat-l i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+
+/* the Center spot's rotation (crowd / casters) */
+.center-rot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.center-pick { flex-basis: 100%; }
+.center-pick summary { cursor: pointer; }
+.center-pick .chips { margin-top: 6px; }

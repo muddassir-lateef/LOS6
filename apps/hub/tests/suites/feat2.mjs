@@ -377,6 +377,23 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   ok("…once they've picked, the next in line", after.waiting[0].name === "Bilal" && after.pick === 2);
 }
 
+// ---- the game scenes' cameras: a team each side, the big one rotating crowd / casters
+{
+  const CC = await load("/src/lib/centerCam.ts");
+  const SU2 = await load("/src/lib/setup.ts");
+  const cams = [{ id: "crowd" }, { id: "casters" }, { id: "a2" }];
+  const c = CC.centerOf({});
+  ok("centre camera: on by default, crowd and casters every 20 s", c.on && c.secs === 20 && c.cams.join() === "crowd,casters");
+  ok("…the same camera for the same moment, switching every 20 s", CC.centerTarget(c, cams, 0) === "crowd" && CC.centerTarget(c, cams, 19_999) === "crowd" && CC.centerTarget(c, cams, 20_000) === "casters" && CC.centerTarget(c, cams, 40_000) === "crowd");
+  ok("…held (off): nothing to switch", CC.centerTarget({ ...c, on: false }, cams, 0) === null);
+  ok("…cameras that aren't in the list are skipped", CC.centerTarget({ ...c, cams: ["nope", "casters"] }, cams, 0) === "casters");
+  const usedIn = (slot) => SU2.SLOT_USAGE[slot] ?? [];
+  ok("Game: Left, Center and Right; Team A: Center and A's three seats", ["Left", "Center", "Right"].every((s) => usedIn(s).includes("Game")) && ["Center", "Seat A1", "Seat A2", "Seat A3"].every((s) => usedIn(s).includes("Team A")) && !usedIn("Seat B1").includes("Team A") && usedIn("Seat B2").includes("Team B"), JSON.stringify({ center: usedIn("Center"), a1: usedIn("Seat A1") }));
+  const kit = (await load("/src/lib/cameras.ts")).LOS6_CAMERAS;
+  const start = (n) => kit[SU2.defaultCamIndex(SU2.SLOTS.find((x) => x.name === n), kit)].id;
+  ok("…Left starts on A2's webcam, Right on B2's, Center on the crowd", start("Left") === "a2" && start("Right") === "b2" && start("Center") === "crowd");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await vite.close();
 process.exit(fail ? 1 : 0);

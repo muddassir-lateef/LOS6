@@ -281,7 +281,7 @@ The easy way is **Live → Show flow**, which walks you through these steps one 
 - Lobby redone? **Restart** on the timer times it from now; **Cancel** removes a start made by mistake.
 
 ## During a game
-1. **Game** scene; **Player Cams** (every player's face), **Game + PiP**, **Team A/B** (their comms) and **Room Cam** for moments.
+1. **Game** scene: the game with Team A's camera bottom left, Team B's bottom right, and a big one in the middle rotating between the crowd and the casters every 20 s (On air → Cameras → **Center**: Rotating / Held, how often, which cameras; tap a camera there to hold it). **Team A/B**: the same big camera, with that team's three players instead and their comms. **Player Cams** (every player's face), **Game + PiP**, **Team A/B** (their comms) and **Room Cam** for moments.
 3. Big fight? \`H\` to keep it, \`R\` to replay it now.
 
 ## After each game
@@ -404,7 +404,7 @@ The **Scoreboard** look (the score itself comes from the game log), **Lower thir
 ## Audience
 - **Crowd photos** ("3 photos waiting"): spectators share photos from the app. Approve only event photos that are fine on a big screen; **Take off the wall** removes one (Undo works).
 - **Predictor of the day**, with the day's recap link.
-- **Crowd scouting**: the switch for the Crowd Scouting Report (**Open: taking answers** / **Locked**; Undo works) and **Copy link** ({site}/scout) to share. Anyone signed in rates the players (Strategy, Macro, Micro, Teamwork), puts them in tiers and ranks the teams, for Indy Coins (once). The card shows the totals so far: the crowd's team order, the top-rated players, who the crowd is split on, players vs crowd. On stream: Standings → **Crowd vs table** (the crowd's order against the real table) and Teams → **Crowd ratings**. Lock it before the first match so it stays the crowd's expectations. Test as much as you like: a tournament reset, loading a checkpoint or ending the simulator never takes away anyone's answers or their scouting coins.
+- **Crowd scouting**: the switch for the Crowd Scouting Report (**Open: taking answers** / **Locked**; Undo works) and **Copy link** ({site}/scout) to share. Anyone signed in picks the players they know and places them on a line per skill (Strategy, Macro, Micro, Teamwork), weaker to stronger, for Indy Coins (once). The card shows the totals so far, from the very first answer: the crowd's team order (each team's average rating), the top-rated players, who the crowd is split on, players vs crowd. On stream: Standings → **Crowd vs table** (the crowd's order against the real table) and Teams → **Crowd ratings**. Lock it before the first match so it stays the crowd's expectations. Test as much as you like: a tournament reset, loading a checkpoint or ending the simulator never takes away anyone's answers or their scouting coins.
 
 ## Venue & casters
 - **Venue TVs**: each TV has its own tab and link ({site}/tv?screen=1, 2, …): a list of slides (TV panels, any stream scene, big text, QR codes) to rotate, one page to hold, or the stream to mirror; a **Takeover** puts one slide on every TV for a while; **Saved lists** switch a TV in one click. Type an **announcement** to scroll along the bottom of every TV. See [The venue TVs](/help/venue-tvs).

@@ -14,6 +14,7 @@ import { displayName, isFullAdmin, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camerasByRoom, camInputName, CASTER_MIC_INPUT, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { useSeats } from "../lib/seats";
+import { CENTER_SECS, CENTER_SLOT, centerOf, useCenterCam } from "../lib/centerCam";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
 import { SLOT_USAGE, syncCameraSources } from "../lib/setup";
 import { TV_PANEL_LABEL, TV_PANELS, useHubState } from "../lib/state";
@@ -151,6 +152,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onAirNow, hub.canEdit]);
   const [config, setConfig] = useConfig();
+  // the big camera in the game scenes: crowd ↔ casters, by the clock (every dashboard agrees)
+  useCenterCam(obs, config, hub);
   // Whenever camera/comms settings change (or OBS connects), point the OBS camera
   // sources at the current links, so switching a camera to VDO.Ninja just works.
   const camKey = JSON.stringify([config.cameras, config.comms, config.vdoPassword, config.overlayBase]);
@@ -840,9 +843,16 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
     setThumbs(next);
   }, 2000, [names.join("|"), preview]);
 
+  const center = centerOf(hub.state.show);
+  const setCenter = (p: Partial<typeof center>, undoText?: string) => {
+    const prev = hub.state.show.centerCam ?? null;
+    hub.patch({ show: { centerCam: { ...center, ...p } } });
+    if (undoText) offerUndo(undoText, () => hub.patch({ show: { centerCam: prev ?? center } }));
+  };
   const choose = async (scene: string, itemId: number) => {
     const slot = info.slots.find((s) => s.scene === scene);
     if (!slot) return;
+    if (slot.label === CENTER_SLOT && center.on) setCenter({ on: false }, "Center camera held (rotation off)");
     // Show the new one first, then hide the rest: no empty frame in between.
     await obs.obs.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: itemId, sceneItemEnabled: true });
     for (const it of slot.items) {
@@ -869,6 +879,26 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
         <span className="slot-name">{slot.label}</span>
         <span className="slot-used">{SLOT_USAGE[slot.label]?.join(" · ") ?? "custom slot"}</span>
       </div>
+      {slot.label === CENTER_SLOT && (
+        <div className="center-rot">
+          <button className={`btn btn-sm toggle ${center.on ? "btn-on" : ""}`} aria-pressed={center.on} onClick={() => setCenter({ on: !center.on }, center.on ? "Center camera rotation off" : "Center camera rotating")}>
+            <span className="dot" /> {center.on ? "Rotating" : "Held"}
+          </button>
+          <select className="select select-sm" aria-label="Seconds per camera" value={center.secs} onChange={(e) => setCenter({ secs: Number(e.target.value) })}>
+            {CENTER_SECS.map((s) => <option key={s} value={s}>every {s} s</option>)}
+          </select>
+          <span className="muted xs">between {config.cameras.filter((c) => center.cams.includes(c.id)).map((c) => c.name).join(" and ") || "nothing"}</span>
+          <details className="center-pick">
+            <summary className="muted xs">Change</summary>
+            <div className="chips">
+              {config.cameras.map((c) => {
+                const on = center.cams.includes(c.id);
+                return <button key={c.id} className={`chip ${on ? "is-on" : ""}`} aria-pressed={on} onClick={() => setCenter({ cams: on ? center.cams.filter((x) => x !== c.id) : [...center.cams, c.id] })}>{c.name}</button>;
+              })}
+            </div>
+          </details>
+        </div>
+      )}
       <div className="slot-rooms">
         {chipsOf(slot).map((g) => (
           <div key={g.room} className="chips" role="group" aria-label={g.room}>

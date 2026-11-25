@@ -2,13 +2,13 @@
 //   ExpectBoard  (Standings → "Crowd vs table")  the crowd's team order against the real table, a line
 //                per team from where the crowd put it to where it is
 //   CrowdBoard   (Teams → "Crowd ratings")  the crowd's top-rated players with Strategy, Macro, Micro and
-//                Teamwork, their tier, where the crowd is split, and players vs crowd
+//                Teamwork, where the crowd is split, and players vs crowd
 // Same language as the other boards: open layout, thin gold rules, no boxes.
 
 import { motion } from "motion/react";
 import { useFace } from "../../lib/faces";
 import type { PublishedTeam } from "../../lib/publishedTeams";
-import { crowdRanking, crowdTeamOrder, mostSplit, playersVsCrowd, SKILLS, teamGaps, tierLetter, useScoutResults, type ScoutPlayer } from "../../lib/scout";
+import { crowdRanking, crowdTeamOrder, mostSplit, playersVsCrowd, SKILLS, teamGaps, useScoutResults, type ScoutPlayer } from "../../lib/scout";
 import { standings, type Series } from "../../lib/series";
 import { TeamCrest } from "../../lib/teamLogos";
 
@@ -20,7 +20,7 @@ export function ExpectBoard({ series, teams }: { series: Series[]; teams: Publis
   const r = useScoutResults();
   if (!r) return null;
   const crowd = crowdTeamOrder(r);
-  if (!crowd.length) return <Empty title="The crowd hasn't spoken yet" sub="Once people rank the teams in the Crowd Scouting Report, their order shows here against the table." />;
+  if (!crowd.length) return <Empty title="The crowd hasn't spoken yet" sub="Once people rate the players in the Crowd Scouting Report, the crowd's team order (each team's average) shows here against the table." />;
   const table = standings(series, teams.length).map((x) => x.team);
   const played = series.filter((s) => s.stage === "group" && s.status === "done").length;
   const gaps = teamGaps(r, table);
@@ -36,7 +36,7 @@ export function ExpectBoard({ series, teams }: { series: Series[]; teams: Publis
           {crowd.map((c, i) => (
             <motion.div key={c.team} className="bd-ex-row" style={{ ["--c" as any]: color(c.team) }} {...rise(i)}>
               <span className="bd-ex-n">{i + 1}</span><TeamCrest name={name(c.team)} className="bd-ex-crest" />
-              <span className="bd-ex-who"><b>{name(c.team)}</b><small>average place {c.avg_place.toFixed(1)}{c.firsts ? ` · ${c.firsts} picked them 1st` : ""}</small></span>
+              <span className="bd-ex-who"><b>{name(c.team)}</b><small>team rating {Number(c.rating).toFixed(1)} · {c.n} rated player{c.n === 1 ? "" : "s"}</small></span>
             </motion.div>
           ))}
         </section>
@@ -74,7 +74,7 @@ export function CrowdBoard({ teams }: { teams: PublishedTeam[] }) {
   const r = useScoutResults();
   if (!r) return null;
   const top = crowdRanking(r).slice(0, 7);
-  if (!top.length) return <Empty title="Not enough ratings yet" sub={`A player's crowd rating shows once ${r.min} people have rated them in the Crowd Scouting Report (${r.respondents} so far).`} />;
+  if (!top.length) return <Empty title="No ratings yet" sub={`The crowd's ratings show here as soon as people fill in the Crowd Scouting Report${r.respondents ? ` (${r.respondents} so far)` : ""}.`} />;
   const split = mostSplit(r, 3);
   const pvc = playersVsCrowd(r, 3);
   const name = (t: number) => teams[t]?.name ?? `Team ${t + 1}`;
@@ -82,20 +82,19 @@ export function CrowdBoard({ teams }: { teams: PublishedTeam[] }) {
     <div className="bd-cr">
       <section className="bd-col">
         <div className="bd-h">The crowd's top players <b>out of 10 · {r.respondents} answers</b></div>
-        <div className="bd-cr-row bd-cr-head"><span /><span /><span /><span className="bd-cr-skills">{SKILLS.map((s) => <em key={s.key}>{s.label}</em>)}</span><span>Overall</span><span>Tier</span></div>
+        <div className="bd-cr-row bd-cr-head"><span /><span /><span /><span className="bd-cr-skills">{SKILLS.map((s) => <em key={s.key}>{s.label}</em>)}</span><span>Overall</span></div>
         {top.map((p, i) => (
           <motion.div key={p.id} className="bd-cr-row" style={{ ["--c" as any]: teams[p.team]?.color }} {...rise(i)}>
             <span className="bd-ld-rank">{i + 1}</span>
             <Face p={p} teams={teams} />
-            <span className="bd-ld-who"><b>{p.name}</b><small>{name(p.team)} · {p.n} ratings</small></span>
+            <span className="bd-ld-who"><b>{p.name}</b><small>{name(p.team)} · {p.n} rating{p.n === 1 ? "" : "s"}</small></span>
             <span className="bd-cr-skills">
               {SKILLS.map((s) => {
-                const v = p[s.key] ?? 0;
+                const v = Number(p[s.key] ?? 0);
                 return <span key={s.key} className="bd-cr-skill"><span className="bd-cr-track"><i style={{ width: `${v * 10}%` }} /></span><b>{v.toFixed(1)}</b></span>;
               })}
             </span>
-            <span className="bd-cr-overall">{p.overall?.toFixed(1)}</span>
-            <span className={`bd-cr-tier t-${tierLetter(p.tier) ?? "none"}`}>{tierLetter(p.tier) ?? "·"}</span>
+            <span className="bd-cr-overall">{Number(p.overall).toFixed(1)}</span>
           </motion.div>
         ))}
       </section>
@@ -103,13 +102,13 @@ export function CrowdBoard({ teams }: { teams: PublishedTeam[] }) {
         <div className="bd-h">The crowd is split</div>
         {split.length ? split.map((p, i) => (
           <motion.div key={p.id} className="bd-cr-side" style={{ ["--c" as any]: teams[p.team]?.color }} {...rise(i, 0.4)}>
-            <TeamCrest name={name(p.team)} className="bd-crest-xs" /><b>{p.name}</b><small>{p.overall?.toFixed(1)} average, ± {p.split?.toFixed(1)}</small>
+            <TeamCrest name={name(p.team)} className="bd-crest-xs" /><b>{p.name}</b><small>{Number(p.overall).toFixed(1)} average, ± {Number(p.split).toFixed(1)}</small>
           </motion.div>
         )) : <div className="bd-muted">Not enough ratings yet</div>}
         <div className="bd-h">Players vs the crowd</div>
         {pvc.length ? pvc.map(({ p, gap }, i) => (
           <motion.div key={p.id} className="bd-cr-side" style={{ ["--c" as any]: teams[p.team]?.color }} {...rise(i, 0.55)}>
-            <TeamCrest name={name(p.team)} className="bd-crest-xs" /><b>{p.name}</b><small>players {p.by_players?.toFixed(1)} · crowd {p.crowd?.toFixed(1)}</small>
+            <TeamCrest name={name(p.team)} className="bd-crest-xs" /><b>{p.name}</b><small>players {Number(p.by_players).toFixed(1)} · crowd {Number(p.crowd).toFixed(1)}</small>
             <span className={`bd-ex-gap ${gap > 0 ? "up" : "down"}`}>{gap > 0 ? "+" : ""}{gap.toFixed(1)}</span>
           </motion.div>
         )) : <div className="bd-muted">Shows once enough players and spectators have both rated someone</div>}

@@ -25,6 +25,7 @@ import { useStats } from "../lib/stats";
 import { mvpTally } from "../lib/votes";
 import { dayPredictors, predictorActions } from "../lib/predictors";
 import { scoutActions } from "../lib/scout";
+import { centerActions } from "../lib/centerCam";
 import { EVENT, eventDay } from "../lib/event";
 import { supabase } from "../lib/auth";
 import { asSource } from "../lib/undo";
@@ -123,6 +124,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...undoActions(),
     ...photoActions(meId),
     ...predictorActions(hub),
+    ...centerActions(hub, config.cameras),
     ...scoutActions(meId, (t) => published?.[t]?.name ?? `Team ${t + 1}`),
     ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
     ...planActions({ series, clock }),

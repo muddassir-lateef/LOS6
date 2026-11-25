@@ -1,0 +1,64 @@
+/* /fantasy (Fantasy.tsx): the pick cards by team, the sticky footer with the three slots and the budget,
+   the leaderboard. Same dark gold language as /scouting. */
+.fl { display: grid; gap: 14px; padding-bottom: 150px; }
+.fl-status p { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fl-team h3 { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-family: var(--font-display); color: #f0d48f; }
+.fl-team h3 small { margin-left: auto; font: 400 12px var(--font-body, inherit); color: var(--text-2); }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+
+.fl-card { position: relative; display: grid; border-radius: 12px; background: rgba(10, 6, 4, .4); border: 1px solid rgba(212, 172, 90, .18); overflow: hidden; transition: border-color .15s, background .15s; }
+.fl-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c, #d4ac5a); opacity: .7; }
+.fl-card.is-picked { border-color: #f0d48f; background: rgba(240, 212, 143, .1); }
+.fl-card.is-dear { opacity: .55; }
+.fl-card-main { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.fl-card-main:disabled { cursor: default; }
+.fl-face { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--c, #555); box-shadow: 0 0 0 2px var(--c, #555); font-weight: 800; color: #fff; }
+.fl-face img { width: 100%; height: 100%; object-fit: cover; }
+.fl-who { display: grid; min-width: 0; }
+.fl-who b { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-who b em, .fl-name b em { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: rgba(240, 212, 143, .18); color: #f0d48f; }
+.fl-who small { color: var(--text-2); font-size: 12px; }
+.fl-price { display: flex; align-items: baseline; gap: 2px; font-family: var(--font-display); font-size: 28px; line-height: 1; color: #f0d48f; }
+.fl-price small { font-size: 12px; color: var(--text-2); }
+.fl-card.is-picked .fl-card-main::after { content: "✓"; position: absolute; right: 10px; top: 6px; font-size: 12px; color: #f0d48f; }
+.fl-cap { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0 12px 10px 14px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(240, 212, 143, .35); background: transparent; color: #e7d3a6; font: 600 12px var(--font-body, inherit); cursor: pointer; }
+.fl-cap.is-on { background: #f0d48f; color: #1c140e; border-color: #f0d48f; }
+.fl-card-pts { margin: 0 12px 10px 14px; font-weight: 700; color: #f0d48f; }
+.fl-pts { font-family: var(--font-display); color: #f0d48f; }
+
+/* the sticky footer: three slots, the budget bar, save */
+.fl-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(12, 8, 6, .92) 22%); }
+.fl-foot-in { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 220px auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #1c140e; border: 1px solid rgba(240, 212, 143, .35); box-shadow: 0 -6px 30px rgba(0, 0, 0, .5); }
+.fl-slots { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.fl-slot { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 999px; background: rgba(240, 212, 143, .1); border: 1px solid rgba(240, 212, 143, .3); font-size: 13px; }
+.fl-slot.is-empty { color: var(--text-2); border-style: dashed; background: none; padding: 5px 12px; }
+.fl-slot small { color: var(--text-2); }
+.fl-slot.is-cap { background: #f0d48f; color: #1c140e; }
+.fl-slot.is-cap small { color: #5a4422; }
+.fl-slot button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .25); color: inherit; cursor: pointer; }
+.fl-budget { display: grid; gap: 4px; }
+.fl-budget-bar { display: block; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.fl-budget-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c8a25a, #f0d48f); transition: width .2s; }
+.fl-budget-bar i.is-over { background: #e46a5a; }
+.fl-budget small { color: var(--text-2); }
+.fl-save { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.fl-ok { color: #8fd18a; font-weight: 600; font-size: 13px; }
+@media (max-width: 720px) {
+  .fl-foot-in { grid-template-columns: 1fr auto; }
+  .fl-slots { grid-column: 1 / -1; }
+  .fl-save { flex-direction: column; align-items: flex-end; gap: 4px; }
+}
+
+/* the leaderboard */
+.fl-board { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.fl-board li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(10, 6, 4, .35); border: 1px solid rgba(212, 172, 90, .16); }
+.fl-board li.is-me { border-color: #f0d48f; background: rgba(240, 212, 143, .08); }
+.fl-rank { font-family: var(--font-display); font-size: 20px; color: #c8a25a; text-align: center; }
+.fl-name { display: grid; min-width: 0; }
+.fl-name b { display: flex; align-items: center; gap: 6px; }
+.fl-name small { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--text-2); }
+.fl-name small span { padding-left: 8px; border-left: 3px solid var(--c, #d4ac5a); }
+.fl-name small span.is-cap { color: #f0d48f; font-weight: 700; }
+.fl-board .fl-pts { font-size: 24px; }
+.fl-prize { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(240, 212, 143, .15); color: #f0d48f; white-space: nowrap; }
+.fl-rules ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }

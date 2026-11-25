@@ -464,3 +464,38 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-pool.big { margin-top: 12px; gap: 10px 16px; }
 .ps-pool.big .ps-thumb img { height: 96px; }
 .ps-pool.big .ps-thumb b { font-size: 16px; }
+
+/* the show match: two teams of four, their cut-out photos feathered into the poster */
+.ps-sm { display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; margin-top: -40px; }
+.ps-sm-title { margin: 6px 0 4px; font-family: var(--font-display); font-weight: 800; font-size: 110px; line-height: 1; color: var(--gold-hi); text-shadow: 0 8px 30px rgba(0,0,0,.7), 0 0 60px rgba(240,212,143,.3); }
+.ps-sm-sub { font-size: 30px; font-weight: 600; color: #f6ecd8; text-shadow: 0 3px 12px rgba(0,0,0,.8); }
+.ps-sm-row { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; margin: 30px 0 34px; }
+.ps-sm-vs { font-style: normal; font-family: var(--font-display); font-weight: 800; font-size: 80px; line-height: 1; color: var(--gold-hi); text-shadow: 0 0 40px rgba(240,212,143,.45); }
+.ps-sm-team { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; }
+.ps-sm-team::before { content: ""; position: absolute; top: 0; left: 10%; right: 10%; height: 260px; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 45%, transparent), transparent); }
+.ps-sm-faces { display: flex; justify-content: center; align-items: flex-end; gap: 6px; }
+.ps-sm-faces figure { margin: 0; width: 210px; display: flex; flex-direction: column; align-items: center; }
+.ps-sm-faces img.cut { height: 250px; max-width: 210px; object-fit: contain; object-position: 50% 100%; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); filter: drop-shadow(0 8px 18px rgba(0,0,0,.5)); }
+.ps-sm-faces img.round, .ps-sm-init { width: 150px; height: 150px; margin: 50px 0 50px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 5px var(--c); }
+.ps-sm-init { display: grid; place-items: center; background: var(--c); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 64px; }
+.ps-sm-faces figcaption { margin-top: -26px; font-size: 26px; font-weight: 700; color: #fff; text-shadow: 0 3px 10px rgba(0,0,0,.95); }
+.ps-sm-faces figcaption small { display: block; font-size: 15px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-hi); }
+.ps-sm-name { margin-top: 8px; padding-bottom: 6px; border-bottom: 5px solid var(--c); font-family: var(--font-display); font-size: 46px; text-shadow: 0 4px 14px rgba(0,0,0,.8); }
+/* side by side on a landscape poster */
+.ps-wide .ps-sm-row { flex-direction: row; justify-content: center; gap: 20px; margin: 30px 0; }
+.ps-wide .ps-sm-faces figure { width: 180px; }
+.ps-wide .ps-sm-faces img.cut { height: 230px; max-width: 180px; }
+.ps-wide .ps-sm-title { font-size: 90px; }
+.ps-story .ps-sm { margin-top: -120px; }
+/* the 4:5 post: everything a little smaller so both teams and the chips fit above the footer */
+.ps-post .ps-sm { margin-top: -70px; }
+.ps-post .ps-sm-title { font-size: 92px; white-space: nowrap; }
+.ps-post .ps-sm-sub { font-size: 26px; }
+.ps-post .ps-sm-row { gap: 2px; margin: 16px 0 18px; }
+.ps-post .ps-sm-vs { font-size: 56px; }
+.ps-post .ps-sm-faces figure { width: 190px; }
+.ps-post .ps-sm-faces img.cut { height: 190px; max-width: 180px; }
+.ps-post .ps-sm-faces img.round, .ps-post .ps-sm-init { width: 120px; height: 120px; margin: 34px 0 40px; }
+.ps-post .ps-sm-faces figcaption { font-size: 22px; margin-top: -20px; }
+.ps-post .ps-sm-name { font-size: 36px; margin-top: 4px; }
+.ps-post .ps-sm-team::before { height: 200px; }

@@ -1,0 +1,104 @@
+// The fantasy league "Apni Team" (migration 0079): pick 3 players from different teams within 24 credits,
+// one of them captain (×2). Prices from Crowd scouting, frozen when the crew opens it; picks lock at the
+// first match's scheduled start. Points from the real results: +3 a map won, +2 a series won, +1 more for a
+// 2-0, +3 for beating a team the crowd rated higher. 50 Indy Coins for entering; 300/200/100 for the top 3.
+//   useFantasy()          everything, live: prices with how many picked each, the leaderboard, the state
+//   submitFantasy()       enter or change your team (until the lock)
+//   setFantasyOpen()      crew: open (freezing the prices) or close, with Undo
+//   payFantasy()          crew: pay the top 3, with Undo
+//   fantasyActions()      Copilot: read it, open or close it, pay out
+
+import { useEffect, useState } from "react";
+import { supabase } from "./auth";
+import { readFailed } from "./net";
+import { offerUndo } from "./undo";
+import type { BroadcastAction } from "./actions";
+
+export type FantasyPrice = { id: string; team: number; name: string; price: number; rating: number | null; owned: number; captained: number };
+export type FantasyRow = { user_id: string; name: string; points: number; at: string; picks: string[] | null; captain: string | null };
+export type TeamPoints = Record<string, { points: number; maps: number; series: number; upsets: number }>;
+export type Fantasy = {
+  open: boolean; locked: boolean; lock_at: string | null; budget: number; picks: number; entry_coins: number; prizes: number[];
+  priced_at: string | null; paid_at: string | null; entries: number; team_points: TeamPoints; prices: FantasyPrice[]; board: FantasyRow[];
+};
+
+export async function fantasyBoard(): Promise<Fantasy> {
+  const { data, error } = await supabase.rpc("fantasy_board");
+  if (error) throw error;
+  return data as Fantasy;
+}
+
+/** The whole league, live: reloads when entries, the state or any result change. */
+export function useFantasy() {
+  const [f, setF] = useState<Fantasy | null>(null);
+  useEffect(() => {
+    let alive = true, t: ReturnType<typeof setTimeout> | null = null;
+    const load = async () => {
+      const { data, error } = await supabase.rpc("fantasy_board");
+      if (readFailed(error, load) || !alive) return;
+      setF(data as Fantasy);
+    };
+    const soon = () => { if (t) clearTimeout(t); t = setTimeout(() => void load(), 400); };
+    const ch = supabase.channel("fantasy-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "fantasy_entries" }, soon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "fantasy_state" }, soon)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "series" }, soon)
+      .subscribe((s) => s === "SUBSCRIBED" && void load());
+    return () => { alive = false; if (t) clearTimeout(t); supabase.removeChannel(ch); };
+  }, []);
+  return f;
+}
+
+export type FantasySubmit = { cost: number; coins: number; paid: boolean };
+export async function submitFantasy(picks: string[], captain: string): Promise<FantasySubmit> {
+  const { data, error } = await supabase.rpc("fantasy_submit", { p_picks: picks, p_captain: captain });
+  if (error) throw new Error(error.message);
+  return data as FantasySubmit;
+}
+
+/** A player's points: their team's points, ×2 for the captain. */
+export const playerPoints = (f: Fantasy, p: FantasyPrice, captain?: string | null) => (f.team_points[String(p.team)]?.points ?? 0) * (p.id === captain ? 2 : 1);
+
+/** Crew: open (the prices freeze now, unless people have entered already) or close. Undo puts it back. */
+export async function setFantasyOpen(open: boolean, undo = true) {
+  const { data, error } = await supabase.rpc("fantasy_open", { p_open: open });
+  if (error) throw new Error(error.message);
+  if (undo) offerUndo(open ? "Fantasy league opened" : "Fantasy league closed", () => { void setFantasyOpen(!open, false); });
+  const r = data as { repriced: boolean; entries: number };
+  return open ? `The fantasy league is open${r.repriced ? ": prices frozen from the crowd's ratings now" : ""}.` : "The fantasy league is closed: no new entries or changes.";
+}
+
+/** Crew: pay the top 3 their Indy Coins (once). Undo takes them back. */
+export async function payFantasy(undo = true) {
+  const { data, error } = await supabase.rpc("fantasy_payout", { p_undo: false });
+  if (error) throw new Error(error.message);
+  const paid = (data as { paid: { name: string; coins: number; points: number }[] }).paid;
+  if (undo) offerUndo("Fantasy prizes paid", () => { void supabase.rpc("fantasy_payout", { p_undo: true }); });
+  return paid.length ? `Paid: ${paid.map((p, i) => `${i + 1}. ${p.name} ${p.coins} coins (${p.points} pts)`).join(", ")}.` : "Nobody has any points yet: nothing paid.";
+}
+
+export function fantasyActions(): BroadcastAction[] {
+  return [
+    { id: "fantasy.read", label: "Fantasy league", risk: "safe",
+      description: "The fantasy league (Apni Team): open or closed, locked or not, how many entered, the most-picked players and their prices (credits, from the crowd's ratings), each team's points so far, and the leaderboard top 10. Read-only.",
+      run: async () => {
+        const f = await fantasyBoard();
+        const most = [...f.prices].sort((a, b) => b.owned - a.owned).slice(0, 6).map((p) => `${p.name} (${p.price} cr, picked by ${p.owned}, captain of ${p.captained})`);
+        const top = f.board.slice(0, 10).map((r, i) => `${i + 1}. ${r.name}: ${r.points} pts`);
+        return [
+          `Fantasy league: ${f.open ? "OPEN" : "CLOSED"}${f.locked ? " · LOCKED (the tournament has started)" : f.lock_at ? ` · locks ${new Date(f.lock_at).toLocaleString("en-GB", { timeZone: "Asia/Karachi" })}` : ""} · ${f.entries} entries · budget ${f.budget} for ${f.picks} players · ${f.entry_coins} coins for entering · prizes ${f.prizes.join("/")}${f.paid_at ? " (paid)" : ""}`,
+          most.length ? `Most picked: ${most.join("; ")}` : "No prices yet (the league hasn't been opened).",
+          top.length ? `Leaderboard:\n${top.join("\n")}` : "No entries yet.",
+        ].join("\n");
+      } } as BroadcastAction,
+    { id: "fantasy.open", label: "Open or close the fantasy league", risk: "sensitive",
+      description: "Open the fantasy league (anyone signed in can pick a team; the first time, the prices freeze from the crowd's ratings right now) or close it. Can be undone.",
+      params: [{ name: "open", type: "boolean", description: "true = open, false = close" }],
+      preview: (a) => (a?.open === false || a?.open === "false" ? "Close the fantasy league." : "Open the fantasy league (prices freeze from the crowd's ratings if nobody has entered yet)."),
+      run: async (a) => setFantasyOpen(!(a?.open === false || a?.open === "false")) } as BroadcastAction,
+    { id: "fantasy.pay", label: "Pay the fantasy prizes", risk: "sensitive",
+      description: "Pay the fantasy league's top 3 their Indy Coins (300/200/100), once, at the end of the tournament and before the coin race's final whistle. Can be undone.",
+      preview: () => "Pay the top 3 of the fantasy league their Indy Coins.",
+      run: async () => payFantasy() } as BroadcastAction,
+  ];
+}

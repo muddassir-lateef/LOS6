@@ -38,6 +38,7 @@ import { fx, useCoinSound } from "../lib/coinFx";
 import { Volume2, VolumeX } from "lucide-react";
 import "../styles/theme.css";
 import { useScoutState } from "../lib/scout";
+import { useFantasy } from "../lib/fantasy";
 import { EVENT_SECTIONS, EventSections, type EventSection } from "./Public";
 import { SiteMenu } from "../components/SiteNav";
 import "./portal.css";
@@ -214,6 +215,22 @@ function ScoutCard() {
   );
 }
 
+/** The fantasy league: pick your team while it's open; once it locks, your points and place. */
+function FantasyHomeCard({ me }: { me?: string }) {
+  const f = useFantasy();
+  if (!f || (!f.open && !f.locked) || !f.prices.length) return null;
+  const i = f.board.findIndex((r) => r.user_id === me);
+  const mine = i >= 0 ? f.board[i] : null;
+  return (
+    <a className="card sp-info-link sp-scout" href="/fantasy">
+      <Users size={18} />
+      <span><b>Fantasy league{mine ? `: ${mine.points} pts · ${i + 1}${["th", "st", "nd", "rd"][(i + 1) % 100 > 10 && (i + 1) % 100 < 14 ? 0 : (i + 1) % 10] ?? "th"} of ${f.board.length}` : ""}</b>
+        <span className="muted small">{mine ? (f.locked ? "Your team is locked in. Points come in as maps are won." : "You're in. You can still change your team until the first match.") : `Pick 3 players within ${f.budget} credits, one as captain. ${f.entry_coins} Indy Coins for entering.`}</span></span>
+      <span aria-hidden="true">›</span>
+    </a>
+  );
+}
+
 function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name: string; hub: ReturnType<typeof useHubState>; go: (t: Tab) => void; me?: string; role?: string; predicts: Poll[]; polls: Poll[]; my: MyVotes; coins: Coins }) {
   const openPredict = predicts.filter((p) => pollOpen(p)).slice(0, 1);
   const openPoll = polls.filter((p) => pollOpen(p)).slice(0, 1);
@@ -229,6 +246,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
       </ErrorBoundary>
       <HomeHero hub={hub} />
       <ScoutCard />
+      <FantasyHomeCard me={me} />
       <LiveDraftCard />
       <BestCasterCard me={me} />
       <NextMealCard onOpen={() => { location.hash = "#event/food"; }} />

@@ -22,6 +22,7 @@ export const APP_PAGES = [
   { href: "/spectator#predict", label: "Predict" },
   { href: "/spectator#polls", label: "Polls" },
   { href: "/spectator#ranks", label: "Ranks" },
+  { href: "/fantasy", label: "Fantasy" },
 ] as const;
 
 const here = () => location.pathname.replace(/^\/los6(?=\/|$)/i, "").replace(/\/$/, "") || "/";

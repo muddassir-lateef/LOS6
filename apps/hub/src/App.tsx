@@ -19,6 +19,7 @@ const Spectator = lazyNamed(() => import("./pages/Spectator"), "Spectator");
 const CastingPage = lazyNamed(() => import("./pages/Casting"), "CastingPage");
 const Register = lazyNamed(() => import("./pages/Register"), "Register");
 const ScoutPage = lazyNamed(() => import("./pages/Scout"), "ScoutPage");
+const FantasyPage = lazyNamed(() => import("./pages/Fantasy"), "FantasyPage");
 
 /**
  * Signed out → login. Admin → broadcast dashboard. Crew → the same dashboard minus users, event fund and food & stay.
@@ -78,6 +79,8 @@ function Screen({ auth, my, editing, setEditing }: { auth: Auth & { profile: Pro
   if (appPath().startsWith("/casting") && isCaster(auth.profile)) return <CastingPage auth={auth} />;
   // the Crowd Scouting Report: anyone signed in, crew too
   if (appPath().startsWith("/scout")) return <ScoutPage auth={auth} />;
+  // the fantasy league: anyone signed in
+  if (appPath().startsWith("/fantasy")) return <FantasyPage auth={auth} />;
   const wantsSpectator = appPath().startsWith("/spectator");
   // Crew are treated like admins here: straight to the dashboard, sign-up optional.
   const isAdmin = isStaff(auth.profile);

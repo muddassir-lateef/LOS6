@@ -17,7 +17,8 @@ import { usePrizePools } from "../lib/prizePools";
 import { COMEBACK, FINAL_JACKPOT, HOUSE_BONUS, MIN_STAKE, PREDICTOR_BONUS, START_COINS, VOTE_REWARD } from "../lib/coinRules";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../lib/site";
 import QRCode from "qrcode";
-import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, type Series, teamAt } from "../lib/series";
+import { FINALISTS, isShowMatch, sideTeam, standings, useSeries, useTeamsOrPlaceholders, type Series, teamAt } from "../lib/series";
+import { SHOW_SIZE, showTeamsNow, useShowTeams, type ShowTeam } from "../lib/showTeams";
 import { teamLogo } from "../lib/teamLogos";
 import { usePublicMeals, type PublicMeal } from "./FoodGuide";
 import "../styles/theme.css";
@@ -70,6 +71,23 @@ function Thumb({ u }: { u: ReturnType<typeof prizeUnits>[number] }) {
     </div>
   );
 }
+/** A show team on its poster: the four cut-out photos (feathered at the bottom), the names, the captain. */
+function ShowSide({ t }: { t: ShowTeam }) {
+  const ps = Array.from({ length: SHOW_SIZE }, (_, i) => t.players[i] ?? null);
+  return (
+    <div className="ps-sm-team" style={{ ["--c" as any]: t.color }}>
+      <div className="ps-sm-faces">
+        {ps.map((p, i) => (
+          <figure key={p?.user_id ?? i} className={p && t.captain === p.user_id ? "is-cap" : undefined}>
+            {p?.photo ? <img className="cut" src={p.photo} alt="" crossOrigin="anonymous" /> : p?.avatar ? <img className="round" src={p.avatar} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" /> : <span className="ps-sm-init">{p ? p.name.slice(0, 1).toUpperCase() : "?"}</span>}
+            <figcaption>{p?.name ?? "To be picked"}{p && t.captain === p.user_id && <small>Captain</small>}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <b className="ps-sm-name">{t.name}</b>
+    </div>
+  );
+}
 function PoolBlock({ title, sub, pool }: { title: string; sub: string; pool: PrizePool }) {
   return (
     <div className="ps-poolblock">
@@ -93,6 +111,32 @@ const POSTERS: Poster[] = [
           <div className="ps-chips">
             <span><b>6</b> teams</span><span><b>{players || 18}</b> players</span><span><b>16</b> matches</span><span><b>{cad(prizeTotals().value).replace(/\.\d+$/, "")}</b> in prizes</span>
           </div>
+        </div>
+      );
+    },
+  },
+  {
+    // the show match: spectators on stage, the two teams of four with their photos and captains
+    id: "showmatch", name: "Show match", group: "Event", scene: "dim", hiRes: true,
+    render: (d) => {
+      const s = d.series.find((x) => isShowMatch(x));
+      if (!s) return null;
+      const show = showTeamsNow();
+      const side = (k: "a" | "b") => { const i = sideTeam(s, k, d.series, d.teams.length) ?? (k === "a" ? 100 : 101); return (i >= 100 ? show[i - 100] : null) ?? show[k === "a" ? 0 : 1]; };
+      const A = side("a"), B = side("b");
+      if (!A || !B) return null;
+      const when = s.starts_at ? `${new Date(s.starts_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "long", day: "numeric", month: "long" })} · ${clock(s.starts_at)}` : "Time to be confirmed";
+      return (
+        <div className="ps-sm">
+          <div className="ps-kicker big">{when}</div>
+          <h1 className="ps-sm-title">The Show Match</h1>
+          <div className="ps-sm-sub">Spectators take the stage · 4v4 · best of {s.best_of}</div>
+          <div className="ps-sm-row">
+            <ShowSide t={A} />
+            <em className="ps-sm-vs">VS</em>
+            <ShowSide t={B} />
+          </div>
+          <div className="ps-chips"><span>Captains' draft</span><span>Live on stream</span><span>{EVENT.venue.name}</span></div>
         </div>
       );
     },
@@ -699,6 +743,7 @@ function useData(): Data | null {
     load();
   }, []);
   const casters = useSeriesCasters();
+  useShowTeams(); // the show match poster's two teams
   const pools = usePrizePools(); // the admins' prize pools, before any prize poster renders
   // the join poster's QR code: the public hub page
   const [qr, setQr] = useState<string | null>(null);

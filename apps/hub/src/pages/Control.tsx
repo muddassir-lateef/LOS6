@@ -1,6 +1,7 @@
 import {
   BarChart3, FlaskConical, Route, ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
   Image as ImageIcon,
+  Medal,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -116,6 +117,7 @@ const PAGES: { href: string; label: string; icon: typeof Radio; group: "Screens"
   { href: "/posters", label: "Posters", icon: ImageIcon, group: "Public", hint: "Match, team and result posters to post and print" },
   { href: "/scout", label: "Scouting form", icon: ClipboardList, group: "Public", hint: "The crowd scouting form (open or lock it in Graphics → Audience)" },
   { href: "/scouting", label: "Crowd scouting", icon: BarChart3, group: "Public", hint: "What the crowd thinks: the scouting report's totals, for anyone" },
+  { href: "/fantasy", label: "Fantasy league", icon: Medal, group: "Public", hint: "Apni Team: everyone picks 3 players (open it in Graphics → Audience)" },
   { href: "/handbook", label: "Handbook", icon: BookOpen, group: "Printouts", hint: "Schedule, teams, food and rules (Print, or the PDF from /help)" },
   { href: "/guides", label: "Show & Role Guides", icon: HardHat, group: "Printouts", hint: "One page per role" },
   { href: "/daysheets", label: "Day Sheets", icon: ClipboardList, group: "Printouts", hint: "One page per day: who plays and casts, meals, checks" },

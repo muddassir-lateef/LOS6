@@ -24,6 +24,7 @@ import { usePhotos } from "../lib/photos";
 import { restoreClock } from "../lib/seriesClock";
 import { HelpLink } from "../components/HelpDrawer";
 import { ScoutCard } from "../components/ScoutCard";
+import { FantasyCard } from "../components/FantasyCard";
 import { CYCLE_SECS, cycleView, SCENE_NAME, STANDINGS_GROUPS, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "../lib/standingsViews";
 import { serverNow } from "../lib/serverTime";
 
@@ -94,12 +95,13 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
         <ChampionsCard hub={hub} />
         <ClockCard hub={hub} />
       </Group>
-      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint={[photosOn && "Crowd photos", predictorOn && "predictor of the day", "the day's recap", "crowd scouting"].filter(Boolean).join(", ")}
+      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint={[photosOn && "Crowd photos", predictorOn && "predictor of the day", "the day's recap", "crowd scouting", "fantasy league"].filter(Boolean).join(", ")}
         badge={waiting ? <span className="pill pill-warn">{waiting} photo{waiting === 1 ? "" : "s"} waiting</span> : undefined}>
         {photosOn && <PhotosCard me={me} />}
         <PredictorCard hub={hub} crowning={predictorOn} />
         <CoinRaceCard />
         <ScoutCard me={me} />
+        <FantasyCard />
       </Group>
       <Group {...g} id="venue" icon={<Tv size={16} />} title="Venue & casters" hint="The venue TVs and the casters' tablet"
         badge={cue ? <span className="pill pill-accent">cue showing</span> : undefined}>

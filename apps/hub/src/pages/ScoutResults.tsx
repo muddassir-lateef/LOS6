@@ -11,11 +11,13 @@
 // A team opens its own page (#team/<i>, ScoutCompare.tsx: against the field, who carries and who drags).
 // Only totals: never anyone's own answers. Links to /scout while it's open.
 
-import { ArrowLeftRight, ArrowRight, ClipboardList, Lock } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ClipboardList, Lock, Shuffle } from "lucide-react";
 import { Compare, TeamDetail, TeamProfiles } from "./ScoutCompare";
 import { useCaptains } from "../lib/captains";
-import { AiLines, AiMemes, BanterControls, BanterProvider, memesAbout, rotate, useBanterCtx } from "../components/BanterKit";
-import { isStaff, useAuth } from "../lib/auth";
+import { Lines, PicMemes, RoastCtx, rotate, useRoast } from "../components/BanterKit";
+import { teamJabs } from "../lib/jabs";
+import { fieldRoasts, playerRoasts, teamRoasts, type PicMeme } from "../lib/roastBank";
+import { roastInput, type RoastInput } from "../lib/roastInput";
 import { useEffect, useMemo, useState } from "react";
 import { PublicShell, PubTitle } from "../components/PublicShell";
 import { useFace } from "../lib/faces";
@@ -80,7 +82,8 @@ export function ScoutResultsPage() {
   const teams = usePublishedTeams() ?? [];
   const captains = useCaptains();
   const [route, nav] = useRoute();
-  const auth = useAuth();
+  const series = useSeries();
+  const roast = useMemo(() => (r && teams.length ? roastInput(r, teams.map((t) => t.name), captains, series ?? []) : null), [r, teams, captains, series]);
   const { tab } = route;
   const go = nav.go;
   const name = (t: number) => teams[t]?.name ?? `Team ${t + 1}`;
@@ -90,9 +93,8 @@ export function ScoutResultsPage() {
     : r ? <span className="pub-countdown"><Lock size={15} /> Closed: the crowd's final ratings</span> : null;
 
   return (
-    <BanterProvider>
+    <RoastCtx.Provider value={roast}>
     <PublicShell kicker="What the crowd thinks" title="Crowd scouting" sub={sub} cta={cta} tabs={TABS} tab={tab} onTab={go}>
-      {isStaff(auth.profile) && tab === "overview" && <BanterControls />}
       {!r ? <p className="muted">Loading…</p> : !r.respondents ? <div className="psh-panel"><p>No ratings yet. {r.open ? "Be the first: tap Add your ratings." : ""}</p></div> : (
         <div className="sr" role="tabpanel">
           {tab === "overview" && <Overview r={r} teams={teams} name={name} go={go} nav={nav} />}
@@ -101,14 +103,14 @@ export function ScoutResultsPage() {
           {tab === "teams" && route.team === null && <Teams r={r} teams={teams} name={name} nav={nav} />}
           {tab === "teams" && route.team !== null && <TeamDetail r={r} teams={teams} t={route.team} name={name} captain={captains?.get(route.team) ?? null} back={() => go("teams")} compare={(a) => nav.compare(a.startsWith("t:") ? [a, `t:${a === "t:0" ? 1 : 0}`] : [a])} />}
           {tab === "talk" && <Talk r={r} teams={teams} name={name} />}
-          {tab === "roasts" && <Roasts r={r} teams={teams} name={name} />}
-          {tab === "memes" && <Memes r={r} teams={teams} name={name} />}
+          {tab === "roasts" && <Roasts teams={teams} name={name} />}
+          {tab === "memes" && <Memes teams={teams} />}
           {tab === "table" && <VsTable r={r} teams={teams} name={name} />}
           {tab === "compare" && <Compare r={r} teams={teams} name={name} sel={route.sel.length ? route.sel : defaultPair(r)} setSel={(s) => nav.compare(s, true)} />}
         </div>
       )}
     </PublicShell>
-    </BanterProvider>
+    </RoastCtx.Provider>
   );
 }
 
@@ -443,7 +445,6 @@ function Talk({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; nam
   );
 }
 
-/** The AI's lines about the whole field (the roast of the event). */
 /** The team filter for Roasts and Memes. */
 function TeamChips({ teams, team, setTeam }: { teams: PublishedTeam[]; team: number | null; setTeam: (t: number | null) => void }) {
   return (
@@ -454,31 +455,39 @@ function TeamChips({ teams, team, setTeam }: { teams: PublishedTeam[]; team: num
   );
 }
 
-const Writing = () => {
-  const b = useBanterCtx();
-  return <div className="psh-panel"><p className="muted">{b?.writing ? "The crowd's roasts are being written: they'll appear here in a moment." : "No roasts yet: they're written after the next ratings come in."}</p></div>;
-};
+/** A team's roasts: the jabs (lib/jabs.ts) and the bank's lines, then each player's. */
+function teamRoastLines(x: RoastInput, t: number, spin: number) {
+  const bank = teamRoasts(x.teams[t], spin, 2).lines.map((l) => l.text);
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "").slice(0, 22);
+  const seen = new Set(bank.map(key));
+  const own = teamJabs(x.teams[t], 99, spin).filter((j) => !j.meme).map((j) => j.text).filter((l) => !seen.has(key(l)));
+  return [...new Set([...bank.slice(0, 6), ...own.slice(0, 4), ...bank.slice(6)])];
+}
 
-/** Every AI roast: the whole field, then team by team with their players. */
-function Roasts({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
-  const ctx = useBanterCtx(), b = ctx?.banter;
+/** Every roast: the whole field, then team by team with their players. "Another round" deals new wordings. */
+function Roasts({ teams, name }: { teams: PublishedTeam[]; name: (t: number) => string }) {
+  const x = useRoast();
   const [team, setTeam] = useState<number | null>(null);
-  if (!b || !Object.keys(b.teams ?? {}).length) return <Writing />;
-  const shown = shownOf(r);
+  const [spin, setSpin] = useState(0);
+  if (!x) return null;
   const list = team === null ? teams.map((_, i) => i) : [team];
+  const field = fieldRoasts(x.teams, x.players, spin, 2).lines.map((l) => l.text);
   return (
     <>
-      <section className="psh-panel"><h3>Roasts</h3><p className="muted small">Written from the crowd's ratings and rewritten as they change. Share any line to WhatsApp.{ctx?.writing ? " New ones are being written right now…" : ""}</p><TeamChips teams={teams} team={team} setTeam={setTeam} /></section>
-      {team === null && b.field.length > 0 && <section className="psh-panel sr-jabs"><AiLines lines={b.field} title="The whole field" /></section>}
+      <section className="psh-panel">
+        <div className="sr-jabs-top"><h3>Roasts</h3><button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}><Shuffle size={13} /> Another round</button></div>
+        <p className="muted small">Made from the crowd's ratings and the real results; they change as the numbers do. Share any line to WhatsApp.</p>
+        <TeamChips teams={teams} team={team} setTeam={setTeam} />
+      </section>
+      {team === null && field.length > 0 && <section className="psh-panel sr-jabs"><Lines lines={field} title="The whole field" /></section>}
       {list.map((t) => {
-        const lines = b.teams[name(t)] ?? [];
-        const ps = shown.filter((p) => p.team === t).sort((x, y) => Number(y.overall) - Number(x.overall));
-        if (!lines.length && !ps.some((p) => b.players[p.name]?.length)) return null;
+        if (!x.byTeam[t]?.length) return null;
+        const ps = [...x.byTeam[t]].sort((p, q) => q.overall - p.overall);
         return (
           <section key={t} className="psh-panel tinted sr-jabs" style={{ ["--c" as any]: teams[t]?.color }}>
             <h3 className="sr-roast-h"><TeamCrest name={name(t)} size={28} /> {name(t)}</h3>
-            <AiLines lines={lines} />
-            {ps.map((p) => b.players[p.name]?.length ? <AiLines key={p.id} lines={b.players[p.name]} title={p.name} /> : null)}
+            <Lines lines={teamRoastLines(x, t, spin)} />
+            {ps.map((p) => <Lines key={p.name} title={p.name} lines={playerRoasts(p, x.players, x.byTeam[t], spin, 2).lines.map((l) => l.text).slice(0, 4)} />)}
           </section>
         );
       })}
@@ -486,48 +495,48 @@ function Roasts({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; n
   );
 }
 
-/** Every AI picture meme, by team. */
-function Memes({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
-  const bc = useBanterCtx();
+/** A team's picture memes: its own, then its players'. */
+function teamMemes(x: RoastInput, t: number, spin: number): PicMeme[] {
+  return [...teamRoasts(x.teams[t], spin).memes, ...x.byTeam[t].flatMap((p) => playerRoasts(p, x.players, x.byTeam[t], spin).memes)];
+}
+
+/** Every picture meme, by team. "New memes" deals another set. */
+function Memes({ teams }: { teams: PublishedTeam[] }) {
+  const x = useRoast();
   const [team, setTeam] = useState<number | null>(null);
-  const all = [...(bc?.banter?.memes ?? []), ...(bc?.report?.matchups ?? []).flatMap((m) => (m.meme ? [{ ...m.meme, about: [m.a, m.b] }] : []))];
-  if (!all.length) return <Writing />;
-  const shown = shownOf(r);
-  const pick = team === null ? all : memesAbout(all, [name(team), ...shown.filter((p) => p.team === team).map((p) => p.name)]);
+  const [spin, setSpin] = useState(0);
+  if (!x) return null;
+  const pick = team === null
+    ? [...fieldRoasts(x.teams, x.players, spin).memes, ...teams.flatMap((_, t) => (x.byTeam[t]?.length ? teamMemes(x, t, spin).slice(0, 5) : []))]
+    : teamMemes(x, team, spin);
   return (
     <>
-      <section className="psh-panel"><h3>Memes</h3><p className="muted small">Made from the crowd's ratings; new ones arrive as the ratings change. Tap Picture to send one to WhatsApp.</p><TeamChips teams={teams} team={team} setTeam={setTeam} /></section>
       <section className="psh-panel">
-        {pick.length ? <div className="sr-memewall"><AiMemes memes={pick} /></div> : <p className="muted">No memes about {team !== null ? name(team) : "anyone"} yet.</p>}
+        <div className="sr-jabs-top"><h3>Memes</h3><button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}><Shuffle size={13} /> New memes</button></div>
+        <p className="muted small">Made from the crowd's ratings and the real results; they change as the numbers do. Tap Picture to send one to WhatsApp.</p>
+        <TeamChips teams={teams} team={team} setTeam={setTeam} />
+      </section>
+      <section className="psh-panel">
+        {pick.length ? <div className="sr-memewall"><PicMemes memes={pick} /></div> : <p className="muted">No memes yet.</p>}
       </section>
     </>
   );
 }
 
-function FieldRoast({ n, wall }: { n: number; wall?: boolean }) {
-  const b = useBanterCtx()?.banter;
-  const field = b?.field ?? [], memes = b?.memes ?? [];
-  const [spin, setSpin] = useState(() => Math.floor(Math.random() * 50));
-  if (!field.length && !memes.length) return null;
+/** The overview's taste of the roasts: three lines and two memes about the whole field. */
+function FieldRoast({ n }: { n: number }) {
+  const x = useRoast();
+  const [spin, setSpin] = useState(0);
+  if (!x) return null;
+  const f = fieldRoasts(x.teams, x.players, spin);
+  const memes = [...f.memes, ...x.teams.flatMap((_, t) => (x.byTeam[t]?.length ? teamRoasts(x.teams[t], spin).memes.slice(0, 1) : []))];
+  if (!f.lines.length && !memes.length) return null;
   return (
-    <>
-      <section className="psh-panel sr-jabs">
-        <AiLines lines={field.slice(0, n)} title="The crowd's roast" />
-        {!wall && memes.length > 0 && (
-          <>
-            <div className="sr-memewall"><AiMemes memes={rotate(memes, 2, spin)} /></div>
-            <button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}>Another meme</button>
-          </>
-        )}
-      </section>
-      {wall && memes.length > 0 && (
-        <section className="psh-panel">
-          <h3>The meme wall</h3>
-          <p className="muted small">Written from the crowd's numbers; new ones arrive as the ratings change.</p>
-          <div className="sr-memewall"><AiMemes memes={memes} /></div>
-        </section>
-      )}
-    </>
+    <section className="psh-panel sr-jabs">
+      <div className="sr-jabs-top"><span className="pub-title-kicker">The crowd's roast</span><button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}><Shuffle size={13} /> Another one</button></div>
+      <Lines lines={f.lines.map((l) => l.text).slice(0, n)} />
+      <div className="sr-memewall"><PicMemes memes={rotate(memes, 2, spin)} /></div>
+    </section>
   );
 }
 

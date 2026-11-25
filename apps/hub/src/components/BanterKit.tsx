@@ -1,77 +1,20 @@
-// Crowd scouting's AI banter on the page (lib/banter.ts):
-//   BanterProvider / useBanterCtx   one live copy of the banter for the whole /scouting page
-//   BanterControls                  crew: the two switches, Write now, Full report, the cost so far
-//   ShareBar                        under any jab or meme: share as a picture (WhatsApp from a phone's
-//                                   share sheet; copied to the clipboard on a computer) or as text
-//   AiLines                         the AI's lines, each with its ShareBar
+// Crowd scouting's roasts on the page (the bank: lib/roastBank.ts):
+//   ShareBar / Shareable   under any jab or meme: share as a picture (WhatsApp from a phone's share sheet;
+//                          copied to the clipboard on a computer) or as text
+//   Lines                  roast lines, each shareable
+//   PicMemes               picture memes (template + words, with who it's about written in), each shareable
 
-import { Check, Copy, Image as ImageIcon, Loader2, Share2, Sparkles } from "lucide-react";
+import { Check, Copy, Image as ImageIcon, Loader2, Share2 } from "lucide-react";
 import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toPng } from "html-to-image";
-import { generateBanter, setBanterSwitches, usd, useBanter, type BanterMeme } from "../lib/banter";
-import { AiMeme } from "./MemeCard";
+import type { PicMeme } from "../lib/roastBank";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../lib/site";
+import { AiMeme } from "./MemeCard";
+import type { RoastInput } from "../lib/roastInput";
 
-type BanterState = ReturnType<typeof useBanter>;
-const Ctx = createContext<BanterState | null>(null);
-export function BanterProvider({ children }: { children: ReactNode }) {
-  return <Ctx.Provider value={useBanter()}>{children}</Ctx.Provider>;
-}
-export const useBanterCtx = () => useContext(Ctx);
-
-const ago = (iso: string | null) => {
-  if (!iso) return "never";
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString();
-};
-
-// ---------------------------------------------------------------- crew panel
-export function BanterControls() {
-  const b = useBanterCtx();
-  const [busy, setBusy] = useState<null | "force" | "report">(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  if (!b) return null;
-  const run = async (m: "force" | "report") => {
-    setBusy(m); setMsg(null);
-    try {
-      const r = await generateBanter(m);
-      setMsg(r.status === "done" ? `Done in ${Math.round((r.ms ?? 0) / 1000)} s · cost ${usd(r.usd ?? 0)}` : r.status === "busy" ? "Already being written: it'll appear in a moment." : `Didn't work: ${r.error ?? r.status}`);
-    } catch (e) { setMsg((e as Error).message); }
-    setBusy(null);
-  };
-  const flip = (patch: Parameters<typeof setBanterSwitches>[0]) =>
-    setBanterSwitches(patch, { banter_auto: b.banter_auto, banter_on_edits: b.banter_on_edits }).then((t) => setMsg(t), (e) => setMsg((e as Error).message));
-  return (
-    <section className="psh-panel bk-crew">
-      <h3><Sparkles size={16} /> AI banter <small className="muted">crew only</small></h3>
-      <div className="bk-row">
-        <button className={`btn btn-sm toggle ${b.banter_auto ? "btn-on" : ""}`} aria-pressed={b.banter_auto} onClick={() => flip({ banter_auto: !b.banter_auto })}>
-          {b.banter_auto ? "Auto-writing: on" : "Auto-writing: off"}
-        </button>
-        <button className={`btn btn-sm toggle ${b.banter_on_edits ? "btn-on" : ""}`} aria-pressed={b.banter_on_edits} disabled={!b.banter_auto} onClick={() => flip({ banter_on_edits: !b.banter_on_edits })}>
-          {b.banter_on_edits ? "Edits count too" : "First submissions only"}
-        </button>
-      </div>
-      <p className="muted small">
-        {b.banter_auto
-          ? <>New jabs are written after {b.banter_on_edits ? "every save (first submissions and edits)" : "someone's first submission (edits don't count)"}, a new captain or a finished series.</>
-          : <>Nothing rewrites the jabs on its own; use the buttons.</>}
-      </p>
-      <div className="bk-row">
-        <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => run("force")}>{busy === "force" ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} Write the jabs now</button>
-        <button className="btn btn-sm" disabled={!!busy} onClick={() => run("report")}>{busy === "report" ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} Full report: matchups + report cards</button>
-      </div>
-      <p className="small bk-stat">
-        Jabs: {b.writing ? <b>being written…</b> : ago(b.generatedAt)}{b.pending && !b.writing ? " (new ones owed)" : ""}
-        {" · "}Report: {ago(b.reportAt)}
-        {" · "}<b>{b.runs}</b> AI call{b.runs === 1 ? "" : "s"}, <b>{usd(b.cost)}</b> in all
-      </p>
-      {b.failed && <p className="error-text small">Last try failed: {b.failed}</p>}
-      {busy && <p className="muted small">Takes 20 to 60 seconds. You can leave the page: it finishes on the server.</p>}
-      {msg && <p className="small" role="status">{msg}</p>}
-    </section>
-  );
-}
+/** The live numbers in the roast bank's shape (lib/roastInput.ts), for the whole /scouting page. */
+export const RoastCtx = createContext<RoastInput | null>(null);
+export const useRoast = () => useContext(RoastCtx);
 
 // ---------------------------------------------------------------- sharing
 const SHARE_W = 1080;
@@ -153,19 +96,10 @@ export function Shareable({ text, children, className }: { text: string; childre
   );
 }
 
-/** The AI's picture memes (template + its words), each shareable. */
-export function AiMemes({ memes }: { memes: BanterMeme[] }) {
+/** Picture memes, each shareable. */
+export function PicMemes({ memes }: { memes: PicMeme[] }) {
   if (!memes.length) return null;
-  return <>{memes.map((m) => <Shareable key={m.t + m.text.join("|")} text={(m.about?.length ? m.about.join(", ") + ": " : "") + m.text.filter(Boolean).join(" / ")} className="bk-meme"><AiMeme t={m.t} text={m.text} about={m.about} /></Shareable>)}</>;
-}
-
-/** The AI memes about any of these names (teams or players), or all of them with no names. */
-export function memesAbout(all: BanterMeme[] | undefined, names: string[], every = false) {
-  const n = names.map((x) => x.toLowerCase());
-  return (all ?? []).filter((m) => {
-    const hit = (m.about ?? []).map((a) => a.toLowerCase());
-    return every ? n.every((x) => hit.includes(x)) : n.some((x) => hit.includes(x));
-  });
+  return <>{memes.map((m, i) => <Shareable key={i + m.t + m.text.join("|")} text={(m.about.length ? m.about.join(", ") + ": " : "") + m.text.filter(Boolean).join(" / ")} className="bk-meme"><AiMeme t={m.t} text={m.text} about={m.about} /></Shareable>)}</>;
 }
 
 /** n items from a list, rotating with spin. */
@@ -174,13 +108,13 @@ export function rotate<T>(list: T[], n: number, spin: number): T[] {
   return Array.from({ length: n }, (_, i) => list[(spin * n + i) % list.length]);
 }
 
-/** The AI's lines (with a small "AI" mark), each shareable. */
-export function AiLines({ lines, title }: { lines: string[]; title?: string }) {
+/** Roast lines, each shareable (an optional kicker on top). */
+export function Lines({ lines, title }: { lines: string[]; title?: string }) {
   if (!lines.length) return null;
   return (
     <div className="bk-ai">
       {title && <span className="pub-title-kicker">{title}</span>}
-      {lines.map((l) => <Shareable key={l} text={l}><p className="sr-jab">{l}</p></Shareable>)}
+      {lines.map((l, i) => <Shareable key={i + l} text={l}><p className="sr-jab">{l}</p></Shareable>)}
     </div>
   );
 }

@@ -429,6 +429,43 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   ok("…teammates, and too close to call", mates.some((x) => /Teammates|Same team|Ek hi team|teammate/.test(x)) && mates.some((x) => /close|separate|Barabar|toss/.test(x)), mates.join(" | "));
 }
 
+// ---- the roast bank: big, every meme on a real template, nothing left unfilled, rules fire on the numbers
+{
+  const B = await load("/src/lib/roastBank.ts");
+  const MT = await load("/src/lib/memeTemplates.ts");
+  const sk = (v, o = {}) => ({ strategy: v, macro: v, micro: v, teamwork: v, ...o });
+  const pl = (name, v, o) => ({ name, overall: v, sk: sk(v, o) });
+  const mk = (name, players, o = {}) => ({ name, overall: players.reduce((a, p) => a + p.overall, 0) / players.length, sk: sk(players.reduce((a, p) => a + p.overall, 0) / players.length), players, crowdPlace: 3, teams: 6, skillRank: sk(3), fieldSk: sk(6.5), ...o });
+  ok("roast bank: big enough", B.BANK_SIZE.lines >= 300 && B.BANK_SIZE.memes >= 100, JSON.stringify(B.BANK_SIZE));
+  const teams = [
+    mk("FN Lahore", [pl("Aqeel", 9.3), pl("MSultanr", 5.8, { teamwork: 2.2 }), pl("Coach", 3.9)], { captain: "Aqeel", crowdPlace: 6 }),
+    mk("FN Quetta", [pl("Oxygen", 8, { teamwork: 4.8 }), pl("Daburai", 6), pl("Irtaza", 6.1)], { captain: "Oxygen", crowdPlace: 5, sk: sk(6.5, { teamwork: 5.2 }) }),
+    mk("FN Multan", [pl("Heavy", 7.9), pl("Zaryab", 7.6), pl("Diabo", 7.3)], { captain: "Heavy", crowdPlace: 1 }),
+    mk("FN Isb", [pl("Decade", 9.4), pl("Tiger", 6.5), pl("Zul", 6)], { captain: "Tiger", crowdPlace: 3, played: 3, tablePlace: 6, wins: 0, losses: 3 }),
+  ];
+  const all = teams.flatMap((t) => t.players.map((p) => ({ ...p, team: t.name, captain: t.captain === p.name, split: p.name === "Oxygen" ? 1.6 : 0.5 })));
+  const memes = [], lines = [];
+  for (let spin = 0; spin < 6; spin++) {
+    for (const t of teams) {
+      const r = B.teamRoasts(t, spin, 2); memes.push(...r.memes); lines.push(...r.lines.map((l) => l.text));
+      for (const p of all.filter((x) => x.team === t.name)) { const q = B.playerRoasts(p, all, all.filter((x) => x.team === t.name), spin, 2); memes.push(...q.memes); lines.push(...q.lines.map((l) => l.text)); }
+    }
+    const f = B.fieldRoasts(teams, all, spin, 2); memes.push(...f.memes); lines.push(...f.lines.map((l) => l.text));
+    const c = B.compareRoasts({ name: "Aqeel", overall: 9.3, sk: sk(9.3), team: "FN Lahore" }, { name: "Coach", overall: 3.9, sk: sk(3.9), team: "FN Lahore" }, spin, 2); memes.push(...c.memes); lines.push(...c.lines.map((l) => l.text));
+  }
+  const bad = memes.filter((m) => { const t = MT.templateById(m.t); return !t || m.text.length > t.slots.length || m.text.some((x) => !x || /\{\w+\}/.test(x)); });
+  ok("…every meme on a real template, the right number of slots, nothing unfilled", !bad.length, JSON.stringify(bad.slice(0, 3)));
+  ok("…no line left with a {placeholder} or an empty name", !lines.some((l) => /\{\w+\}|  |: ,| ,/.test(l)), lines.filter((l) => /\{\w+\}|  /.test(l)).slice(0, 3).join(" | "));
+  const per = teams.map((t) => B.teamRoasts(t, 0).memes.length + all.filter((x) => x.team === t.name).reduce((a, p) => a + B.playerRoasts(p, all, all.filter((x) => x.team === t.name), 0).memes.length, 0));
+  ok("…at least 5 picture memes for every team", per.every((n) => n >= 5), per.join(","));
+  const lah = B.teamRoasts(teams[0], 0, 3).lines.map((l) => l.text).join(" | ");
+  ok("…a carry captain is called out by name (Aqeel), and the weak link is Coach, not the captain", /Aqeel/.test(lah) && /Coach/.test(lah) && !/Captain Coach|captain Coach/.test(lah), lah.slice(0, 300));
+  const isb = B.teamRoasts(teams[3], 0, 2).lines.map((l) => l.text).join(" | ");
+  ok("…rated 3rd, sitting 6th and winless: called out", /6th/.test(isb) && /0–3/.test(isb), isb.slice(0, 300));
+  ok("…no religion in the bank", !lines.some((l) => /\b(dua|eid|allah|namaz|masjid|roza)\b/i.test(l)));
+  ok("…plenty of different lines across 6 spins", new Set(lines).size >= 150, `${new Set(lines).size} different`);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await vite.close();
 process.exit(fail ? 1 : 0);

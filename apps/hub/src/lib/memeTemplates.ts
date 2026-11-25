@@ -1,9 +1,9 @@
 // Picture meme templates for Crowd scouting's banter (the blank templates from imgflip's popular list,
-// in public/brand/memes/templates/). Only the words change: the AI writes them for each slot
-// (server/banter.ts gets MEME_CATALOG), and the template jabs (lib/jabs.ts) use the ones that fit their shape.
+// in public/brand/memes/templates/). Only the words change: the roast bank (lib/roastBank.ts) fills each slot
+// from the live numbers.
 //
 // Boxes are fractions of the picture (x, y, w, h from the top left); `ar` is the picture's height / width,
-// so the text can be sized to its box. `slots` tells the model what goes in each box (same order).
+// so the text can be sized to its box. `slots` says what goes in each box (same order).
 // `fits` says which template-jab shapes it takes: "two" contrasting lines, "three" lines, "one" set-up + punchline.
 // To add one (a Pakistani favourite, say): put the blank picture in the folder and add an entry here.
 
@@ -96,10 +96,40 @@ export const MEME_TEMPLATES: MemeTemplate[] = [
   { id: "bad-luck-brian", name: "Bad Luck Brian", file: DIR + "bad-luck-brian.jpg", ar: 1.183, fits: ["one", "two"], use: "the unluckiest outcome", ...topBottom("the set-up", "the bad luck") },
 ];
 
-export const templateById = (id: string) => MEME_TEMPLATES.find((t) => t.id === id) ?? null;
+// ---- desi favourites (Pakistani cricket fans, Hera Pheri, Munna Bhai, Jethalal…). Several have their famous
+// line already in the picture; our words go on top.
+const topLine = (y = 0.02, h = 0.26): MemeBox[] => [{ x: 0.02, y, w: 0.96, h, ...IMP }];
+MEME_TEMPLATES.push(
+  { id: "pk-angry-fan", name: "Angry Pakistani Fan", file: DIR + "pk-angry-fan.jpg", ar: 0.571, fits: ["one", "two"], use: "disappointment", ...topBottom("what happened", "the fans") },
+  { id: "pk-disappointed-fan", name: "Disappointed Pakistani Fan (close-up)", file: DIR + "pk-disappointed-fan.jpg", ar: 0.723, fits: ["one"], use: "disappointment",
+    slots: ["who's disappointed, and why"], boxes: topLine() },
+  { id: "pk-aunty", name: "Aunty (Gormint)", file: DIR + "pk-aunty.jpg", ar: 0.586, fits: ["one", "two"], use: "an aunty's complaint", ...topBottom("the thing", "aunty's verdict") },
+  { id: "pk-hera-trio", name: "Hera Pheri trio", file: DIR + "pk-hera-trio.jpg", ar: 0.725, fits: ["one", "two"], use: "three people, no plan", ...topBottom("the three", "the situation") },
+  { id: "pk-game-bajana", name: "Tera toh game bajana padega", file: DIR + "pk-game-bajana.jpg", ar: 0.58, fits: ["one"], use: "a threat (the picture says 'Tera toh game bajana paray ga')",
+    slots: ["who says it to whom"], boxes: [{ x: 0.04, y: 0.04, w: 0.92, h: 0.3, ...IMP }] },
+  { id: "pk-kholi", name: "Babu Bhaiya: kisi dusre ki kholi mein aa gaya", file: DIR + "pk-kholi.jpg", ar: 0.521, fits: ["one"], use: "being in the wrong place (the picture says 'lgta h kisi dusre k kholi m aa gaya')",
+    slots: ["who, where"], boxes: topLine() },
+  { id: "pk-jethalal-thinking", name: "Jethalal thinking", file: DIR + "pk-jethalal-thinking.jpg", ar: 0.666, fits: ["two"], use: "thinking it over", ...topBottom("the thought", "the conclusion") },
+  { id: "pk-jethalal-peek", name: "Jethalal peeking", file: DIR + "pk-jethalal-peek.jpg", ar: 0.6, fits: ["one"], use: "nervously watching",
+    slots: ["who's peeking at what"], boxes: topLine(0.02, 0.24) },
+  { id: "pk-kis-line", name: "Bhaisahab, yeh kis line mein aa gaye aap?", file: DIR + "pk-kis-line.jpg", ar: 0.51, fits: ["one"], use: "someone in the wrong job (the picture asks 'yeh kis line mein aa gaye aap?')",
+    slots: ["who's asking, about whom"], boxes: topLine() },
+  { id: "pk-moye-moye", name: "Moye moye", file: DIR + "pk-moye-moye.jpg", ar: 0.654, fits: ["one", "two"], use: "a sad ending", ...topBottom("what happened", "moye moye") },
+  { id: "pk-babu-bhaiya", name: "Babu Bhaiya", file: DIR + "pk-babu-bhaiya.jpg", ar: 0.85, fits: ["one", "two"], use: "Babu Bhaiya's verdict", ...topBottom("the thing", "Babu Bhaiya's verdict") },
+  { id: "pk-samajh-nahi", name: "Samajh nahi aaya, par sun ke achha laga", file: DIR + "pk-samajh-nahi.jpg", ar: 0.483, fits: ["one"], use: "not understanding but liking it",
+    slots: ["who heard what"], boxes: topLine() },
+  { id: "pk-shoaib", name: "Shoaib Akhtar: shocked, then hyped", file: DIR + "pk-shoaib.jpg", ar: 0.5, fits: ["two"], use: "a before/after or this vs that reaction",
+    slots: ["left (shocked)", "right (hyped)"], boxes: [{ x: 0.02, y: 0.03, w: 0.46, h: 0.3, ...IMP }, { x: 0.52, y: 0.03, w: 0.46, h: 0.3, ...IMP }] },
+  { id: "pk-munna", name: "Munna Bhai: zaroori hai kya?", file: DIR + "pk-munna.jpg", ar: 0.562, fits: ["two"], use: "questioning whether it's necessary",
+    slots: ["the claim", "the reply"], boxes: [{ x: 0.02, y: 0.0, w: 0.96, h: 0.2, ...IMP }, { x: 0.02, y: 0.8, w: 0.96, h: 0.2, ...IMP }] },
+  { id: "pk-andar-lo", name: "Abe mereko to andar lo", file: DIR + "pk-andar-lo.jpg", ar: 0.589, fits: ["one"], use: "being left out (the picture says 'Abe mereko to andar lo')",
+    slots: ["who's left out of what"], boxes: topLine() },
+  { id: "pk-jaldi-bol", name: "Jaldi bol", file: DIR + "pk-jaldi-bol.jpg", ar: 0.562, fits: ["one"], use: "demanding a quick answer (the picture says 'Jaldi bol kal subah panvel nikalna hai')",
+    slots: ["the question"], boxes: topLine() },
+);
 
-/** What the model is told about each template (server/banter.ts). */
-export const MEME_CATALOG = MEME_TEMPLATES.map((t) => `${t.id}: ${t.name}, for ${t.use}. Slots: ${t.slots.map((s, i) => `${i + 1}) ${s}`).join("; ")}`).join("\n");
+export const templateById =(id: string) => MEME_TEMPLATES.find((t) => t.id === id) ?? null;
+
 
 /** The banter's shape: how many lines, and whether it's a set-up/punchline. */
 export function shapeOf(lines: string[]): "one" | "two" | "three" {

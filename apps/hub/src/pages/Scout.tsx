@@ -8,7 +8,6 @@
 
 import { ArrowRight, Check, Lock, Send, X } from "lucide-react";
 import { PublicShell } from "../components/PublicShell";
-import { requestBanter } from "../lib/banter";
 import { useEffect, useMemo, useState } from "react";
 import type { Auth } from "../lib/auth";
 import { useFace } from "../lib/faces";
@@ -79,7 +78,6 @@ export function ScoutPage({ auth }: { auth: Auth }) {
     try {
       const r = await submitScout({ ratings: Object.fromEntries(Object.entries(ratings ?? {}).filter(([id]) => id !== me)) });
       setResult(r);
-      requestBanter(); // the crowd's banter is rewritten for the new numbers (on the server, even if this tab closes)
       try { localStorage.removeItem(key); } catch {}
       setSent({ at: new Date().toISOString(), paid: r.paid });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }

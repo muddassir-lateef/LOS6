@@ -11,23 +11,6 @@ function assistantApi(mode: string): Plugin {
     name: "los6-assistant-api",
     configureServer(server) {
       const env = { ...loadEnv(mode, "../..", ""), ...loadEnv(mode, process.cwd(), "") };
-      // the same for /api/banter (server/banter.ts)
-      server.middlewares.use("/api/banter", async (req, res) => {
-        try {
-          const chunks: Buffer[] = [];
-          for await (const c of req) chunks.push(c as Buffer);
-          const request = new Request("http://localhost/api/banter", { method: req.method, headers: req.headers as Record<string, string>, body: req.method === "POST" ? Buffer.concat(chunks) : undefined });
-          const { handleBanter } = await server.ssrLoadModule("/server/banter.ts");
-          const response: Response = await handleBanter(request, env);
-          res.statusCode = response.status;
-          response.headers.forEach((v, k) => res.setHeader(k, v));
-          res.end(Buffer.from(await response.arrayBuffer()));
-        } catch (e) {
-          res.statusCode = 500;
-          res.setHeader("Content-Type", "application/json");
-          res.end(JSON.stringify({ error: (e as Error).message }));
-        }
-      });
       server.middlewares.use("/api/assistant", async (req, res) => {
         try {
           const chunks: Buffer[] = [];

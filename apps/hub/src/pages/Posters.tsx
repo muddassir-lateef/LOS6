@@ -20,6 +20,7 @@ import QRCode from "qrcode";
 import { FINALISTS, isShowMatch, sideTeam, standings, useSeries, useTeamsOrPlaceholders, type Series, teamAt } from "../lib/series";
 import { SHOW_SIZE, showTeamsNow, useShowTeams, type ShowTeam } from "../lib/showTeams";
 import { teamLogo } from "../lib/teamLogos";
+import { fantasyBoard, type Fantasy } from "../lib/fantasy";
 import { usePublicMeals, type PublicMeal } from "./FoodGuide";
 import "../styles/theme.css";
 import "./posters.css";
@@ -32,7 +33,7 @@ const SIZES: Record<Size, { w: number; h: number; label: string }> = {
 };
 type Item = { id: string; day: string; starts: string; ends: string | null; kind: string; title: string; place: string | null };
 type Teams = ReturnType<typeof useTeamsOrPlaceholders>;
-type Data = { series: Series[]; teams: Teams; items: Item[]; meals: PublicMeal[]; casters: CasterRow[]; qr: string };
+type Data = { series: Series[]; teams: Teams; items: Item[]; meals: PublicMeal[]; casters: CasterRow[]; qr: string; fantasy: Fantasy | null; qrFantasy: string };
 // hiRes: downloaded at 2x (2160 px wide) so faces stay sharp when shared on WhatsApp and zoomed in
 type Poster = { id: string; name: string; group: string; scene?: "full" | "dim"; hiRes?: boolean; render: (d: Data, size: Size) => React.ReactNode };
 
@@ -137,6 +138,57 @@ const POSTERS: Poster[] = [
             <ShowSide t={B} />
           </div>
           <div className="ps-chips"><span>Captains' draft</span><span>Live on stream</span><span>{EVENT.venue.name}</span></div>
+        </div>
+      );
+    },
+  },
+  {
+    // the fantasy league: a price ladder of real players (the dearest to the cheapest, one per team), the
+    // rules in six numbers, when picks lock, and a QR code to /fantasy
+    id: "fantasy", name: "Fantasy league", group: "Event", hiRes: true,
+    render: (d) => {
+      const f = d.fantasy;
+      const budget = f?.budget ?? 27, entry = f?.entry_coins ?? 50, prizes = f?.prizes ?? [300, 200, 100];
+      const players = d.teams.flatMap((t, ti) => t.players.map((p) => ({ ...p, ti, color: t.color })));
+      // four players across the price range, each from a different team
+      const priced = [...(f?.prices ?? [])].sort((a, b) => b.price - a.price);
+      const ladder: typeof priced = [];
+      for (const want of [0, 1 / 3, 2 / 3, 1]) {
+        const target = priced.length ? priced[0].price - want * (priced[0].price - priced[priced.length - 1].price) : 0;
+        const pick = [...priced].filter((p) => !ladder.some((q) => q.team === p.team)).sort((a, b) => Math.abs(a.price - target) - Math.abs(b.price - target))[0];
+        if (pick) ladder.push(pick);
+      }
+      const lock = f?.lock_at ? `${new Date(f.lock_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short" })}, ${clock(f.lock_at)}` : "the first match";
+      return (
+        <div className="ps-fl">
+          <Head kicker="Apni Team · the LOS6 fantasy league" title="Pick Your Team" small />
+          {ladder.length > 0 && (
+            <div className="ps-fl-ladder">
+              {ladder.map((p) => {
+                const pl = players.find((x) => x.user_id === p.id);
+                const img = pl?.photo ?? pl?.avatar;
+                return (
+                  <div key={p.id} className="ps-fl-pl" style={{ ["--c" as any]: pl?.color ?? "#d4ac5a" }}>
+                    <span className="ps-fl-face">{img ? <img src={img} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" /> : <i>{p.name.slice(0, 1)}</i>}</span>
+                    <b>{p.name}</b>
+                    <em>{p.price}<small> cr</small></em>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div className="ps-rules ps-fl-rules">
+            <div><b>3</b><span>players, each from a different team</span></div>
+            <div><b>{budget}</b><span>credits to spend: prices from Crowd scouting</span></div>
+            <div><b>×2</b><span>your captain's points</span></div>
+            <div><b>×cr</b><span>a player scores team points × their price</span></div>
+            <div><b>+{entry}</b><span>Indy Coins just for entering</span></div>
+            <div><b>{prizes[0]}</b><span>Indy Coins for 1st · {prizes.slice(1).join(" / ")} for 2nd and 3rd</span></div>
+          </div>
+          <div className="ps-fl-go">
+            {d.qrFantasy && <img className="ps-qr" src={d.qrFantasy} alt="" />}
+            <div><span>Name your team and pick before</span><b>{lock}</b><i>{PUBLIC_SITE_HOST}/fantasy</i></div>
+          </div>
         </div>
       );
     },
@@ -748,7 +800,14 @@ function useData(): Data | null {
   // the join poster's QR code: the public hub page
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => { QRCode.toDataURL(`${PUBLIC_SITE}`, { margin: 1, width: 420, color: { dark: "#1a110b", light: "#f6ecd8" } }).then(setQr, () => setQr("")); }, []);
-  return useMemo(() => (series && items && meals && casters && qr !== null && pools ? { series, teams, items, meals, casters, qr } : null), [series, teams, items, meals, casters, qr, pools]);
+  // the fantasy poster: the league's prices (public) and a QR code to /fantasy
+  const [fantasy, setFantasy] = useState<Fantasy | null | undefined>(undefined);
+  const [qrFantasy, setQrFantasy] = useState<string | null>(null);
+  useEffect(() => {
+    fantasyBoard().then(setFantasy, () => setFantasy(null));
+    QRCode.toDataURL(`${PUBLIC_SITE}/fantasy`, { margin: 1, width: 420, color: { dark: "#1a110b", light: "#f6ecd8" } }).then(setQrFantasy, () => setQrFantasy(""));
+  }, []);
+  return useMemo(() => (series && items && meals && casters && qr !== null && pools && fantasy !== undefined && qrFantasy !== null ? { series, teams, items, meals, casters, qr, fantasy, qrFantasy } : null), [series, teams, items, meals, casters, qr, pools, fantasy, qrFantasy]);
 }
 
 const named = (p: Poster, d: Data) => {

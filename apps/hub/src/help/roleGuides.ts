@@ -106,7 +106,7 @@ export const GUIDE = {
 
   observer: () => `
 ## Setting up
-- Join each lobby as a **spectator** (the admin hosts). With **CaptureAge**, open the live game in it; either way your screen is the **Game** feed.
+- Join each lobby as a **spectator** (a player from either team hosts). With **CaptureAge**, open the live game in it; either way your screen is the **Game** feed.
 - Full screen, game UI tidy: the stats bar visible, chat hidden, no personal overlays (Discord, notifications) on this PC.
 - Headphones on the **casters' audio**, not the game's own sound only: follow what they talk about.
 
@@ -237,6 +237,12 @@ export const GUIDE = {
 - Below ${COMEBACK} coins? You are topped back up to ${COMEBACK} once a day.
 - The **predictor of the day** gets ${PREDICTOR_BONUS} bonus coins.
 - Players can't stake on their own matches.
+
+## Fantasy league (Apni Team)
+- ${link("/fantasy")}: pick **3 players from 3 different teams** within **27 credits**, name your team, and make one player your **captain** (points ×2).
+- Prices (3 to 15 credits) come from the crowd's ratings in Crowd scouting. A player scores **their team's points × their price**: +3 a map won, +2 a series won, +1 more for a 2–0, +3 for beating a team the crowd rated higher.
+- **50 Indy Coins** for entering; the top 3 win **300 / 200 / 100**. Change your team as often as you like until the first match, then it locks for the whole tournament. Every team is public.
+- Players can enter too, and pick themselves.
 
 ## The coin champion
 - At the final whistle the coins freeze; the top balance wins the **coin champion** prize. Ties: more right calls, then who got there first.

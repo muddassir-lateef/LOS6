@@ -404,6 +404,7 @@ The **Scoreboard** look (the score itself comes from the game log), **Lower thir
 ## Audience
 - **Crowd photos** ("3 photos waiting"): spectators share photos from the app. Approve only event photos that are fine on a big screen; **Take off the wall** removes one (Undo works).
 - **Predictor of the day**, with the day's recap link.
+- **Fantasy league**: the switch (**Open: taking teams** / **Closed**; the first opening freezes the prices from Crowd scouting, 3 to 15 credits), when it locks (the first match's scheduled start), the entries, the most-picked players and the top 3. **Pay the top 3** (300 / 200 / 100 Indy Coins) after the Grand Final and **before the coin race's final whistle**; Undo works. The page is {site}/fantasy.
 - **Crowd scouting**: the switch for the Crowd Scouting Report (**Open: taking answers** / **Locked**; Undo works) and **Copy link** ({site}/scout) to share. Anyone signed in taps the players they know and rates each from 1 to 10 on Strategy, Macro, Micro and Teamwork, for Indy Coins (once). The card shows the totals so far, from the very first answer: the crowd's team order (each team's average rating), the top-rated players, who the crowd is split on, players vs crowd. On stream: Standings → **Crowd vs table** (the crowd's order against the real table) and Teams → **Crowd ratings**. Lock it before the first match so it stays the crowd's expectations. Test as much as you like: a tournament reset, loading a checkpoint or ending the simulator never takes away anyone's answers or their scouting coins.
 
 ## Venue & casters

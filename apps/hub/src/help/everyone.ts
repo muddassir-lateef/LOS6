@@ -83,7 +83,7 @@ The coin count in the top bar is what you can spend. Coins riding on open predic
   {
     slug: "polls", audience: "everyone", title: "Polls and the vote popup",
     summary: "Polls pop up on your screen when they open: vote there, or later in the Polls tab.",
-    keywords: "vote popup mvp clip of the day locked closed countdown not now",
+    keywords: "vote popup mvp clip of the day locked closed countdown not now fantasy league apni team captain credits",
     body: `
 During the show the crew open **polls** (MVP of the series, best moment, clip of the day…) and **predictions** (who wins, game length…).
 
@@ -102,6 +102,15 @@ After each series, its six players are on a poll: pick the one who played best. 
 While it's open, a card on your Home screen takes you to it (or go to **/scout**). It's one page, a card per player: tap a player you know and move their **Strategy**, **Macro**, **Micro** and **Teamwork** sliders (1 to 10). To keep a sense of scale, each number shows the Elo it stands for in that skill (1 = under 1000, 10 = 2000+), and each slider tells you who else you put at that level ("Same as Tiger", "Between Aqeel (5) and Combo (8)"). Players you don't tap count as not rated (**Skip** takes one back off). You can't rate yourself.
 
 **Send** when you're done. Rate at least 3 players and you get **Indy Coins** once. You can change your answers until the crew locks it. Only the totals are ever shown, never what you answered. The casters show what the crowd thinks, and later how it compares with what really happens.
+
+## The fantasy league (Apni Team)
+Go to **/fantasy** (or **Event → Fantasy**, or the card on your Home screen). Pick **3 players from 3 different teams** within **27 credits**, give your team a name, and tap the star on one of them to make them your **captain** (their points count double).
+
+- **Prices** come from Crowd scouting: the crowd's best-rated player costs 15, the lowest 3, everyone else spread in between by their place in the crowd's order (not rated yet: 9).
+- **Points:** a player scores **their team's points × their price**. The team gets +3 for every map won, +2 for winning a series, +1 more for a 2–0, and +3 for beating a team the crowd rated higher. So a map won is worth 45 for a 15-credit star and 9 for a 3-credit pick: every credit earns the same, so spend it well.
+- **Indy Coins:** 50 for entering (once), and 300 / 200 / 100 for the top 3 at the end.
+- Change your team as often as you like **until the first match starts**; then every team is locked for the whole tournament. Every team is public: the **Leaderboard** tab shows everyone's picks and points, live.
+- Players can enter too, and can pick themselves.
 
 ## Not signed in?
 The schedule and recap pages show a bar when a poll is open: **Vote in the app** signs you in and takes you there.

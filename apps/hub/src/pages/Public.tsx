@@ -198,6 +198,7 @@ export function EventSections({ section, onSection }: { section: Tab; onSection:
         <nav className="sp-event-tabs" aria-label="Event">
           {EVENT_SECTIONS.map((s) => <button key={s.id} className={`chip ${section === s.id ? "is-on" : ""}`} aria-pressed={section === s.id} onClick={() => onSection(s.id)}>{s.label}</button>)}
           <a className="chip" href="/scouting">Crowd scouting</a>
+          <a className="chip" href="/fantasy">Fantasy league</a>
           <a className="chip" href="/recap">Day recap</a>
         </nav>
         <div className="pub-main sp-event-main">

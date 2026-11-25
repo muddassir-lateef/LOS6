@@ -1,83 +1,15 @@
 /*
- * LOS6 · League of Shaheens VI: a CaptureAge (CA:DE) skin in the tournament's look.
- * It keeps CaptureAge's own panel shapes (so every live part, the team colour bars, the balance and
- * economy bars, still works) and recolours them: dark walnut panels, antique-gold rims and trim,
- * parchment text, Cinzel (the overlays' display font) for the team names and the score.
- * The players' colours (--pcPrimary …) are left to the game.
+ * LOS6 layout: CaptureAge's normal look, with a few things moved or resized so they sit well with the
+ * stream's overlays and cameras. No colours, fonts or artwork are changed.
+ *
+ * The OBS game scenes put a small camera left of the minimap, a big one bottom centre (between the
+ * minimap and the dashboard) and a small one on the right above the dashboard (apps/hub/src/lib/setup.ts).
+ *
+ * How to move something: find its class with the skin debug page (CaptureAge → Settings → Open Webpage,
+ * then the browser's inspector), and add a rule here. transform: translate() moves it, scale() resizes it
+ * (set transform-origin to the corner it should stay anchored to), display: none hides it.
+ * Sizes are in vw at 16:9 (1vw = 19.2px at 1920 wide). Saving this file reloads the skin in CaptureAge.
  */
 
-@font-face { font-family: "LOS6 Cinzel"; font-weight: 700; src: url(./fonts/cinzel-latin-700-normal.woff2) format("woff2"); }
-@font-face { font-family: "LOS6 Cinzel"; font-weight: 800; src: url(./fonts/cinzel-latin-800-normal.woff2) format("woff2"); }
-
-/* ---------------------------------------------------------------- panels */
-/* the scoreboard: walnut body, a gold rim, a bright gold trim in the middle */
-.score-panel_svg__st4, .score-panel-tg_svg__st4, .score-no-teams-panel_svg__st4 { fill: #1d130c !important; }
-.score-panel_svg__st5, .score-panel-tg_svg__st5, .score-no-teams-panel_svg__st5 { fill: #b8893a !important; }
-.score-panel_svg__st6, .score-panel-tg_svg__st6, .score-no-teams-panel_svg__st6 { fill: #e7c77a !important; }
-.score-panel_svg__st2, .score-panel-tg_svg__st2 { opacity: .4 !important; }
-
-/* the balance panel under it (army, economy) */
-.bar-panel_svg__st0 { fill: #1d130c !important; stroke: #b8893a !important; stroke-width: 4 !important; }
-
-/* each team's resources and age panel */
-.res-age-panel-tg_svg__cls-3, .res-age-panel-1v1_svg__cls-3,
-.res-age-panel-1v1_svg__st0, .res-age-panel-1v1_svg__st1 { fill: #1d130c !important; stroke: #b8893a !important; }
-
-/* the minimap's frame */
-.minimap-over-panel_svg__st1, .minimap-over-panel_svg__st2 { fill: #1d130c !important; }
-.minimap-over-panel_svg__st3 { stroke: #b8893a !important; stroke-width: 6 !important; }
-
-/* the dashboard (bottom right) and its header row */
-.Dashboard-addDashboardBg { background: linear-gradient(0deg, #140d08, #2a1c12) !important; box-shadow: inset 0 2px 0 #b8893a, inset 0 3px 0 rgba(0, 0, 0, .5); }
-.Table-headerRowStyle { background-color: #140d08 !important; border-bottom: 1px solid rgba(184, 137, 58, .55); }
-.Table-headerCell { color: #d4ac5a !important; }
-.Table-row + .Table-row { border-top: 1px solid rgba(184, 137, 58, .14); }
-
-/* ---------------------------------------------------------------- room for the stream's cameras */
-/* The OBS game scenes put a camera left of the minimap, a big one bottom centre (between the minimap and
-   the dashboard) and one above the dashboard on the right. The dashboard is a little smaller, anchored in
-   the bottom-right corner, so the right camera never covers it. */
+/* the dashboard (bottom right): a little smaller, anchored in the corner, so the right camera clears it */
 .Dashboard-dashboard { transform: scale(.85); transform-origin: right bottom; }
-
-/* ---------------------------------------------------------------- type */
-.Scoreboard-teamName {
-    font-family: "LOS6 Cinzel", Georgia, serif !important;
-    font-weight: 800 !important;
-    color: #f6ecd8 !important;
-    letter-spacing: .01em;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, .9);
-}
-.Scoreboard-score {
-    font-family: "LOS6 Cinzel", Georgia, serif !important;
-    font-weight: 800 !important;
-    color: #f0d48f !important;
-    text-shadow: 0 0 10px rgba(240, 212, 143, .35), 0 2px 4px rgba(0, 0, 0, .9);
-}
-.Scoreboard-seriesInfo { color: #d4ac5a !important; letter-spacing: .12em; text-transform: uppercase; }
-.ScoreboardForm-match { border-color: #b8893a !important; }
-
-/* the crest, small, between the two scores (clear of every live bar) */
-.Scoreboard-wrapper { position: relative; }
-.Scoreboard-wrapper::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: .2vw;
-    width: 1.25vw;
-    height: 1.25vw;
-    transform: translateX(-50%);
-    background: url(./images/los6-crest.webp) center / contain no-repeat;
-    filter: drop-shadow(0 .05vw .2vw rgba(0, 0, 0, .9));
-    pointer-events: none;
-}
-@media screen and (min-aspect-ratio: 16 / 9) {
-    .Scoreboard-wrapper::after { top: .36vh; width: 2.22vh; height: 2.22vh; }
-}
-
-/* player names over the team panels and in the score list: a touch of shadow so they read on gold */
-.TeamHeader-playerName, .PlayerName-name, .Score-name { text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
-
-/* the victory screen */
-.EndGame-endGameContainer { border-color: #b8893a !important; }
-.EndGame-teamName, .EndGame-gameOverMessage, .EndGame-winnerMessage { font-family: "LOS6 Cinzel", Georgia, serif !important; font-weight: 800 !important; }
-.EndGame-winnerMessage { color: #f0d48f !important; }

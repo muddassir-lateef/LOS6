@@ -12,5 +12,6 @@ with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
 print("zip:", ZIP, zipfile.ZipFile(ZIP).namelist())
 if "--install" in sys.argv:
     dest = os.path.join(os.environ["APPDATA"], "CaptureAge", "skins", "los6")
-    shutil.copytree(SRC, dest, dirs_exist_ok=True)
+    shutil.rmtree(dest, ignore_errors=True)  # a clean copy: nothing left over from an older version
+    shutil.copytree(SRC, dest)
     print("installed:", dest, os.listdir(dest))

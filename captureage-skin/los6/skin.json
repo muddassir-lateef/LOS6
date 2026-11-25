@@ -1,16 +1,8 @@
 {
-    "name": "LOS6 · League of Shaheens VI",
+    "name": "LOS6 layout",
     "options": {},
     "stylesheets": [
         "skin.css"
     ],
-    "assets": {
-        "fonts/cinzel-latin-700-normal.woff2": "fonts/cinzel-latin-700-normal.woff2",
-        "fonts/cinzel-latin-800-normal.woff2": "fonts/cinzel-latin-800-normal.woff2",
-        "images/los6-crest.webp": "images/los6-crest.webp",
-        "assets/ca/score-panel.svg": "panels/score-panel.svg",
-        "assets/ca/bar-panel.svg": "panels/bar-panel.svg",
-        "assets/ca/res-age-panel-tg.svg": "panels/res-age-panel-tg.svg",
-        "assets/ca/minimap-over-panel.svg": "panels/minimap-over-panel.svg"
-    }
+    "assets": {}
 }

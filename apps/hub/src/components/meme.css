@@ -1,0 +1,52 @@
+/* crowd-scouting memes with pictures (MemeCard.tsx): classic meme text (white, black outline, heavy) on
+   pictures, in dark frames that sit in the site's gold-and-wood look */
+.mm { margin: 4px 0; border-radius: 12px; overflow: hidden; background: #0d0806; border: 1px solid rgba(240, 212, 143, .35); text-align: center; }
+.mm img { display: block; }
+.mm-impact, .mm-cap, .mm-top, .mm-row p {
+  font-family: Impact, "Anton", "Arial Black", "Oswald", sans-serif; font-weight: 900; text-transform: uppercase; letter-spacing: .01em; color: #fff;
+  -webkit-text-stroke: 1.2px #000; paint-order: stroke fill; text-shadow: 0 2px 0 #000, 0 0 6px rgba(0, 0, 0, .8);
+}
+
+/* Expectation vs reality: two panels */
+.mm-ev { display: grid; grid-template-columns: 1fr 1fr; }
+.mm-ev figcaption { grid-column: 1 / -1; padding: 6px 10px 10px; font-size: 13px; color: var(--text-2); }
+.mm-panel { position: relative; min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 34px 8px 10px; overflow: hidden; }
+.mm-up { background: radial-gradient(60% 60% at 50% 45%, rgba(240, 212, 143, .5), transparent 70%), linear-gradient(180deg, #3a2410, #140d08); }
+.mm-down { background: linear-gradient(180deg, #2a2a2a, #0e0e0e); border-left: 2px solid #000; }
+.mm-tag { position: absolute; top: 8px; left: 0; right: 0; font-size: 12px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; color: #f0d48f; }
+.mm-down .mm-tag { color: #bbb; }
+.mm-crest { width: 92px; height: 92px; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .8)); }
+.mm-trophy { position: absolute; top: 26px; right: 10px; width: 44px; opacity: .9; filter: drop-shadow(0 0 10px rgba(240, 212, 143, .8)); }
+.mm-up .mm-crest { animation: mm-bob 3s ease-in-out infinite; }
+@keyframes mm-bob { 50% { transform: translateY(-4px); } }
+.mm-fallen { transform: rotate(-78deg) translate(18px, 6px); filter: grayscale(1) brightness(.55) drop-shadow(0 6px 12px rgba(0, 0, 0, .8)); }
+.mm-cap { margin-top: 8px; font-size: 17px; line-height: 1.1; }
+
+/* one big picture */
+.mm-top { margin: 0; padding: 10px 12px 6px; font-size: 15px; text-align: left; background: #fff; color: #000; -webkit-text-stroke: 0; text-shadow: none; font-family: var(--font-body, Arial, sans-serif); text-transform: none; font-weight: 800; }
+.mm-stage { position: relative; min-height: 210px; display: flex; align-items: center; justify-content: center; background: radial-gradient(70% 70% at 50% 40%, #5a1a12, #140b08 75%); }
+.mm-unit { height: 170px; width: auto; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .8)); }
+.mm-crest-sm { position: absolute; right: 12px; top: 12px; width: 54px; height: 54px; }
+.mm-art { max-width: 100%; max-height: 220px; object-fit: contain; }
+.mm-impact { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; font-size: clamp(17px, 4.4vw, 24px); line-height: 1.08; }
+
+/* rows: a picture beside each line */
+.mm-rows { display: grid; }
+.mm-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; min-height: 92px; background: #f6ecd8; }
+.mm-row + .mm-row { border-top: 2px solid #000; }
+.mm-row-pic { position: relative; height: 100%; display: grid; place-items: center; background: linear-gradient(180deg, #3a2410, #140d08); border-right: 2px solid #000; }
+.mm-row-pic img { max-height: 82px; max-width: 82px; object-fit: contain; }
+.mm-row p { margin: 0; padding: 8px 12px; text-align: left; font-size: 17px; line-height: 1.15; color: #111; -webkit-text-stroke: 0; text-shadow: none; }
+.mm-row p b { color: #8e1b1b; }
+.mm-row.is-punch { background: #fff3cf; }
+.mm-row.is-punch p { font-size: 19px; }
+@media (max-width: 480px) { .mm-row { grid-template-columns: 76px 1fr; min-height: 78px; } .mm-row-pic img { max-height: 66px; max-width: 66px; } .mm-row p { font-size: 15px; } .mm-panel { min-height: 160px; } .mm-crest { width: 72px; height: 72px; } }
+@media (prefers-reduced-motion: reduce) { .mm-up .mm-crest { animation: none; } }
+
+/* a popular template: the picture, the lines in its boxes (sized to the card's width) */
+.mm-tpl { position: relative; container-type: inline-size; background: #000; }
+.mm-tpl img { width: 100%; height: auto; }
+.mm-box { position: absolute; display: flex; align-items: center; padding: 1%; overflow: hidden; }
+.mm-box > span { font-size: clamp(12px, 5.2cqw, 30px); line-height: 1.08; overflow-wrap: anywhere; }
+.mm-box.is-impact > span { font-family: Impact, "Anton", "Arial Black", sans-serif; text-transform: uppercase; -webkit-text-stroke: 1.2px #000; paint-order: stroke fill; text-shadow: 0 2px 0 #000; }
+.mm-box.is-ink > span { font-family: var(--font-body, Arial, sans-serif); font-weight: 800; font-size: clamp(11px, 4.2cqw, 24px); }

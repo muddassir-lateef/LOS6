@@ -17,8 +17,9 @@ export type JabTeam = {
   /** the real group table, once sets are played */
   tablePlace?: number | null; played?: number; wins?: number; losses?: number;
 };
-/** A line, or a meme card (`meme` names the format; `text` has one line per row). */
-export type Jab = { text: string; meme?: string };
+/** A line, or a meme card (`meme` names the format; `text` has one line per row; `art` the picture it wants,
+ *  components/MemeCard.tsx MEME_ART, with the brand's unit art until that picture exists). */
+export type Jab = { text: string; meme?: string; art?: string };
 
 const label = (k: Skill) => SKILLS.find((s) => s.key === k)!.label.toLowerCase();
 const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -28,17 +29,24 @@ const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 1
 type Cand = { w: number; jab: Jab };
 function bag(seed: string, spin: number) {
   const out: Cand[] = [];
-  const add = (w: number, key: string, lines: string[], v: Record<string, string>, meme?: string) => {
+  const add = (w: number, key: string, lines: string[], v: Record<string, string>, meme?: string, art?: string) => {
     const s = lines[(hash(seed + key) + spin) % lines.length];
-    out.push({ w, jab: { text: fill(s, v), meme } });
+    out.push({ w, jab: { text: fill(s, v), meme, art } });
   };
   // the strongest few, and on a spin also a different mix of rules (not only different words)
   const take = (n: number) => {
     const sorted = out.sort((a, b) => b.w - a.w);
-    if (!spin || sorted.length <= n) return sorted.slice(0, n).map((x) => x.jab);
-    const top = sorted.slice(0, n + 2);
-    const start = spin % top.length;
-    return [...top.slice(start), ...top.slice(0, start)].slice(0, n).map((x) => x.jab);
+    let chosen: Cand[];
+    if (!spin || sorted.length <= n) chosen = sorted.slice(0, n);
+    else {
+      const top = sorted.slice(0, n + 2);
+      const start = spin % top.length;
+      chosen = [...top.slice(start), ...top.slice(0, start)].slice(0, n);
+    }
+    // always one picture meme when one fits: it takes the last place
+    const memes = sorted.filter((x) => x.jab.meme);
+    if (memes.length && !chosen.some((x) => x.jab.meme)) chosen = [...chosen.slice(0, Math.max(0, n - 1)), memes[spin % memes.length]];
+    return chosen.map((x) => x.jab);
   };
   return { add, take };
 }
@@ -70,7 +78,7 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
         "Nobody:\nThe crowd: {c} is the captain AND the lowest rated on {team}",
         "{team} picking a captain:\nThe crowd: you sure about {c}?",
         "Me: the captain must be the best player\n{team}: {c}",
-      ], cv, "Meme");
+      ], cv, "Meme", "chappal");
     } else if (cap === star && others.every((p) => cap.overall - p.overall >= 1)) {
       add(9, "capCarry", [
         "Captain and carry: {c} does both jobs for {team}.",
@@ -81,7 +89,7 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
       add(7, "capCarryMeme", [
         "{c} in the draft: captain\n{c} in the game: carry\n{c} after the game: still carrying the team's chai order",
         "POV: you're {c}\nCaptain, best player, and the one who has to explain the loss",
-      ], cv, "Meme");
+      ], cv, "Meme", "chai");
     }
     if (others.length && cap.sk.teamwork < Math.min(...others.map((p) => p.sk.teamwork)) - 0.5) add(8, "capTeamwork", [
       "The captain has the lowest teamwork on {team}. Bold leadership choice.",
@@ -108,7 +116,7 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
       "{team} in the draft: we're a team\n{team} in the game: {star}, please",
       "Nobody:\n{star}: carrying {team} through the whole event",
       "Expectation: a 3v3\nReality: {star} 1v3 with two spectators",
-    ], v, "Meme");
+    ], v, "Meme", "rickshaw");
   }
   if (ps.length >= 2 && star.overall - low.overall >= 3) {
     add(8, "gap", [
@@ -122,7 +130,7 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
     add(6, "gapMeme", [
       "{star}: 2000 Elo plays\n{low}: villagers idle since Dark Age",
       "Me watching {star}: cinema\nMe watching {low}: buffering...",
-    ], v, "Meme");
+    ], v, "Meme", "biryani");
   }
   for (const s of SKILLS) {
     const worst = [...t.players].sort((a, b) => a.sk[s.key] - b.sk[s.key])[0];
@@ -149,6 +157,14 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
     "Crowd ne {team} ko aakhri rakha hai. Underdog wali film ka pehla scene.",
     "{team}: crowd ki list mein aakhri, lekin dil mein... wahan bhi aakhri.",
   ], v);
+  if (t.crowdPlace === 1) add(5, "firstMeme", [
+    "Nobody:\nThe whole crowd: {team} will win it",
+    "POV: you're {team}\nEveryone's favourite. Kaala teeka laga lo.",
+  ], v, "Meme", "nazar");
+  if (t.crowdPlace === t.teams && t.teams > 1) add(5, "lastMeme", [
+    "Nobody:\nThe crowd: {team}, last",
+    "POV: you're {team}\nThe crowd already booked your bus home",
+  ], v, "Meme", "loadshedding");
   if (t.crowdPlace === 1) add(7, "first", [
     "The crowd's favourites. No pressure, {team}.",
     "Everyone expects {team} to win. Everyone remembers when favourites lose.",
@@ -187,6 +203,10 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
       "{team} is exactly where the crowd said: {tp}. Boring, but correct.",
       "Crowd ne {team} ko {cp} kaha, {team} {tp} pe hai. Ammi ki tarah crowd bhi hamesha theek hota hai.",
     ], tv);
+    if ((t.losses ?? 0) >= 2 && (t.wins ?? 0) === 0) add(7, "winlessMeme", [
+      "Nobody:\n{team}: still waiting for the first win ({w}–{l})",
+      "POV: you're {team}'s fans\nChai thandi, jeet abhi tak nahi aayi",
+    ], tv, "Meme", "chai");
     if ((t.losses ?? 0) >= 2 && (t.wins ?? 0) === 0) add(8, "winless", [
       "{team}: {l} sets, 0 wins. Chai thandi ho rahi hai.",
       "{team} abhi tak 0–{l}. Pehli jeet ka intezaar, jaise bijli ka intezaar.",
@@ -199,6 +219,10 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
 
   // ---- styles
   const tw = t.sk.teamwork - t.fieldSk.teamwork;
+  if (tw <= -1) add(6, "soloMeme", [
+    "Nobody:\n{team}'s comms: three people, three different plans",
+    "POV: you're on {team}'s Discord\nEveryone talking, nobody listening",
+  ], v, "Meme", "phones");
   if (tw <= -1) add(8, "solo", [
     "Teamwork {tw} below the field: three solo players sharing a lobby.",
     "{team}'s comms, according to the crowd: three people talking at once.",
@@ -229,6 +253,59 @@ export function teamJabs(t: JabTeam, n = 3, spin = 0): Jab[] {
     "Nobody in the event has better {skill} than {team}, says the crowd.",
     "{skill} mein {team} ka koi muqabla nahi. Baaqi cheezon mein... baad mein baat karte hain.",
   ], { ...v, skill: label(tops[0].key) });
+  // ---- always something to say: these fit every team, so no team page is ever empty
+  const others = ps.filter((p) => p !== star);
+  const fieldOverall = (t.fieldSk.strategy + t.fieldSk.macro + t.fieldSk.micro + t.fieldSk.teamwork) / 4;
+  const sorted = SKILLS.map((s) => ({ s, d: t.sk[s.key] - t.fieldSk[s.key] })).sort((a, b) => b.d - a.d);
+  const bestSk = sorted[0], worstSk = sorted[sorted.length - 1];
+  const fv = { ...v, best: label(bestSk.s.key), worst: label(worstSk.s.key), cp: t.crowdPlace ? ord(t.crowdPlace) : "", n: String(t.teams) };
+  if (t.crowdPlace && t.crowdPlace > 1 && t.crowdPlace < t.teams) add(3, "middle", [
+    "{team}: crowd ki list mein {cp}. Na teen mein, na terah mein.",
+    "{cp} out of {n}. {team} ko na koi darta hai, na koi bhoolta hai. Bas... yaad bhi nahi rakhta.",
+    "{team} beech mein phansi hui, jaise rush hour mein Mall Road pe rickshaw.",
+    "Crowd ne {team} ko {cp} rakha hai. Matlab: 'achay bachay hain, lekin rishta nahi denge'.",
+    "{team} ka scene: na hero, na villain. Film ka woh dost jo interval ke baad gayab ho jata hai.",
+  ], fv);
+  if (Math.abs(t.overall - fieldOverall) < 0.35) add(3, "average", [
+    "{team} bilkul average: daal chawal team. Koi shikayat nahi, koi tareef nahi.",
+    "{team} itni average hai ke Excel bhi isko median bol raha hai.",
+    "{team}: na garam, na thandi. Microwave mein do minute aur chahiye.",
+  ], fv);
+  add(2, "bestWorst", [
+    "{team} ki {best} theek hai. {worst} ke baare mein... baad mein baat karte hain.",
+    "{team}: {best} mein shair, {worst} mein ser. Kabhi kabhi sawa ser bhi nahi.",
+    "{worst} {team} ki kamzori hai. Opponents notes le rahe hain, {team} chai le rahi hai.",
+    "{team} ki {best} dekh ke lagta hai pro hain. Phir {worst} dekh ke lagta hai cousin ki team hai.",
+  ], fv);
+  if (cap && cap !== star && cap !== low) add(4, "capMid", [
+    "Captain {c} apni hi team mein doosre number pe. Kaptaani ka kaam, carry {star} ka.",
+    "{c} captain hai, lekin crowd ka hero {star} hai. Draft {c} karega, credit {star} le jayega.",
+    "{team} mein faislay {c} ke, kamaal {star} ka. Classic joint family system.",
+  ], { ...fv, c: cap.name });
+  if (others.length && star.overall - low.overall >= 1.5 && star.overall - low.overall < 3) add(4, "midGap", [
+    "{star} aur {low} mein {g} ka farq. Practice ka time {low} ke calendar mein nahi hai shayad.",
+    "{low}, {star} se {g} peeche. Ammi kehti hain: '{star} ko dekho, kitna acha khelta hai'.",
+    "{star} ki shaadi pe khana, {low} ki shaadi pe sirf chai. Farq {g} ka.",
+  ], { ...fv, g: (star.overall - low.overall).toFixed(1) });
+  else if (ps.length >= 2) add(2, "starLow", [
+    "{star} {team} ki umeed. {low} {team} ka 'dekhte hain'.",
+    "{team} ka top player {star}, aur {low}... {low} bhi hai.",
+    "{star} trophy ki baat karta hai, {low} pehle ghar se nikalne ki.",
+  ], fv);
+  for (const s of SKILLS) {
+    const worst = [...t.players].sort((a, b) => a.sk[s.key] - b.sk[s.key])[0];
+    const below = t.sk[s.key] - (worst?.sk[s.key] ?? 0);
+    if (worst && below >= 1.3 && below < 2.5) add(3, "dragSoft" + s.key, [
+      "{p} ki {skill} thori kamzor: team average se {g} neeche. Abhi time hai, beta.",
+      "{skill} mein {p} team ka speed breaker: {g} neeche.",
+      "{p} se {skill} ki baat karo to network chala jata hai. {g} neeche.",
+    ], { ...fv, p: worst.name, skill: label(s.key), g: below.toFixed(1) });
+  }
+  add(1, "anyMeme", [
+    "Nobody:\n{team}: {cp} in the crowd's eyes and pretending not to care",
+    "POV: you're {team}\nThe crowd rates you {cp}. Chai pi ke bhool jao.",
+    "Me: {team} will surprise everyone\nThe crowd: {cp}, sit down",
+  ], { ...fv, cp: fv.cp || "somewhere" }, "Meme", "chai");
   return take(n);
 }
 
@@ -253,12 +330,12 @@ export function compareJabs(a: Side, b: Side, n = 2, spin = 0): Jab[] {
       "{w} wins all four. {l} might want a rematch, off the record.",
       "A clean sweep for {w}. {l} will be checking the scoreboard is right.",
       "Chaaron skills {w} ki. {l}, beta, agle saal try karna.",
-      "{w} 4, {l} 0. Is se zyada saaf to sirf Eid pe ghar hota hai.",
+      "{w} 4, {l} 0. Is se zyada saaf to sirf shaadi se pehle ghar hota hai.",
     ], { ...v, w, l });
     add(6, "sweepMeme", [
       "{l}: let's compare skills\n{w}: sure\nThe crowd: 4–0",
       "Nobody:\nThe crowd: {w} over {l} in every single skill",
-    ], { ...v, w, l }, "Meme");
+    ], { ...v, w, l }, "Meme", "chappal");
   }
   if (gap < 0.2) add(7, "close", [
     "Too close to call. Settle it in game.",
@@ -291,6 +368,23 @@ export function compareJabs(a: Side, b: Side, n = 2, spin = 0): Jab[] {
   if (gap >= 1) add(4, "plain", [
     "Me: {trail} is just as good\nThe crowd: {lead} by {gap}",
     "{trail} in the lobby: I got this\nThe crowd: {lead} by {gap}",
-  ], v, "Meme");
+  ], v, "Meme", "cycle");
+  // ---- always something to say about a head-to-head
+  const lw = lead.sk, tl = trail.sk;
+  const trailBest = [...SKILLS].sort((p, q) => (tl[q.key] - lw[q.key]) - (tl[p.key] - lw[p.key]))[0];
+  add(2, "anyLead", [
+    "{lead} aagay, {trail} peeche: {gap} ka farq. {trail}, bhai, Arabia pe dikha dena.",
+    "Crowd ka faisla: {lead}. {trail} ka jawab: 'match mein dekhte hain'. Classic.",
+    "{trail} ke liye ek hi mashwara: {lead} ki replays aur ek cup doodh patti.",
+    "{lead} vs {trail}: crowd ne {lead} ko {gap} se aagay rakha. {trail} ki ammi abhi bhi {trail} ko behtar kehti hain.",
+  ], v);
+  if (tl[trailBest.key] > lw[trailBest.key]) add(3, "trailEdge", [
+    "{trail} peeche zaroor hai, lekin {skill} mein {lead} ko maat deta hai. Umeed abhi zinda hai.",
+    "{skill} mein {trail} aagay hai. Baaqi sab mein... chalo, {skill} hi sahi.",
+  ], { ...v, skill: label(trailBest.key) });
+  add(1, "anyMeme", [
+    "Me: {trail} and {lead} are the same level\nThe crowd: {lead} by {gap}",
+    "{trail}: I'm better than {lead}\nThe crowd: haan haan, bilkul",
+  ], v, "Meme", "cycle");
   return take(n);
 }

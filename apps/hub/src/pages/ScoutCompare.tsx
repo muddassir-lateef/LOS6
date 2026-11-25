@@ -12,6 +12,8 @@ import type { PublishedTeam } from "../lib/publishedTeams";
 import { crowdTeamOrder, SKILLS, type ScoutPlayer, type ScoutResults, type Skill } from "../lib/scout";
 import { TeamCrest } from "../lib/teamLogos";
 import { compareJabs, teamJabs, type Jab } from "../lib/jabs";
+import { MemeCard } from "../components/MemeCard";
+import { AiLines, Shareable, useBanterCtx } from "../components/BanterKit";
 
 const n1 = (v: number | null | undefined) => Number(v ?? 0).toFixed(1);
 const sign = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
@@ -32,21 +34,35 @@ function allTeams(r: ScoutResults, teams: PublishedTeam[]) {
 
 // ---------------------------------------------------------------- one team
 /** The crowd's banter: lines and meme cards, and a button for another set. */
-function Banter({ jabs, spin, setSpin, center }: { jabs: Jab[]; spin: number; setSpin: (n: number) => void; center?: boolean }) {
-  if (!jabs.length) return null;
+function Banter({ jabs, spin, setSpin, center, teams, ai = [], aiShow = 3 }: { jabs: Jab[]; spin: number; setSpin: (n: number) => void; center?: boolean; teams?: (string | null | undefined)[]; ai?: string[]; aiShow?: number }) {
+  if (!jabs.length && !ai.length) return null;
+  // the AI's lines rotate with "Another one" too; the template ones fill in after them (and the memes)
+  const aiNow = ai.length <= aiShow ? ai : Array.from({ length: aiShow }, (_, i) => ai[(spin * aiShow + i) % ai.length]);
+  const rest = ai.length ? jabs.filter((j) => j.meme).slice(0, 1).concat(jabs.filter((j) => !j.meme).slice(0, 1)) : jabs;
   return (
     <div className={`sr-jabs${center ? " sr-jabs-c" : ""}`}>
       <div className="sr-jabs-top"><span className="pub-title-kicker">From the crowd</span><button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}><Shuffle size={13} /> Another one</button></div>
-      {jabs.map((j, i) => j.meme
-        ? <figure key={i + j.text} className="sr-meme"><figcaption>{j.meme}</figcaption>{j.text.split("\n").map((l, k) => <p key={k}>{l}</p>)}</figure>
-        : <p key={i + j.text} className="sr-jab">{j.text}</p>)}
+      <AiLines lines={aiNow} />
+      {rest.map((j, i) => (
+        <Shareable key={i + j.text} text={j.text}>
+          {j.meme ? <MemeCard text={j.text} teams={teams} art={j.art} /> : <p className="sr-jab">{j.text}</p>}
+        </Shareable>
+      ))}
     </div>
   );
+}
+
+/** The AI's report card for a player: a grade and one line. */
+function Card({ name }: { name: string }) {
+  const c = useBanterCtx()?.report?.cards?.[name];
+  if (!c) return null;
+  return <Shareable text={`${name}: ${c.grade}. ${c.verdict}`} className="sr-card"><div className="sr-card-in"><span className="sr-grade">{c.grade}</span><span><b>{name}</b> {c.verdict}</span></div></Shareable>;
 }
 
 export function TeamDetail({ r, teams, t, name, back, compare, captain }: { r: ScoutResults; teams: PublishedTeam[]; t: number; name: Name; back: () => void; compare: (a: string) => void; captain?: string | null }) {
   const me = teamStats(r, t);
   const [spin, setSpin] = useState(0);
+  const ai = useBanterCtx()?.banter;
   // the real table (live): where the team stands against what the crowd expected
   const series = useSeries() ?? [];
   const played = series.filter((s) => s.stage === "group" && s.status === "done" && (s.team_a === t || s.team_b === t)).length;
@@ -126,7 +142,7 @@ export function TeamDetail({ r, teams, t, name, back, compare, captain }: { r: S
             {players.length > 1 && <li><span className="sr-story-i" /><span>The lowest rated: <b>{low.name}</b> ({n1(low.overall)}), {(Number(star.overall) - Number(low.overall)).toFixed(1)} below {star.name}.</span></li>}
             {drag.slice(0, 2).map((d) => <li key={d.key}><span className="sr-story-i" /><span><b>{d.p.name}</b> pulls the team's <b>{d.label.toLowerCase()}</b> down: {n1(d.p[d.key])}, {d.below.toFixed(1)} under the team's {(me.sk[d.key] ?? 0).toFixed(1)}.</span></li>)}
           </ul>
-          <Banter jabs={jabs} spin={spin} setSpin={setSpin} />
+          <Banter jabs={jabs} spin={spin} setSpin={setSpin} teams={[name(t)]} ai={[...(ai?.teams?.[name(t)] ?? []), ...players.flatMap((p) => ai?.players?.[p.name]?.slice(0, 1) ?? [])]} />
         </section>
       </div>
 
@@ -164,6 +180,7 @@ export function TeamDetail({ r, teams, t, name, back, compare, captain }: { r: S
             </div>
           ))}
         </div>
+        <div className="sr-cards">{players.map((p) => <Card key={p.id} name={p.name} />)}</div>
       </section>
     </div>
   );
@@ -186,6 +203,7 @@ function sideOf(r: ScoutResults, teams: PublishedTeam[], name: Name, key: string
 
 export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; teams: PublishedTeam[]; name: Name; sel: string[]; setSel: (s: string[]) => void }) {
   const [spin, setSpin] = useState(0);
+  const bc = useBanterCtx();
   const mode = sel[0]?.startsWith("t:") ? "teams" : "players";
   const shown = shownOf(r).sort((a, b) => a.name.localeCompare(b.name));
   const options = mode === "teams"
@@ -239,7 +257,17 @@ export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; team
           </p>
           {(() => {
             const side = (x: Side) => ({ name: x.label, overall: x.overall ?? 0, team: x.team, sk: Object.fromEntries(SKILLS.map((s) => [s.key, x.sk[s.key] ?? 0])) as Record<Skill, number> });
-            return <Banter jabs={compareJabs(side(a), side(b), 3, spin)} spin={spin} setSpin={setSpin} center />;
+            const teamOf = (x: Side) => (x.key.startsWith("t:") ? x.label : x.team);
+            // the AI's lines: the full report's matchup for two teams; each player's own lines for two players
+            const ai = a.key.startsWith("t:")
+              ? (bc?.report?.matchups ?? []).find((m) => (m.a === a.label && m.b === b.label) || (m.a === b.label && m.b === a.label))?.lines ?? []
+              : [...(bc?.banter?.players?.[a.label] ?? []), ...(bc?.banter?.players?.[b.label] ?? [])];
+            return (
+              <>
+                <Banter jabs={compareJabs(side(a), side(b), 3, spin)} spin={spin} setSpin={setSpin} center teams={[teamOf(a), teamOf(b)]} ai={ai} aiShow={a.key.startsWith("t:") ? 3 : 2} />
+                {!a.key.startsWith("t:") && <div className="sr-cards"><Card name={a.label} /><Card name={b.label} /></div>}
+              </>
+            );
           })()}
         </section>
       ) : <div className="psh-panel"><p className="muted">Pick two to compare.</p></div>}

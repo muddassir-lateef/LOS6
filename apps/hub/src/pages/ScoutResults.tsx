@@ -14,6 +14,8 @@
 import { ArrowLeftRight, ArrowRight, ClipboardList, Lock } from "lucide-react";
 import { Compare, TeamDetail, TeamProfiles } from "./ScoutCompare";
 import { useCaptains } from "../lib/captains";
+import { AiLines, BanterControls, BanterProvider, useBanterCtx } from "../components/BanterKit";
+import { isStaff, useAuth } from "../lib/auth";
 import { useEffect, useMemo, useState } from "react";
 import { PublicShell, PubTitle } from "../components/PublicShell";
 import { useFace } from "../lib/faces";
@@ -76,6 +78,7 @@ export function ScoutResultsPage() {
   const teams = usePublishedTeams() ?? [];
   const captains = useCaptains();
   const [route, nav] = useRoute();
+  const auth = useAuth();
   const { tab } = route;
   const go = nav.go;
   const name = (t: number) => teams[t]?.name ?? `Team ${t + 1}`;
@@ -85,7 +88,9 @@ export function ScoutResultsPage() {
     : r ? <span className="pub-countdown"><Lock size={15} /> Closed: the crowd's final ratings</span> : null;
 
   return (
+    <BanterProvider>
     <PublicShell kicker="What the crowd thinks" title="Crowd scouting" sub={sub} cta={cta} tabs={TABS} tab={tab} onTab={go}>
+      {isStaff(auth.profile) && tab === "overview" && <BanterControls />}
       {!r ? <p className="muted">Loading…</p> : !r.respondents ? <div className="psh-panel"><p>No ratings yet. {r.open ? "Be the first: tap Add your ratings." : ""}</p></div> : (
         <div className="sr" role="tabpanel">
           {tab === "overview" && <Overview r={r} teams={teams} name={name} go={go} nav={nav} />}
@@ -99,6 +104,7 @@ export function ScoutResultsPage() {
         </div>
       )}
     </PublicShell>
+    </BanterProvider>
   );
 }
 
@@ -147,6 +153,7 @@ function Overview({ r, teams, name, go, nav }: { r: ScoutResults; teams: Publish
         <div><b>{top[0]?.name ?? "–"}</b><span>the crowd's #1</span></div>
         <div><b>{order[0] ? name(order[0].team) : "–"}</b><span>the crowd's favourite</span></div>
       </div>
+      <FieldRoast n={3} />
       <div className="sr-two">
         <section className="psh-panel">
           <h3>The crowd's team order</h3>
@@ -401,6 +408,7 @@ function Talk({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; nam
   const gems = [...shown].filter((p) => p.n <= Math.max(1, Math.ceil(maxN / 2)) && Number(p.overall) >= 7).sort((a, b) => Number(b.overall) - Number(a.overall)).slice(0, 4);
   return (
     <>
+      <FieldRoast n={10} />
       <section className="psh-panel">
         <h3>How sure is the crowd?</h3>
         <p className="muted small">Each player's average (the dot) and how far apart the ratings are (the line): a long line means the crowd disagrees.</p>
@@ -429,6 +437,17 @@ function Talk({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; nam
         </section>
       </div>
     </>
+  );
+}
+
+/** The AI's lines about the whole field (the roast of the event). */
+function FieldRoast({ n }: { n: number }) {
+  const field = useBanterCtx()?.banter?.field ?? [];
+  if (!field.length) return null;
+  return (
+    <section className="psh-panel sr-jabs">
+      <AiLines lines={field.slice(0, n)} title="The crowd's roast" />
+    </section>
   );
 }
 

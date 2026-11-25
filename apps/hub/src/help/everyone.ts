@@ -106,7 +106,7 @@ While it's open, a card on your Home screen takes you to it (or go to **/scout**
 ## The fantasy league (Apni Team)
 Go to **/fantasy** (or **Event → Fantasy**, or the card on your Home screen). Pick **3 players from 3 different teams** within **27 credits**, give your team a name, and tap the star on one of them to make them your **captain** (their points count double).
 
-- **Prices** come from Crowd scouting: the crowd's best-rated player costs 15, the lowest 3, everyone else spread in between by their place in the crowd's order (not rated yet: 9).
+- **Prices** come from Crowd scouting: the crowd's best-rated player costs 15, the lowest 3, everyone else spread in between by their place in the crowd's order (not rated yet: 9). Prices move with the ratings until the price lock (Fri 27 Nov, 11:59 pm), then freeze. If a price rise pushes your saved team over 27 credits, the page tells you and the leaderboard marks your team: swap a player and save, or it scores nothing.
 - **Points:** a player scores **their team's points × their price**. The team gets +3 for every map won, +2 for winning a series, +1 more for a 2–0, and +3 for beating a team the crowd rated higher. So a map won is worth 45 for a 15-credit star and 9 for a 3-credit pick: every credit earns the same, so spend it well.
 - **Indy Coins:** 50 for entering (once), and 300 / 200 / 100 for the top 3 at the end.
 - Change your team as often as you like **until the first match starts**; then every team is locked for the whole tournament. Every team is public: the **Leaderboard** tab shows everyone's picks and points, live.

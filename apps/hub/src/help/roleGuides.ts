@@ -240,7 +240,7 @@ export const GUIDE = {
 
 ## Fantasy league (Apni Team)
 - ${link("/fantasy")}: pick **3 players from 3 different teams** within **27 credits**, name your team, and make one player your **captain** (points ×2).
-- Prices (3 to 15 credits) come from the crowd's ratings in Crowd scouting. A player scores **their team's points × their price**: +3 a map won, +2 a series won, +1 more for a 2–0, +3 for beating a team the crowd rated higher.
+- Prices (3 to 15 credits) come from the crowd's ratings in Crowd scouting and move with them until the price lock (Fri 27 Nov), then freeze; a team pushed over the budget must be fixed or it scores nothing. A player scores **their team's points × their price**: +3 a map won, +2 a series won, +1 more for a 2–0, +3 for beating a team the crowd rated higher.
 - **50 Indy Coins** for entering; the top 3 win **300 / 200 / 100**. Change your team as often as you like until the first match, then it locks for the whole tournament. Every team is public.
 - Players can enter too, and pick themselves.
 

@@ -194,6 +194,69 @@ const POSTERS: Poster[] = [
     },
   },
   {
+    // the fantasy league explained: the four steps and a worked example with real prices
+    id: "fantasy-how", name: "Fantasy league: how it works", group: "Event",
+    render: (d) => {
+      const f = d.fantasy;
+      const budget = f?.budget ?? 27, entry = f?.entry_coins ?? 50, prizes = f?.prizes ?? [300, 200, 100];
+      const top = Math.max(...(f?.prices.map((p) => p.price) ?? [15])), low = Math.min(...(f?.prices.map((p) => p.price) ?? [3]));
+      const lock = f?.lock_at ? `${new Date(f.lock_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short" })}, ${clock(f.lock_at)}` : "the first match";
+      return (
+        <>
+          <Head kicker="Apni Team · the LOS6 fantasy league" title="How It Works" small />
+          <ol className="ps-steps ps-flh-steps">
+            <li><b>1</b><span><strong>Pick 3 players</strong>Each from a <em>different team</em>, within <em>{budget} credits</em>. Prices come from Crowd scouting: {top} for the crowd's best, {low} for the lowest.</span></li>
+            <li><b>2</b><span><strong>Name it, pick a captain</strong>Give your team a name and make one player captain: their points count <em>double</em>.</span></li>
+            <li><b>3</b><span><strong>Points = team points × price</strong>Your player's team earns <em>+3</em> a map won, <em>+2</em> a series won, <em>+1</em> more for a 2–0, <em>+3</em> for beating a team the crowd rated higher.</span></li>
+            <li><b>4</b><span><strong>Locks {lock}</strong>Change your team as often as you like until the first match. Every team is public.</span></li>
+          </ol>
+          <div className="ps-flh-ex">
+            <div><small>Captain, 12 credits</small><span>team wins 2–0</span><b>(6+2+1) × 12 × 2 = 216</b></div>
+            <div><small>Bargain pick, 4 credits</small><span>team wins 2–1, an upset</span><b>(6+2+3) × 4 = 44</b></div>
+          </div>
+          <p className="ps-note">+{entry} Indy Coins for entering · {prizes.join(" / ")} for the top 3 · {PUBLIC_SITE_HOST}/fantasy</p>
+        </>
+      );
+    },
+  },
+  {
+    // the rate list: every player's price from Crowd scouting, by team, dearest first
+    id: "fantasy-prices", name: "Fantasy league: the rate list", group: "Event", hiRes: true,
+    render: (d) => {
+      const f = d.fantasy;
+      if (!f?.prices.length) return <><Head kicker="Apni Team" title="The Rate List" small /><p className="ps-note">Prices come out when the fantasy league opens.</p></>;
+      const players = d.teams.flatMap((t) => t.players);
+      const teamIdx = [...new Set(f.prices.map((p) => p.team))].sort((a, b) => a - b);
+      return (
+        <>
+          <Head kicker="Apni Team · prices from Crowd scouting" title="The Rate List" small />
+          <div className="ps-rl">
+            {teamIdx.map((ti) => {
+              const t = d.teams[ti];
+              return (
+                <div key={ti} className="ps-rl-team" style={{ ["--c" as any]: t?.color ?? "#d4ac5a" }}>
+                  <div className="ps-rl-head">{t && <Crest name={t.name} size={44} />}<b>{t?.name ?? `Team ${ti + 1}`}</b></div>
+                  {f.prices.filter((p) => p.team === ti).sort((a, b) => b.price - a.price).map((p) => {
+                    const pl = players.find((x) => x.user_id === p.id);
+                    const img = pl?.photo ?? pl?.avatar;
+                    return (
+                      <div key={p.id} className="ps-rl-row">
+                        <span className="ps-rl-face">{img ? <img src={img} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" /> : <i>{p.name.slice(0, 1)}</i>}</span>
+                        <span className="ps-rl-name"><b>{p.name}</b><small>{p.rating !== null ? `Crowd ${p.rating.toFixed(1)}` : "Not rated"}</small></span>
+                        <em>{p.price}</em>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+          <p className="ps-note">{f.prices_live && f.prices_lock_at ? <>Prices move with Crowd scouting until <b>{new Date(f.prices_lock_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short" })}</b> · </> : null}Pick 3 from different teams within <b>{f.budget} credits</b> · captain ×2 · {PUBLIC_SITE_HOST}/fantasy</p>
+        </>
+      );
+    },
+  },
+  {
     id: "schedule", name: "Schedule at a glance", group: "Schedule",
     render: (d) => (
       <>

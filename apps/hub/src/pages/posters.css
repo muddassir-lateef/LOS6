@@ -525,3 +525,49 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-wide .ps-fl-ladder { gap: 18px; }
 .ps-wide .ps-fl-face { width: 110px; height: 110px; }
 .ps-wide .ps-fl-rules { grid-template-columns: repeat(3, 1fr); }
+
+/* the fantasy explainer: tighter steps, a worked example */
+.ps-flh-steps { gap: 12px; margin-top: 0; }
+.ps-flh-steps li > span { font-size: 21px; }
+.ps-flh-steps strong { font-size: 27px; }
+.ps-flh-ex { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; margin-top: 22px; }
+.ps-flh-ex div { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; border-radius: 8px; background: rgba(14,8,6,.6); box-shadow: inset 0 0 0 1px rgba(240,212,143,.35); text-align: center; }
+.ps-flh-ex small { font-size: 18px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #e8c478; }
+.ps-flh-ex span { font-size: 20px; color: #e9dcc4; }
+.ps-flh-ex b { font-family: var(--font-display, Cinzel, serif); font-size: 32px; color: #f6ecd8; }
+.ps-story .ps-flh-ex { grid-template-columns: 1fr; }
+.ps-story .ps-flh-steps { gap: 26px; }
+/* the rate list: six team cards, each player with face, crowd rating and price */
+.ps-rl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: -8px; }
+.ps-rl-team { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-radius: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, rgba(14,8,6,.65)), rgba(14,8,6,.6));
+  box-shadow: inset 0 4px 0 var(--c), inset 0 0 0 1px rgba(240,212,143,.25); }
+.ps-rl-head { display: flex; align-items: center; gap: 10px; min-height: 46px; }
+.ps-rl-head b { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1.05; color: #f6ecd8; }
+.ps-rl-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid rgba(240,212,143,.18); }
+.ps-rl-face { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--c); box-shadow: 0 0 0 2px var(--c); }
+.ps-rl-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.ps-rl-face i { font-style: normal; font-size: 26px; font-weight: 800; color: #fff; }
+.ps-rl-name { display: flex; flex-direction: column; min-width: 0; }
+.ps-rl-name b { font-size: 23px; color: #f6ecd8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-rl-name small { font-size: 16px; color: #d9c8a6; }
+.ps-rl-row em { font-style: normal; font-family: var(--font-display, Cinzel, serif); font-size: 42px; line-height: 1; color: #e8c478; min-width: 52px; text-align: right; }
+.ps-story .ps-rl { grid-template-columns: 1fr; gap: 10px; }
+.ps-story .ps-rl-team { display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 12px; }
+.ps-story .ps-rl-head { grid-column: 1 / -1; }
+.ps-story .ps-rl-row { grid-template-columns: 50px minmax(0, 1fr) auto; border-top: 0; }
+.ps-story .ps-rl-face { width: 50px; height: 50px; }
+.ps-story .ps-rl-name b { font-size: 20px; }
+.ps-story .ps-rl-row em { font-size: 34px; min-width: 0; }
+.ps-wide .ps-rl { grid-template-columns: repeat(3, 1fr); }
+/* the rate list on a 4:5 post: tighter, so the note clears the footer */
+.ps-post .ps-rl { gap: 10px; }
+.ps-post .ps-rl-team { gap: 3px; padding: 8px 14px 8px; }
+.ps-post .ps-rl-head { min-height: 40px; }
+.ps-post .ps-rl-head b { font-size: 24px; }
+.ps-post .ps-rl-row { grid-template-columns: 48px minmax(0, 1fr) auto; padding-top: 4px; }
+.ps-post .ps-rl-face { width: 48px; height: 48px; }
+.ps-post .ps-rl-name b { font-size: 21px; }
+.ps-post .ps-rl-name small { font-size: 15px; }
+.ps-post .ps-rl-row em { font-size: 36px; }
+.ps-post .ps-rl ~ .ps-note { margin-top: 14px; font-size: 20px; }

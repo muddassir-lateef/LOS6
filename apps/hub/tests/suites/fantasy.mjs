@@ -83,6 +83,16 @@ try {
   ok("…with its name (kept when you change only the picks; spaces tidied)", aRow?.team_name === "FN Shaheens" && bRow?.team_name === "FN Falcons", JSON.stringify([aRow?.team_name, bRow?.team_name]));
   const want = bRow.picks.reduce((a, id) => { const p = asB.prices.find((q) => q.id === id); return a + (asB.team_points[String(p.team)]?.points ?? 0) * p.price * (id === bRow.captain ? 2 : 1); }, 0);
   ok("points: each pick scores its team's points × its price (captain ×2)", bRow.points === want, `${bRow.points} vs ${want}`);
+  // prices moving: a saved team pushed over the budget is marked and scores nothing (simulated by lowering
+  // the budget for a moment; the finally block puts it back)
+  ok("prices are live until the price lock", typeof asB.prices_live === "boolean" && "prices_lock_at" in asB, JSON.stringify({ live: asB.prices_live, at: asB.prices_lock_at }));
+  ok("…each team shows its cost now", bRow.cost === bRow.picks.reduce((a, id) => a + asB.prices.find((q) => q.id === id).price, 0) && bRow.over === false, JSON.stringify(bRow));
+  await call("service", "fantasy_state?id=eq.1", "PATCH", { budget: bRow.cost - 1 });
+  const squeezed = (await board("b")).board.find((r) => r.user_id === P.b.id);
+  ok("…pushed over the budget: marked, and scores nothing", squeezed?.over === true && squeezed.points === 0, JSON.stringify(squeezed));
+  const resave = await sub("b", cheap, cheap[0], null);
+  ok("…and saving it as it is is refused until a player is swapped", !resave.ok && /budget/i.test(resave.msg), resave.msg);
+  await call("service", "fantasy_state?id=eq.1", "PATCH", { budget: before.budget });
   ok("…ownership counts the picks", asB.prices.find((p) => p.id === cheap[0].id).owned >= 2 && asB.prices.find((p) => p.id === cheap[0].id).captained >= 1);
   const direct = await call("b", `fantasy_entries?user_id=eq.${P.a.id}`);
   ok("…and nobody reads the entries table for other people", direct.ok && (direct.data ?? []).length === 0);
@@ -117,7 +127,7 @@ try {
   ok("closed: no changes", close.ok && !late.ok && /isn.t open/i.test(late.msg), late.msg);
 } finally {
   // the league as it was (the test accounts and their entries go with the runner's cleanup)
-  await call("service", "fantasy_state?id=eq.1", "PATCH", { open: before.open, prices: before.prices, team_ratings: before.team_ratings, priced_at: before.priced_at, paid_at: before.paid_at, updated_at: before.updated_at });
+  await call("service", "fantasy_state?id=eq.1", "PATCH", { open: before.open, budget: before.budget, prices: before.prices, team_ratings: before.team_ratings, priced_at: before.priced_at, paid_at: before.paid_at, updated_at: before.updated_at });
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

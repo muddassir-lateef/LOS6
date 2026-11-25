@@ -225,7 +225,7 @@ function FantasyHomeCard({ me }: { me?: string }) {
     <a className="card sp-info-link sp-scout" href="/fantasy">
       <Users size={18} />
       <span><b>Fantasy league{mine ? `: ${mine.points} pts · ${i + 1}${["th", "st", "nd", "rd"][(i + 1) % 100 > 10 && (i + 1) % 100 < 14 ? 0 : (i + 1) % 10] ?? "th"} of ${f.board.length}` : ""}</b>
-        <span className="muted small">{mine ? (f.locked ? "Your team is locked in. Points come in as maps are won." : "You're in. You can still change your team until the first match.") : `Pick 3 players within ${f.budget} credits, one as captain. ${f.entry_coins} Indy Coins for entering.`}</span></span>
+        <span className="muted small">{mine ? (mine.over ? `Prices moved: your team costs ${mine.cost} of ${f.budget} credits. Fix it or it scores nothing.` : f.locked ? "Your team is locked in. Points come in as maps are won." : "You're in. You can still change your team until the first match.") : `Pick 3 players within ${f.budget} credits, one as captain. ${f.entry_coins} Indy Coins for entering.`}</span></span>
       <span aria-hidden="true">›</span>
     </a>
   );

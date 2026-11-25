@@ -30,7 +30,7 @@ export function FantasyCard() {
       </div>
       {f && (
         <>
-          <p className="small"><b>{f.entries}</b> {f.entries === 1 ? "team" : "teams"} · {f.locked ? <b>locked</b> : <>locks {when(f.lock_at)}</>}{f.priced_at ? <> · prices frozen {when(f.priced_at)}</> : " · prices freeze when you open it"}</p>
+          <p className="small"><b>{f.entries}</b> {f.entries === 1 ? "team" : "teams"} · {f.locked ? <b>locked</b> : <>locks {when(f.lock_at)}</>}{f.prices_live ? <> · prices move with Crowd scouting until {when(f.prices_lock_at)}</> : f.priced_at ? <> · prices frozen {when(f.priced_at)}</> : " · prices freeze when you open it"}{f.board.some((r) => r.over) ? <> · <b className="error-text">{f.board.filter((r) => r.over).length} over budget</b></> : null}</p>
           {most.length > 0 && <p className="small"><b>Most picked:</b> {most.map((p) => `${p.name} (${p.price} cr, ${p.owned})`).join(", ")}</p>}
           {f.board.length > 0 && <p className="small"><b>Top 3:</b> {f.board.slice(0, 3).map((r, i) => `${i + 1}. ${r.team_name ?? r.name} (${r.name}) ${r.points}`).join(" · ")}</p>}
           <div className="row">

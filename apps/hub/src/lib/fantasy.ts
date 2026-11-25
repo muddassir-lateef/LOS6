@@ -15,11 +15,13 @@ import { offerUndo } from "./undo";
 import type { BroadcastAction } from "./actions";
 
 export type FantasyPrice = { id: string; team: number; name: string; price: number; rating: number | null; owned: number; captained: number };
-export type FantasyRow = { user_id: string; name: string; team_name: string | null; points: number; at: string; picks: string[] | null; captain: string | null };
+export type FantasyRow = { user_id: string; name: string; team_name: string | null; points: number; cost: number; over: boolean; at: string; picks: string[] | null; captain: string | null };
 export type TeamPoints = Record<string, { points: number; maps: number; series: number; upsets: number }>;
 export type Fantasy = {
   open: boolean; locked: boolean; lock_at: string | null; budget: number; picks: number; entry_coins: number; prizes: number[];
-  priced_at: string | null; paid_at: string | null; entries: number; team_points: TeamPoints; prices: FantasyPrice[]; board: FantasyRow[];
+  priced_at: string | null; paid_at: string | null; entries: number;
+  /** prices move with Crowd scouting until prices_lock_at, then freeze */
+  prices_live: boolean; prices_lock_at: string | null; team_points: TeamPoints; prices: FantasyPrice[]; board: FantasyRow[];
 };
 
 export async function fantasyBoard(): Promise<Fantasy> {
@@ -84,15 +86,16 @@ export function fantasyActions(): BroadcastAction[] {
       run: async () => {
         const f = await fantasyBoard();
         const most = [...f.prices].sort((a, b) => b.owned - a.owned).slice(0, 6).map((p) => `${p.name} (${p.price} cr, picked by ${p.owned}, captain of ${p.captained})`);
-        const top = f.board.slice(0, 10).map((r, i) => `${i + 1}. ${r.team_name ?? r.name} (${r.name}): ${r.points} pts`);
+        const top = f.board.slice(0, 10).map((r, i) => `${i + 1}. ${r.team_name ?? r.name} (${r.name}): ${r.points} pts, ${r.cost} cr${r.over ? " OVER BUDGET (prices moved; scores nothing until fixed)" : ""}`);
         return [
           `Fantasy league: ${f.open ? "OPEN" : "CLOSED"}${f.locked ? " · LOCKED (the tournament has started)" : f.lock_at ? ` · locks ${new Date(f.lock_at).toLocaleString("en-GB", { timeZone: "Asia/Karachi" })}` : ""} · ${f.entries} entries · budget ${f.budget} for ${f.picks} players · ${f.entry_coins} coins for entering · prizes ${f.prizes.join("/")}${f.paid_at ? " (paid)" : ""}`,
+          f.prices_live ? `Prices move with Crowd scouting until ${new Date(f.prices_lock_at!).toLocaleString("en-GB", { timeZone: "Asia/Karachi" })}, then freeze.` : "Prices are frozen.",
           most.length ? `Most picked: ${most.join("; ")}` : "No prices yet (the league hasn't been opened).",
           top.length ? `Leaderboard:\n${top.join("\n")}` : "No entries yet.",
         ].join("\n");
       } } as BroadcastAction,
     { id: "fantasy.open", label: "Open or close the fantasy league", risk: "sensitive",
-      description: "Open the fantasy league (anyone signed in can pick a team; the first time, the prices freeze from the crowd's ratings right now) or close it. Can be undone.",
+      description: "Open the fantasy league (anyone signed in can pick a team; prices follow the crowd's ratings until the price lock, then freeze) or close it. Can be undone.",
       params: [{ name: "open", type: "boolean", description: "true = open, false = close" }],
       preview: (a) => (a?.open === false || a?.open === "false" ? "Close the fantasy league." : "Open the fantasy league (prices freeze from the crowd's ratings if nobody has entered yet)."),
       run: async (a) => setFantasyOpen(!(a?.open === false || a?.open === "false")) } as BroadcastAction,

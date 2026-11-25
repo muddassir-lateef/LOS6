@@ -22,7 +22,7 @@
 - Random Map from the draft order (game 1 Arabia), Dark Age start, standard resources, 200 population.
 - Normal speed, map reveal Normal, team positions on, lock teams on, lock speed on.
 - Each player plays one of their team's drafted civs, once per match.
-- The admin (or the crew) hosts the lobby; nobody launches until the admin says so.
+- A player from either team hosts the lobby; nobody launches until the admin says so.
 
 ## Slinging (tributes and resource sending)
 - A player may send resources to a teammate (tribute or any other way) **only after the sending player has reached the Imperial Age**.

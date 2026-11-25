@@ -131,39 +131,39 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             Switch one to <b>VDO.Ninja</b>, open its link below on a phone, then click <b>Update camera sources</b>.
           </p>
           <div className="tbl-wrap">
-            <table className="tbl">
+            <table className="tbl cam-tbl">
               <thead>
                 <tr><th style={{ width: 52 }}>Colour</th><th>Name</th><th style={{ width: 140 }}>Room</th><th style={{ width: 150 }}>Type</th><th style={{ width: 130 }}>Quality</th><th style={{ width: 70 }}>Mic</th><th>VDO.Ninja stream id</th><th style={{ width: 48 }}></th></tr>
               </thead>
               <tbody>
                 {config.cameras.map((c, i) => (
                   <tr key={c.id}>
-                    <td><input type="color" className="input-color" value={c.color} onChange={(e) => setCam(i, { color: e.target.value })} aria-label={`${c.name} test colour`} /></td>
-                    <td><input className="input" value={c.name} aria-label="Camera name" onChange={(e) => setCam(i, { name: e.target.value })} /></td>
-                    <td>
+                    <td data-label="Colour"><input type="color" className="input-color" value={c.color} onChange={(e) => setCam(i, { color: e.target.value })} aria-label={`${c.name} test colour`} /></td>
+                    <td data-label="Name"><input className="input" value={c.name} aria-label="Camera name" onChange={(e) => setCam(i, { name: e.target.value })} /></td>
+                    <td data-label="Room">
                       <select className="select" value={c.room ?? ""} aria-label={`${c.name} room`} onChange={(e) => setCam(i, { room: e.target.value || undefined })}>
                         <option value="">Other</option>
                         {[...new Set([...ROOMS, ...(c.room ? [c.room] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Type">
                       <select className="select" value={c.kind} aria-label="Camera type" onChange={(e) => setCam(i, { kind: e.target.value as Camera["kind"] })}>
                         <option value="test">Test pattern</option>
                         <option value="vdo">VDO.Ninja</option>
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Quality">
                       <select className="select" value={c.quality ?? "full"} aria-label={`${c.name} quality`} title="Light: 720p at 2 Mbps, for webcams shown small. Full: 1080p at 6 Mbps." onChange={(e) => setCam(i, { quality: e.target.value === "light" ? "light" : undefined })}>
                         <option value="full">Full 1080p</option>
                         <option value="light">Light 720p</option>
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Mic">
                       <input type="checkbox" checked={c.mic !== false} aria-label={`${c.name} sends its mic`} title="Sends its mic (needed for a team's comms). Off: video only, so a cabin's webcams don't double the voices."
                         onChange={(e) => setCam(i, { mic: e.target.checked ? undefined : false })} />
                     </td>
-                    <td><input className="input mono" value={c.streamId} aria-label="Stream id" onChange={(e) => setCam(i, { streamId: e.target.value.replace(/[^\w-]/g, "") })} /></td>
-                    <td>
+                    <td data-label="VDO.Ninja stream id"><input className="input mono" value={c.streamId} aria-label="Stream id" onChange={(e) => setCam(i, { streamId: e.target.value.replace(/[^\w-]/g, "") })} /></td>
+                    <td className="cam-tbl-x">
                       <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${c.name}`} onClick={() => change(`Camera “${c.name}” removed`, { ...config, cameras: config.cameras.filter((_, j) => j !== i) })}>
                         <X size={16} />
                       </button>

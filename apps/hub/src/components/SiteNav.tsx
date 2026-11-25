@@ -93,8 +93,8 @@ export function SiteMenu() {
   const ref = useOutside(open, () => setOpen(false));
   return (
     <div className="sn-pop" ref={ref}>
-      <button type="button" className="btn btn-sm sn-pop-btn" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
-        {open ? <X size={15} /> : <Menu size={15} />} Event
+      <button type="button" className="btn btn-sm sn-pop-btn" aria-expanded={open} aria-label="Event pages" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
+        {open ? <X size={15} /> : <Menu size={15} />} <span className="sn-pop-label">Event</span>
       </button>
       {open && <Sheet path={here()} close={() => setOpen(false)} inApp />}
     </div>

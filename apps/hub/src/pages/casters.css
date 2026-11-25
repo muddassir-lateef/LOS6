@@ -60,3 +60,8 @@
 .cst-points ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 18px; line-height: 1.35; }
 .cst-points { grid-column: 1 / -1; }
 @media (max-width: 760px) { .cst-strip { grid-template-columns: 1fr 1fr; } }
+
+/* the overlays' stylesheet comes along (the Grand Final race board) and locks the page for OBS (no scroll,
+   transparent); this page scrolls like any other */
+html:has(.cst), html:has(.cst) body { overflow-x: hidden; overflow-y: auto; }
+html:has(.cst) body { background: var(--bg) !important; }

@@ -322,3 +322,20 @@ a.sp-info-link { text-decoration: none; }
 @media (max-width: 899px) {
   .sp-event-tabs { -webkit-mask: linear-gradient(90deg, #000 85%, transparent); mask: linear-gradient(90deg, #000 85%, transparent); padding-right: 36px; }
 }
+
+/* the top bar on a phone: everything on one line, nothing squeezed (the coins never cut) */
+.sp-bar > * { flex: none; }
+.sp-bar > .spacer { flex: 1 1 0; min-width: 0; }
+.sp-wallet { white-space: nowrap; }
+@media (max-width: 520px) {
+  .sp-bar { gap: 8px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .sp-bar .wordmark-sub { display: none; }
+  .sp-wallet { margin-right: 0; padding: 0 10px 0 5px; }
+  .sp-bar .sn-pop-btn { padding-inline: 10px; min-height: var(--tap); }
+}
+@media (max-width: 380px) {
+  .sp-bar .wordmark-text { display: none; }
+}
+@media (max-width: 300px) {
+  .sp-bar .sn-pop-btn .sn-pop-label { display: none; }
+}

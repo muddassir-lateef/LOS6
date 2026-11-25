@@ -1413,3 +1413,27 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .center-pick { flex-basis: 100%; }
 .center-pick summary { cursor: pointer; }
 .center-pick .chips { margin-top: 6px; }
+
+/* narrow screens: the Pages list joins the tab strip as more tabs (it used to stand as a tall column inside
+   the strip, stretching every tab to its height) */
+@media (max-width: 1000px) {
+  .dash-nav { align-items: center; }
+  .dash-pages, .dash-pages-group { display: contents; }
+  .dash-pages-l { display: none; }
+  .dash-pages-head { white-space: nowrap; min-height: 36px; padding: 0 10px; }
+  .dash-nav-item.dash-page { min-height: 36px; }
+}
+
+/* Setup → Cameras on a phone: each camera is a small card (label above each field) instead of a table row
+   squeezed to one letter per box */
+@media (max-width: 760px) {
+  .cam-tbl, .cam-tbl tbody { display: block; }
+  .cam-tbl thead { display: none; }
+  .cam-tbl tr { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 12px 44px 12px 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 10px); }
+  .cam-tbl td { display: grid; gap: 4px; padding: 0; border: 0; min-width: 0; }
+  .cam-tbl td::before { content: attr(data-label); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .cam-tbl td[data-label="Name"], .cam-tbl td[data-label="VDO.Ninja stream id"] { grid-column: 1 / -1; }
+  .cam-tbl td .input, .cam-tbl td .select { width: 100%; min-width: 0; }
+  .cam-tbl td.cam-tbl-x { position: absolute; top: 8px; right: 6px; }
+  .cam-tbl td.cam-tbl-x::before { content: none; }
+}

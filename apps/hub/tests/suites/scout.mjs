@@ -146,6 +146,18 @@ try {
       ok("…in the ledger", (await scoutCoins("org")) === 100);
       const orgR = (await call("org", "scout_ratings?select=strategy,macro,micro,teamwork")).data ?? [];
       ok("…three players, each skill as set (9/4/9/9, strategy 3, the third untouched at 5)", orgR.length === 3 && orgR.some((x) => Number(x.strategy) === 9 && Number(x.macro) === 4 && Number(x.micro) === 9 && Number(x.teamwork) === 9) && orgR.some((x) => Number(x.strategy) === 3 && Number(x.macro) === 5) && orgR.some((x) => Number(x.strategy) === 5), JSON.stringify(orgR));
+      // the spectator app: the Event tab has the public Home page's sections; Home's scouting card isn't underlined
+      await send("Page.navigate", { url: page("/spectator#event/matches") }); await sleep(5000);
+      ok("app Event tab: the public sections, Matches open", (await ev(`document.querySelectorAll(".sp-event-tabs .chip").length`)) >= 9 && /Matches/.test(await ev(`document.querySelector(".sp-event-tabs .is-on")?.textContent`) ?? ""));
+      await shot("app-event");
+      await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+      await sleep(800);
+      ok("app Event tab on a computer: every chip on screen, the page wider than a phone", (await ev(`[...document.querySelectorAll(".sp-event-tabs .chip")].every((c) => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })`)) && (await ev(`document.querySelector(".sp-main").getBoundingClientRect().width`)) > 900);
+      { const s = await send("Page.captureScreenshot", { format: "jpeg", quality: 70 }); writeFileSync(join(OUT, "app-event-wide.jpg"), Buffer.from(s.result.data, "base64")); }
+      await send("Emulation.setDeviceMetricsOverride", { width: 412, height: 900, deviceScaleFactor: 1, mobile: true });
+      await send("Page.navigate", { url: page("/spectator") }); await sleep(4000);
+      ok("app Home: the Crowd scouting card isn't underlined", (await ev(`getComputedStyle(document.querySelector(".sp-scout") ?? document.body).textDecorationLine`)) !== "underline");
+      await shot("app-home");
       ok("no page errors", !errors.length, errors.join(" | "));
     } finally { chrome.kill(); }
   }

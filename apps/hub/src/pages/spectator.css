@@ -310,3 +310,15 @@ a.sp-info-link { text-decoration: none; }
 .sp-event-tabs .chip.is-on { background: linear-gradient(135deg, #8e1b1b, #5e0f12); border-color: rgba(240, 212, 143, .7); color: #fff7e2; }
 .sp-event-tabs a.chip { border-style: dashed; }
 .sp-event-main { max-width: none; padding: 0; }
+
+/* on a computer: use the width. The Event tab as wide as the public site, the other tabs a little wider;
+   the Event chips wrap (all reachable with a mouse) and stick just under the top bar */
+.sp-event-tabs { top: 61px; }
+@media (min-width: 900px) {
+  .sp-main { max-width: 760px; }
+  .sp-main:has(.sp-event) { max-width: 1100px; }
+  .sp-event-tabs { flex-wrap: wrap; justify-content: center; overflow: visible; }
+}
+@media (max-width: 899px) {
+  .sp-event-tabs { -webkit-mask: linear-gradient(90deg, #000 85%, transparent); mask: linear-gradient(90deg, #000 85%, transparent); padding-right: 36px; }
+}

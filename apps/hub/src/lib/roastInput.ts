@@ -3,8 +3,11 @@
 
 import type { JabTeam } from "./jabs";
 import type { FieldPlayer } from "./roastBank";
-import { crowdTeamOrder, SKILLS, type ScoutResults, type Skill } from "./scout";
-import { standings, type Series } from "./series";
+import { useMemo } from "react";
+import { useCaptains } from "./captains";
+import { usePublishedTeams } from "./publishedTeams";
+import { crowdTeamOrder, SKILLS, useScoutResults, type ScoutResults, type Skill } from "./scout";
+import { standings, useSeries, type Series } from "./series";
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const skOf = (o: Record<Skill, number | null>) => Object.fromEntries(SKILLS.map((s) => [s.key, Number(o[s.key] ?? 0)])) as Record<Skill, number>;
@@ -39,4 +42,13 @@ export function roastInput(r: ScoutResults, teamNames: string[], captains: Map<n
     };
   });
   return { teams, players, byTeam };
+}
+
+/** The roast inputs, live (overlays and any page outside /scouting). */
+export function useRoastInput(): RoastInput | null {
+  const r = useScoutResults();
+  const teams = usePublishedTeams();
+  const captains = useCaptains();
+  const series = useSeries();
+  return useMemo(() => (r && teams?.length ? roastInput(r, teams.map((t) => t.name), captains, series ?? []) : null), [r, teams, captains, series]);
 }

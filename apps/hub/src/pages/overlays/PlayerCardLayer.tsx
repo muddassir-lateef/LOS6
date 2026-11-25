@@ -12,12 +12,15 @@ import { usePolls, useSeries } from "../../lib/series";
 import type { HubState } from "../../lib/state";
 import { useStats } from "../../lib/stats";
 import { TeamCrest } from "../../lib/teamLogos";
+import { useRoastInput } from "../../lib/roastInput";
+import { PlayerScout } from "./ScoutViz";
 
 export function PlayerCardLayer({ card }: { card: HubState["show"]["playerCard"] }) {
   const teams = usePublishedTeams() ?? [];
   const stats = useStats();
   const polls = usePolls() ?? [];
   const series = useSeries() ?? [];
+  const scout = useRoastInput(); // the crowd's ratings for this player
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!card?.until) return;
@@ -53,6 +56,7 @@ export function PlayerCardLayer({ card }: { card: HubState["show"]["playerCard"]
               </div>
             ) : <div className="ov-pc-first">First games at LOS6</div>}
           </div>
+          <PlayerScout x={scout} name={c.name} color={c.color ?? "#d4ac5a"} />
         </motion.div>
       )}
     </AnimatePresence>

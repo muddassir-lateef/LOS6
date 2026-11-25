@@ -37,6 +37,8 @@ import { RoadBoard, useRoad } from "./RoadBoard";
 import { comingUp, type Coming } from "../../lib/flowTime";
 import { pkTime, usePublicPlan } from "../../lib/runOfShow";
 import { h2hSet, HeadToHeadBoard } from "./HeadToHeadBoard";
+import { CrowdNum, CrowdTag } from "./ScoutViz";
+import { useRoastInput } from "../../lib/roastInput";
 import { ChangedBoard, DraftBoard, GridBoard, PlayersBoard, profileTeam, RaceBoard, RecordsBoard, ScenariosBoard, TeamBoard, TodayBoard, useTodayTitle } from "./StandingsBoards";
 import { cycleView, isStandingsView, viewInfo } from "../../lib/standingsViews";
 import { serverNow } from "../../lib/serverTime";
@@ -211,6 +213,7 @@ export function VersusOverlay() {
   const civOf = (player: string) => setup?.civs.find((c) => c.player && c.player.trim().toLowerCase() === player.trim().toLowerCase()) ?? null;
   const kicker = [stage?.trim(), setup ? `Game ${setup.game}${setup.map ? ` · ${setup.map}` : ""}` : `Best of ${s.bestOf}`].filter(Boolean).join(" · ");
 
+  const scout = useRoastInput(); // the crowd's ratings under the names
   // v2: the split screen, each team in its own world
   if (useLook(state) === "v2") return <VersusSplit sides={[A, B]} kicker={kicker} h2h={h2h} civOf={civOf} playKey={key} />;
 
@@ -228,6 +231,7 @@ export function VersusOverlay() {
             {/* a long name gets smaller to stay between the banners */}
             <FitText text={t.name} className="bc-vs-name" max={84} min={40} />
             {t.record && <div className="bc-vs-rec">{t.record}</div>}
+            <CrowdTag x={scout} team={t.name} />
             {t.players.length > 0 && (
               <div className="bc-vs-players">
                 {t.players.map((p, j) => {
@@ -239,6 +243,7 @@ export function VersusOverlay() {
                         {c && <img className="bc-vs-civ" src={civEmblem(c.civ)} alt="" />}
                       </span>
                       <span>{p.name}</span>
+                      <CrowdNum x={scout} name={p.name} />
                       {c && <small className="bc-vs-civname"><b>{c.civ}</b>{c.position ? (c.position === "pocket" ? "Pocket" : "Flank") : ""}</small>}
                     </motion.div>
                   );
@@ -273,6 +278,7 @@ type VsSide = { name: string; color: string; players: PublishedTeam["players"]; 
 function VersusSplit({ sides, kicker, h2h, civOf, playKey }: {
   sides: [VsSide, VsSide]; kicker: string; h2h: { a: number; b: number }; civOf: (p: string) => GameCiv | null; playKey: number;
 }) {
+  const scout = useRoastInput(); // the crowd's ratings under the names
   return (
     <Stage solid>
       <div className="vx" key={playKey}>
@@ -298,6 +304,7 @@ function VersusSplit({ sides, kicker, h2h, civOf, playKey }: {
             {!teamVideo(t.name) && <TeamCrest name={t.name} className="vx-crest" />}
             <FitText text={t.name} className="vx-name" max={78} min={40} />
             {t.record && <div className="vx-rec">{t.record}</div>}
+            <CrowdTag x={scout} team={t.name} />
             {t.players.length > 0 && (
               <div className="vx-players">
                 {t.players.map((p, j) => {
@@ -306,6 +313,7 @@ function VersusSplit({ sides, kicker, h2h, civOf, playKey }: {
                     <motion.div key={p.user_id} className="vx-player" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6 + i * 0.2 + j * 0.08 }}>
                       <span className="vx-ava"><Avatar url={p.avatar} photo={p.photo} name={p.name} size={128} />{c && <img className="vx-civ" src={civEmblem(c.civ)} alt="" />}</span>
                       <span className="vx-pname">{p.name}</span>
+                      <CrowdNum x={scout} name={p.name} />
                       {c && <small className="vx-civname"><b>{c.civ}</b>{c.position ? (c.position === "pocket" ? " · Pocket" : " · Flank") : ""}</small>}
                     </motion.div>
                   );

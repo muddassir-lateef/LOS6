@@ -1,0 +1,38 @@
+/* Crowd scouting on stream (ScoutViz.tsx): the radar, the player card's crowd block, the head-to-head's (numbers only, no roasts). */
+.ov-radar { overflow: visible; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+.ov-radar-ring { fill: rgba(10,6,4,.35); stroke: rgba(212,172,90,.22); stroke-width: 1; }
+.ov-radar-axis { stroke: rgba(212,172,90,.22); stroke-width: 1; }
+.ov-radar-avg { fill: none; stroke: #f0d48f; stroke-width: 2; stroke-dasharray: 5 5; opacity: .8; }
+.ov-radar-shape { fill-opacity: .32; stroke-width: 3; stroke-linejoin: round; }
+.ov-radar-label { fill: #e2bb67; font: 700 13px var(--body, Inter, sans-serif); letter-spacing: .12em; }
+
+/* the player card: a third column, right of the stats */
+.ov-ps { position: relative; align-self: flex-end; margin-left: 18px; padding-bottom: 6px; max-width: 560px; text-shadow: 0 3px 14px rgba(0,0,0,.9); }
+.ov-ps-top { display: flex; align-items: center; gap: 18px; }
+.ov-ps-num { display: flex; flex-direction: column; }
+.ov-ps-num small { font-size: 14px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold, #d4ac5a); }
+.ov-ps-num b { font-family: var(--display); font-size: 64px; line-height: 1; color: #f6ecd8; }
+.ov-ps-num > span { font-size: 17px; font-weight: 700; color: var(--gold-hi, #f0d48f); }
+.ov-ps-num ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: auto auto; gap: 2px 14px; }
+.ov-ps-num li { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; }
+.ov-ps-num li em { font-style: normal; color: #ecdcbc; }
+.ov-ps-num li i { font-style: normal; font-family: "JetBrains Mono", monospace; color: #f6ecd8; }
+
+/* the head-to-head: each team's crowd block under its players, and the players' crowd numbers */
+.bc-h2h-scout { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+.bc-h2h-scout.b { flex-direction: row-reverse; }
+.bc-h2h-scout-num { display: flex; flex-direction: column; }
+.bc-h2h-scout.a .bc-h2h-scout-num { align-items: flex-start; text-align: left; }
+.bc-h2h-scout.b .bc-h2h-scout-num { align-items: flex-end; text-align: right; }
+.bc-h2h-scout-num small { font-size: 14px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.bc-h2h-scout-num b { font-family: var(--display); font-size: 58px; line-height: 1; }
+.bc-h2h-scout-num span { font-size: 18px; font-weight: 700; color: var(--gold-hi); }
+.bc-h2h-crowd { margin-left: 10px; font-style: normal; font-family: "JetBrains Mono", monospace; font-size: 17px; color: var(--gold-hi); }
+
+/* the versus intro: the team's crowd rating, each player's */
+.ov-crowdtag { margin-top: 6px; font-size: 20px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ecdcbc; text-shadow: 0 3px 12px rgba(0,0,0,.9); }
+.ov-crowdtag b { font-family: var(--display); font-size: 28px; letter-spacing: 0; color: var(--gold-hi, #f0d48f); }
+.ov-crowdnum { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }
+.ov-crowdnum b { font-family: "JetBrains Mono", monospace; font-size: 20px; color: var(--gold-hi, #f0d48f); text-shadow: 0 2px 10px rgba(0,0,0,.9); }
+.ov-crowdnum > i { display: block; width: 70px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+.ov-crowdnum > i > i { display: block; height: 100%; background: var(--c, var(--gold-hi, #f0d48f)); }

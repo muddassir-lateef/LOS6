@@ -12,6 +12,8 @@ import type { SeriesGame } from "../../lib/seriesGames";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest } from "../../lib/teamLogos";
 import { FitText } from "./Overlays";
+import { useRoastInput } from "../../lib/roastInput";
+import { TeamScout } from "./ScoutViz";
 
 const ord = (k: number) => `${k}${k === 1 ? "st" : k === 2 ? "nd" : k === 3 ? "rd" : "th"}`;
 
@@ -23,6 +25,7 @@ export function h2hSet(series: Series[]) {
 
 export function HeadToHeadBoard({ s, series, teams, games, clock, road }: { s: Series | null; series: Series[]; teams: PublishedTeam[]; games: SeriesGame[]; clock: ClockRow[]; road: Road }) {
   const n = teams.length;
+  const scout = useRoastInput(); // the crowd's ratings: each team against the field, each player
   const a = s ? sideTeam(s, "a", series, n) : null, b = s ? sideTeam(s, "b", series, n) : null;
   if (!s || a === null || b === null || a >= n || b >= n) return <div className="bc-h2h-empty">Head to head shows once the next set's teams are known.</div>;
   const m = matchup({ a, b, series, games, clock, teams, road: s.stage === "group" ? road : null, except: s.id });
@@ -52,10 +55,11 @@ export function HeadToHeadBoard({ s, series, teams, games, clock, road }: { s: S
           {p.players.length > 0 && (
             <ul className="bc-h2h-players">
               {p.players.map((pl) => (
-                <li key={pl.name}><b>{pl.name}</b><span className="mono">{pl.games ? `${pl.wins}–${pl.games - pl.wins}` : "–"}</span><small>{pl.civ ? <><img src={civEmblem(pl.civ)} alt="" />{pl.civ}</> : "no games yet"}</small></li>
+                <li key={pl.name}><b>{pl.name}{(() => { const sp = scout?.players.find((q) => q.name.toLowerCase() === pl.name.toLowerCase()); return sp ? <em className="bc-h2h-crowd" title="The crowd's rating">{sp.overall.toFixed(1)}</em> : null; })()}</b><span className="mono">{pl.games ? `${pl.wins}–${pl.games - pl.wins}` : "–"}</span><small>{pl.civ ? <><img src={civEmblem(pl.civ)} alt="" />{pl.civ}</> : "no games yet"}</small></li>
               ))}
             </ul>
           )}
+          <TeamScout x={scout} team={p.team} color={teams[p.team]?.color ?? "#d4ac5a"} side={k ? "b" : "a"} />
         </motion.div>
       ))}
 

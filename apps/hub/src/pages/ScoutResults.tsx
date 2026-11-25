@@ -159,7 +159,6 @@ function Overview({ r, teams, name, go, nav }: { r: ScoutResults; teams: Publish
         <div><b>{top[0]?.name ?? "–"}</b><span>the crowd's #1</span></div>
         <div><b>{order[0] ? name(order[0].team) : "–"}</b><span>the crowd's favourite</span></div>
       </div>
-      <FieldRoast n={3} />
       <div className="sr-two">
         <section className="psh-panel">
           <h3>The crowd's team order</h3>
@@ -183,6 +182,7 @@ function Overview({ r, teams, name, go, nav }: { r: ScoutResults; teams: Publish
           <button className="btn btn-ghost btn-sm sr-more" onClick={() => go("players")}>Every player <ArrowRight size={14} /></button>
         </section>
       </div>
+      <FieldRoast n={3} />
     </>
   );
 }

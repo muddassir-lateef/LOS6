@@ -14,7 +14,7 @@
 import { ArrowLeftRight, ArrowRight, ClipboardList, Lock } from "lucide-react";
 import { Compare, TeamDetail, TeamProfiles } from "./ScoutCompare";
 import { useCaptains } from "../lib/captains";
-import { AiLines, BanterControls, BanterProvider, useBanterCtx } from "../components/BanterKit";
+import { AiLines, AiMemes, BanterControls, BanterProvider, memesAbout, rotate, useBanterCtx } from "../components/BanterKit";
 import { isStaff, useAuth } from "../lib/auth";
 import { useEffect, useMemo, useState } from "react";
 import { PublicShell, PubTitle } from "../components/PublicShell";
@@ -28,6 +28,8 @@ import "./scout.css";
 type SortKey = Skill | "overall";
 const TABS = [
   { id: "overview", label: "Overview", glyph: "leaderboard" },
+  { id: "roasts", label: "Roasts" },
+  { id: "memes", label: "Memes" },
   { id: "players", label: "Players", glyph: "teams" },
   { id: "skills", label: "Skills" },
   { id: "teams", label: "Teams" },
@@ -99,6 +101,8 @@ export function ScoutResultsPage() {
           {tab === "teams" && route.team === null && <Teams r={r} teams={teams} name={name} nav={nav} />}
           {tab === "teams" && route.team !== null && <TeamDetail r={r} teams={teams} t={route.team} name={name} captain={captains?.get(route.team) ?? null} back={() => go("teams")} compare={(a) => nav.compare(a.startsWith("t:") ? [a, `t:${a === "t:0" ? 1 : 0}`] : [a])} />}
           {tab === "talk" && <Talk r={r} teams={teams} name={name} />}
+          {tab === "roasts" && <Roasts r={r} teams={teams} name={name} />}
+          {tab === "memes" && <Memes r={r} teams={teams} name={name} />}
           {tab === "table" && <VsTable r={r} teams={teams} name={name} />}
           {tab === "compare" && <Compare r={r} teams={teams} name={name} sel={route.sel.length ? route.sel : defaultPair(r)} setSel={(s) => nav.compare(s, true)} />}
         </div>
@@ -206,20 +210,6 @@ function Players({ r, teams, name, nav }: { r: ScoutResults; teams: PublishedTea
   const players = useMemo(() => all.filter((p) => team === null || p.team === team).sort((a, b) => Number(b[sort]) - Number(a[sort]) || Number(b.overall) - Number(a.overall)), [r, sort, team]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <section className="psh-panel">
-        <h3>Skill map</h3>
-        <p className="muted small">Each dot is a player, in their team's colour. Pick the two skills to compare: top right is strong at both.</p>
-        <div className="sr-chips">
-          <span className="muted xs">Across</span>
-          {SKILLS.map((s) => <button key={s.key} className={`chip ${x === s.key ? "is-on" : ""}`} aria-pressed={x === s.key} onClick={() => setX(s.key)} disabled={y === s.key}>{s.label}</button>)}
-        </div>
-        <div className="sr-chips">
-          <span className="muted xs">Up</span>
-          {SKILLS.map((s) => <button key={s.key} className={`chip ${y === s.key ? "is-on" : ""}`} aria-pressed={y === s.key} onClick={() => setY(s.key)} disabled={x === s.key}>{s.label}</button>)}
-        </div>
-        <Scatter players={all} teams={teams} x={x} y={y} highlight={team} />
-        <TeamKey teams={teams} />
-      </section>
       <PubTitle kicker="Sort and filter" title="Every player" />
       <div className="sr-filters">
         <div className="sr-chips" role="group" aria-label="Sort by">
@@ -238,6 +228,20 @@ function Players({ r, teams, name, nav }: { r: ScoutResults; teams: PublishedTea
         {players.map((p, i) => <PlayerRow key={p.id} p={p} rank={i + 1} teams={teams} sort={sort} onCompare={() => nav.compare([`p:${p.id}`, ...defaultPair(r).filter((x) => x !== `p:${p.id}`).slice(0, 1)])} />)}
         {!players.length && <p className="muted small">Nobody rated yet{team !== null ? ` in ${name(team)}` : ""}.</p>}
       </div>
+      <section className="psh-panel">
+        <h3>Skill map</h3>
+        <p className="muted small">Each dot is a player, in their team's colour. Pick the two skills to compare: top right is strong at both.</p>
+        <div className="sr-chips">
+          <span className="muted xs">Across</span>
+          {SKILLS.map((s) => <button key={s.key} className={`chip ${x === s.key ? "is-on" : ""}`} aria-pressed={x === s.key} onClick={() => setX(s.key)} disabled={y === s.key}>{s.label}</button>)}
+        </div>
+        <div className="sr-chips">
+          <span className="muted xs">Up</span>
+          {SKILLS.map((s) => <button key={s.key} className={`chip ${y === s.key ? "is-on" : ""}`} aria-pressed={y === s.key} onClick={() => setY(s.key)} disabled={x === s.key}>{s.label}</button>)}
+        </div>
+        <Scatter players={all} teams={teams} x={x} y={y} highlight={team} />
+        <TeamKey teams={teams} />
+      </section>
     </>
   );
 }
@@ -408,7 +412,6 @@ function Talk({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; nam
   const gems = [...shown].filter((p) => p.n <= Math.max(1, Math.ceil(maxN / 2)) && Number(p.overall) >= 7).sort((a, b) => Number(b.overall) - Number(a.overall)).slice(0, 4);
   return (
     <>
-      <FieldRoast n={10} />
       <section className="psh-panel">
         <h3>How sure is the crowd?</h3>
         <p className="muted small">Each player's average (the dot) and how far apart the ratings are (the line): a long line means the crowd disagrees.</p>
@@ -441,13 +444,90 @@ function Talk({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; nam
 }
 
 /** The AI's lines about the whole field (the roast of the event). */
-function FieldRoast({ n }: { n: number }) {
-  const field = useBanterCtx()?.banter?.field ?? [];
-  if (!field.length) return null;
+/** The team filter for Roasts and Memes. */
+function TeamChips({ teams, team, setTeam }: { teams: PublishedTeam[]; team: number | null; setTeam: (t: number | null) => void }) {
   return (
-    <section className="psh-panel sr-jabs">
-      <AiLines lines={field.slice(0, n)} title="The crowd's roast" />
-    </section>
+    <div className="sr-chips" role="group" aria-label="Team">
+      <button className={`chip ${team === null ? "is-on" : ""}`} aria-pressed={team === null} onClick={() => setTeam(null)}>Everyone</button>
+      {teams.map((t, i) => <button key={i} className={`chip ${team === i ? "is-on" : ""}`} aria-pressed={team === i} onClick={() => setTeam(i)}>{t.name}</button>)}
+    </div>
+  );
+}
+
+const Writing = () => {
+  const b = useBanterCtx();
+  return <div className="psh-panel"><p className="muted">{b?.writing ? "The crowd's roasts are being written: they'll appear here in a moment." : "No roasts yet: they're written after the next ratings come in."}</p></div>;
+};
+
+/** Every AI roast: the whole field, then team by team with their players. */
+function Roasts({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
+  const ctx = useBanterCtx(), b = ctx?.banter;
+  const [team, setTeam] = useState<number | null>(null);
+  if (!b || !Object.keys(b.teams ?? {}).length) return <Writing />;
+  const shown = shownOf(r);
+  const list = team === null ? teams.map((_, i) => i) : [team];
+  return (
+    <>
+      <section className="psh-panel"><h3>Roasts</h3><p className="muted small">Written from the crowd's ratings and rewritten as they change. Share any line to WhatsApp.{ctx?.writing ? " New ones are being written right now…" : ""}</p><TeamChips teams={teams} team={team} setTeam={setTeam} /></section>
+      {team === null && b.field.length > 0 && <section className="psh-panel sr-jabs"><AiLines lines={b.field} title="The whole field" /></section>}
+      {list.map((t) => {
+        const lines = b.teams[name(t)] ?? [];
+        const ps = shown.filter((p) => p.team === t).sort((x, y) => Number(y.overall) - Number(x.overall));
+        if (!lines.length && !ps.some((p) => b.players[p.name]?.length)) return null;
+        return (
+          <section key={t} className="psh-panel tinted sr-jabs" style={{ ["--c" as any]: teams[t]?.color }}>
+            <h3 className="sr-roast-h"><TeamCrest name={name(t)} size={28} /> {name(t)}</h3>
+            <AiLines lines={lines} />
+            {ps.map((p) => b.players[p.name]?.length ? <AiLines key={p.id} lines={b.players[p.name]} title={p.name} /> : null)}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/** Every AI picture meme, by team. */
+function Memes({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
+  const bc = useBanterCtx();
+  const [team, setTeam] = useState<number | null>(null);
+  const all = [...(bc?.banter?.memes ?? []), ...(bc?.report?.matchups ?? []).flatMap((m) => (m.meme ? [{ ...m.meme, about: [m.a, m.b] }] : []))];
+  if (!all.length) return <Writing />;
+  const shown = shownOf(r);
+  const pick = team === null ? all : memesAbout(all, [name(team), ...shown.filter((p) => p.team === team).map((p) => p.name)]);
+  return (
+    <>
+      <section className="psh-panel"><h3>Memes</h3><p className="muted small">Made from the crowd's ratings; new ones arrive as the ratings change. Tap Picture to send one to WhatsApp.</p><TeamChips teams={teams} team={team} setTeam={setTeam} /></section>
+      <section className="psh-panel">
+        {pick.length ? <div className="sr-memewall"><AiMemes memes={pick} /></div> : <p className="muted">No memes about {team !== null ? name(team) : "anyone"} yet.</p>}
+      </section>
+    </>
+  );
+}
+
+function FieldRoast({ n, wall }: { n: number; wall?: boolean }) {
+  const b = useBanterCtx()?.banter;
+  const field = b?.field ?? [], memes = b?.memes ?? [];
+  const [spin, setSpin] = useState(() => Math.floor(Math.random() * 50));
+  if (!field.length && !memes.length) return null;
+  return (
+    <>
+      <section className="psh-panel sr-jabs">
+        <AiLines lines={field.slice(0, n)} title="The crowd's roast" />
+        {!wall && memes.length > 0 && (
+          <>
+            <div className="sr-memewall"><AiMemes memes={rotate(memes, 2, spin)} /></div>
+            <button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}>Another meme</button>
+          </>
+        )}
+      </section>
+      {wall && memes.length > 0 && (
+        <section className="psh-panel">
+          <h3>The meme wall</h3>
+          <p className="muted small">Written from the crowd's numbers; new ones arrive as the ratings change.</p>
+          <div className="sr-memewall"><AiMemes memes={memes} /></div>
+        </section>
+      )}
+    </>
   );
 }
 

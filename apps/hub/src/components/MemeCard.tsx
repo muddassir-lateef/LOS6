@@ -5,8 +5,8 @@
 // Pictures: the team crests and the brand's own art (units, trophy, coin, lanterns), never players' photos.
 // MEME_ART (below) is where the original illustrated templates go once they exist (public/brand/memes/).
 
-import { useEffect, useState } from "react";
-import { availableTemplates, pickTemplate, type MemeTemplate } from "../lib/memeTemplates";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { availableTemplates, fitSize, pickTemplate, templateById, type MemeTemplate } from "../lib/memeTemplates";
 import { teamLogo } from "../lib/teamLogos";
 import "./meme.css";
 
@@ -29,18 +29,62 @@ const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.char
 const unitFor = (s: string) => UNITS[hash(s) % UNITS.length];
 
 /** A popular template (lib/memeTemplates.ts) with the lines written into its boxes. */
-function TemplateMeme({ tpl, lines, text }: { tpl: MemeTemplate; lines: string[]; text: string }) {
+/** A template with its words; `who` (the names it is about) is written into the meme, on a band under the picture. */
+export function TemplateMeme({ tpl, lines, text, who }: { tpl: MemeTemplate; lines: string[]; text: string; who?: string[] }) {
   // set-up and punchline: the first line on top, the rest below; otherwise one line per box
   const parts = tpl.boxes.length === 2 && lines.length > 2 ? [lines[0], lines.slice(1).join(" ")] : lines;
   return (
-    <figure className="mm mm-tpl" aria-label={text}>
+    <figure className="mm mm-tpl" aria-label={who?.length ? `${who.join(", ")}: ${text}` : text}>
+      <div className="mm-pic">
       <img src={tpl.file} alt="" />
       {tpl.boxes.map((b, i) => parts[i] ? (
-        <span key={i} className={`mm-box${b.stroke ? " is-impact" : " is-ink"}`} style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, color: b.color, textAlign: b.align ?? "center", justifyContent: b.align === "left" ? "flex-start" : "center" }}>
-          <span>{parts[i]}</span>
+        <span key={i} className={`mm-box${b.stroke ? " is-impact" : " is-ink"}`} style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, color: b.color, background: b.bg, textAlign: b.align ?? "center", justifyContent: b.align === "left" ? "flex-start" : "center" }}>
+          <FitText size={fitSize(b, tpl.ar, parts[i])} max={b.max ?? (b.stroke ? 8 : 7)} text={parts[i]} />
         </span>
       ) : null)}
+      </div>
+      {who?.length ? <figcaption className="mm-who">{who.join(" · ")}</figcaption> : null}
     </figure>
+  );
+}
+
+/** The words, starting at the estimated size and shrinking (measured) until every word fits its box. */
+function FitText({ size, max, text }: { size: number; max: number; text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current, box = el?.parentElement;
+    if (!el || !box) return;
+    // the biggest size (in cqw, up to max) at which no word sticks out sideways and the lines fit the box
+    // (1px of slack: the browser rounds measured widths up); a little smaller at the end for the outline
+    const fit = () => {
+      const cs = getComputedStyle(box);
+      const ih = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const ok = (v: number) => { el.style.fontSize = `${v.toFixed(2)}cqw`; return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= ih + 1; };
+      let lo = 1.4, hi = max;
+      if (ok(hi)) lo = hi;
+      else for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+      el.style.fontSize = `${(lo * 0.95).toFixed(2)}cqw`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    // fonts that arrive later change the words' width: fit again
+    void document.fonts?.ready.then(fit);
+    document.fonts?.addEventListener?.("loadingdone", fit);
+    const late = setTimeout(fit, 800);
+    return () => { ro.disconnect(); clearTimeout(late); document.fonts?.removeEventListener?.("loadingdone", fit); };
+  }, [size, max, text]);
+  return <span ref={ref} style={{ fontSize: `${size.toFixed(2)}cqw` }}>{text}</span>;
+}
+
+/** A meme the AI wrote: a template id and the words for its slots, and who it's about underneath. */
+export function AiMeme({ t, text, about }: { t: string; text: string[]; about?: string[] }) {
+  const tpl = templateById(t);
+  if (!tpl) return null;
+  return (
+    <div className="mm-ai">
+      <TemplateMeme tpl={tpl} lines={text} text={text.join(" / ")} who={about} />
+    </div>
   );
 }
 

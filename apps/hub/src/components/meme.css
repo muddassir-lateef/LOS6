@@ -45,8 +45,12 @@
 
 /* a popular template: the picture, the lines in its boxes (sized to the card's width) */
 .mm-tpl { position: relative; container-type: inline-size; background: #000; }
-.mm-tpl img { width: 100%; height: auto; }
+.mm-tpl img { width: 100%; height: auto; display: block; }
 .mm-box { position: absolute; display: flex; align-items: center; padding: 1%; overflow: hidden; }
-.mm-box > span { font-size: clamp(12px, 5.2cqw, 30px); line-height: 1.08; overflow-wrap: anywhere; }
+.mm-box > span { font-size: 5cqw; line-height: 1.08; overflow-wrap: normal; word-break: normal; max-width: 100%; }
 .mm-box.is-impact > span { font-family: Impact, "Anton", "Arial Black", sans-serif; text-transform: uppercase; -webkit-text-stroke: 1.2px #000; paint-order: stroke fill; text-shadow: 0 2px 0 #000; }
-.mm-box.is-ink > span { font-family: var(--font-body, Arial, sans-serif); font-weight: 800; font-size: clamp(11px, 4.2cqw, 24px); }
+.mm-box.is-ink > span { font-family: var(--font-body, Arial, sans-serif); font-weight: 800; }
+.mm-ai { display: grid; gap: 0; }
+/* who the meme is about, written into it (so a copied meme keeps its context) */
+.mm-pic { position: relative; }
+.mm-who { margin: 0; padding: 1.6cqw 3cqw; background: #000; color: #fff; text-align: center; font-family: Impact, "Anton", "Arial Black", sans-serif; text-transform: uppercase; letter-spacing: .02em; font-size: clamp(14px, 5.5cqw, 30px); line-height: 1.1; }

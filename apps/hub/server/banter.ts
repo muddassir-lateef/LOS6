@@ -13,6 +13,7 @@
 // SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_PUBLISHABLE_KEY; checks a caller is crew).
 
 import { MODEL } from "./assistant.js";
+import { MEME_CATALOG, MEME_TEMPLATES } from "../src/lib/memeTemplates.js";
 
 type Env = Record<string, string | undefined>;
 const FIREWORKS = "https://api.fireworks.ai/inference/v1/chat/completions";
@@ -24,8 +25,8 @@ const PRICE = { in: 0.22, out: 0.66 };
 type Player = { id: string; team: number; name: string; n: number; shown: boolean; overall: number | null; split: number | null; crowd: number | null; by_players: number | null } & Record<(typeof SKILLS)[number], number | null>;
 type Results = { respondents: number; players: Player[]; teams: { team: number; n: number; rating: number }[] };
 type Series = { id: string; stage: string; status: string; team_a: number | null; team_b: number | null; score_a: number; score_b: number };
-export type Banter = { teams: Record<string, string[]>; players: Record<string, string[]>; field: string[] };
-export type Report = { matchups: { a: string; b: string; lines: string[] }[]; cards: Record<string, { grade: string; verdict: string }> };
+export type Banter = { teams: Record<string, string[]>; players: Record<string, string[]>; field: string[]; memes: Meme[] };
+export type Report = { matchups: { a: string; b: string; lines: string[]; meme?: Meme }[]; cards: Record<string, { grade: string; verdict: string }> };
 
 function db(env: Env) {
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
@@ -91,29 +92,55 @@ function facts(res: Results, teamNames: string[], captains: Map<number, string>,
   };
 }
 
-const STYLE = `You write the banter for "Crowd scouting" at League of Shaheens VI, an Age of Empires II 3v3 LAN in Lahore, Pakistan. Spectators rated every player on Strategy, Macro, Micro and Teamwork (1-10). You get the crowd's numbers; you write short roasts that people screenshot and send to the WhatsApp group.
+const STYLE = `You write the banter for "Crowd scouting" at League of Shaheens VI, an Age of Empires II 3v3 LAN in Lahore, Pakistan. Spectators rated every player on Strategy, Macro, Micro and Teamwork (1-10). You get the crowd's numbers; you write roasts that people screenshot and forward to the WhatsApp group.
 
-Style:
-- Ruthless and funny, like friends roasting each other: sharp, specific, a bit savage. Never bland, never polite filler.
-- Mostly Roman Urdu mixed with English (how Pakistani gamers actually text). Pakistani everyday references welcome: chai, doodh patti, biryani, load shedding, rickshaw, rishta aunty, ammi ki chappal, shaadi ka khana, cousin ki shaadi, traffic on Mall Road, generator, nazar, matric results, petrol prices, cricket.
-- Every line must be built on the actual numbers: a skill, a gap, a rank, a captain, a record. Use the names and numbers you're given.
-- Spread the roasts: don't keep hitting the same person.
-- Roast the gameplay and the ratings only. Never religion, politics, ethnicity or provinces as insults, families, appearance, bodies, money, jobs, or anything sexual. No slurs, no swearing (Urdu or English). Nothing about real people other than the players named.
-- One or two sentences per line, under 180 characters. No emojis. No hashtags.`;
+How it should sound:
+- A Pakistani friends' WhatsApp group roasting each other: desi, savage, properly funny. Roman Urdu first (the way Lahori lads actually text), English words mixed in naturally.
+- The JOKE comes first. The numbers are only the reason behind it. At most ONE number in a line, and most lines need no number at all: say "macro mein zero", "team ka sabse kamzor link", "akela sab utha raha hai" instead of quoting ratings. Never list stats.
+- Use desi comparisons and situations: ammi ki chappal, rishta aunty, shaadi ka khana, cousin ki shaadi pe dance, load shedding, UPS ki beep, generator, doodh patti, biryani vs plain chawal, rickshaw mein 8 log, Mall Road ka traffic, Daewoo, matric ke result, tuition wale sir, mohalla cricket, tape ball, "beta engineer banna tha", nazar, Lahori nashta, gol gappay, PTV drama, WiFi ka password, padosi, chacha ka dhaba.
+- Tone examples (style only, not about these players):
+  "Inki teamwork dekh ke lagta hai teeno alag alag ghar se khel rahe hain, aur teeno ka WiFi bhi alag."
+  "Yeh team kaghaz pe sher hai, aur kaghaz bhi load shedding mein jal gaya."
+  "Bhai ki micro itni slow hai ke Mall Road ka traffic bhi overtake kar le."
+  "Rishta aunty bhi profile dekh ke bolin: beta pehle macro theek karo, phir baat karenge."
+  "Captain sahab plan banate hain jaise tuition wale sir: sab samajh aa gaya, bas game mein nahi."
+  "Doosri team ke liye yeh match nahi, picnic hai. Biryani saath le aana."
+- Every roast must still be TRUE to the numbers (the strongest, the weakest, a gap, a captain below his players, a team carried by one man, a split crowd, a record).
+- Spread it around: every team and many different players, not one punching bag.
+- Roast gameplay and ratings only. Never religion, politics, ethnicity or provinces as insults, appearance, bodies, money, jobs, families beyond the classic ammi/rishta-aunty jokes, or anything sexual. No slurs, no swearing (Urdu or English).
+- Lines under 160 characters. No emojis. No hashtags.`;
+
+const MEMES = `"memes": picture memes on real meme templates. Pick the template whose joke fits, and write the words for each of its slots (in order). Slot text is SHORT: 2 to 8 words, Roman Urdu or English, no numbers unless the number is the joke. Every meme must NAME who it is about (a player or team name) in at least one slot, so it makes sense on its own when forwarded. Spread the templates (no template more than three times overall). "about" lists the team or player names the meme is about.
+Templates:
+${MEME_CATALOG}`;
 
 const SYSTEM = `${STYLE}
-- Each player at most twice in the whole output (their own section counts once).
 
 Return only JSON:
-{"teams": {"<team name>": [5 lines about that team]}, "players": {"<player name>": [2 lines about that player]}, "field": [8 lines comparing players or teams across the event]}
-Use the exact team and player names you're given. Every team and every player gets their lines.`;
+{"teams": {"<team name>": [5 roasts about that team]}, "players": {"<player name>": [2 roasts about that player]}, "field": [8 roasts across the event], "memes": [30 of {"t": "<template id>", "about": ["<names>"], "text": ["<slot 1>", "<slot 2>", ...]}]}
+${MEMES}
+Use the exact team and player names you're given. Every team and every player gets their lines. Memes: 5 about each team (its name or its players in "about"), all different templates within a team.`;
 
 const REPORT_SYSTEM = `${STYLE}
 
 This time write the full report.
 Return only JSON:
-{"matchups": [{"a": "<team name>", "b": "<team name>", "lines": [3 lines about this matchup: who the crowd backs, where it's won, who gets exposed]}], "cards": {"<player name>": {"grade": "<A+ to F>", "verdict": "<one savage line, under 160 characters>"}}}
-One matchup for EVERY pair of teams (each pair once). A card for every player. The grade follows their overall rating against the field. Use the exact names you're given.`;
+{"matchups": [{"a": "<team name>", "b": "<team name>", "lines": [3 roasts about this matchup: who the crowd backs, where it's won, who gets exposed. Trash talk, not a preview], "meme": {"t": "<template id>", "text": ["<slot 1>", ...]}}], "cards": {"<player name>": {"grade": "<A+ to F>", "verdict": "<one savage line, under 140 characters, no numbers>"}}}
+One matchup for EVERY pair of teams (each pair once), each with its own meme. A card for every player; the grade follows their overall rating against the field. Use the exact names you're given.
+${MEMES}`;
+
+export type Meme = { t: string; text: string[]; about?: string[] };
+const TEMPLATE_SLOTS = new Map(MEME_TEMPLATES.map((t) => [t.id, t.slots.length]));
+function meme(x: unknown, names: string[]): Meme | null {
+  const m = x as { t?: unknown; text?: unknown; about?: unknown };
+  const n = typeof m?.t === "string" ? TEMPLATE_SLOTS.get(m.t) : undefined;
+  if (!n || !Array.isArray(m.text)) return null;
+  const text = m.text.slice(0, n).map((s) => (typeof s === "string" ? s.trim().slice(0, 90) : ""));
+  if (text.filter(Boolean).length < Math.min(n, 2) || !text[0]) return null;
+  const ab = Array.isArray(m.about) ? (m.about as unknown[]) : [];
+  const about = ab.length ? names.filter((nm) => ab.some((a: unknown) => typeof a === "string" && a.trim().toLowerCase() === nm.toLowerCase())) : [];
+  return { t: m.t as string, text, ...(about.length ? { about } : {}) };
+}
 
 const lines = (x: unknown, n: number) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string" && s.trim().length > 4).map((s) => s.trim().slice(0, 240)).slice(0, n) : []);
 
@@ -130,7 +157,8 @@ function clean(raw: unknown, teamNames: string[], playerNames: string[]): Banter
     }
     return out;
   };
-  const b = { teams: pickMap(o.teams, teamNames, 6), players: pickMap(o.players, playerNames, 3), field: lines(o.field, 10) };
+  const memes = (Array.isArray(o.memes) ? o.memes : []).map((m) => meme(m, [...teamNames, ...playerNames])).filter((m): m is Meme => !!m).slice(0, 40);
+  const b = { teams: pickMap(o.teams, teamNames, 6), players: pickMap(o.players, playerNames, 3), field: lines(o.field, 10), memes };
   return Object.keys(b.teams).length ? b : null;
 }
 
@@ -138,12 +166,13 @@ function cleanReport(raw: unknown, teamNames: string[], playerNames: string[]): 
   const o = (raw && typeof raw === "object" ? raw : {}) as { matchups?: unknown; cards?: unknown };
   const team = (x: unknown) => (typeof x === "string" ? teamNames.find((t) => t.toLowerCase() === x.trim().toLowerCase()) : undefined);
   const seen = new Set<string>();
-  const matchups = (Array.isArray(o.matchups) ? o.matchups : []).flatMap((m: { a?: unknown; b?: unknown; lines?: unknown }) => {
+  const matchups = (Array.isArray(o.matchups) ? o.matchups : []).flatMap((m: { a?: unknown; b?: unknown; lines?: unknown; meme?: unknown }) => {
     const a = team(m?.a), b = team(m?.b), l = lines(m?.lines, 4);
     const key = [a, b].sort().join("|");
     if (!a || !b || a === b || !l.length || seen.has(key)) return [];
     seen.add(key);
-    return [{ a, b, lines: l }];
+    const mm = meme(m?.meme, teamNames);
+    return [{ a, b, lines: l, ...(mm ? { meme: mm } : {}) }];
   });
   const src = (o.cards && typeof o.cards === "object" ? o.cards : {}) as Record<string, { grade?: unknown; verdict?: unknown }>;
   const cards: Report["cards"] = {};
@@ -213,7 +242,7 @@ export async function handleBanter(req: Request, env: Env): Promise<Response> {
     try {
       const { teamNames, playerNames, input } = await load(d);
       if (teamNames.length < 2 || !playerNames.length) return json(200, { status: "empty" });
-      const { parsed, tokens, usd } = await ask(env, d, REPORT_SYSTEM, input, 9000);
+      const { parsed, tokens, usd } = await ask(env, d, REPORT_SYSTEM, input, 12000);
       const report = cleanReport(parsed, teamNames, playerNames);
       if (!report) throw new Error("the model's answer had no usable report");
       await d.rpc("scout_banter_store_report", { p_data: { ...report, model: MODEL, tokens, usd, ms: Date.now() - t0 } });
@@ -231,7 +260,7 @@ export async function handleBanter(req: Request, env: Env): Promise<Response> {
       await d.rpc("scout_banter_store", { p_claim: claim.claim, p_hash: claim.hash, p_data: { teams: {}, players: {}, field: [] } });
       return json(200, { status: "empty" });
     }
-    const { parsed, tokens, usd } = await ask(env, d, SYSTEM, input, 5000);
+    const { parsed, tokens, usd } = await ask(env, d, SYSTEM, input, 10000);
     const banter = clean(parsed, teamNames, playerNames);
     if (!banter) throw new Error("the model's answer had no usable lines");
     await d.rpc("scout_banter_store", { p_claim: claim.claim, p_hash: claim.hash, p_data: { ...banter, model: MODEL, tokens, usd, ms: Date.now() - t0 } });

@@ -14,8 +14,9 @@ import { readFailed } from "./net";
 import { offerUndo } from "./undo";
 import type { BroadcastAction } from "./actions";
 
-export type BanterData = { teams: Record<string, string[]>; players: Record<string, string[]>; field: string[]; usd?: number };
-export type BanterReport = { matchups: { a: string; b: string; lines: string[] }[]; cards: Record<string, { grade: string; verdict: string }>; usd?: number };
+export type BanterMeme = { t: string; text: string[]; about?: string[] };
+export type BanterData = { teams: Record<string, string[]>; players: Record<string, string[]>; field: string[]; memes?: BanterMeme[]; usd?: number };
+export type BanterReport = { matchups: { a: string; b: string; lines: string[]; meme?: BanterMeme }[]; cards: Record<string, { grade: string; verdict: string }>; usd?: number };
 type Row = {
   data: BanterData | null; report: BanterReport | null; status: string; pending: boolean; error: string | null;
   started_at: string | null; generated_at: string | null; report_at: string | null; cost_usd: number; runs: number;

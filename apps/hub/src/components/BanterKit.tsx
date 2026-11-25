@@ -8,7 +8,8 @@
 import { Check, Copy, Image as ImageIcon, Loader2, Share2, Sparkles } from "lucide-react";
 import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toPng } from "html-to-image";
-import { generateBanter, setBanterSwitches, usd, useBanter } from "../lib/banter";
+import { generateBanter, setBanterSwitches, usd, useBanter, type BanterMeme } from "../lib/banter";
+import { AiMeme } from "./MemeCard";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../lib/site";
 
 type BanterState = ReturnType<typeof useBanter>;
@@ -119,7 +120,7 @@ export function ShareBar({ target, text }: { target: RefObject<HTMLElement | nul
       a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       flash("saved");
-    } catch { setState(null); }
+    } catch (e) { console.warn("share picture:", e); setState(null); }
   };
   const shareText = async () => {
     const body = `${text}\n\nLOS6 Crowd scouting: ${link}`;
@@ -152,13 +153,33 @@ export function Shareable({ text, children, className }: { text: string; childre
   );
 }
 
+/** The AI's picture memes (template + its words), each shareable. */
+export function AiMemes({ memes }: { memes: BanterMeme[] }) {
+  if (!memes.length) return null;
+  return <>{memes.map((m) => <Shareable key={m.t + m.text.join("|")} text={(m.about?.length ? m.about.join(", ") + ": " : "") + m.text.filter(Boolean).join(" / ")} className="bk-meme"><AiMeme t={m.t} text={m.text} about={m.about} /></Shareable>)}</>;
+}
+
+/** The AI memes about any of these names (teams or players), or all of them with no names. */
+export function memesAbout(all: BanterMeme[] | undefined, names: string[], every = false) {
+  const n = names.map((x) => x.toLowerCase());
+  return (all ?? []).filter((m) => {
+    const hit = (m.about ?? []).map((a) => a.toLowerCase());
+    return every ? n.every((x) => hit.includes(x)) : n.some((x) => hit.includes(x));
+  });
+}
+
+/** n items from a list, rotating with spin. */
+export function rotate<T>(list: T[], n: number, spin: number): T[] {
+  if (list.length <= n) return list;
+  return Array.from({ length: n }, (_, i) => list[(spin * n + i) % list.length]);
+}
+
 /** The AI's lines (with a small "AI" mark), each shareable. */
 export function AiLines({ lines, title }: { lines: string[]; title?: string }) {
-  const b = useBanterCtx();
   if (!lines.length) return null;
   return (
     <div className="bk-ai">
-      {title && <span className="pub-title-kicker">{title}{b?.writing ? " · updating…" : ""}</span>}
+      {title && <span className="pub-title-kicker">{title}</span>}
       {lines.map((l) => <Shareable key={l} text={l}><p className="sr-jab">{l}</p></Shareable>)}
     </div>
   );

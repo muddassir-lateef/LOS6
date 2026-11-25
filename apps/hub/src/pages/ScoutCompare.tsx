@@ -13,7 +13,8 @@ import { crowdTeamOrder, SKILLS, type ScoutPlayer, type ScoutResults, type Skill
 import { TeamCrest } from "../lib/teamLogos";
 import { compareJabs, teamJabs, type Jab } from "../lib/jabs";
 import { MemeCard } from "../components/MemeCard";
-import { AiLines, Shareable, useBanterCtx } from "../components/BanterKit";
+import { AiLines, AiMemes, memesAbout, rotate, Shareable, useBanterCtx } from "../components/BanterKit";
+import type { BanterMeme } from "../lib/banter";
 
 const n1 = (v: number | null | undefined) => Number(v ?? 0).toFixed(1);
 const sign = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
@@ -34,15 +35,18 @@ function allTeams(r: ScoutResults, teams: PublishedTeam[]) {
 
 // ---------------------------------------------------------------- one team
 /** The crowd's banter: lines and meme cards, and a button for another set. */
-function Banter({ jabs, spin, setSpin, center, teams, ai = [], aiShow = 3 }: { jabs: Jab[]; spin: number; setSpin: (n: number) => void; center?: boolean; teams?: (string | null | undefined)[]; ai?: string[]; aiShow?: number }) {
-  if (!jabs.length && !ai.length) return null;
+function Banter({ jabs, spin, setSpin, center, teams, ai = [], aiShow = 3, memes = [] }: { jabs: Jab[]; spin: number; setSpin: (n: number) => void; center?: boolean; teams?: (string | null | undefined)[]; ai?: string[]; aiShow?: number; memes?: BanterMeme[] }) {
+  if (!jabs.length && !ai.length && !memes.length) return null;
   // the AI's lines rotate with "Another one" too; the template ones fill in after them (and the memes)
   const aiNow = ai.length <= aiShow ? ai : Array.from({ length: aiShow }, (_, i) => ai[(spin * aiShow + i) % ai.length]);
-  const rest = ai.length ? jabs.filter((j) => j.meme).slice(0, 1).concat(jabs.filter((j) => !j.meme).slice(0, 1)) : jabs;
+  // the AI's picture memes replace the template jabs' memes when there are any
+  const own = memes.length ? jabs.filter((j) => !j.meme) : jabs;
+  const rest = ai.length ? own.filter((j) => j.meme).slice(0, 1).concat(own.filter((j) => !j.meme).slice(0, 1)) : own;
   return (
     <div className={`sr-jabs${center ? " sr-jabs-c" : ""}`}>
       <div className="sr-jabs-top"><span className="pub-title-kicker">From the crowd</span><button className="btn btn-ghost btn-sm sr-spin" onClick={() => setSpin(spin + 1)}><Shuffle size={13} /> Another one</button></div>
       <AiLines lines={aiNow} />
+      <AiMemes memes={rotate(memes, 2, spin)} />
       {rest.map((j, i) => (
         <Shareable key={i + j.text} text={j.text}>
           {j.meme ? <MemeCard text={j.text} teams={teams} art={j.art} /> : <p className="sr-jab">{j.text}</p>}
@@ -146,6 +150,15 @@ export function TeamDetail({ r, teams, t, name, back, compare, captain }: { r: S
         </section>
       </div>
 
+      {(() => {
+        const memes = memesAbout(ai?.memes, [name(t), ...players.map((p) => p.name)]);
+        return memes.length ? (
+          <section className="psh-panel">
+            <h3>Memes about {name(t)}</h3>
+            <div className="sr-memewall"><AiMemes memes={memes} /></div>
+          </section>
+        ) : null;
+      })()}
       <section className="psh-panel">
         <h3>The players, skill by skill</h3>
         <p className="muted small">Each player on a 1 to 10 line; the dashed line is the team's average. Furthest left pulls the team down, furthest right carries it.</p>
@@ -259,12 +272,14 @@ export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; team
             const side = (x: Side) => ({ name: x.label, overall: x.overall ?? 0, team: x.team, sk: Object.fromEntries(SKILLS.map((s) => [s.key, x.sk[s.key] ?? 0])) as Record<Skill, number> });
             const teamOf = (x: Side) => (x.key.startsWith("t:") ? x.label : x.team);
             // the AI's lines: the full report's matchup for two teams; each player's own lines for two players
-            const ai = a.key.startsWith("t:")
-              ? (bc?.report?.matchups ?? []).find((m) => (m.a === a.label && m.b === b.label) || (m.a === b.label && m.b === a.label))?.lines ?? []
-              : [...(bc?.banter?.players?.[a.label] ?? []), ...(bc?.banter?.players?.[b.label] ?? [])];
+            const match = a.key.startsWith("t:") ? (bc?.report?.matchups ?? []).find((m) => (m.a === a.label && m.b === b.label) || (m.a === b.label && m.b === a.label)) : undefined;
+            const ai = a.key.startsWith("t:") ? match?.lines ?? [] : [...(bc?.banter?.players?.[a.label] ?? []), ...(bc?.banter?.players?.[b.label] ?? [])];
+            // memes about both first (and the matchup's own), then about either
+            const both = memesAbout(bc?.banter?.memes, [a.label, b.label], true);
+            const memes = [...(match?.meme ? [match.meme] : []), ...both, ...memesAbout(bc?.banter?.memes, [a.label, b.label]).filter((m) => !both.includes(m))];
             return (
               <>
-                <Banter jabs={compareJabs(side(a), side(b), 3, spin)} spin={spin} setSpin={setSpin} center teams={[teamOf(a), teamOf(b)]} ai={ai} aiShow={a.key.startsWith("t:") ? 3 : 2} />
+                <Banter jabs={compareJabs(side(a), side(b), 3, spin)} spin={spin} setSpin={setSpin} center teams={[teamOf(a), teamOf(b)]} ai={ai} aiShow={a.key.startsWith("t:") ? 3 : 2} memes={memes} />
                 {!a.key.startsWith("t:") && <div className="sr-cards"><Card name={a.label} /><Card name={b.label} /></div>}
               </>
             );

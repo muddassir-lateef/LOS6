@@ -13,13 +13,14 @@ alter table scout_banter add column if not exists pending boolean not null defau
 create or replace function public.scout_banter_want() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-    if tg_table_name = 'scout_responses' and tg_op = 'UPDATE'
-       and not coalesce((select banter_on_edits from public.scout_state where id = 1), false) then
-        return null;
-    end if;
-    if tg_table_name = 'series' and tg_op = 'UPDATE'
-       and (new.status is not distinct from old.status and new.score_a = old.score_a and new.score_b = old.score_b) then
-        return null;
+    -- (nested ifs: plpgsql doesn't promise to skip the second half of an "and", and other tables' rows
+    -- have no status or score)
+    if tg_op = 'UPDATE' then
+        if tg_table_name = 'scout_responses' then
+            if not coalesce((select banter_on_edits from public.scout_state where id = 1), false) then return null; end if;
+        elsif tg_table_name = 'series' then
+            if new.status is not distinct from old.status and new.score_a = old.score_a and new.score_b = old.score_b then return null; end if;
+        end if;
     end if;
     update public.scout_banter set pending = true where id = 1 and not pending;
     return null;

@@ -289,3 +289,6 @@
 .bk-stat { opacity: .85; }
 @keyframes bk-spin { to { transform: rotate(360deg); } }
 .bk-crew .spin, .bk-share .spin { animation: bk-spin 1s linear infinite; }
+.bk-meme .mm-ai { max-width: 520px; width: 100%; margin-inline: auto; border-radius: 10px; overflow: hidden; }
+.sr-jabs-c .bk-meme .bk-share, .bk-meme .bk-share { justify-self: center; }
+.sr-memewall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; align-items: start; }

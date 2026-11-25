@@ -250,3 +250,45 @@
 
 /* phones: keep the way back to the app; the handbook is also linked at the bottom */
 @media (max-width: 420px) { .pub-pdf { display: none; } .pub-hub { padding-inline: 10px; } }
+
+/* ---------------------------------------------------------------- the shared frame (PublicShell.tsx) */
+.psh-hero { height: clamp(300px, 70vw, 360px); }
+@media (min-width: 760px) { .psh-hero { height: 340px; } }
+.psh-hero .fp-lantern { height: clamp(110px, 22vw, 170px); }
+.psh-hero .fp-lantern.r { height: clamp(96px, 19vw, 150px); }
+.psh-hero-text { padding-top: 28px; }
+.psh-title {
+  margin: 4px 0 0; font-family: var(--font-display); font-weight: 700; line-height: 1.05; font-size: clamp(34px, 9vw, 58px);
+  background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .6));
+}
+.psh-sub { max-width: 560px; }
+.psh-cta { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.psh-cta .btn, .psh-cta a { display: inline-flex; align-items: center; gap: 6px; }
+.psh-tabs { margin-top: -50px; }
+.psh-main { max-width: 1100px; }
+.psh-title-sub { margin: 6px 0 0; max-width: 560px; font-size: 14px; color: var(--text-2); text-align: center; }
+.psh-foot { padding-bottom: 28px; }
+/* a panel in the Home page's style: dark wood, a gold hairline, soft shadow */
+.psh-panel {
+  position: relative; padding: 16px; border-radius: 18px;
+  background: linear-gradient(170deg, #241914, #160f0b); border: 1px solid rgba(212, 172, 90, .32);
+  box-shadow: 0 16px 30px -18px rgba(0, 0, 0, .9);
+}
+.psh-panel h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 19px; color: #f0d48f; }
+.psh-panel > p.muted { margin: 0 0 10px; }
+.psh-panel.tinted { background: radial-gradient(110% 70% at 50% 0%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%), linear-gradient(170deg, #241914, #160f0b); border-color: color-mix(in srgb, var(--c) 40%, rgba(212, 172, 90, .35)); }
+
+/* pages inside the frame */
+.psh-narrow { width: 100%; max-width: 760px; margin: 0 auto; }
+.psh .rc-in-shell { padding-top: 0; max-width: 760px; width: 100%; }
+.psh .rc-in-shell .rc-days { justify-content: center; }
+.psh .sc-in-shell { padding: 0 0 110px; max-width: 760px; width: 100%; }
+.psh .sc-status p { margin: 0; text-align: center; }
+.psh .sc-card, .psh .sc-guide { background: linear-gradient(170deg, #241914, #160f0b); border-color: rgba(212, 172, 90, .28); border-radius: 16px; }
+.psh .sc-card.is-on { background: radial-gradient(110% 80% at 0% 0%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%), linear-gradient(170deg, #241914, #160f0b); border-color: color-mix(in srgb, var(--c) 50%, rgba(212, 172, 90, .3)); }
+.psh .sc-team { color: #f0d48f; }
+.psh .sc-results-link { color: #f0d48f; border: 1px solid rgba(240, 212, 143, .45); background: rgba(26, 17, 11, .55); }
+/* the banner: a dusk sky with the city as a dark silhouette along the bottom edge, nothing busy behind the words */
+.psh-sky { background: radial-gradient(ellipse 60% 55% at 50% 100%, rgba(255, 170, 90, .35), transparent 70%), linear-gradient(180deg, #120b08 0%, #2c0f0e 45%, #5a1a12 80%, #7a3418 100%); }
+.psh-city { bottom: -46%; filter: brightness(.22) saturate(.6); opacity: .9; }
+.psh-sub { text-shadow: 0 2px 8px rgba(0, 0, 0, .9); color: #f6ecd8; }

@@ -23,6 +23,7 @@ import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
 import "./recap.css";
 import { PollNudge } from "../components/PollNudge";
+import { PublicShell } from "../components/PublicShell";
 import { SITE_URL } from "../lib/site";
 
 /** MVP and clip of the day polls (all of them: usePolls only keeps the latest 50). */
@@ -74,17 +75,11 @@ export function RecapPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const when = `${whole ? `${dayLong(EVENT.days[0])} – ${dayLong(EVENT.days[EVENT.days.length - 1])}` : dayLong(day)} · ${EVENT.city}`;
   return (
-    <main className="rc">
-      <PollNudge />
-      <header className="rc-head">
-        <img src="/brand/logo-icon-192.webp" alt="" className="rc-logo" />
-        <div>
-          <h1>{title}</h1>
-          <p>{whole ? `${dayLong(EVENT.days[0])} – ${dayLong(EVENT.days[EVENT.days.length - 1])}` : dayLong(day)} · {EVENT.city}</p>
-        </div>
-        <button className="rc-share" onClick={share}>{copied ? <><Check size={16} /> Copied</> : <>{"share" in navigator ? <Share2 size={16} /> : <Copy size={16} />} Share</>}</button>
-      </header>
+    <PublicShell kicker="Day recap" title={whole ? "The whole event" : dayNo ? `Day ${dayNo}` : dayLong(day)} sub={when}
+      cta={<button className="btn btn-primary" onClick={share}>{copied ? <><Check size={16} /> Copied</> : <>{"share" in navigator ? <Share2 size={16} /> : <Copy size={16} />} Share the recap</>}</button>}>
+    <div className="rc rc-in-shell">
       <nav className="rc-days" aria-label="Day">
         {days.map((d) => {
           const n = EVENT.days.indexOf(d) + 1;
@@ -158,8 +153,9 @@ export function RecapPage() {
         </section>
       )}
       </>}
-      <footer className="rc-foot">League of Shaheens VI · <a href="/spectator">Follow live in the LOS6 app</a></footer>
-    </main>
+      <footer className="rc-foot"><a href="/spectator">Follow live in the LOS6 app</a></footer>
+    </div>
+    </PublicShell>
   );
 }
 

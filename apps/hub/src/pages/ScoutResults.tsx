@@ -1,27 +1,28 @@
-// /scouting: the Crowd Scouting Report's totals, for anyone (no sign-in), live, in tabs (the tab is in the
-// address, #players etc., so a link can open one):
-//   Overview         the headline numbers, the crowd's team order, the top 5
-//   Players          every rated player, sortable by any skill, filtered by team
-//   Skills           the top 5 at each skill, the specialists (one skill well above their others), the all-rounders
-//   Teams            each team's four skills (the average of its players), strongest and weakest, its star
-//   Talking points   who the crowd is split on, players vs crowd, the best known, hidden gems
-//   Crowd vs table   the crowd's team order against the real standings (once sets are played)
+// /scouting: the Crowd Scouting Report's totals, for anyone (no sign-in), live, in the spectator site's frame
+// (PublicShell) with tabs (the tab is in the address, #players etc., so a link can open one):
+//   Overview         headline numbers, the crowd's team order, the top 10 as a bar chart
+//   Players          a scatter of any two skills (a dot per player in team colour), then every player, sortable
+//   Skills           the top 5 at each skill, the specialists, the all-rounders
+//   Teams            a heat map (teams × skills), then each team's four skills, strongest and weakest, its star
+//   Talking points   how sure the crowd is (each player's average with the spread), split, players vs crowd,
+//                    the best known, hidden gems
+//   Crowd vs table   a slope chart: the crowd's team order against the real standings
 // Only totals: never anyone's own answers. Links to /scout while it's open.
 
 import { ArrowRight, ClipboardList, Lock } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { PublicShell, PubTitle } from "../components/PublicShell";
 import { useFace } from "../lib/faces";
 import { usePublishedTeams, type PublishedTeam } from "../lib/publishedTeams";
 import { crowdRanking, crowdTeamOrder, mostSplit, playersVsCrowd, SKILLS, teamGaps, useScoutResults, type ScoutPlayer, type ScoutResults, type Skill } from "../lib/scout";
 import { standings, useSeries } from "../lib/series";
 import { TeamCrest } from "../lib/teamLogos";
-import "../styles/theme.css";
 import "./scout.css";
 
 type SortKey = Skill | "overall";
 const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "players", label: "Players" },
+  { id: "overview", label: "Overview", glyph: "leaderboard" },
+  { id: "players", label: "Players", glyph: "teams" },
   { id: "skills", label: "Skills" },
   { id: "teams", label: "Teams" },
   { id: "talk", label: "Talking points" },
@@ -31,14 +32,13 @@ type Tab = (typeof TABS)[number]["id"];
 const SKILL_TITLE: Record<Skill, string> = { strategy: "The tacticians", macro: "Economy machines", micro: "Micro masters", teamwork: "Team players" };
 const n1 = (v: number | null | undefined) => Number(v ?? 0).toFixed(1);
 const skillsOf = (p: ScoutPlayer) => SKILLS.map((s) => ({ key: s.key, label: s.label, v: Number(p[s.key] ?? 0) }));
+const shownOf = (r: ScoutResults) => r.players.filter((p) => p.shown && p.overall !== null);
 
-/** One skill clearly above the player's other three: the gap from their average. */
 function specialty(p: ScoutPlayer) {
   const sk = skillsOf(p).sort((a, b) => b.v - a.v);
   const rest = sk.slice(1).reduce((a, x) => a + x.v, 0) / 3;
   return { ...sk[0], gap: sk[0].v - rest };
 }
-/** How even the four skills are (lower = more all-round). */
 const spread = (p: ScoutPlayer) => { const v = skillsOf(p).map((x) => x.v); const m = v.reduce((a, b) => a + b, 0) / 4; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / 4); };
 
 function useTab(): [Tab, (t: Tab) => void] {
@@ -52,27 +52,16 @@ export function ScoutResultsPage() {
   const r = useScoutResults();
   const teams = usePublishedTeams() ?? [];
   const [tab, go] = useTab();
-
-  if (!r) return <div className="sc sr"><p className="muted">Loading…</p></div>;
   const name = (t: number) => teams[t]?.name ?? `Team ${t + 1}`;
+  const sub = r ? <>How {r.respondents} {r.respondents === 1 ? "person rates" : "people rate"} every player's <b>Strategy</b>, <b>Macro</b>, <b>Micro</b> and <b>Teamwork</b>, from 1 (under 1000 Elo) to 10 (2000+). Totals only, live.</> : "Loading…";
+  const cta = r?.open
+    ? <a className="btn btn-primary" href="/scout"><ClipboardList size={16} /> Add your ratings <ArrowRight size={15} /></a>
+    : r ? <span className="pub-countdown"><Lock size={15} /> Closed: the crowd's final ratings</span> : null;
 
   return (
-    <div className="sc sr">
-      <header className="sc-hero">
-        <span className="sc-kicker">League of Shaheens VI</span>
-        <h1>What the crowd thinks</h1>
-        <p>The Crowd Scouting Report: how {r.respondents} {r.respondents === 1 ? "person rates" : "people rate"} every player's Strategy, Macro, Micro and Teamwork, from 1 (under 1000 Elo) to 10 (2000+). Totals only, live.</p>
-        {r.open
-          ? <a className="btn btn-primary sr-cta" href="/scout"><ClipboardList size={16} /> Add your ratings <ArrowRight size={15} /></a>
-          : <p className="sc-locked"><Lock size={15} /> The report is closed: these are the crowd's final ratings.</p>}
-      </header>
-
-      <nav className="sr-tabs" role="tablist" aria-label="Views">
-        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => go(t.id)}>{t.label}</button>)}
-      </nav>
-
-      {!r.respondents ? <p className="card card-pad">No ratings yet. {r.open ? "Be the first: tap Add your ratings." : ""}</p> : (
-        <div role="tabpanel">
+    <PublicShell kicker="What the crowd thinks" title="Crowd scouting" sub={sub} cta={cta} tabs={TABS} tab={tab} onTab={go}>
+      {!r ? <p className="muted">Loading…</p> : !r.respondents ? <div className="psh-panel"><p>No ratings yet. {r.open ? "Be the first: tap Add your ratings." : ""}</p></div> : (
+        <div className="sr" role="tabpanel">
           {tab === "overview" && <Overview r={r} teams={teams} name={name} go={go} />}
           {tab === "players" && <Players r={r} teams={teams} name={name} />}
           {tab === "skills" && <Skills r={r} teams={teams} />}
@@ -81,7 +70,7 @@ export function ScoutResultsPage() {
           {tab === "table" && <VsTable r={r} teams={teams} name={name} />}
         </div>
       )}
-    </div>
+    </PublicShell>
   );
 }
 
@@ -94,7 +83,6 @@ function Face({ p, teams, size = 42 }: { p: ScoutPlayer; teams: PublishedTeam[];
   return url ? <img className="sc-face" src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" style={style} /> : <span className="sc-face sc-ini" style={style}>{p.name.slice(0, 1).toUpperCase()}</span>;
 }
 
-/** A compact line: rank, face, name and team, a value on the right. */
 function Line({ p, teams, rank, value, sub }: { p: ScoutPlayer; teams: PublishedTeam[]; rank?: number; value: string; sub?: string }) {
   return (
     <div className="sr-li" style={{ ["--c" as any]: teams[p.team]?.color }}>
@@ -106,22 +94,12 @@ function Line({ p, teams, rank, value, sub }: { p: ScoutPlayer; teams: Published
   );
 }
 
-function TeamOrder({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
-  const order = crowdTeamOrder(r);
-  const best = Math.max(1, ...order.map((t) => Number(t.rating)));
-  return (
-    <ol className="sr-teams">
-      {order.map((t, i) => (
-        <li key={t.team} style={{ ["--c" as any]: teams[t.team]?.color }}>
-          <span className="sr-n">{i + 1}</span>
-          <TeamCrest name={name(t.team)} size={30} />
-          <span className="sr-team-name"><b>{name(t.team)}</b><small>{t.n} rated player{t.n === 1 ? "" : "s"}</small></span>
-          <span className="sr-bar"><i style={{ width: `${(Number(t.rating) / best) * 100}%` }} /></span>
-          <b className="sr-val">{n1(t.rating)}</b>
-        </li>
-      ))}
-    </ol>
-  );
+/** A tooltip that follows the pointer over a chart. */
+function useTip() {
+  const [tip, setTip] = useState<{ x: number; y: number; html: React.ReactNode } | null>(null);
+  const on = (e: React.PointerEvent, html: React.ReactNode) => { const b = (e.currentTarget as Element).closest(".sr-chart")!.getBoundingClientRect(); setTip({ x: e.clientX - b.left, y: e.clientY - b.top, html }); };
+  const el = tip && <div className="sr-tip" style={{ left: tip.x, top: tip.y }}>{tip.html}</div>;
+  return { on, off: () => setTip(null), el };
 }
 
 // ---------------------------------------------------------------- Overview
@@ -129,25 +107,54 @@ function Overview({ r, teams, name, go }: { r: ScoutResults; teams: PublishedTea
   const top = crowdRanking(r);
   const ratings = r.players.reduce((a, p) => a + p.n, 0);
   const order = crowdTeamOrder(r);
+  const best = Math.max(1, ...order.map((t) => Number(t.rating)));
   return (
     <>
       <div className="sr-stats">
         <div><b>{r.respondents}</b><span>{r.respondents === 1 ? "person" : "people"} answered</span></div>
         <div><b>{ratings}</b><span>player ratings</span></div>
-        <div><b>{top[0] ? top[0].name : "–"}</b><span>the crowd's #1</span></div>
-        <div><b>{order[0] ? name(order[0].team) : "–"}</b><span>the crowd's favourite team</span></div>
+        <div><b>{top[0]?.name ?? "–"}</b><span>the crowd's #1</span></div>
+        <div><b>{order[0] ? name(order[0].team) : "–"}</b><span>the crowd's favourite</span></div>
       </div>
-      <section className="sr-sec">
-        <h2>The crowd's team order</h2>
-        <p className="muted small">Each team's average rating, from its rated players.</p>
-        <TeamOrder r={r} teams={teams} name={name} />
-      </section>
-      <section className="sr-sec">
-        <h2>The top 5</h2>
-        <div className="sr-list">{top.slice(0, 5).map((p, i) => <Line key={p.id} p={p} teams={teams} rank={i + 1} value={n1(p.overall)} />)}</div>
-        <button className="btn btn-ghost btn-sm sr-more" onClick={() => go("players")}>Every player <ArrowRight size={14} /></button>
-      </section>
+      <div className="sr-two">
+        <section className="psh-panel">
+          <h3>The crowd's team order</h3>
+          <p className="muted small">Each team's average player rating.</p>
+          <ol className="sr-teams">
+            {order.map((t, i) => (
+              <li key={t.team} style={{ ["--c" as any]: teams[t.team]?.color }}>
+                <span className="sr-n">{i + 1}</span>
+                <TeamCrest name={name(t.team)} size={30} />
+                <span className="sr-team-name"><b>{name(t.team)}</b><small>{t.n} rated player{t.n === 1 ? "" : "s"}</small></span>
+                <span className="sr-bar"><i style={{ width: `${(Number(t.rating) / best) * 100}%` }} /></span>
+                <b className="sr-val">{n1(t.rating)}</b>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section className="psh-panel">
+          <h3>The top 10</h3>
+          <p className="muted small">Overall rating: the average of the four skills.</p>
+          <TopBars players={top.slice(0, 10)} teams={teams} />
+          <button className="btn btn-ghost btn-sm sr-more" onClick={() => go("players")}>Every player <ArrowRight size={14} /></button>
+        </section>
+      </div>
     </>
+  );
+}
+
+/** Horizontal bars, 0–10, the player's name on the left and the value at the end. */
+function TopBars({ players, teams }: { players: ScoutPlayer[]; teams: PublishedTeam[] }) {
+  return (
+    <div className="sr-hbars" role="img" aria-label="The top players' ratings">
+      {players.map((p, i) => (
+        <div key={p.id} className="sr-hbar" style={{ ["--c" as any]: teams[p.team]?.color }} title={`${p.name}: ${n1(p.overall)} (${p.n} rating${p.n === 1 ? "" : "s"})`}>
+          <span className="sr-hbar-l"><i>{i + 1}</i>{p.name}</span>
+          <span className="sr-hbar-track"><span className="sr-hbar-fill" style={{ width: `${(Number(p.overall) / 10) * 100}%` }} /></span>
+          <b>{n1(p.overall)}</b>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -155,9 +162,27 @@ function Overview({ r, teams, name, go }: { r: ScoutResults; teams: PublishedTea
 function Players({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
   const [sort, setSort] = useState<SortKey>("overall");
   const [team, setTeam] = useState<number | null>(null);
-  const players = useMemo(() => r.players.filter((p) => p.shown && p.overall !== null && (team === null || p.team === team)).sort((a, b) => Number(b[sort]) - Number(a[sort]) || Number(b.overall) - Number(a.overall)), [r, sort, team]);
+  const [x, setX] = useState<Skill>("micro");
+  const [y, setY] = useState<Skill>("strategy");
+  const all = shownOf(r);
+  const players = useMemo(() => all.filter((p) => team === null || p.team === team).sort((a, b) => Number(b[sort]) - Number(a[sort]) || Number(b.overall) - Number(a.overall)), [r, sort, team]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="sr-sec">
+    <>
+      <section className="psh-panel">
+        <h3>Skill map</h3>
+        <p className="muted small">Each dot is a player, in their team's colour. Pick the two skills to compare: top right is strong at both.</p>
+        <div className="sr-chips">
+          <span className="muted xs">Across</span>
+          {SKILLS.map((s) => <button key={s.key} className={`chip ${x === s.key ? "is-on" : ""}`} aria-pressed={x === s.key} onClick={() => setX(s.key)} disabled={y === s.key}>{s.label}</button>)}
+        </div>
+        <div className="sr-chips">
+          <span className="muted xs">Up</span>
+          {SKILLS.map((s) => <button key={s.key} className={`chip ${y === s.key ? "is-on" : ""}`} aria-pressed={y === s.key} onClick={() => setY(s.key)} disabled={x === s.key}>{s.label}</button>)}
+        </div>
+        <Scatter players={all} teams={teams} x={x} y={y} highlight={team} />
+        <TeamKey teams={teams} />
+      </section>
+      <PubTitle kicker="Sort and filter" title="Every player" />
       <div className="sr-filters">
         <div className="sr-chips" role="group" aria-label="Sort by">
           <span className="muted xs">Sort</span>
@@ -175,7 +200,48 @@ function Players({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; 
         {players.map((p, i) => <PlayerRow key={p.id} p={p} rank={i + 1} teams={teams} sort={sort} />)}
         {!players.length && <p className="muted small">Nobody rated yet{team !== null ? ` in ${name(team)}` : ""}.</p>}
       </div>
-    </section>
+    </>
+  );
+}
+
+function TeamKey({ teams }: { teams: PublishedTeam[] }) {
+  return <div className="sr-key">{teams.map((t, i) => <span key={i}><i style={{ background: t.color }} />{t.name}</span>)}</div>;
+}
+
+/** A scatter of two skills, 1–10 each, a dot per player; the highlighted team's dots stay bright. */
+function Scatter({ players, teams, x, y, highlight }: { players: ScoutPlayer[]; teams: PublishedTeam[]; x: Skill; y: Skill; highlight: number | null }) {
+  const W = 640, H = 400, L = 44, R = 16, T = 14, B = 40;
+  const sx = (v: number) => L + ((v - 1) / 9) * (W - L - R), sy = (v: number) => H - B - ((v - 1) / 9) * (H - T - B);
+  const tip = useTip();
+  const label = (k: Skill) => SKILLS.find((s) => s.key === k)!.label;
+  // the five best on x + y get their names next to their dots
+  const named = new Set([...players].sort((a, b) => Number(b[x]) + Number(b[y]) - Number(a[x]) - Number(a[y])).slice(0, 5).map((p) => p.id));
+  return (
+    <div className="sr-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Players by ${label(x)} (across) and ${label(y)} (up)`}>
+        {[1, 4, 7, 10].map((v) => (
+          <g key={v} className="sr-grid">
+            <line x1={sx(v)} x2={sx(v)} y1={T} y2={H - B} /><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} />
+            <text x={sx(v)} y={H - B + 18} textAnchor="middle">{v}</text>
+            <text x={L - 10} y={sy(v) + 4} textAnchor="end">{v}</text>
+          </g>
+        ))}
+        <text className="sr-axis" x={(L + W - R) / 2} y={H - 4} textAnchor="middle">{label(x)} →</text>
+        <text className="sr-axis" x={12} y={(T + H - B) / 2} textAnchor="middle" transform={`rotate(-90 12 ${(T + H - B) / 2})`}>{label(y)} →</text>
+        {players.map((p) => {
+          const cx = sx(Number(p[x])), cy = sy(Number(p[y]));
+          const dim = highlight !== null && p.team !== highlight;
+          return (
+            <g key={p.id} className={`sr-dot${dim ? " is-dim" : ""}`} onPointerMove={(e) => tip.on(e, <><b>{p.name}</b><span>{teams[p.team]?.name}</span><span>{label(x)} {n1(p[x])} · {label(y)} {n1(p[y])}</span></>)} onPointerLeave={tip.off}>
+              <circle cx={cx} cy={cy} r={16} fill="transparent" />
+              <circle cx={cx} cy={cy} r={7} fill={teams[p.team]?.color} stroke="#140d08" strokeWidth={2} />
+              {named.has(p.id) && !dim && <text x={cx + 11} y={cy + 4} className="sr-dot-l">{p.name}</text>}
+            </g>
+          );
+        })}
+      </svg>
+      {tip.el}
+    </div>
   );
 }
 
@@ -199,98 +265,158 @@ function PlayerRow({ p, rank, teams, sort }: { p: ScoutPlayer; rank: number; tea
 
 // ---------------------------------------------------------------- Skills
 function Skills({ r, teams }: { r: ScoutResults; teams: PublishedTeam[] }) {
-  const shown = r.players.filter((p) => p.shown && p.overall !== null);
+  const shown = shownOf(r);
   const specialists = shown.map((p) => ({ p, s: specialty(p) })).filter((x) => x.s.gap >= 0.75).sort((a, b) => b.s.gap - a.s.gap).slice(0, 6);
   const allRound = [...shown].filter((p) => Number(p.overall) >= 6).sort((a, b) => spread(a) - spread(b)).slice(0, 4);
   return (
     <>
-      <div className="sr-grid">
+      <div className="sr-two">
         {SKILLS.map((s) => (
-          <section key={s.key} className="sr-sec sr-card">
-            <h2>{SKILL_TITLE[s.key]}</h2>
+          <section key={s.key} className="psh-panel">
+            <h3>{SKILL_TITLE[s.key]}</h3>
             <p className="muted small">The top 5 at {s.label.toLowerCase()}: {s.hint.toLowerCase()}.</p>
-            <div className="sr-list">{[...shown].sort((a, b) => Number(b[s.key]) - Number(a[s.key])).slice(0, 5).map((p, i) => <Line key={p.id} p={p} teams={teams} rank={i + 1} value={n1(p[s.key])} />)}</div>
+            <TopBars players={[...shown].sort((a, b) => Number(b[s.key]) - Number(a[s.key])).slice(0, 5).map((p) => ({ ...p, overall: p[s.key] }))} teams={teams} />
           </section>
         ))}
       </div>
-      <section className="sr-sec">
-        <h2>Specialists</h2>
-        <p className="muted small">One skill well above their other three.</p>
-        {specialists.length
-          ? <div className="sr-list">{specialists.map(({ p, s }) => <Line key={p.id} p={p} teams={teams} value={`+${s.gap.toFixed(1)}`} sub={`${s.label} ${s.v.toFixed(1)}, the rest ${(s.v - s.gap).toFixed(1)} on average`} />)}</div>
-          : <p className="muted small">Nobody stands out at just one skill yet.</p>}
-      </section>
-      <section className="sr-sec">
-        <h2>All-rounders</h2>
-        <p className="muted small">Good at everything: the most even four skills among those rated 6 or more.</p>
-        {allRound.length
-          ? <div className="sr-list">{allRound.map((p) => <Line key={p.id} p={p} teams={teams} value={n1(p.overall)} sub={skillsOf(p).map((x) => x.v.toFixed(1)).join(" · ")} />)}</div>
-          : <p className="muted small">Not enough ratings yet.</p>}
-      </section>
+      <div className="sr-two">
+        <section className="psh-panel">
+          <h3>Specialists</h3>
+          <p className="muted small">One skill well above their other three.</p>
+          {specialists.length
+            ? <div className="sr-list">{specialists.map(({ p, s }) => <Line key={p.id} p={p} teams={teams} value={`+${s.gap.toFixed(1)}`} sub={`${s.label} ${s.v.toFixed(1)}, the rest ${(s.v - s.gap).toFixed(1)}`} />)}</div>
+            : <p className="muted small">Nobody stands out at just one skill yet.</p>}
+        </section>
+        <section className="psh-panel">
+          <h3>All-rounders</h3>
+          <p className="muted small">The most even four skills, among those rated 6 or more.</p>
+          {allRound.length
+            ? <div className="sr-list">{allRound.map((p) => <Line key={p.id} p={p} teams={teams} value={n1(p.overall)} sub={skillsOf(p).map((x) => x.v.toFixed(1)).join(" · ")} />)}</div>
+            : <p className="muted small">Not enough ratings yet.</p>}
+        </section>
+      </div>
     </>
   );
 }
 
 // ---------------------------------------------------------------- Teams
+function teamSkills(r: ScoutResults, t: number) {
+  const ps = shownOf(r).filter((p) => p.team === t);
+  const avg = (k: Skill) => (ps.length ? ps.reduce((a, p) => a + Number(p[k]), 0) / ps.length : null);
+  return { ps, sk: SKILLS.map((s) => ({ ...s, v: avg(s.key) })) };
+}
+
 function Teams({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
   const order = crowdTeamOrder(r);
   const ids = [...order.map((t) => t.team), ...teams.map((_, i) => i).filter((i) => !order.some((t) => t.team === i))];
+  const vals = ids.flatMap((t) => teamSkills(r, t).sk.map((s) => s.v).filter((v): v is number => v !== null));
+  const lo = Math.min(...vals, 10), hi = Math.max(...vals, 1);
+  const shade = (v: number) => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
   return (
-    <div className="sr-grid">
-      {ids.map((t, i) => {
-        const ps = r.players.filter((p) => p.team === t && p.shown && p.overall !== null);
-        const avg = (k: Skill) => (ps.length ? ps.reduce((a, p) => a + Number(p[k]), 0) / ps.length : 0);
-        const sk = SKILLS.map((s) => ({ ...s, v: avg(s.key) }));
-        const strong = [...sk].sort((a, b) => b.v - a.v)[0], weak = [...sk].sort((a, b) => a.v - b.v)[0];
-        const star = [...ps].sort((a, b) => Number(b.overall) - Number(a.overall))[0];
-        return (
-          <section key={t} className="sr-sec sr-card sr-teamcard" style={{ ["--c" as any]: teams[t]?.color }}>
-            <h2><span className="sr-n">{order.some((o) => o.team === t) ? i + 1 : "–"}</span><TeamCrest name={name(t)} size={30} /> {name(t)}</h2>
-            {ps.length ? (
-              <>
-                {sk.map((s) => (
-                  <div key={s.key} className="sr-skill sr-skill-wide"><em>{s.label}</em><span className="sr-bar"><i style={{ width: `${s.v * 10}%` }} /></span><b>{s.v.toFixed(1)}</b></div>
-                ))}
-                <p className="small sr-note">Strongest at <b>{strong.label.toLowerCase()}</b>{strong.key !== weak.key ? <>, weakest at <b>{weak.label.toLowerCase()}</b></> : null}. Star: <b>{star.name}</b> ({n1(star.overall)}).</p>
-              </>
-            ) : <p className="muted small">No ratings for this team yet.</p>}
-          </section>
-        );
-      })}
-    </div>
+    <>
+      <section className="psh-panel">
+        <h3>Teams at a glance</h3>
+        <p className="muted small">Each team's average at each skill. Brighter gold is stronger (from {lo.toFixed(1)} to {hi.toFixed(1)}).</p>
+        <div className="sr-heat" role="table" aria-label="Teams by skill">
+          <div className="sr-heat-row sr-heat-head" role="row"><span role="columnheader" />{SKILLS.map((s) => <span key={s.key} role="columnheader">{s.label}</span>)}</div>
+          {ids.map((t) => (
+            <div key={t} className="sr-heat-row" role="row">
+              <span className="sr-heat-team" role="rowheader"><TeamCrest name={name(t)} size={22} /><b>{name(t)}</b></span>
+              {teamSkills(r, t).sk.map((s) => (
+                <span key={s.key} role="cell" className="sr-heat-cell" style={s.v === null ? undefined : { ["--a" as any]: (0.12 + shade(s.v) * 0.78).toFixed(2), color: shade(s.v) > 0.55 ? "#1a110b" : undefined }} title={`${name(t)} · ${s.label}: ${s.v === null ? "no ratings" : s.v.toFixed(1)}`}>
+                  {s.v === null ? "–" : s.v.toFixed(1)}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="sr-two sr-three">
+        {ids.map((t, i) => {
+          const { ps, sk } = teamSkills(r, t);
+          const set = sk.filter((s) => s.v !== null) as (typeof sk[number] & { v: number })[];
+          const strong = [...set].sort((a, b) => b.v - a.v)[0], weak = [...set].sort((a, b) => a.v - b.v)[0];
+          const star = [...ps].sort((a, b) => Number(b.overall) - Number(a.overall))[0];
+          return (
+            <section key={t} className="psh-panel tinted" style={{ ["--c" as any]: teams[t]?.color }}>
+              <h3 className="sr-team-h"><span className="sr-n">{order.some((o) => o.team === t) ? i + 1 : "–"}</span><TeamCrest name={name(t)} size={34} /> {name(t)}</h3>
+              {ps.length ? (
+                <>
+                  {set.map((s) => <div key={s.key} className="sr-skill sr-skill-wide"><em>{s.label}</em><span className="sr-bar"><i style={{ width: `${s.v * 10}%` }} /></span><b>{s.v.toFixed(1)}</b></div>)}
+                  <p className="small sr-note">Strongest at <b>{strong.label.toLowerCase()}</b>{strong.key !== weak.key ? <>, weakest at <b>{weak.label.toLowerCase()}</b></> : null}. Star: <b>{star.name}</b> ({n1(star.overall)}).</p>
+                </>
+              ) : <p className="muted small">No ratings for this team yet.</p>}
+            </section>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
 // ---------------------------------------------------------------- Talking points
 function Talk({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; name: (t: number) => string }) {
-  const shown = r.players.filter((p) => p.shown && p.overall !== null);
+  const shown = shownOf(r);
   const split = mostSplit(r, 4).filter((p) => Number(p.split) > 0);
   const pvc = playersVsCrowd(r, 4);
   const known = [...shown].sort((a, b) => b.n - a.n || Number(b.overall) - Number(a.overall)).slice(0, 5);
   const maxN = Math.max(1, ...shown.map((p) => p.n));
   const gems = [...shown].filter((p) => p.n <= Math.max(1, Math.ceil(maxN / 2)) && Number(p.overall) >= 7).sort((a, b) => Number(b.overall) - Number(a.overall)).slice(0, 4);
   return (
-    <div className="sr-grid">
-      <section className="sr-sec sr-card">
-        <h2>The crowd is split on</h2>
-        <p className="muted small">The widest spread of ratings: some rate them high, others low.</p>
-        {split.length ? <div className="sr-list">{split.map((p) => <Line key={p.id} p={p} teams={teams} value={`±${n1(p.split)}`} sub={`${n1(p.overall)} on average`} />)}</div> : <p className="muted small">Everyone agrees so far.</p>}
+    <>
+      <section className="psh-panel">
+        <h3>How sure is the crowd?</h3>
+        <p className="muted small">Each player's average (the dot) and how far apart the ratings are (the line): a long line means the crowd disagrees.</p>
+        <Agreement players={[...shown].sort((a, b) => Number(b.overall) - Number(a.overall)).slice(0, 14)} teams={teams} />
       </section>
-      <section className="sr-sec sr-card">
-        <h2>Players vs the crowd</h2>
-        <p className="muted small">Where the players rate someone differently from everyone else.</p>
-        {pvc.length ? <div className="sr-list">{pvc.map(({ p, gap }) => <Line key={p.id} p={p} teams={teams} value={`${gap > 0 ? "+" : ""}${gap.toFixed(1)}`} sub={`players ${n1(p.by_players)} · crowd ${n1(p.crowd)}`} />)}</div> : <p className="muted small">Shows once both players and spectators have rated the same people.</p>}
-      </section>
-      <section className="sr-sec sr-card">
-        <h2>The best known</h2>
-        <p className="muted small">Rated by the most people.</p>
-        <div className="sr-list">{known.map((p) => <Line key={p.id} p={p} teams={teams} value={`${p.n}`} sub={`${name(p.team)} · ${n1(p.overall)} overall`} />)}</div>
-      </section>
-      <section className="sr-sec sr-card">
-        <h2>Hidden gems</h2>
-        <p className="muted small">Fewer people know them, but those who do rate them 7 or more.</p>
-        {gems.length ? <div className="sr-list">{gems.map((p) => <Line key={p.id} p={p} teams={teams} value={n1(p.overall)} sub={`${p.n} rating${p.n === 1 ? "" : "s"} · ${name(p.team)}`} />)}</div> : <p className="muted small">None yet.</p>}
-      </section>
+      <div className="sr-two">
+        <section className="psh-panel">
+          <h3>The crowd is split on</h3>
+          <p className="muted small">Some rate them high, others low.</p>
+          {split.length ? <div className="sr-list">{split.map((p) => <Line key={p.id} p={p} teams={teams} value={`±${n1(p.split)}`} sub={`${n1(p.overall)} on average`} />)}</div> : <p className="muted small">Everyone agrees so far.</p>}
+        </section>
+        <section className="psh-panel">
+          <h3>Players vs the crowd</h3>
+          <p className="muted small">Where the players rate someone differently from everyone else.</p>
+          {pvc.length ? <div className="sr-list">{pvc.map(({ p, gap }) => <Line key={p.id} p={p} teams={teams} value={`${gap > 0 ? "+" : ""}${gap.toFixed(1)}`} sub={`players ${n1(p.by_players)} · crowd ${n1(p.crowd)}`} />)}</div> : <p className="muted small">Shows once both players and spectators have rated the same people.</p>}
+        </section>
+        <section className="psh-panel">
+          <h3>The best known</h3>
+          <p className="muted small">Rated by the most people.</p>
+          <div className="sr-list">{known.map((p) => <Line key={p.id} p={p} teams={teams} value={`${p.n}`} sub={`${name(p.team)} · ${n1(p.overall)} overall`} />)}</div>
+        </section>
+        <section className="psh-panel">
+          <h3>Hidden gems</h3>
+          <p className="muted small">Fewer people know them, but those who do rate them 7 or more.</p>
+          {gems.length ? <div className="sr-list">{gems.map((p) => <Line key={p.id} p={p} teams={teams} value={n1(p.overall)} sub={`${p.n} rating${p.n === 1 ? "" : "s"} · ${name(p.team)}`} />)}</div> : <p className="muted small">None yet.</p>}
+        </section>
+      </div>
+    </>
+  );
+}
+
+/** A dot plot on 1–10: the average, with a line ± the spread. */
+function Agreement({ players, teams }: { players: ScoutPlayer[]; teams: PublishedTeam[] }) {
+  const W = 640, ROW = 30, L = 118, R = 20, T = 8, H = T + players.length * ROW + 26;
+  const sx = (v: number) => L + ((Math.min(10, Math.max(1, v)) - 1) / 9) * (W - L - R);
+  const tip = useTip();
+  return (
+    <div className="sr-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Each player's average rating and the spread of ratings">
+        {[1, 4, 7, 10].map((v) => <g key={v} className="sr-grid"><line x1={sx(v)} x2={sx(v)} y1={T} y2={H - 24} /><text x={sx(v)} y={H - 8} textAnchor="middle">{v}</text></g>)}
+        {players.map((p, i) => {
+          const y = T + i * ROW + ROW / 2, m = Number(p.overall), s = Number(p.split ?? 0), c = teams[p.team]?.color;
+          return (
+            <g key={p.id} className="sr-dot" onPointerMove={(e) => tip.on(e, <><b>{p.name}</b><span>{n1(m)} average · ±{n1(s)}</span><span>{p.n} rating{p.n === 1 ? "" : "s"}</span></>)} onPointerLeave={tip.off}>
+              <rect x={0} y={y - ROW / 2} width={W} height={ROW} fill="transparent" />
+              <text x={L - 12} y={y + 4} textAnchor="end" className="sr-row-l">{p.name}</text>
+              <line x1={sx(m - s)} x2={sx(m + s)} y1={y} y2={y} stroke={c} strokeWidth={4} strokeLinecap="round" opacity={0.55} />
+              <circle cx={sx(m)} cy={y} r={6.5} fill={c} stroke="#140d08" strokeWidth={2} />
+            </g>
+          );
+        })}
+      </svg>
+      {tip.el}
     </div>
   );
 }
@@ -301,11 +427,29 @@ function VsTable({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; 
   const played = series.filter((s) => s.stage === "group" && s.status === "done").length;
   const table = standings(series, teams.length);
   const gaps = teamGaps(r, table.map((x) => x.team));
+  const crowd = crowdTeamOrder(r).map((t) => t.team);
   const row = (t: number) => table.find((x) => x.team === t);
+  const W = 640, ROW = 52, T = 34, H = T + Math.max(crowd.length, gaps.length) * ROW + 8, X1 = 200, X2 = W - 200;
+  const y = (i: number) => T + i * ROW + ROW / 2;
   return (
-    <section className="sr-sec">
-      <h2>Expectations vs reality</h2>
-      <p className="muted small">{played ? `The real table after ${played} set${played === 1 ? "" : "s"}, against where the crowd put each team.` : "No sets played yet: once the group stage starts, this shows who's doing better or worse than the crowd expected."}</p>
+    <>
+      <section className="psh-panel">
+        <h3>Expectations vs reality</h3>
+        <p className="muted small">{played ? `Left: where the crowd put each team. Right: the real table after ${played} set${played === 1 ? "" : "s"}. A line going up means better than expected.` : "Left: where the crowd put each team. Right: the table, which fills in once the group stage starts."}</p>
+        <div className="sr-chart">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The crowd's team order joined to the real table">
+            <text className="sr-axis" x={X1} y={18} textAnchor="end">The crowd</text>
+            <text className="sr-axis" x={X2} y={18}>The table</text>
+            {gaps.map((g, i) => {
+              const from = crowd.indexOf(g.team);
+              if (from < 0) return null;
+              return <line key={g.team} x1={X1 + 8} y1={y(from)} x2={X2 - 8} y2={y(i)} stroke={teams[g.team]?.color} strokeWidth={from === i ? 3 : 5} strokeLinecap="round" opacity={played ? 0.9 : 0.4} />;
+            })}
+            {crowd.map((t, i) => <text key={t} x={X1 - 6} y={y(i) + 5} textAnchor="end" className="sr-row-l">{name(t)} <tspan className="sr-row-n">{i + 1}</tspan></text>)}
+            {gaps.map((g, i) => <text key={g.team} x={X2 + 6} y={y(i) + 5} className="sr-row-l"><tspan className="sr-row-n">{i + 1}</tspan> {name(g.team)}</text>)}
+          </svg>
+        </div>
+      </section>
       <div className="sr-vs">
         <div className="sr-vs-head"><span>Table</span><span>Team</span><span>Crowd</span></div>
         {gaps.map((g) => (
@@ -318,6 +462,6 @@ function VsTable({ r, teams, name }: { r: ScoutResults; teams: PublishedTeam[]; 
           </div>
         ))}
       </div>
-    </section>
+    </>
   );
 }

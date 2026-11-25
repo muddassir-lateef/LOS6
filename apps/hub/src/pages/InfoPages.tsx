@@ -5,7 +5,8 @@
 
 import { Backpack, BookOpen, Check, Eye, Info, Pencil, Save, ScrollText } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { Glyph, Wordmark } from "../components/Brand";
+import { Glyph } from "../components/Brand";
+import { PublicShell } from "../components/PublicShell";
 import { PaperBackdrop } from "../components/Paper";
 import { offerUndo } from "../lib/undo";
 import { supabase, type Auth } from "../lib/auth";
@@ -122,21 +123,11 @@ export function InfoView({ initial = "info" }: { initial?: Slug }) {
 
 /** /guide: the same pages without signing in, for sharing the link anywhere. */
 export function GuidePage() {
-  useTheme("system");
   const initial = (["info", "players", "rules"] as Slug[]).find((s) => location.hash === "#" + s) ?? "info";
   return (
-    <div className="sp">
-      <PaperBackdrop />
-      <header className="sp-bar">
-        <Wordmark size={20} sub />
-        <span className="spacer" />
-        <a className="btn btn-sm" href="/">Open the hub</a>
-      </header>
-      <main className="sp-main">
-        <h1 className="sp-page-title"><BookOpen size={22} /> Event info</h1>
-        <InfoView initial={initial} />
-      </main>
-    </div>
+    <PublicShell kicker="Times, venue, what to bring, the rules" title="Event info">
+      <div className="psh-narrow"><InfoView initial={initial} /></div>
+    </PublicShell>
   );
 }
 

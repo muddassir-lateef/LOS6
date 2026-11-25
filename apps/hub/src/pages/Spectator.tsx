@@ -38,21 +38,26 @@ import { fx, useCoinSound } from "../lib/coinFx";
 import { Volume2, VolumeX } from "lucide-react";
 import "../styles/theme.css";
 import { useScoutState } from "../lib/scout";
+import { EVENT_SECTIONS, EventSections, type EventSection } from "./Public";
+import { SiteMenu } from "../components/SiteNav";
 import "./portal.css";
 import "./spectator.css";
 
-type Tab = "home" | "predict" | "polls" | "ranks" | "food" | "me" | "info";
+type Tab = "home" | "predict" | "polls" | "ranks" | "event" | "me";
 const TABS: { id: Tab; label: string; icon: typeof Home; glyph: string }[] = [
   { id: "home", label: "Home", icon: Home, glyph: "home" },
   { id: "predict", label: "Predict", icon: Coins, glyph: "predictions" },
   { id: "polls", label: "Polls", icon: Vote, glyph: "polls" },
   { id: "ranks", label: "Ranks", icon: Trophy, glyph: "leaderboard" },
-  { id: "food", label: "Food", icon: UtensilsCrossed, glyph: "food" },
+  { id: "event", label: "Event", icon: CalendarDays, glyph: "schedule" },
   { id: "me", label: "Me", icon: User, glyph: "profile" },
 ];
 
+/** #event/matches opens the Event tab on Matches; the old #food and #info links land on those sections. */
+const OLD: Record<string, EventSection> = { "#food": "food", "#info": "info" };
+const sectionOf = (): EventSection => (OLD[location.hash] ?? (EVENT_SECTIONS.find((s) => location.hash === `#event/${s.id}`)?.id ?? "schedule")) as EventSection;
 function useHashTab(): [Tab, (t: Tab) => void] {
-  const read = () => (location.hash === "#info" ? "info" : TABS.find((t) => `#${t.id}` === location.hash)?.id ?? "home") as Tab;
+  const read = () => (OLD[location.hash] ? "event" : TABS.find((t) => location.hash.split("/")[0] === `#${t.id}`)?.id ?? "home") as Tab;
   const [tab, setTab] = useState<Tab>(read);
   useEffect(() => {
     const on = () => setTab(read());
@@ -86,6 +91,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
       <header className="sp-bar">
         <Wordmark size={20} sub />
         <span className="spacer" />
+        <SiteMenu />
         {wallet && (
           <button className="sp-wallet" onClick={() => go("ranks")} aria-label={`${coinFmt(wallet.coins)} Indy Coins. See the leaderboard`}>
             <img key={wallet.coins} className="sp-wallet-coin" src="/brand/coin-96.webp" alt="" width={22} height={22} />
@@ -136,16 +142,7 @@ export function Spectator({ auth, reg, onEditRegistration }: { auth: Auth; reg: 
           </Page>
         )}
         {tab === "me" && <MeTab auth={auth} theme={theme} setTheme={setTheme} reg={reg} onEdit={onEditRegistration} go={go} />}
-        {tab === "food" && (
-          <Page title="Food & dining" icon={UtensilsCrossed}>
-            <FoodGuide />
-          </Page>
-        )}
-        {tab === "info" && (
-          <Page title="Event info" icon={BookOpen}>
-            <InfoView />
-          </Page>
-        )}
+        {tab === "event" && <EventTab />}
         </ErrorBoundary>
         </TabPanel>
       </main>
@@ -196,14 +193,22 @@ type MyVotes = ReturnType<typeof useMyVotes>;
 
 type Coins = { wallet: Wallet | null; refresh: () => void };
 
-/** The Crowd Scouting Report, while it's open: rate the players, rank the teams, earn coins. */
+/** The app's Event tab: every section of the public Home page, in the app (the section is in the address). */
+function EventTab() {
+  const [section, setSection] = useState<EventSection>(sectionOf);
+  useEffect(() => { const on = () => setSection(sectionOf()); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
+  const pick = (s: EventSection) => { history.replaceState(null, "", `#event/${s}`); setSection(s); scrollTo({ top: 0 }); };
+  return <EventSections section={section} onSection={pick} />;
+}
+
+/** Crowd scouting, while the form is open: rate the players you know for coins, and see what the crowd thinks. */
 function ScoutCard() {
   const st = useScoutState();
   if (!st?.open) return null;
   return (
     <a className="card sp-info-link sp-scout" href="/scout">
       <ClipboardList size={18} />
-      <span><b>The Crowd Scouting Report</b><span className="muted small">Rate the players, put them in tiers, rank the teams. {st.coins} Indy Coins for filling it in.</span></span>
+      <span><b>Crowd scouting</b><span className="muted small">Rate the players you know on Strategy, Macro, Micro and Teamwork. {st.coins} Indy Coins for filling it in.</span></span>
       <span aria-hidden="true">›</span>
     </a>
   );
@@ -226,15 +231,15 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
       <ScoutCard />
       <LiveDraftCard />
       <BestCasterCard me={me} />
-      <NextMealCard onOpen={() => go("food")} />
+      <NextMealCard onOpen={() => { location.hash = "#event/food"; }} />
       <nav className="sp-quick" aria-label="Event pages">
-        <a className="card sp-info-link" href="/public#matches"><CalendarDays size={18} /><span><b>Schedule & results</b><span className="muted small">Every match and the table</span></span></a>
-        <a className="card sp-info-link" href="/public#prizes"><Gift size={18} /><span><b>Prizes</b><span className="muted small">The gear up for grabs</span></span></a>
-        <a className="card sp-info-link" href="/public#maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus eight to draft</span></span></a>
+        <a className="card sp-info-link" href="#event/matches"><CalendarDays size={18} /><span><b>Schedule & results</b><span className="muted small">Every match and the table</span></span></a>
+        <a className="card sp-info-link" href="#event/prizes"><Gift size={18} /><span><b>Prizes</b><span className="muted small">The gear up for grabs</span></span></a>
+        <a className="card sp-info-link" href="#event/maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus eight to draft</span></span></a>
         <a className="card sp-info-link" href="/LOS6-Handbook.pdf" download><Download size={18} /><span><b>Handbook (print / PDF)</b><span className="muted small">Everything in one file</span></span></a>
       </nav>
       <TeamsSection me={me} />
-      <button className="card sp-info-link" onClick={() => go("info")}>
+      <button className="card sp-info-link" onClick={() => { location.hash = "#event/info"; }}>
         <BookOpen size={18} />
         <span><b>Event info</b><span className="muted small">Times, venue, what to bring and the tournament rules</span></span>
         <span aria-hidden="true">›</span>

@@ -2,6 +2,7 @@
 // (spectators & players, crew, organisers), one short page per topic, printable, shareable links.
 // Content: src/help. The dashboard's "?" buttons open the same pages in a side panel.
 
+import { SiteNav } from "../components/SiteNav";
 import { ArrowLeft, ArrowRight, BookOpen, Download, MessageCircleQuestion, Printer, Search, Share2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { HelpArticle } from "../components/HelpArticle";
@@ -45,13 +46,13 @@ export function HelpPageRoute() {
 
   return (
     <div className="help">
+      <SiteNav />
       <header className="help-top">
         <a className="help-brand" href="/help" onClick={(e) => { e.preventDefault(); go(null); }}><img src="/brand/logo-icon-96.webp" alt="" width={28} height={28} /> <b>LOS6 help</b></a>
         <label className="help-search"><Search size={16} />
           <input className="input" type="search" placeholder="Search: coins, draft, replay, offline…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the help" />
           {q && <button className="btn btn-ghost btn-icon btn-sm" aria-label="Clear" onClick={() => setQ("")}><X size={14} /></button>}
         </label>
-        <a className="btn btn-sm btn-ghost help-app" href="/">← App</a>
       </header>
 
       <main className="help-main">

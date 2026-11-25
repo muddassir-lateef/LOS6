@@ -6,7 +6,8 @@
 // whom ("Between Aqeel (5) and Combo (8)"). Answers can be changed until the crew locks it; half-done answers are kept on this device
 // until sent.
 
-import { ArrowLeft, ArrowRight, Check, Lock, Send, X } from "lucide-react";
+import { ArrowRight, Check, Lock, Send, X } from "lucide-react";
+import { PublicShell } from "../components/PublicShell";
 import { useEffect, useMemo, useState } from "react";
 import type { Auth } from "../lib/auth";
 import { useFace } from "../lib/faces";
@@ -82,22 +83,20 @@ export function ScoutPage({ auth }: { auth: Auth }) {
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
-  if (!teams || !ratings || !st) return <div className="sc"><p className="muted">Loading…</p></div>;
-  if (!teams.length) return <div className="sc"><Back /><p className="card card-pad">The teams aren't out yet. Come back once they're published.</p></div>;
+  if (!teams || !ratings || !st) return <PublicShell kicker="Crowd scouting" title="Scouting form"><p className="muted">Loading…</p></PublicShell>;
+  if (!teams.length) return <PublicShell kicker="Crowd scouting" title="Scouting form"><div className="psh-panel"><p>The teams aren't out yet. Come back once they're published.</p></div></PublicShell>;
   const byTeam = [...new Set(players.map((p) => p.team))].map((t) => players.filter((p) => p.team === t));
 
   return (
-    <div className="sc">
-      <Back />
-      <header className="sc-hero">
-        <span className="sc-kicker">League of Shaheens VI</span>
-        <h1>The Crowd Scouting Report</h1>
-        <p>Tap a player you know to rate them from 1 to 10 on each skill. Leave the rest: they count as not rated. The casters show what the crowd thinks, and later how it compares with what really happens. Only the totals are ever shown, never your own answers.</p>
+    <PublicShell kicker="Crowd scouting" title="Scouting form"
+      sub={<>Tap a player you know to rate them from 1 to 10 on each skill. Leave the rest. Only the totals are ever shown, never your own answers.</>}
+      cta={<a className="btn btn-ghost sc-results-link" href="/scouting">See the results <ArrowRight size={14} /></a>}>
+    <div className="sc sc-in-shell">
+      <div className="psh-panel sc-status">
         {open
           ? <p className="sc-coins">{sent?.paid ? <>You've earned your <b>{st.coins} Indy Coins</b>. You can still change your answers until it locks.</> : <>Rate at least {COINS_FROM} players for <b>{st.coins} Indy Coins</b>.</>}</p>
           : <p className="sc-locked"><Lock size={15} /> Locked: {sent?.at ? "your answers are in." : "answers aren't being taken right now."}</p>}
-        <a className="sc-results-link" href="/scouting">See what the crowd thinks so far <ArrowRight size={14} /></a>
-      </header>
+      </div>
 
       <div className="sc-guide" aria-label="What the numbers mean">
         <b>The scale, in that skill</b>
@@ -131,11 +130,8 @@ export function ScoutPage({ auth }: { auth: Auth }) {
         </footer>
       )}
     </div>
+    </PublicShell>
   );
-}
-
-function Back() {
-  return <a className="sc-back" href="/"><ArrowLeft size={16} /> Back</a>;
 }
 
 function Face({ p, size = 48 }: { p: Player; size?: number }) {

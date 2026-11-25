@@ -6,7 +6,8 @@
 import { BookOpen, CalendarDays, ChevronRight, Clock, Download, Flag, Gift, Map as MapIcon, Mic, Radio, Share2, Sparkles, Swords, Trophy, Tv, UtensilsCrossed } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { castersOf, useSeriesCasters, type CasterRow } from "../lib/casting";
-import { Glyph, Wordmark } from "../components/Brand";
+import { Glyph } from "../components/Brand";
+import { SiteNav } from "../components/SiteNav";
 import { PaperBackdrop } from "../components/Paper";
 import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
@@ -34,7 +35,7 @@ const TABS: { id: Tab; label: string; glyph?: string; icon: typeof Trophy }[] = 
   { id: "prizes", label: "Prizes", icon: Gift },
   { id: "maps", label: "Map pool", icon: MapIcon },
   { id: "food", label: "Food", glyph: "food", icon: UtensilsCrossed },
-  { id: "info", label: "Info", icon: BookOpen },
+  { id: "info", label: "Event info", icon: BookOpen },
 ];
 const START = new Date("2026-12-17T13:30:00+05:00"); // opening ceremony
 
@@ -107,13 +108,10 @@ export function PublicPage() {
     <div className="sp pub">
       <PaperBackdrop />
       <PollNudge />
-      <header className="sp-bar pub-bar">
-        <Wordmark size={20} sub />
-        <span className="spacer" />
-        <a className="btn btn-sm btn-ghost pub-pdf" href="/LOS6-Handbook.pdf" download><Download size={14} /> Handbook</a>
-        <button className="btn btn-sm pub-share" onClick={share}><Share2 size={14} /> {copied ? "Link copied" : "Share"}</button>
-        <a className="btn btn-sm btn-ghost pub-hub" href="/">← App</a>
-      </header>
+      <SiteNav>
+        <a className="btn btn-sm btn-ghost pub-pdf sn-hide-sm" href="/LOS6-Handbook.pdf" download><Download size={14} /> Handbook</a>
+        <button className="btn btn-sm btn-ghost pub-share" onClick={share} aria-label="Share this page"><Share2 size={14} /> <span>{copied ? "Link copied" : "Share"}</span></button>
+      </SiteNav>
 
       <div className="fp-hero-band">
       <section className="fp-hero pub-hero">
@@ -177,6 +175,41 @@ export function PublicPage() {
         </footer>
       </main>
     </div>
+    </CastersCtx.Provider>
+  );
+}
+
+/** The event sections a signed-in spectator gets in the app's Event tab: everything the public Home page
+ *  has (schedule, matches, teams, prizes, map pool, food, event info), plus links to Crowd scouting and
+ *  Day recap. The public site is a subset of the app, never the other way round. */
+export type EventSection = Exclude<Tab, never>;
+export const EVENT_SECTIONS: { id: Tab; label: string }[] = [
+  { id: "schedule", label: "Schedule" }, { id: "matches", label: "Matches" }, { id: "teams", label: "Teams" },
+  { id: "prizes", label: "Prizes" }, { id: "maps", label: "Map pool" }, { id: "food", label: "Food" }, { id: "info", label: "Event info" },
+];
+export function EventSections({ section, onSection }: { section: Tab; onSection: (t: Tab) => void }) {
+  const series = useSeries() ?? [];
+  const teams = useTeamsOrPlaceholders(6);
+  const casting = useSeriesCasters();
+  const now = useNow();
+  return (
+    <CastersCtx.Provider value={casting}>
+      <div className="pub sp-event">
+        <nav className="sp-event-tabs" aria-label="Event">
+          {EVENT_SECTIONS.map((s) => <button key={s.id} className={`chip ${section === s.id ? "is-on" : ""}`} aria-pressed={section === s.id} onClick={() => onSection(s.id)}>{s.label}</button>)}
+          <a className="chip" href="/scouting">Crowd scouting</a>
+          <a className="chip" href="/recap">Day recap</a>
+        </nav>
+        <div className="pub-main sp-event-main">
+          {section === "schedule" && <ScheduleTab now={now} series={series} teams={teams} go={onSection} />}
+          {section === "teams" && <TeamsTab series={series} teams={teams} />}
+          {section === "matches" && <MatchesTab series={series} teams={teams} />}
+          {section === "prizes" && <PrizesTab />}
+          {section === "maps" && <MapsTab />}
+          {section === "food" && <><Title kicker="Every meal, where and when" title="The Food Plan" /><FoodGuide /></>}
+          {section === "info" && <><Title kicker="Times, venue, what to bring, the rules" title="Event info" /><InfoView /></>}
+        </div>
+      </div>
     </CastersCtx.Provider>
   );
 }

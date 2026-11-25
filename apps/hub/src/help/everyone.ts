@@ -99,7 +99,7 @@ When one opens, it **pops up** on your phone or computer if you have the app ope
 After each series, its six players are on a poll: pick the one who played best. The series MVP is the most-voted player; the tournament MVP is whoever was series MVP most often. MVP votes also decide the prize draft: in each of the top three teams, the player with the most MVP votes over the event picks a prize first.
 
 ## The Crowd Scouting Report
-While it's open, a card on your Home screen takes you to it (or go to **/scout**). It's one page, a card per player: tap a player you know and move their **Strategy**, **Macro**, **Micro** and **Teamwork** sliders (1 to 10). Players you don't tap count as not rated (**Skip** takes one back off). You can't rate yourself.
+While it's open, a card on your Home screen takes you to it (or go to **/scout**). It's one page, a card per player: tap a player you know and move their **Strategy**, **Macro**, **Micro** and **Teamwork** sliders (1 to 10). To keep a sense of scale, each number shows the Elo it stands for in that skill (1 = under 1000, 10 = 2000+), and each slider tells you who else you put at that level ("Same as Tiger", "Between Aqeel (5) and Combo (8)"). Players you don't tap count as not rated (**Skip** takes one back off). You can't rate yourself.
 
 **Send** when you're done. Rate at least 3 players and you get **Indy Coins** once. You can change your answers until the crew locks it. Only the totals are ever shown, never what you answered. The casters show what the crowd thinks, and later how it compares with what really happens.
 

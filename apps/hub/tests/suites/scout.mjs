@@ -35,17 +35,22 @@ try {
   const all = r0.players;
   const nTeams = new Set(all.map((p) => p.team)).size;
   ok("results readable signed out (overlays): every published player listed", all.length >= 6 && nTeams >= 2, `${all.length} players, ${nTeams} teams`);
-  // the exact checks use players nobody had rated yet (real answers may already be in)
-  const fresh = all.filter((p) => p.n === 0);
-  ok("enough unrated players to test with", fresh.length >= 4, `${fresh.length}`);
-  const [p0, p1, p2, p3] = fresh;
+  // real people may be filling it in right now: while it's open the test never locks it or changes its
+  // settings, and the averages are checked against what was there before (the least-rated players)
+  const live = !!before.open;
+  if (live) console.log(`(the form is open with ${r0.respondents} real answer(s): its settings are left alone)`);
+  const [p0, p1, p2, p3] = [...all].sort((a, b) => a.n - b.n);
+  const base = Object.fromEntries([p0, p1, p2, p3].map((p) => [p.id, { n: p.n, strategy: Number(p.strategy ?? 0), macro: Number(p.macro ?? 0) }]));
+  const expect = (p, skill, added) => (base[p.id][skill] * base[p.id].n + added.reduce((a, b) => a + b, 0)) / (base[p.id].n + added.length);
   const line = (id, s, m, mi, t) => ({ player: id, strategy: s, macro: m, micro: mi, teamwork: t });
 
-  await setState({ open: false, min_ratings: 2 });
-  const locked = await submit("a", [line(p0.id, 7, 7, 7, 7)]);
-  ok("locked: nobody can send", !locked.ok && /locked/i.test(locked.msg), locked.msg);
-  const r1 = await setState({ open: true });
-  ok("the organiser opens it", r1.ok && r1.data?.[0]?.open === true, r1.msg);
+  if (!live) {
+    await setState({ open: false, min_ratings: 2 });
+    const locked = await submit("a", [line(p0.id, 7, 7, 7, 7)]);
+    ok("locked: nobody can send", !locked.ok && /locked/i.test(locked.msg), locked.msg);
+    const r1 = await setState({ open: true });
+    ok("the organiser opens it", r1.ok && r1.data?.[0]?.open === true, r1.msg);
+  }
   const sp = await call("a", "scout_state?id=eq.1", "PATCH", { open: false });
   ok("a spectator can't flip the switch", !sp.ok || !sp.data?.length || (await call("org", "scout_state?id=eq.1")).data[0].open === true);
 
@@ -77,13 +82,17 @@ try {
 
   const r = await results();
   const g = (p) => r.players.find((x) => x.id === p.id);
-  ok("totals: at least 5 answered", r.respondents >= 5, r.respondents);
-  ok("player p0: averages from 5 (a's 7.4 → strategy 7.9)", g(p0).n === 5 && Number(g(p0).strategy) === 7.9 && Number(g(p0).macro) === 6, JSON.stringify(g(p0)));
-  ok("…overall is the average of the four skills", Math.abs(Number(g(p1).overall) - 5) < 0.01, g(p1).overall);
-  ok("the split player has the widest spread", Number(g(p2).split) > Number(g(p0).split) && Number(g(p2).split) > 2, `${g(p2).split} vs ${g(p0).split}`);
-  ok("min ratings 2: a player rated once shows no numbers", g(p3).n === 1 && g(p3).overall === null && !g(p3).shown, JSON.stringify(g(p3)));
-  await setState({ min_ratings: 1 });
-  ok("…min 1: shown from the first rating", (await results()).players.find((x) => x.id === p3.id).shown === true);
+  ok("totals: 5 more answered", r.respondents >= r0.respondents + 5, `${r0.respondents} → ${r.respondents}`);
+  const near = (a, b) => Math.abs(Number(a) - b) <= 0.1;
+  ok("player p0: five more ratings, the averages move as they should (a's 7.4, four 8s)", g(p0).n === base[p0.id].n + 5 && near(g(p0).strategy, expect(p0, "strategy", [7.4, 8, 8, 8, 8])) && near(g(p0).macro, expect(p0, "macro", [6, 6, 6, 6, 6])), `${JSON.stringify(base[p0.id])} → ${g(p0).strategy}/${g(p0).macro} (n ${g(p0).n})`);
+  if (!base[p1.id].n) ok("…overall is the average of the four skills", Math.abs(Number(g(p1).overall) - 5) < 0.01, g(p1).overall);
+  if (!base[p0.id].n && !base[p2.id].n) ok("the split player has the widest spread", Number(g(p2).split) > Number(g(p0).split) && Number(g(p2).split) > 2, `${g(p2).split} vs ${g(p0).split}`);
+  ok("p3: one more rating", g(p3).n === base[p3.id].n + 1, `${base[p3.id].n} → ${g(p3).n}`);
+  if (!live && !base[p3.id].n) {
+    ok("min ratings 2: a player rated once shows no numbers", g(p3).overall === null && !g(p3).shown, JSON.stringify(g(p3)));
+    await setState({ min_ratings: 1 });
+    ok("…min 1: shown from the first rating", (await results()).players.find((x) => x.id === p3.id).shown === true);
+  }
   const t = r.teams.find((x) => x.team === p0.team);
   ok("the crowd's team order: each team's average rating, best first", Array.isArray(r.teams) && r.teams.every((x, i, a) => i === 0 || Number(a[i - 1].rating) >= Number(x.rating)) && t && t.n >= 1, JSON.stringify(r.teams.slice(0, 3)));
 
@@ -126,6 +135,9 @@ try {
       const setRange = (i, v) => ev(`(() => { const r = document.querySelectorAll(".sc-slider input")[${i}]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(r, "${v}"); r.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
       await setRange(0, 9); await setRange(1, 4); await setRange(2, 9); await setRange(3, 9); await setRange(4, 3); await sleep(200);
       ok("…each slider moves its own number", (await ev(`[...document.querySelectorAll(".sc-slider output")].slice(0, 5).map((o) => o.textContent).join()`)) === "9,4,9,9,3");
+      ok("the scale: 1 = under 1000 Elo, 10 = 2000+, shown at the top and under each slider", /under 1000 Elo/.test(await ev(`document.querySelector(".sc-guide")?.textContent`) ?? "") && (await ev(`[...document.querySelectorAll(".sc-elo")].slice(0, 5).map((e) => e.textContent).join("|")`)) === "~1900 Elo|~1350 Elo|~1900 Elo|~1900 Elo|~1200 Elo");
+      const cmp = await ev(`[...document.querySelectorAll(".sc-card.is-on")].map((c) => [...c.querySelectorAll(".sc-cmp")].map((e) => e.textContent))`);
+      ok("…and who else is at that level, per skill", Array.isArray(cmp) && cmp[0]?.[0]?.startsWith("Above ") && cmp[1]?.[0]?.startsWith("Below ") && cmp[2]?.[0]?.startsWith("Between ") && cmp[2]?.[1]?.startsWith("Same as "), JSON.stringify(cmp));
       await shot("scout-form-1");
       ok("footer counts what's rated", /3 rated/.test(await ev(`document.querySelector(".sc-foot").textContent`) ?? ""));
       await click(".sc-foot .btn-primary"); await sleep(2500);
@@ -138,12 +150,14 @@ try {
     } finally { chrome.kill(); }
   }
 
-  const frozen = (await results()).players.find((p) => p.id === p0.id).strategy;
-  await setState({ open: false });
-  const late = await submit("c", [line(p0.id, 1, 1, 1, 1)]);
-  ok("locked again: answers frozen", !late.ok && (await results()).players.find((p) => p.id === p0.id).strategy === frozen, `${frozen}`);
+  if (!live) {
+    const frozen = (await results()).players.find((p) => p.id === p0.id).strategy;
+    await setState({ open: false });
+    const late = await submit("c", [line(p0.id, 1, 1, 1, 1)]);
+    ok("locked again: answers frozen", !late.ok && (await results()).players.find((p) => p.id === p0.id).strategy === frozen, `${frozen}`);
+  }
 } finally {
-  await call("org", "scout_state?id=eq.1", "PATCH", { open: before.open, coins: before.coins, min_ratings: before.min_ratings });
+  if (!before.open) await call("org", "scout_state?id=eq.1", "PATCH", { open: before.open, coins: before.coins, min_ratings: before.min_ratings });
   console.log(`(the form's settings put back: ${before.open ? "open" : "locked"}, numbers from ${before.min_ratings} rating${before.min_ratings === 1 ? "" : "s"})`);
 }
 console.log(`\n${pass} passed, ${fail} failed`);

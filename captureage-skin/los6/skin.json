@@ -1,0 +1,10 @@
+{
+    "name": "LOS6 · League of Shaheens VI",
+    "options": {},
+    "stylesheets": ["skin.css"],
+    "assets": {
+        "fonts/cinzel-latin-700-normal.woff2": "fonts/cinzel-latin-700-normal.woff2",
+        "fonts/cinzel-latin-800-normal.woff2": "fonts/cinzel-latin-800-normal.woff2",
+        "images/los6-crest.webp": "images/los6-crest.webp"
+    }
+}

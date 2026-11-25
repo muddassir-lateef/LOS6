@@ -1,7 +1,9 @@
 // /scout: the Crowd Scouting Report form (lib/scout.ts, migrations 0071/0073), for anyone signed in, on
 // a phone first. One page: a card per player, by team. Tap a player to rate them: their Strategy,
 // Macro, Micro and Teamwork sliders open (1-10). Players never tapped count as not rated; Skip takes one
-// back off. Answers can be changed until the crew locks it; half-done answers are kept on this device
+// back off. To keep a sense of scale, each number shows the Elo it stands for in that skill (1 = under
+// 1000, 10 = 2000+), and each slider says who else you put at that level ("Same as Tiger") or between
+// whom ("Between Aqeel (5) and Combo (8)"). Answers can be changed until the crew locks it; half-done answers are kept on this device
 // until sent.
 
 import { ArrowLeft, Check, Lock, Send, X } from "lucide-react";
@@ -15,6 +17,26 @@ import "./scout.css";
 
 type Player = { id: string; name: string; photo: string | null; avatar: string | null; team: number; teamName: string; color: string };
 const START: Rating = { strategy: 5, macro: 5, micro: 5, teamwork: 5 };
+
+/** The Elo a score stands for: 1 = under 1000, 10 = 2000+, evenly in between (rounded to 50). */
+export function eloOf(v: number) {
+  if (v <= 1) return "under 1000";
+  if (v >= 10) return "2000+";
+  return `~${Math.round((1000 + ((v - 1) / 9) * 1000) / 50) * 50}`;
+}
+type Other = { name: string; r: Rating };
+/** Who else you put at this level in this skill, or the nearest below and above. */
+function compareText(skill: keyof Rating, v: number, others: Other[]) {
+  const same = others.filter((o) => Math.round(o.r[skill]) === v).map((o) => o.name);
+  if (same.length) return `Same as ${same.slice(0, 3).join(", ")}${same.length > 3 ? ` +${same.length - 3}` : ""}`;
+  const below = others.filter((o) => o.r[skill] < v).sort((a, b) => b.r[skill] - a.r[skill])[0];
+  const above = others.filter((o) => o.r[skill] > v).sort((a, b) => a.r[skill] - b.r[skill])[0];
+  const fmt = (o: Other) => `${o.name} (${Math.round(o.r[skill])})`;
+  if (below && above) return `Between ${fmt(below)} and ${fmt(above)}`;
+  if (above) return `Below ${fmt(above)}`;
+  if (below) return `Above ${fmt(below)}`;
+  return null;
+}
 
 export function ScoutPage({ auth }: { auth: Auth }) {
   const me = auth.profile?.id ?? "";
@@ -76,12 +98,20 @@ export function ScoutPage({ auth }: { auth: Auth }) {
           : <p className="sc-locked"><Lock size={15} /> Locked: {sent?.at ? "your answers are in." : "answers aren't being taken right now."}</p>}
       </header>
 
+      <div className="sc-guide" aria-label="What the numbers mean">
+        <b>The scale, in that skill</b>
+        <div className="sc-guide-bar" aria-hidden="true"><span>1</span><span>5</span><span>10</span></div>
+        <div className="sc-guide-elo"><span>under 1000 Elo</span><span>~1450</span><span>2000+ Elo</span></div>
+        <small>Rate each skill on its own: a player can be a 9 at micro and a 5 at strategy. Each slider shows who else you put at that level, to keep your ratings in proportion.</small>
+      </div>
+
       <fieldset className="sc-body" disabled={!open}>
         {byTeam.map((ps) => (
           <section key={ps[0].team} className="sc-team-sec">
             <h3 className="sc-team"><TeamCrest name={ps[0].teamName} size={22} />{ps[0].teamName}</h3>
             {ps.map((p) => (
-              <PlayerCard key={p.id} p={p} self={p.id === me} r={ratings[p.id] ?? null} onRate={(r) => set(p.id, r)} />
+              <PlayerCard key={p.id} p={p} self={p.id === me} r={ratings[p.id] ?? null} onRate={(r) => set(p.id, r)}
+                others={players.filter((o) => o.id !== p.id && o.id !== me && ratings[o.id]).map((o) => ({ name: o.name, r: ratings[o.id] }))} />
             ))}
           </section>
         ))}
@@ -113,20 +143,23 @@ function Face({ p, size = 48 }: { p: Player; size?: number }) {
     : <span className="sc-face sc-ini" style={{ width: size, height: size, ["--c" as any]: p.color }}>{p.name.slice(0, 1).toUpperCase()}</span>;
 }
 
-function Slider({ label, hint, value, onChange, name }: { label: string; hint?: string; value: number; onChange: (v: number) => void; name: string }) {
+function Slider({ label, hint, value, onChange, name, compare }: { label: string; hint?: string; value: number; onChange: (v: number) => void; name: string; compare: string | null }) {
   const v = Math.round(value);
   return (
-    <label className="sc-slider" title={hint}>
-      <span>{label}</span>
-      <input type="range" min={1} max={10} step={1} value={v} aria-label={`${name}: ${label}`} onChange={(e) => onChange(Number(e.target.value))}
-        style={{ ["--p" as any]: `${((v - 1) / 9) * 100}%` }} />
-      <output>{v}</output>
-    </label>
+    <div className="sc-slide">
+      <label className="sc-slider" title={hint}>
+        <span>{label}</span>
+        <input type="range" min={1} max={10} step={1} value={v} aria-label={`${name}: ${label}`} onChange={(e) => onChange(Number(e.target.value))}
+          style={{ ["--p" as any]: `${((v - 1) / 9) * 100}%` }} />
+        <output>{v}</output>
+      </label>
+      <div className="sc-slide-note"><span className="sc-elo">{eloOf(v)} Elo</span>{compare && <span className="sc-cmp">{compare}</span>}</div>
+    </div>
   );
 }
 
 /** A player: tap to rate (the four sliders open); Skip takes them back to not rated. */
-function PlayerCard({ p, self, r, onRate }: { p: Player; self: boolean; r: Rating | null; onRate: (r: Rating | null) => void }) {
+function PlayerCard({ p, self, r, onRate, others }: { p: Player; self: boolean; r: Rating | null; onRate: (r: Rating | null) => void; others: Other[] }) {
   const head = (
     <>
       <Face p={p} />
@@ -148,7 +181,7 @@ function PlayerCard({ p, self, r, onRate }: { p: Player; self: boolean; r: Ratin
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => onRate(null)} aria-label={`Don't rate ${p.name}`}><X size={14} /> Skip</button>
       </div>
       <div className="sc-sliders">
-        {SKILLS.map((s) => <Slider key={s.key} label={s.label} hint={s.hint} value={r[s.key]} onChange={(v) => onRate({ ...r, [s.key]: v })} name={p.name} />)}
+        {SKILLS.map((s) => <Slider key={s.key} label={s.label} hint={s.hint} value={r[s.key]} onChange={(v) => onRate({ ...r, [s.key]: v })} name={p.name} compare={compareText(s.key, Math.round(r[s.key]), others)} />)}
       </div>
     </div>
   );

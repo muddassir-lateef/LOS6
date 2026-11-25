@@ -99,11 +99,11 @@ When one opens, it **pops up** on your phone or computer if you have the app ope
 After each series, its six players are on a poll: pick the one who played best. The series MVP is the most-voted player; the tournament MVP is whoever was series MVP most often. MVP votes also decide the prize draft: in each of the top three teams, the player with the most MVP votes over the event picks a prize first.
 
 ## The Crowd Scouting Report
-While it's open, a card on your Home screen takes you to it (or go to **/scout**).
-1. **Who you know**: tap the faces of the players you know well enough to rate. You can't rate yourself.
-2. **One line per skill** (**Strategy**, **Macro**, **Micro**, **Teamwork**): weaker on the left, stronger on the right. Drag each face to where they belong (or tap a face, then tap the line). How far apart two faces are is how much better one is. Each next line starts where you left everyone on the one before, so you only move who's different at that skill.
+While it's open, a card on your Home screen takes you to it (or go to **/scout**). It's one page, a card per player:
+- Tap **I know them** on the players you know, then move the **Overall** slider (1 to 10). Skip anyone you don't know. You can't rate yourself.
+- Want to say more? **Rate each skill** opens **Strategy**, **Macro**, **Micro** and **Teamwork** separately.
 
-**Send** when you're done. Place at least 3 players and you get **Indy Coins** once. You can change your answers until the crew locks it. Only the totals are ever shown, never what you answered. The casters show what the crowd thinks, and later how it compares with what really happens.
+**Send** when you're done. Rate at least 3 players and you get **Indy Coins** once. You can change your answers until the crew locks it. Only the totals are ever shown, never what you answered. The casters show what the crowd thinks, and later how it compares with what really happens.
 
 ## Not signed in?
 The schedule and recap pages show a bar when a poll is open: **Vote in the app** signs you in and takes you there.

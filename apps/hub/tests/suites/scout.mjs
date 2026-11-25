@@ -4,7 +4,7 @@
 // Locked: nobody can send. Open: each places players on the four skill lines through their own account
 // (ratings 1-10 with one decimal); coins once, from 3 players; nobody rates themselves; nobody reads anyone
 // else's answers; the totals and the crowd's team order (each team's average) add up; the phone form
-// (pick who you know, drag faces onto the line) sends and pays. Real answers already in are left alone:
+// (a card per player, I know them, one Overall slider or each skill) sends and pays. Real answers already in are left alone:
 // the exact checks use players nobody had rated. SCOUT_SHOTS=1 (with SCOUT_SHOTS_SCRIPT) also screenshots
 // the two stream boards.
 import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -120,38 +120,23 @@ try {
       await ev(`localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(sess))}); true`);
       await send("Page.navigate", { url: page("/scout") });
       await sleep(5000);
-      ok("phone: the form opens on Who you know, five steps", (await ev(`document.querySelectorAll(".sc-dots button").length`)) === 5 && (await ev(`document.querySelectorAll(".sc-pick").length`)) >= 6);
-      for (let i = 0; i < 4; i++) await click(".sc-pick:not(.is-on)");
-      await sleep(200);
-      ok("tap faces: 4 picked", (await ev(`document.querySelectorAll(".sc-pick.is-on").length`)) === 4);
+      ok("phone: one page, a card per player, no tiers or team ranking", (await ev(`document.querySelectorAll(".sc-card").length`)) >= 6 && !(await ev(`!!document.querySelector(".sc-tier, .sc-ranked, .sc-steps, .sc-dots")`)));
+      for (let i = 0; i < 3; i++) { await click(".sc-card .btn", "I know them"); await sleep(200); }
+      ok("I know them: one Overall slider each", (await ev(`document.querySelectorAll(".sc-slider").length`)) === 3 && (await ev(`[...document.querySelectorAll(".sc-slider span")].every((s) => s.textContent === "Overall")`)));
+      const setRange = (i, v) => ev(`(() => { const r = document.querySelectorAll(".sc-slider input")[${i}]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(r, "${v}"); r.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+      await setRange(0, 9); await setRange(1, 3); await sleep(200);
+      ok("…the slider moves its number", (await ev(`document.querySelectorAll(".sc-slider output")[0].textContent`)) === "9");
+      await click(".sc-more", "Rate each skill"); await sleep(300);
+      ok("Rate each skill: four sliders for that player, starting at their overall", (await ev(`document.querySelectorAll(".sc-card.is-on")[0].querySelectorAll(".sc-slider").length`)) === 4 && (await ev(`[...document.querySelectorAll(".sc-card.is-on")[0].querySelectorAll(".sc-slider output")].every((o) => o.textContent === "9")`)));
+      await setRange(1, 4); await sleep(200); // that player's Macro
       await shot("scout-form-1");
-      await click(".sc-foot .btn", "Next"); await sleep(500);
-      ok("Strategy: the four in the tray, the line empty", (await ev(`document.querySelectorAll(".sc-tok.in-tray").length`)) === 4 && (await ev(`document.querySelectorAll(".sc-lane .sc-tok").length`)) === 0);
-      const lane = await box(".sc-lane");
-      // drag three faces onto the line: far right, middle, far left
-      for (const frac of [0.95, 0.5, 0.05]) { const t0 = await box(".sc-tok.in-tray"); await dragTo(t0, lane.l + lane.w * frac, lane.y); }
-      ok("drag: three faces on the line", (await ev(`document.querySelectorAll(".sc-lane .sc-tok").length`)) === 3, await ev(`document.querySelectorAll(".sc-lane .sc-tok").length`));
-      // tap a face, then tap the line
-      { const t1 = await box(".sc-tok.in-tray"); await mouse("mousePressed", t1.x, t1.y); await mouse("mouseReleased", t1.x, t1.y); await sleep(200); }
-      await mouse("mousePressed", lane.l + lane.w * 0.7, lane.t + 10); await mouse("mouseReleased", lane.l + lane.w * 0.7, lane.t + 10); await sleep(300);
-      ok("tap a face, then the line: all four placed", (await ev(`document.querySelectorAll(".sc-lane .sc-tok").length`)) === 4 && (await ev(`document.querySelectorAll(".sc-tok.in-tray").length`)) === 0);
-      const xs = await ev(`[...document.querySelectorAll(".sc-lane .sc-tok")].map((e) => parseFloat(e.style.left)).sort((a, b) => a - b)`);
-      ok("…spread out along the line, left to right", xs?.length === 4 && xs[3] - xs[0] > 200, JSON.stringify(xs));
-      await shot("scout-form-2");
-      await click(".sc-foot .btn", "Next"); await sleep(500);
-      const xs2 = await ev(`[...document.querySelectorAll(".sc-lane .sc-tok")].map((e) => parseFloat(e.style.left)).sort((a, b) => a - b)`);
-      ok("Macro starts where Strategy left everyone", JSON.stringify(xs2) === JSON.stringify(xs), JSON.stringify(xs2));
-      const right = await box(".sc-lane .sc-tok", 3);
-      await dragTo(right, lane.l + 30, right.y);
-      await shot("scout-form-3");
-      await click(".sc-foot .btn", "Next"); await sleep(300); await click(".sc-foot .btn", "Next"); await sleep(300);
-      ok("on to Teamwork", (await ev(`document.querySelector(".sc-skill h2")?.textContent`)) === "Teamwork");
+      ok("footer counts what's rated", /3 rated/.test(await ev(`document.querySelector(".sc-foot").textContent`) ?? ""));
       await click(".sc-foot .btn-primary"); await sleep(2500);
       const foot = await ev(`document.querySelector(".sc-foot").textContent`);
       ok("Send: +100 Indy Coins", /\+100 Indy Coins/.test(foot ?? ""), foot);
       ok("…in the ledger", (await scoutCoins("org")) === 100);
-      const orgR = await call("org", "scout_ratings?select=strategy,macro,micro,teamwork");
-      ok("…four players, all four skills, Macro different from Strategy for one", orgR.data?.length === 4 && orgR.data.some((x) => Number(x.macro) !== Number(x.strategy)) && orgR.data.every((x) => x.teamwork !== null), JSON.stringify(orgR.data));
+      const orgR = (await call("org", "scout_ratings?select=strategy,macro,micro,teamwork")).data ?? [];
+      ok("…three players: two all-alike (9 and 3... and 5), one with Macro 4 and the rest 9", orgR.length === 3 && orgR.some((x) => Number(x.strategy) === 9 && Number(x.macro) === 4 && Number(x.micro) === 9) && orgR.some((x) => Number(x.strategy) === 3 && Number(x.teamwork) === 3), JSON.stringify(orgR));
       ok("no page errors", !errors.length, errors.join(" | "));
     } finally { chrome.kill(); }
   }

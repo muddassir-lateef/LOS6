@@ -24,7 +24,7 @@ export function ScoutCard({ me }: { me: string | null }) {
   return (
     <div className="ov-card">
       <header><ClipboardList size={16} /> Crowd scouting</header>
-      <p className="muted xs">Anyone signed in rates the players they know from 1 to 10 (one Overall slider, or Strategy, Macro, Micro and Teamwork separately), for {st?.coins ?? 100} Indy Coins. The crowd's team order is each team's average. Only totals show.</p>
+      <p className="muted xs">Anyone signed in taps the players they know and rates each from 1 to 10 on Strategy, Macro, Micro and Teamwork, for {st?.coins ?? 100} Indy Coins. The crowd's team order is each team's average. Only totals show.</p>
       <div className="row">
         <button className={`btn btn-sm toggle ${st?.open ? "btn-on" : ""}`} aria-pressed={!!st?.open} disabled={!st} onClick={toggle}>
           {st?.open ? <><Unlock size={14} /> Open: taking answers</> : <><Lock size={14} /> Locked</>}

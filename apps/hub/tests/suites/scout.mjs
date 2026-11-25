@@ -4,7 +4,7 @@
 // Locked: nobody can send. Open: each places players on the four skill lines through their own account
 // (ratings 1-10 with one decimal); coins once, from 3 players; nobody rates themselves; nobody reads anyone
 // else's answers; the totals and the crowd's team order (each team's average) add up; the phone form
-// (a card per player, I know them, one Overall slider or each skill) sends and pays. Real answers already in are left alone:
+// (a card per player: tap to rate, four skill sliders) sends and pays. Real answers already in are left alone:
 // the exact checks use players nobody had rated. SCOUT_SHOTS=1 (with SCOUT_SHOTS_SCRIPT) also screenshots
 // the two stream boards.
 import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -121,14 +121,11 @@ try {
       await send("Page.navigate", { url: page("/scout") });
       await sleep(5000);
       ok("phone: one page, a card per player, no tiers or team ranking", (await ev(`document.querySelectorAll(".sc-card").length`)) >= 6 && !(await ev(`!!document.querySelector(".sc-tier, .sc-ranked, .sc-steps, .sc-dots")`)));
-      for (let i = 0; i < 3; i++) { await click(".sc-card .btn", "I know them"); await sleep(200); }
-      ok("I know them: one Overall slider each", (await ev(`document.querySelectorAll(".sc-slider").length`)) === 3 && (await ev(`[...document.querySelectorAll(".sc-slider span")].every((s) => s.textContent === "Overall")`)));
+      for (let i = 0; i < 3; i++) { await click(".sc-card-tap"); await sleep(200); }
+      ok("tap a player: their four skill sliders open (no Overall, no I know them)", (await ev(`document.querySelectorAll(".sc-card.is-on").length`)) === 3 && (await ev(`document.querySelectorAll(".sc-slider").length`)) === 12 && (await ev(`![...document.querySelectorAll(".sc-slider span")].some((s) => s.textContent === "Overall") && ![...document.querySelectorAll("button")].some((b) => b.textContent.includes("I know them"))`)));
       const setRange = (i, v) => ev(`(() => { const r = document.querySelectorAll(".sc-slider input")[${i}]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(r, "${v}"); r.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
-      await setRange(0, 9); await setRange(1, 3); await sleep(200);
-      ok("…the slider moves its number", (await ev(`document.querySelectorAll(".sc-slider output")[0].textContent`)) === "9");
-      await click(".sc-more", "Rate each skill"); await sleep(300);
-      ok("Rate each skill: four sliders for that player, starting at their overall", (await ev(`document.querySelectorAll(".sc-card.is-on")[0].querySelectorAll(".sc-slider").length`)) === 4 && (await ev(`[...document.querySelectorAll(".sc-card.is-on")[0].querySelectorAll(".sc-slider output")].every((o) => o.textContent === "9")`)));
-      await setRange(1, 4); await sleep(200); // that player's Macro
+      await setRange(0, 9); await setRange(1, 4); await setRange(2, 9); await setRange(3, 9); await setRange(4, 3); await sleep(200);
+      ok("…each slider moves its own number", (await ev(`[...document.querySelectorAll(".sc-slider output")].slice(0, 5).map((o) => o.textContent).join()`)) === "9,4,9,9,3");
       await shot("scout-form-1");
       ok("footer counts what's rated", /3 rated/.test(await ev(`document.querySelector(".sc-foot").textContent`) ?? ""));
       await click(".sc-foot .btn-primary"); await sleep(2500);
@@ -136,7 +133,7 @@ try {
       ok("Send: +100 Indy Coins", /\+100 Indy Coins/.test(foot ?? ""), foot);
       ok("…in the ledger", (await scoutCoins("org")) === 100);
       const orgR = (await call("org", "scout_ratings?select=strategy,macro,micro,teamwork")).data ?? [];
-      ok("…three players: two all-alike (9 and 3... and 5), one with Macro 4 and the rest 9", orgR.length === 3 && orgR.some((x) => Number(x.strategy) === 9 && Number(x.macro) === 4 && Number(x.micro) === 9) && orgR.some((x) => Number(x.strategy) === 3 && Number(x.teamwork) === 3), JSON.stringify(orgR));
+      ok("…three players, each skill as set (9/4/9/9, strategy 3, the third untouched at 5)", orgR.length === 3 && orgR.some((x) => Number(x.strategy) === 9 && Number(x.macro) === 4 && Number(x.micro) === 9 && Number(x.teamwork) === 9) && orgR.some((x) => Number(x.strategy) === 3 && Number(x.macro) === 5) && orgR.some((x) => Number(x.strategy) === 5), JSON.stringify(orgR));
       ok("no page errors", !errors.length, errors.join(" | "));
     } finally { chrome.kill(); }
   }

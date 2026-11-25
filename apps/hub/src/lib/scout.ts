@@ -1,5 +1,5 @@
-// The Crowd Scouting Report (migrations 0071, 0073): anyone signed in rates the players they know from
-// 1 to 10, with one Overall slider (all four skills alike) or Strategy, Macro, Micro and Teamwork apart. One switch opens and
+// The Crowd Scouting Report (migrations 0071, 0073): anyone signed in taps the players they know and
+// rates each from 1 to 10 on Strategy, Macro, Micro and Teamwork (the ones not tapped aren't rated). One switch opens and
 // locks it (dashboard → Graphics → Crowd scouting, or Copilot). Only totals are shown (a player's from
 // scout_state.min_ratings ratings: 1, so from the first answer). The crowd's team order is
 // each team's average rating. The totals feed the crowd views on stream.

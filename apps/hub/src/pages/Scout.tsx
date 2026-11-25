@@ -1,10 +1,10 @@
 // /scout: the Crowd Scouting Report form (lib/scout.ts, migrations 0071/0073), for anyone signed in, on
-// a phone first. One page: a card per player, by team. "I know them" opens one Overall slider (1-10),
-// which sets all four skills at once; "Rate each skill" opens Strategy, Macro, Micro and Teamwork
-// separately for whoever wants to. Skip anyone you don't know. Answers can be changed until the crew
-// locks it; half-done answers are kept on this device until sent.
+// a phone first. One page: a card per player, by team. Tap a player to rate them: their Strategy,
+// Macro, Micro and Teamwork sliders open (1-10). Players never tapped count as not rated; Skip takes one
+// back off. Answers can be changed until the crew locks it; half-done answers are kept on this device
+// until sent.
 
-import { ArrowLeft, Check, ChevronDown, Lock, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Lock, Send, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Auth } from "../lib/auth";
 import { useFace } from "../lib/faces";
@@ -14,8 +14,7 @@ import { TeamCrest } from "../lib/teamLogos";
 import "./scout.css";
 
 type Player = { id: string; name: string; photo: string | null; avatar: string | null; team: number; teamName: string; color: string };
-const overallOf = (r: Rating) => Math.round(((r.strategy + r.macro + r.micro + r.teamwork) / 4) * 10) / 10;
-const allSame = (r: Rating) => r.strategy === r.macro && r.macro === r.micro && r.micro === r.teamwork;
+const START: Rating = { strategy: 5, macro: 5, micro: 5, teamwork: 5 };
 
 export function ScoutPage({ auth }: { auth: Auth }) {
   const me = auth.profile?.id ?? "";
@@ -23,7 +22,6 @@ export function ScoutPage({ auth }: { auth: Auth }) {
   const st = useScoutState();
   const key = `los6.scout3.${me}`;
   const [ratings, setRatings] = useState<Record<string, Rating> | null>(null);
-  const [split, setSplit] = useState<string[]>([]); // players rated skill by skill
   const [sent, setSent] = useState<{ at: string | null; paid: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
@@ -38,7 +36,6 @@ export function ScoutPage({ auth }: { auth: Auth }) {
       try { local = JSON.parse(localStorage.getItem(key) ?? "null"); } catch {}
       const r = local && (!m.submittedAt || local.at > Date.parse(m.submittedAt)) ? local.ratings : m.ratings;
       setRatings(r);
-      setSplit(Object.entries(r).filter(([, x]) => !allSame(x)).map(([id]) => id));
     }, (e) => { setErr(e.message); setRatings({}); });
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (id: string, r: Rating | null) => setRatings((cur) => {
@@ -73,7 +70,7 @@ export function ScoutPage({ auth }: { auth: Auth }) {
       <header className="sc-hero">
         <span className="sc-kicker">League of Shaheens VI</span>
         <h1>The Crowd Scouting Report</h1>
-        <p>Rate the players you know from 1 to 10. Skip anyone you don't. The casters show what the crowd thinks, and later how it compares with what really happens. Only the totals are ever shown, never your own answers.</p>
+        <p>Tap a player you know to rate them from 1 to 10 on each skill. Leave the rest: they count as not rated. The casters show what the crowd thinks, and later how it compares with what really happens. Only the totals are ever shown, never your own answers.</p>
         {open
           ? <p className="sc-coins">{sent?.paid ? <>You've earned your <b>{st.coins} Indy Coins</b>. You can still change your answers until it locks.</> : <>Rate at least {COINS_FROM} players for <b>{st.coins} Indy Coins</b>.</>}</p>
           : <p className="sc-locked"><Lock size={15} /> Locked: {sent?.at ? "your answers are in." : "answers aren't being taken right now."}</p>}
@@ -84,13 +81,7 @@ export function ScoutPage({ auth }: { auth: Auth }) {
           <section key={ps[0].team} className="sc-team-sec">
             <h3 className="sc-team"><TeamCrest name={ps[0].teamName} size={22} />{ps[0].teamName}</h3>
             {ps.map((p) => (
-              <PlayerCard key={p.id} p={p} self={p.id === me} r={ratings[p.id] ?? null} split={split.includes(p.id)}
-                onRate={(r) => set(p.id, r)}
-                onSplit={(on) => {
-                  setSplit((s) => (on ? [...s, p.id] : s.filter((x) => x !== p.id)));
-                  // back to one slider: every skill takes the overall
-                  if (!on && ratings[p.id]) { const o = Math.round(overallOf(ratings[p.id])); set(p.id, { strategy: o, macro: o, micro: o, teamwork: o }); }
-                }} />
+              <PlayerCard key={p.id} p={p} self={p.id === me} r={ratings[p.id] ?? null} onRate={(r) => set(p.id, r)} />
             ))}
           </section>
         ))}
@@ -134,29 +125,31 @@ function Slider({ label, hint, value, onChange, name }: { label: string; hint?: 
   );
 }
 
-function PlayerCard({ p, self, r, split, onRate, onSplit }: { p: Player; self: boolean; r: Rating | null; split: boolean; onRate: (r: Rating | null) => void; onSplit: (on: boolean) => void }) {
-  const all = (v: number) => onRate({ strategy: v, macro: v, micro: v, teamwork: v });
+/** A player: tap to rate (the four sliders open); Skip takes them back to not rated. */
+function PlayerCard({ p, self, r, onRate }: { p: Player; self: boolean; r: Rating | null; onRate: (r: Rating | null) => void }) {
+  const head = (
+    <>
+      <Face p={p} />
+      <b>{p.name}</b>
+    </>
+  );
+  if (self) return <div className="sc-card is-self" style={{ ["--c" as any]: p.color }}><div className="sc-card-head">{head}<span className="muted small">That's you</span></div></div>;
+  if (!r) {
+    return (
+      <button type="button" className="sc-card sc-card-tap" style={{ ["--c" as any]: p.color }} onClick={() => onRate({ ...START })} aria-label={`Rate ${p.name}`}>
+        <span className="sc-card-head">{head}<span className="sc-tap">Tap to rate</span></span>
+      </button>
+    );
+  }
   return (
-    <div className={`sc-card${r ? " is-on" : ""}`} style={{ ["--c" as any]: p.color }}>
+    <div className="sc-card is-on" style={{ ["--c" as any]: p.color }}>
       <div className="sc-card-head">
-        <Face p={p} />
-        <b>{p.name}</b>
-        {self ? <span className="muted small">That's you</span>
-          : r ? <button className="btn btn-sm btn-ghost" onClick={() => onRate(null)} aria-label={`Don't rate ${p.name}`}><X size={14} /> Skip</button>
-          : <button className="btn btn-sm sc-know" onClick={() => all(5)}>I know them</button>}
+        {head}
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => onRate(null)} aria-label={`Don't rate ${p.name}`}><X size={14} /> Skip</button>
       </div>
-      {r && !split && (
-        <div className="sc-sliders">
-          <Slider label="Overall" value={overallOf(r)} onChange={all} name={p.name} />
-          <button type="button" className="sc-more" onClick={() => onSplit(true)}><ChevronDown size={14} /> Rate each skill</button>
-        </div>
-      )}
-      {r && split && (
-        <div className="sc-sliders">
-          {SKILLS.map((s) => <Slider key={s.key} label={s.label} hint={s.hint} value={r[s.key]} onChange={(v) => onRate({ ...r, [s.key]: v })} name={p.name} />)}
-          <button type="button" className="sc-more" onClick={() => onSplit(false)}><ChevronDown size={14} style={{ transform: "rotate(180deg)" }} /> One slider for all</button>
-        </div>
-      )}
+      <div className="sc-sliders">
+        {SKILLS.map((s) => <Slider key={s.key} label={s.label} hint={s.hint} value={r[s.key]} onChange={(v) => onRate({ ...r, [s.key]: v })} name={p.name} />)}
+      </div>
     </div>
   );
 }

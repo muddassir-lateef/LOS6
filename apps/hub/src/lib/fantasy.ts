@@ -56,8 +56,8 @@ export async function submitFantasy(picks: string[], captain: string): Promise<F
   return data as FantasySubmit;
 }
 
-/** A player's points: their team's points, ×2 for the captain. */
-export const playerPoints = (f: Fantasy, p: FantasyPrice, captain?: string | null) => (f.team_points[String(p.team)]?.points ?? 0) * (p.id === captain ? 2 : 1);
+/** A player's points: their team's points × their price, ×2 for the captain. */
+export const playerPoints = (f: Fantasy, p: FantasyPrice, captain?: string | null) => (f.team_points[String(p.team)]?.points ?? 0) * p.price * (p.id === captain ? 2 : 1);
 
 /** Crew: open (the prices freeze now, unless people have entered already) or close. Undo puts it back. */
 export async function setFantasyOpen(open: boolean, undo = true) {
@@ -80,7 +80,7 @@ export async function payFantasy(undo = true) {
 export function fantasyActions(): BroadcastAction[] {
   return [
     { id: "fantasy.read", label: "Fantasy league", risk: "safe",
-      description: "The fantasy league (Apni Team): open or closed, locked or not, how many entered, the most-picked players and their prices (credits, from the crowd's ratings), each team's points so far, and the leaderboard top 10. Read-only.",
+      description: "The fantasy league (Apni Team): open or closed, locked or not, how many entered, the most-picked players and their prices (credits, from the crowd's ratings), each team's points so far (a player scores their team's points × their price, the captain ×2), and the leaderboard top 10. Read-only.",
       run: async () => {
         const f = await fantasyBoard();
         const most = [...f.prices].sort((a, b) => b.owned - a.owned).slice(0, 6).map((p) => `${p.name} (${p.price} cr, picked by ${p.owned}, captain of ${p.captained})`);

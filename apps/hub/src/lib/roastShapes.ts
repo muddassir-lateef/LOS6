@@ -56,8 +56,6 @@ export const SHAPES: Record<string, Shape> = {
   alive: (who) => [["pk-zinda", who]],
   /** an investigation */
   investigate: (what) => [["pk-cid", what]],
-  /** Yeh hamari pawri ho rahi hai */
-  pawri: (thing, who) => [["pk-pawri", `Yeh hamari ${thing} hai`, `yeh ${who} hai`, "aur yeh hamari pawri ho rahi hai"]],
   /** panic, calm, panic */
   panic: (a, b, c) => [["panik", a, b, c]],
   /** four steps to clowning yourself */

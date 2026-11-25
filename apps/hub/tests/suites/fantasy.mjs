@@ -77,6 +77,8 @@ try {
   const asB = await board("b");
   const aRow = asB.board.find((r) => r.user_id === P.a.id), bRow = asB.board.find((r) => r.user_id === P.b.id);
   ok("before the lock: you see your own picks, not anyone else's", !asB.locked && aRow && aRow.picks === null && bRow && bRow.picks?.length === 3, JSON.stringify({ a: aRow?.picks, b: bRow?.picks }));
+  const want = bRow.picks.reduce((a, id) => { const p = asB.prices.find((q) => q.id === id); return a + (asB.team_points[String(p.team)]?.points ?? 0) * p.price * (id === bRow.captain ? 2 : 1); }, 0);
+  ok("points: each pick scores its team's points × its price (captain ×2)", bRow.points === want, `${bRow.points} vs ${want}`);
   ok("…ownership counts the picks", asB.prices.find((p) => p.id === cheap[0].id).owned >= 2 && asB.prices.find((p) => p.id === cheap[0].id).captained >= 1);
   const direct = await call("b", `fantasy_entries?user_id=eq.${P.a.id}`);
   ok("…and nobody reads the entries table for other people", direct.ok && (direct.data ?? []).length === 0);

@@ -21,7 +21,7 @@ export function FantasyCard() {
   return (
     <div className="ov-card">
       <header><Users size={16} /> Fantasy league</header>
-      <p className="muted xs">Everyone picks 3 players from different teams within {f?.budget ?? 24} credits, one as captain (×2). Prices from the crowd's ratings, frozen the first time you open it. Picks lock at the first match's start. {f?.entry_coins ?? 50} Indy Coins for entering; {f?.prizes.join("/") ?? "300/200/100"} for the top 3.</p>
+      <p className="muted xs">Everyone picks 3 players from different teams within {f?.budget ?? 24} credits, one as captain (×2). Prices from the crowd's ratings, frozen the first time you open it; a player scores their team's points × their price. Picks lock at the first match's start. {f?.entry_coins ?? 50} Indy Coins for entering; {f?.prizes.join("/") ?? "300/200/100"} for the top 3.</p>
       <div className="row">
         <button className={`btn btn-sm toggle ${f?.open ? "btn-on" : ""}`} aria-pressed={!!f?.open} disabled={!f || busy} onClick={() => f && run(() => setFantasyOpen(!f.open))}>
           {f?.open ? <><Unlock size={14} /> Open: taking teams</> : <><Lock size={14} /> Closed</>}

@@ -32,7 +32,7 @@ export function FantasyPage({ auth }: { auth: Auth & { profile: Profile } }) {
   useEffect(() => { history.replaceState(null, "", tab === "pick" ? location.pathname : `${location.pathname}?tab=${tab}`); }, [tab]);
   const mine = f?.board.find((r) => r.user_id === me) ?? null;
   const sub = f
-    ? <>Pick <b>{f.picks} players</b> from different teams within <b>{f.budget} credits</b>, one of them your captain (points ×2). Prices come from the crowd's ratings. {f.entry_coins} Indy Coins for entering; the top 3 win {f.prizes.join(" / ")}.</>
+    ? <>Pick <b>{f.picks} players</b> from different teams within <b>{f.budget} credits</b>, one of them your captain (points ×2). Prices come from the crowd's ratings, and a player scores their team's points × their price. {f.entry_coins} Indy Coins for entering; the top 3 win {f.prizes.join(" / ")}.</>
     : "Loading…";
   const back = <a className="btn btn-ghost" href="/spectator"><ArrowLeft size={14} /> Back to the app</a>;
 
@@ -162,7 +162,7 @@ function PlayerCard({ p, teams, picked, captain, pct, points, self, tooDear, onT
     <div className={`fl-card${picked ? " is-picked" : ""}${captain ? " is-cap" : ""}${tooDear ? " is-dear" : ""}`} style={{ ["--c" as any]: teams[p.team]?.color }}>
       <button className="fl-card-main" onClick={onTap} disabled={!onTap} aria-pressed={picked}>
         <span className="fl-face">{face ? <img src={face} alt="" /> : <span>{p.name.slice(0, 1)}</span>}</span>
-        <span className="fl-who"><b>{p.name}{self && <em>you</em>}</b><small>{p.rating !== null ? `Crowd ${p.rating.toFixed(1)}` : "Not rated yet"} · {pct}% picked</small></span>
+        <span className="fl-who"><b>{p.name}{self && <em>you</em>}</b><small>{p.rating !== null ? `Crowd ${p.rating.toFixed(1)}` : "Not rated yet"} · scores ×{p.price} · {pct}% picked</small></span>
         <span className="fl-price">{p.price}<small>cr</small></span>
       </button>
       {points !== undefined && <span className="fl-card-pts">{points} pts{captain ? " (×2)" : ""}</span>}
@@ -204,7 +204,8 @@ function Rules({ f }: { f: Fantasy }) {
       <ol>
         <li><b>Pick {f.picks} players, one from each of {f.picks} different teams,</b> within <b>{f.budget} credits</b>. Make one of them your <b>captain</b>: their points count double.</li>
         <li><b>Prices come from Crowd scouting:</b> the crowd's best-rated player costs 12, the lowest 4, anyone not rated yet 6. They were frozen when the league opened.</li>
-        <li><b>Your player scores what their team does:</b> +3 for every map won, +2 for winning a series, +1 more for a 2–0, and +3 for beating a team the crowd rated higher.</li>
+        <li><b>Your player scores their team's points × their price.</b> The team gets +3 for every map won, +2 for winning a series, +1 more for a 2–0, and +3 for beating a team the crowd rated higher. So a map won is worth 36 for a 12-credit star and 12 for a 4-credit pick.</li>
+        <li><b>Every credit earns the same,</b> so spend your budget well: a cheap player on a strong team frees credits for a star elsewhere.</li>
         <li><b>Change your team as often as you like until {when(f.lock_at)}</b> (the first match). Then everything locks for the whole tournament.</li>
         <li><b>Indy Coins:</b> {f.entry_coins} for entering, and {f.prizes.join(" / ")} for the top 3 at the end. Tournament players can play too, and pick themselves.</li>
       </ol>

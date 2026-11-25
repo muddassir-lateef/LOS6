@@ -128,7 +128,7 @@ MEME_TEMPLATES.push(
     slots: ["the question"], boxes: topLine() },
 );
 
-// ---- the second batch: more global classics and desi favourites (Yeh hamari pawri ho rahi hai, Rasode mein
+// ---- the second batch: more global classics and desi favourites (Rasode mein
 // kaun tha, Kaleen Bhaiya, Mogambo, Rajpal's "mereko sab aata hai", Abhi hum zinda hain, Hum log CID se aaye hain)
 const box = (x: number, y: number, w: number, h: number, style = IMP, max?: number): MemeBox => ({ x, y, w, h, ...style, ...(max ? { max } : {}) });
 const tb = (top: string, bottom: string) => topBottom(top, bottom);
@@ -164,8 +164,6 @@ MEME_TEMPLATES.push(
   { id: "pk-cid", name: "Hum log CID se aaye hain", file: DIR + "pk-cid.jpg", ar: 0.547, fits: ["one"], use: "an investigation (the picture says 'Hum log CID se aaye hain')",
     slots: ["what they're investigating"], boxes: [box(0.02, 0.02, 0.96, 0.28)] },
   { id: "pk-kaleen", name: "Kaleen Bhaiya", file: DIR + "pk-kaleen.jpg", ar: 0.667, fits: ["two"], use: "the boss's verdict", ...tb("the situation", "Kaleen Bhaiya's verdict") },
-  { id: "pk-pawri", name: "Yeh hamari pawri ho rahi hai", file: DIR + "pk-pawri.jpg", ar: 1.779, fits: [], use: "Yeh hamari X hai, yeh hum hain, aur yeh hamari pawri ho rahi hai",
-    slots: ["yeh hamari … hai", "yeh hum hain", "aur yeh hamari pawri ho rahi hai"], boxes: [box(0.02, 0.22, 0.96, 0.1), box(0.02, 0.55, 0.96, 0.1), box(0.02, 0.88, 0.96, 0.11)] },
   { id: "pk-expert", name: "Mereko sab aata hai, main expert hoon", file: DIR + "pk-expert.jpg", ar: 0.719, fits: ["one"], use: "fake confidence (the picture says 'Mai… mereko sab aata hai… mai expert hu')",
     slots: ["who, about what"], boxes: [box(0.02, 0.02, 0.96, 0.26)] },
   { id: "pk-rasode", name: "Rasode mein kaun tha?", file: DIR + "pk-rasode.jpg", ar: 0.808, fits: ["two"], use: "who did it?", ...tb("what happened, rasode mein kaun tha?", "who did it") },

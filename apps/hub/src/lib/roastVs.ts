@@ -34,7 +34,6 @@ export const COMPARE3: Rule[] = [
   ], memes: [
     ["@same", "{W}", "{L}", "same team, same rating"],
     ["spider-point", "{W}: tu carry kar", "{L}: nahi, tu kar"],
-    ["@pawri", "team", "{W} aur {L}"],
   ] },
   { id: "mates", w: 9, when: (f) => f.mates && !f.gapBig && !f.close, about: ["W", "L"], lines: [
     "{W} aur {L} ek hi team mein, lekin crowd ne {W} ko aage rakha. Ghar ki baat ab WhatsApp group tak pohanch gayi.",
@@ -158,7 +157,6 @@ export const TEAM3: Rule[] = [
     ["@ignore", "{team}", "{star}", "{low}", "team ki strategy"],
     ["@chase", "{team}", "trophy", "{low}"],
     ["@vs", "{star}", "main hoon na", "{low}", "haan bhai tu hai na"],
-    ["@pawri", "team", "{star} aur do mehmaan"],
   ] },
   { id: "pGap", w: 7, when: (f) => f.gap, about: ["team", "star", "low"], lines: [
     "{star} te {low} vich aina farq ae jinna Lahore di lassi te dabbay wale doodh vich.",
@@ -219,7 +217,6 @@ export const TEAM3: Rule[] = [
     "{team} ki calls sun ke lagta hai teen alag TV channels ek saath chal rahe hain.",
     "{team} ko teamwork sikhane ke liye ammi ki ek awaaz kaafi hai: 'teeno idhar aao!'",
   ], memes: [
-    ["@pawri", "team call", "{team}"],
     ["@panic", "dushman ka push aa gaya", "{team} saath hai", "{team} ke teeno alag alag jagah"],
     ["@counter", "{team} mein jhagra"],
     ["@chaos", "{team} ki team fight", "{low}"],
@@ -262,7 +259,6 @@ export const TEAM3: Rule[] = [
     ["@waiting", "{team} ki pehli strategy meeting", "{team}"],
     ["@want", "{star} jaisa player"],
     ["@boast", "{low}", "AoE"],
-    ["@pawri", "team", "{team}"],
     ["@investigate", "{team} ka plan kahan gaya?"],
     ["@easy", "{team}"],
   ] },
@@ -355,7 +351,6 @@ export const FIELD3: Rule[] = [
     "{topP} ka autograph lo, {lowP} ke saath selfie lo, dil rakh lo.",
   ], memes: [
     ["@vs", "{topP}", "crowd ka #1", "{lowP}", "crowd ka 'kaun?'"],
-    ["@pawri", "LAN", "{topP}"],
   ] },
   { id: "pGeneral", w: 3, when: () => true, about: [], lines: [
     "Crowd scouting da natija: har koi apne yaar nu 10 te dushman nu 3 de reha. Pakistani tradition.",

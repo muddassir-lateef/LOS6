@@ -2,7 +2,7 @@
 // Run with: npm run test:ui -- fantasy   (see tests/README.md). The test accounts (and their entries and coins)
 // are removed afterwards, and the league's state (open, prices) is put back as it was. If real people have
 // already entered, the league is never reopened or repriced by the test.
-// Checks: only the crew opens it (prices freeze from the crowd's ratings, 4 to 12); the rules (3 different
+// Checks: only the crew opens it (prices freeze from the crowd's ratings, 3 to 15); the rules (3 different
 // players, one per team, within the budget, the captain among them); 50 coins once; nobody sees anyone
 // else's picks before the lock; the scoring on made-up results; paying out (and undoing it) is crew only.
 import { readFileSync } from "node:fs";
@@ -38,9 +38,9 @@ try {
   }
   const b1 = await board("a");
   const prices = b1.prices;
-  ok("…prices between 4 and 12, every published player listed", prices.length >= 6 && prices.every((p) => p.price >= 4 && p.price <= 12), `${prices.length} players`);
+  ok("…prices between 3 and 15, every published player listed", prices.length >= 6 && prices.every((p) => p.price >= 3 && p.price <= 15), `${prices.length} players`);
   const rated = prices.filter((p) => p.rating !== null).sort((x, y) => y.rating - x.rating);
-  ok("…the crowd's best costs 12, the lowest 4, unrated 6", !rated.length || (rated[0].price === 12 && rated[rated.length - 1].price === 4 && prices.filter((p) => p.rating === null).every((p) => p.price === 6)),
+  ok("…the crowd's best costs 15, the lowest 3, unrated 9", rated.length < 2 || (rated[0].price === 15 && rated[rated.length - 1].price === 3 && prices.filter((p) => p.rating === null).every((p) => p.price === 9)),
     rated.length ? `${rated[0].name} ${rated[0].price}, ${rated[rated.length - 1].name} ${rated[rated.length - 1].price}` : "none rated");
 
   // a legal team: the three cheapest players from three different teams

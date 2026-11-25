@@ -1,4 +1,4 @@
-// The fantasy league "Apni Team" (migration 0079): pick 3 players from different teams within 24 credits,
+// The fantasy league "Apni Team" (migration 0079): pick 3 players from different teams within 27 credits,
 // one of them captain (×2). Prices from Crowd scouting, frozen when the crew opens it; picks lock at the
 // first match's scheduled start. Points from the real results: +3 a map won, +2 a series won, +1 more for a
 // 2-0, +3 for beating a team the crowd rated higher. 50 Indy Coins for entering; 300/200/100 for the top 3.

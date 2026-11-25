@@ -203,7 +203,7 @@ function Rules({ f }: { f: Fantasy }) {
       <h3>How it works</h3>
       <ol>
         <li><b>Pick {f.picks} players, one from each of {f.picks} different teams,</b> within <b>{f.budget} credits</b>. Make one of them your <b>captain</b>: their points count double.</li>
-        <li><b>Prices come from Crowd scouting:</b> the crowd's best-rated player costs 12, the lowest 4, anyone not rated yet 6. They were frozen when the league opened.</li>
+        <li><b>Prices come from Crowd scouting:</b> the crowd's best-rated player costs 15, the lowest 3, and everyone in between is spread evenly by their place in the crowd's order (anyone not rated yet costs 9). They were frozen when the league opened.</li>
         <li><b>Your player scores their team's points × their price.</b> The team gets +3 for every map won, +2 for winning a series, +1 more for a 2–0, and +3 for beating a team the crowd rated higher. So a map won is worth 36 for a 12-credit star and 12 for a 4-credit pick.</li>
         <li><b>Every credit earns the same,</b> so spend your budget well: a cheap player on a strong team frees credits for a star elsewhere.</li>
         <li><b>Change your team as often as you like until {when(f.lock_at)}</b> (the first match). Then everything locks for the whole tournament.</li>

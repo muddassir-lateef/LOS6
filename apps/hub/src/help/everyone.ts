@@ -10,12 +10,14 @@ export const EVERYONE: HelpPage[] = [
   {
     slug: "start", audience: "everyone", title: "Getting started",
     summary: "Sign in, sign up once, and find your way around the app.",
-    keywords: "login sign in discord register sign-up account install home screen",
+    keywords: "login sign in discord register sign-up account install home screen qr code forgot password can't log in",
     body: `
 League of Shaheens VI is ${days} of Age of Empires II in ${EVENT.city} (${EVENT.venue.name}). The LOS6 app at **{site}** follows every match live, and you can predict results with Indy Coins, vote in polls and share photos.
 
 ## 1. Sign in
 Open **{site}** and press **Continue with Discord**. We only use your Discord name and picture.
+
+Signed up before but can't get back in (new phone, forgot your Discord login)? **Ask an admin for your sign-in QR code.** Scan it with your phone camera and you're in your own account, no Discord needed. Each code works once, for a few minutes.
 
 ## 2. Sign up (once)
 The first time, a short form asks how you're coming:
@@ -236,6 +238,8 @@ Ask the organiser to set your **Known as** name; it changes everywhere at once.
 
 ### I can't sign in
 Use the Discord account you signed up with. On a shared phone, sign out from **Me → Sign out** first.
+
+Still stuck? **Ask an admin for your sign-in QR code**: scan it with your phone camera and you're signed in to your own account, no Discord needed. (It's for people who already signed up; new people sign up with Discord.)
 
 ### The app looks stuck
 Pull down to refresh, or close and reopen it. If a red **Offline** bar shows, your internet dropped; it catches up by itself.

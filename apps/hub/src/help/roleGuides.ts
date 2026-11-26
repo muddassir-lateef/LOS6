@@ -207,6 +207,7 @@ export const GUIDE = {
   players: () => `
 ## Before your match
 - Be at your station **15 minutes before your match**: log in, plug in your gear, check your settings.
+- Not signed in to the LOS6 app on your phone? Ask an admin for your **sign-in QR code** (scan it, no Discord needed): your draft and matches show on its Home.
 - The **draft happens before that**, during the previous match. When it's ready, it shows on **Home** in the app for everyone on both teams: the captain opens it.
 
 ## The draft (captains)
@@ -229,6 +230,7 @@ export const GUIDE = {
 ## Following
 - ${link("/public")}: live score, schedule, standings, teams, the food plan.
 - Sign up in the hub to vote, predict and share crowd photos (approved photos go on the venue TVs).
+- **Can't get back in?** Ask an admin for your **sign-in QR code**: scan it with your phone camera and you're in your own account, no Discord needed.
 
 ## Indy Coin
 - Everyone starts with **${START_COINS.toLocaleString()} Indy Coins**: just for fun, never real money.

@@ -88,6 +88,7 @@ export function Login({ auth }: { auth: Auth }) {
             <li>Tap your profile picture → <b>Account</b>. Your <b>email</b> and username are shown there.</li>
             <li>Come back, press <b>Continue with Discord</b>, enter that email and tap <b>Forgot your password?</b> Discord emails you a reset link.</li>
           </ol>
+          <p><b>Signed up before? The easy way:</b> ask an admin for your <b>sign-in QR code</b>. Scan it with your phone camera and you're in your own account, no Discord needed.</p>
         </details>
         <p className="muted xs">We only use your Discord name and avatar.</p>
         <a className="xs" href="/guide">Event info, rules and what to bring (no sign-in needed)</a>

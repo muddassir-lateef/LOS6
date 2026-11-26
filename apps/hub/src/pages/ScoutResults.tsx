@@ -280,6 +280,9 @@ function Scatter({ players, teams, x, y, highlight }: { players: ScoutPlayer[]; 
   );
 }
 
+// short skill names for when the four columns are tight
+const SHORT: Record<Skill, string> = { strategy: "Strat", macro: "Eco", micro: "Army", teamwork: "Team" };
+
 function PlayerRow({ p, rank, teams, sort, onCompare }: { p: ScoutPlayer; rank: number; teams: PublishedTeam[]; sort: SortKey; onCompare?: () => void }) {
   return (
     <div className="sr-player" style={{ ["--c" as any]: teams[p.team]?.color }}>
@@ -291,7 +294,7 @@ function PlayerRow({ p, rank, teams, sort, onCompare }: { p: ScoutPlayer; rank: 
         <span className="sr-skill-cols">
           {SKILLS.map((s) => (
             <span key={s.key} className={`sr-skill2${sort === s.key ? " is-sort" : ""}`}>
-              <em>{s.label}</em><b>{n1(p[s.key])}</b><span className="sr-bar"><i style={{ width: `${(Number(p[s.key]) / 10) * 100}%` }} /></span>
+              <em title={s.label}><span className="sk-full">{s.label}</span><span className="sk-short">{SHORT[s.key]}</span></em><b>{n1(p[s.key])}</b><span className="sr-bar"><i style={{ width: `${(Number(p[s.key]) / 10) * 100}%` }} /></span>
             </span>
           ))}
         </span>

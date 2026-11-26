@@ -316,3 +316,23 @@
 .sr-cmp-radar .skr { width: min(260px, 80vw); height: auto; }
 .sr-cmp-key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); flex-wrap: wrap; justify-content: center; }
 .sr-cmp-key i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-left: 8px; }
+
+/* Players tab: until the row is wide enough for everything on one line, the skills go on their own line under
+   the name (so the four columns never squash their names away); the columns switch to short names when tight */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .sr-player { grid-template-columns: 24px 42px minmax(0, 1fr) 60px auto; grid-template-areas: "n face who overall cmp" "skills skills skills skills skills"; }
+}
+.sr-skill-cols { container-type: inline-size; }
+.sr-skill2 em { min-width: 2.6em; }
+.sr-skill2 .sk-short { display: none; }
+@container (max-width: 460px) { .sr-skill2 .sk-full { display: none; } .sr-skill2 .sk-short { display: inline; } }
+@media (max-width: 520px) { .sr-skill-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 300px) { .sr-skill2 { grid-column: span 2; } .sr-skill2 .sk-full { display: inline; } .sr-skill2 .sk-short { display: none; } }
+/* big screens: the Players list uses the width instead of a narrow strip */
+@media (min-width: 1300px) {
+  .psh-main:has(.sr-players) { max-width: min(1560px, 94vw); }
+  .sr-player { grid-template-columns: 24px 42px minmax(0, 250px) minmax(0, 1fr) 70px auto; }
+  .sr-player .sr-skills2 { gap: 20px; }
+  .sr-skill-cols { gap: 4px 22px; }
+  .sr-skill2 { font-size: 13px; }
+}

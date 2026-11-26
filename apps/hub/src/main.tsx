@@ -11,7 +11,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 const App = lazy(() => retryImport(() => import("./App")).then((m) => ({ default: m.App })));
 const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder") =>
   lazy(() => retryImport(() => import("./pages/overlays/Overlays")).then((m) => ({ default: m[name] })));
-const bc = (name: "LineupOverlay" | "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay" | "TeamsOverlay") =>
+const bc = (name: "LineupOverlay" | "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay" | "TeamsOverlay" | "FantasyOverlay" | "CoinsOverlay" | "ScoutingOverlay") =>
   lazy(() => retryImport(() => import("./pages/overlays/Broadcast")).then((m) => ({ default: m[name] })));
 
 const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>> = {
@@ -32,6 +32,9 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/break": bc("BreakOverlay"),
   "/overlay/standings": bc("StandingsOverlay"),
   "/overlay/teams": bc("TeamsOverlay"),
+  "/overlay/fantasy": bc("FantasyOverlay"),
+  "/overlay/coins": bc("CoinsOverlay"),
+  "/overlay/scouting": bc("ScoutingOverlay"),
   "/overlay/mappool": bc("MapPoolOverlay"),
   "/overlay/poll": bc("PollOverlay"),
   "/overlay/champions": bc("ChampionsOverlay"),

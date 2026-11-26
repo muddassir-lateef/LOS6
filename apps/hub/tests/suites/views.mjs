@@ -125,7 +125,7 @@ ok("today: the day of the last finished set, its sets in order", !!td.day && td.
 const cyc = { on: true, views: ["table", "bracket", "grid"], secs: 20 };
 ok("rotation: each view in turn, the same for the same moment", V.cycleView(cyc, "h2h", 0) === "table" && V.cycleView(cyc, "h2h", 20_000) === "bracket" && V.cycleView(cyc, "h2h", 45_000) === "grid" && V.cycleView(cyc, "h2h", 60_000) === "table");
 ok("rotation: off, or one view, or unknown ids", V.cycleView({ ...cyc, on: false }, "h2h", 20_000) === "h2h" && V.cycleView({ ...cyc, views: ["race"] }, "h2h", 0) === "race" && V.cycleView({ ...cyc, views: ["nope", "grid"] }, "h2h", 0) === "grid");
-ok("views: 16, every id unique, every group known", V.STANDINGS_VIEWS.length === 16 && new Set(V.STANDINGS_VIEW_IDS).size === 16 && V.STANDINGS_VIEWS.every((v) => V.STANDINGS_GROUPS.some((g) => g.id === v.group)));
+ok("views: 27, every id unique, every group known", V.STANDINGS_VIEWS.length === 27 && new Set(V.STANDINGS_VIEW_IDS).size === 27 && V.STANDINGS_VIEWS.every((v) => V.STANDINGS_GROUPS.some((g) => g.id === v.group)));
 
 // ---------------- Copilot: standings.view
 const patches = [];
@@ -145,7 +145,14 @@ const x6 = await run({ rotate: "on", views: "h2h,players", secs: 15 });
 ok("Copilot: the Teams scene's own rotation", x6.p?.teamsCycle?.on === true && x6.p.teamsCycle.views.join() === "h2h,players" && x6.p.standingsCycle === undefined, JSON.stringify(x6));
 const x7 = await run({ rotate: "on", views: "table,h2h" });
 ok("Copilot: a rotation mixing the two scenes is refused", !!x7.err && /one scene/.test(x7.err), x7.err);
-ok("views: 12 on Standings (with Crowd vs table), 4 on Teams (with Crowd ratings)", V.viewsOfScene("standings").length === 12 && V.viewsOfScene("standings").some((v) => v.id === "expect") && V.viewsOfScene("teams").map((v) => v.id).join() === "h2h,team,players,crowd");
+ok("views: 10 on Standings, 3 on Teams, and Coins, Scouting and Fantasy their own (the coin and crowd views moved there)",
+  V.viewsOfScene("standings").length === 10 && V.viewsOfScene("teams").map((v) => v.id).join() === "h2h,team,players"
+  && V.viewsOfScene("coins").map((v) => v.id).join() === "coins,co_pot,co_calls,co_how" && V.viewsOfScene("scout").map((v) => v.id).join() === "crowd,expect,sc_teams,sc_skills,sc_how"
+  && V.viewsOfScene("fantasy").length === 5, V.VIEW_SCENES.map((sc) => `${sc}: ${V.viewsOfScene(sc).map((v) => v.id).join(",")}`).join(" | "));
+const x8 = await run({ rotate: "on", views: "coins,co_pot,co_how", secs: 12 });
+ok("Copilot: the Coins scene's own rotation", x8.p?.coinsCycle?.on === true && x8.p.coinsCycle.views.join() === "coins,co_pot,co_how" && x8.p.standingsCycle === undefined, JSON.stringify(x8));
+const x9 = await run({ view: "sc_teams" });
+ok("Copilot: a Scouting view goes to the Scouting scene", x9.p?.scoutView === "sc_teams" && x9.p?.standingsView === undefined, JSON.stringify(x9));
 const x5 = await run({ view: "nope" });
 ok("Copilot: an unknown view is refused with the list", !!x5.err && /bracket/.test(x5.err), x5.err);
 
@@ -185,6 +192,17 @@ for (const [view, sel] of Object.entries(KEY)) {
   ok(`${view}: renders on the still background, nothing off the 1920×1080 stage, no page errors`, st?.el && st?.still && st.over === 0 && !errors.length, JSON.stringify({ ...st, errors: errors.slice(0, 2) }));
   const s = await send("Page.captureScreenshot", { format: "jpeg", quality: 70 });
   if (s.result) writeFileSync(join(OUT, `views-${view}.jpg`), Buffer.from(s.result.data, "base64"));
+}
+// the Coins, Scouting and Fantasy scenes: every view on its own overlay page
+const KEY2 = { coins: ["coins", ".bc-coins-wrap, .bc-coins-empty"], co_pot: ["coins", ".co-ov, .bd-empty"], co_calls: ["coins", ".co-ov, .bd-empty"], co_how: ["coins", ".co-how"],
+  crowd: ["scouting", ".bd-cr, .bd-empty"], expect: ["scouting", ".bd-ex, .bd-empty"], sc_teams: ["scouting", ".sv-teams, .bd-empty"], sc_skills: ["scouting", ".sv-skills, .bd-empty"], sc_how: ["scouting", ".sv-how"],
+  fl_board: ["fantasy", ".fl-ov, .bd-empty"], fl_picked: ["fantasy", ".fl-ov, .bd-empty"], fl_scorers: ["fantasy", ".fl-ov, .bd-empty"], fl_prices: ["fantasy", ".fl-ov, .bd-empty"], fl_join: ["fantasy", ".fl-ov-join"] };
+for (const [view, [path, sel]] of Object.entries(KEY2)) {
+  errors.length = 0;
+  await send("Page.navigate", { url: page(`/overlay/${path}?view=${view}&look=v2`) });
+  await sleep(3500);
+  const st = await ev(`({ el: !!document.querySelector(${JSON.stringify(sel)}), title: document.querySelector('.bc-st-title')?.textContent ?? '', over: [...document.querySelectorAll('.bc-st *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > 1925 || r.bottom > 1085 || r.left < -5); }).length })`);
+  ok(`/overlay/${path} ${view}: renders, nothing off the 1920×1080 stage, no page errors`, st?.el && st.over === 0 && !errors.length, JSON.stringify({ ...st, errors: errors.slice(0, 2) }));
 }
 // the towers keep the moving background
 await send("Page.navigate", { url: page(`/overlay/standings?view=towers&look=v2`) }); await sleep(2500);

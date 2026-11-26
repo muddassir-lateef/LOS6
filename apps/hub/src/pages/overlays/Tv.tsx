@@ -157,7 +157,7 @@ export function TvScreen() {
   const takeover = tk && tk.kind === "victory" && screen.celebrate === false ? null : tk;
   const pinned = state.tv.pin && has[state.tv.pin] ? panelSlide(state.tv.pin) : null;
   const held = screen.mode === "hold" ? (screen.slides.find((x) => x.id === screen.hold && playable(x)) ?? list[0] ?? null) : null;
-  const mirrored = screen.mode === "mirror" ? mirrorSlide(state.show.onAir, state.show.standingsView, state.show.teamsView) : null;
+  const mirrored = screen.mode === "mirror" ? mirrorSlide(state.show.onAir, state.show.standingsView, state.show.teamsView, state.show.fantasyView, state.show.coinsView, state.show.scoutView) : null;
   // ?slide=standings:grid (or food, text:Hello|World…) previews one slide, e.g. from the Overlay gallery
   const forced = useMemo(() => (q.get("slide") ? parseSlide(q.get("slide")!) : null), []);
   // a set won: the ready-made automation "Set won → victory takeover on the TVs" puts it on as a takeover

@@ -132,12 +132,13 @@ await D.ev(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Esc
 
 await D.ev(`[...document.querySelectorAll('.live-part')].find(b => b.textContent.includes('Graphics')).click(); true`); await sleep(1500);
 const groups = await D.ev(`[...document.querySelectorAll('details.gfx-group')].map(d => d.querySelector('.card-title').textContent.trim() + (d.open ? '' : ' (shut)')).join('|')`);
-ok("Graphics: On stream / Audience / Venue & casters", groups === "On stream|Audience|Venue & casters", groups);
-await D.ev(`[...document.querySelectorAll('details.gfx-group')][2].querySelector('summary').click(); true`); await sleep(300);
+ok("Graphics: Before the event / On stream / Audience / Venue & casters (Before the event folds to the bottom once the first match starts)", groups === "Before the event|On stream|Audience|Venue & casters" || groups === "On stream|Audience|Venue & casters|Before the event (shut)", groups);
+const venueAt = await D.ev(`[...document.querySelectorAll('details.gfx-group')].findIndex(d => /Venue/.test(d.querySelector('.card-title').textContent))`);
+await D.ev(`[...document.querySelectorAll('details.gfx-group')][${venueAt}].querySelector('summary').click(); true`); await sleep(300);
 await D.send("Page.navigate", { url: at("/__blank") }); await sleep(300);
 await D.send("Page.navigate", { url: at("/los6/#live") }); await sleep(5000);
-ok("a closed group stays closed after a reload", await D.ev(`(() => { const d = [...document.querySelectorAll('details.gfx-group')]; return d.length === 3 && d[0].open && !d[2].open; })()`));
-await D.ev(`[...document.querySelectorAll('details.gfx-group')][2].querySelector('summary').click(); true`); await sleep(200);
+ok("a closed group stays closed after a reload", await D.ev(`(() => { const d = [...document.querySelectorAll('details.gfx-group')]; const v = d.find(x => /Venue/.test(x.querySelector('.card-title').textContent)); const st = d.find(x => /On stream/.test(x.querySelector('.card-title').textContent)); return d.length === 4 && st.open && !v.open; })()`));
+await D.ev(`[...document.querySelectorAll('details.gfx-group')][${venueAt}].querySelector('summary').click(); true`); await sleep(200);
 await D.shot("u6-graphics");
 
 // in-app confirm (on the throwaway OBS): Setup → Delete all LOS6 scenes → Cancel

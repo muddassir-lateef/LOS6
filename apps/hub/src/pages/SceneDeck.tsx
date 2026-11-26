@@ -1,11 +1,12 @@
 // Live tab → Scenes: the one panel a volunteer needs. Scenes are grouped by the moment
-// in the show; clicking one puts it on air and sets the mics for it (lib/sceneProfiles).
+// in the show; clicking one puts it on air, sets the mics for it (lib/sceneProfiles) and opens its
+// settings on the right (components/ScenePane.tsx; the gear opens them without going on air).
 // Instant replay sits on top. Keyboard (changeable, lib/shortcuts.ts): 1–9 scenes, R instant replay, H save a clip.
 // Every button runs a named action from lib/actions.ts.
 
 import {
-  Clapperboard, Coffee, Columns2, Film, Flag, Gamepad2, Headphones, Headset, Hourglass, LayoutGrid, ListChecks, ListOrdered, ListVideo,
-  Map as MapIcon, Mic, MicOff, Music, PictureInPicture2, ScanFace, Radio, Settings2, Square, Swords, Timer, Trophy, Users as UsersIcon, Video, Volume2, VolumeX, Zap,
+  ClipboardList, Clapperboard, Coffee, Coins as CoinsIcon, Columns2, Film, Flag, Gamepad2, Headphones, Headset, Hourglass, LayoutGrid, ListChecks, ListOrdered, ListVideo,
+  Map as MapIcon, Medal, Mic, MicOff, Music, PictureInPicture2, ScanFace, Radio, Settings2, Square, Swords, Timer, Trophy, Users as UsersIcon, Video, Volume2, VolumeX, Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applySceneAudio, broadcastActions, sceneLabel, type ReplayControls } from "../lib/actions";
@@ -16,6 +17,7 @@ import { guessRole, ROLE_LABEL, roleOf, ROLES, SCENE_GROUPS, sceneAudio, type Au
 import type { useHubState } from "../lib/state";
 import { bindings, shortcutFor } from "../lib/shortcuts";
 import { HelpLink } from "../components/HelpDrawer";
+import { openScenePane } from "../components/ScenePane";
 
 type Hub = ReturnType<typeof useHubState>;
 type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: (NonNullable<ReplayControls["items"]>[number] & { starred: boolean })[] };
@@ -23,7 +25,7 @@ type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; play
 const SCENE_ICON: Record<string, typeof Radio> = {
   "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2, "Player Cams": ScanFace,
   "Team A": Headphones, "Team B": Headphones, "Room Cam": Video, "Both Teams": Columns2, Replay: Film, BRB: Coffee, Ending: Flag,
-  Versus: Swords, Draft: ListChecks, Break: Timer, Standings: ListOrdered, "Map Pool": MapIcon, Champions: Trophy,
+  Versus: Swords, Draft: ListChecks, Break: Timer, Standings: ListOrdered, Fantasy: Medal, Coins: CoinsIcon, Scouting: ClipboardList, "Map Pool": MapIcon, Champions: Trophy,
 };
 const ROLE_ICON: Record<AudioRole, [typeof Mic, typeof Mic]> = { casters: [Mic, MicOff], game: [Volume2, VolumeX], music: [Music, Music] };
 const REPLAY_LENGTHS = [10, 20, 30];
@@ -32,7 +34,9 @@ const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|ffmpeg_source
 /** canSetUp: may change which mics each scene uses and what each audio input is (admins). The crew just uses the deck. */
 export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: HL; canSetUp?: boolean }) {
   const { info } = obs;
-  const [editing, setEditing] = useState<string | null>(null);
+  // picking a scene opens its settings on the right (ScenePane), unless switched off here (kept per device)
+  const [paneFollows, setPaneFollows] = useState(() => { try { return localStorage.getItem("los6.paneFollows") !== "off"; } catch { return true; } });
+  const flipPane = () => { const v = !paneFollows; setPaneFollows(v); try { localStorage.setItem("los6.paneFollows", v ? "on" : "off"); } catch { /* private mode */ } };
   const [rolesOpen, setRolesOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const actions = useMemo(() => Object.fromEntries(broadcastActions({ obs, hub, config, replay: hl }).map((a) => [a.id, a])), [obs, hub, config, hl]);
@@ -77,12 +81,6 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
   useEffect(() => { const f = () => keysChanged((n) => n + 1); addEventListener("los6:keys", f); return () => removeEventListener("los6:keys", f); }, []);
   const kb = bindings();
 
-  const setSceneRole = (scene: string, role: AudioRole, on: boolean) => {
-    const next = { ...config, sceneAudio: { ...config.sceneAudio, [scene]: { ...config.sceneAudio?.[scene], [role]: on } } };
-    setConfig(next);
-    // Editing the scene that's on air: apply right away.
-    if (scene === program) applySceneAudio(obs, next, scene).catch(() => {});
-  };
 
   return (
     <section className="card live-scenes deck">
@@ -93,6 +91,10 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
         <button className={`btn btn-sm toggle ${auto ? "btn-on" : ""}`} aria-pressed={auto} onClick={() => setConfig({ ...config, autoAudio: !auto })}
           title="When on, switching a scene also mutes and unmutes the mics for that scene">
           <span className="dot" /> Mics follow scenes
+        </button>
+        <button className={`btn btn-sm toggle ${paneFollows ? "btn-on" : ""}`} aria-pressed={paneFollows} onClick={flipPane}
+          title="When on, putting a scene on air also opens its settings, audio and mixer on the right">
+          <span className="dot" /> Settings open with the scene
         </button>
         <button className="muted xs kbd-help linkish" onClick={() => dispatchEvent(new Event("los6:shortcuts"))} title="Every shortcut, and change them (?)">
           {kb.scene1 && kb.scene9 ? <><span className="kbd">{kb.scene1}</span>–<span className="kbd">{kb.scene9}</span> scene · </> : null}
@@ -114,7 +116,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
                 const ours = have.has(label);
                 return (
                   <div key={label} className={`deck-scene ${isProg ? "is-program" : ""}`}>
-                    <button className={`scene ${isProg ? "is-program" : ""}`} onClick={() => run("scene.go", { scene: label })} aria-label={`Put ${label} on air`}>
+                    <button className={`scene ${isProg ? "is-program" : ""}`} onClick={() => { run("scene.go", { scene: label }); if (paneFollows) openScenePane(label); }} aria-label={`Put ${label} on air`}>
                       <span className="scene-top"><Icon size={18} />{i < 9 && <span className="kbd">{i + 1}</span>}</span>
                       <span className="scene-name">{label}</span>
                       {ours && (
@@ -125,28 +127,12 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
                       )}
                       <span className="scene-state">{isProg ? "On air" : " "}</span>
                     </button>
-                    {ours && canSetUp && (
-                      <button className="btn btn-ghost btn-icon btn-sm deck-edit" aria-pressed={editing === label} onClick={() => setEditing(editing === label ? null : label)}
-                        aria-label={`Audio for ${label}`} title={`Which mics are live on ${label}`}><Settings2 size={14} /></button>
-                    )}
+                    <button className="btn btn-ghost btn-icon btn-sm deck-edit" onClick={() => openScenePane(label)}
+                      aria-label={`Settings for ${label}`} title={`${label}: what it shows, its audio and the mixer (without putting it on air)`}><Settings2 size={14} /></button>
                   </div>
                 );
               })}
             </div>
-            {canSetUp && editing && g.scenes.includes(editing) && (
-              <div className="deck-editor" role="group" aria-label={`Audio for ${editing}`}>
-                <b>{editing}:</b>
-                {ROLES.map((r) => {
-                  const on = sceneAudio(config, editing)[r];
-                  return (
-                    <button key={r} className={`btn btn-sm toggle ${on ? "btn-on" : ""}`} aria-pressed={on} onClick={() => setSceneRole(editing, r, !on)}>
-                      <span className="dot" /> {ROLE_LABEL[r]} {on ? "live" : "muted"}
-                    </button>
-                  );
-                })}
-                <button className="btn btn-sm btn-ghost" onClick={() => { const { [editing]: _, ...rest } = config.sceneAudio ?? {}; setConfig({ ...config, sceneAudio: rest }); }}>Reset</button>
-              </div>
-            )}
           </div>
         ))}
 

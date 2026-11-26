@@ -7,7 +7,7 @@
 // hub_state.tv, so every TV follows the dashboard live.
 
 import { TV_PANELS, TV_PANEL_LABEL, type TvPanel } from "./state";
-import { STANDINGS_VIEWS } from "./standingsViews";
+import { SCENE_NAME, SCENE_PATH, sceneOfView, STANDINGS_VIEWS } from "./standingsViews";
 
 export type TvSlide = { id: string; secs?: number } & (
   | { kind: "panel"; panel: TvPanel }
@@ -55,8 +55,8 @@ export type TvTakeover = (TvTakeoverOne & { then?: TvTakeoverOne | null }) | nul
 export type OverlayDef = { id: string; label: string; group: string; path: string; /** the moving background under it, as in OBS */ bg?: boolean };
 export const TV_OVERLAYS: OverlayDef[] = [
   ...STANDINGS_VIEWS.map((v) => {
-    const teams = v.group === "teams";
-    return { id: `standings:${v.id}`, label: v.label === "Table" ? "Standings table" : v.label, group: teams ? "Teams" : "Standings", path: `/overlay/${teams ? "teams" : "standings"}?view=${v.id}`, bg: true };
+    const sc = sceneOfView(v.id);
+    return { id: `standings:${v.id}`, label: v.label === "Table" ? "Standings table" : sc === "standings" || sc === "teams" ? v.label : `${SCENE_NAME[sc]}: ${v.label}`, group: SCENE_NAME[sc], path: `/overlay/${SCENE_PATH[sc]}?view=${v.id}`, bg: true };
   }),
   { id: "break", label: "Break (countdown, up next)", group: "Scenes", path: "/overlay/break", bg: true },
   { id: "starting", label: "Starting Soon", group: "Scenes", path: "/overlay/screen?mode=starting" },
@@ -76,12 +76,15 @@ export const overlayDef = (id: string) => TV_OVERLAYS.find((o) => o.id === id) ?
 /** The overlay that matches a scene on air (mirror mode); scenes of cameras or the game: the score panel. */
 const MIRROR: Record<string, string> = {
   Standings: "", Teams: "teams", Break: "break", "Starting Soon": "starting", BRB: "brb", Ending: "ending", Versus: "versus",
-  "Line-up": "lineup", Draft: "draft", "Map Pool": "mappool", Champions: "champions", Prizes: "prizes",
+  "Line-up": "lineup", Draft: "draft", "Map Pool": "mappool", Champions: "champions", Prizes: "prizes", Fantasy: "fantasy", Coins: "coins", Scouting: "scouting",
 };
-export function mirrorSlide(onAir: string | null | undefined, standingsView: string, teamsView = "h2h"): TvSlide {
+export function mirrorSlide(onAir: string | null | undefined, standingsView: string, teamsView = "h2h", fantasyView = "fl_board", coinsView = "coins", scoutView = "crowd"): TvSlide {
   const k = onAir ? MIRROR[onAir] : undefined;
   if (k === "") return { id: "mirror-standings", kind: "overlay", overlay: `standings:${standingsView}` };
   if (k === "teams") return { id: "mirror-teams", kind: "overlay", overlay: `standings:${teamsView}` };
+  if (k === "fantasy") return { id: "mirror-fantasy", kind: "overlay", overlay: `standings:${fantasyView}` };
+  if (k === "coins") return { id: "mirror-coins", kind: "overlay", overlay: `standings:${coinsView}` };
+  if (k === "scouting") return { id: "mirror-scouting", kind: "overlay", overlay: `standings:${scoutView}` };
   if (k) return { id: `mirror-${k}`, kind: "overlay", overlay: k };
   return { id: "mirror-live", kind: "panel", panel: "live" };
 }

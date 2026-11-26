@@ -17,7 +17,7 @@ import type { PublishedTeam } from "./publishedTeams";
 import { putOnScoreboard, updateSeries, type Poll, type Series } from "./series";
 import { TV_PANELS, type HubState } from "./state";
 import { tvControlAction } from "./tvScreens";
-import { isStandingsView, SCENE_NAME, sceneOfView, STANDINGS_VIEW_IDS, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "./standingsViews";
+import { isStandingsView, SCENE_NAME, sceneOfView, STANDINGS_VIEW_IDS, VIEW_KEYS, VIEW_SCENES, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "./standingsViews";
 import { clampTiming, describeTiming, fit, rangeText, TEXT, TIMING, untilFrom, type TimingKey } from "./limits";
 import { SCENE_PREFIX, type Obs } from "./obs";
 import { audioPlan, holdCasters, roleOf } from "./sceneProfiles";
@@ -378,22 +378,25 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
       params: [{ name: "panel", type: "string", description: "Panel, or none to rotate", enum: [...TV_PANELS, "none"] }],
       run: async (a) => hub.patch({ tv: { pin: (TV_PANELS as readonly string[]).includes(String(a?.panel)) ? (a?.panel as HubState["tv"]["pin"]) : null } }) },
     tvControlAction(hub, offerUndo),
-    { id: "standings.view", label: "Change the Standings or Teams screen", risk: "safe",
-      description: "What the Standings and Teams scenes show, and their rotations. Standings views: " + viewsOfScene("standings").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
+    { id: "standings.view", label: "Change the Standings, Teams, Coins, Scouting or Fantasy screen", risk: "safe",
+      description: "What the Standings, Teams, Coins, Scouting and Fantasy scenes show, and their rotations. Standings views: " + viewsOfScene("standings").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
         + ". Teams scene views (its own OBS scene, Teams): " + viewsOfScene("teams").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
-        + ". A view goes to its own scene. team: whose Team profile (a team name, or 'auto' = side A of the set on air or next). rotate on/off (scene standings or teams; default: the scene of the views given, else standings) plays the views listed in views (comma separated ids, all of one scene) in turn, each for secs seconds; choosing a view stops that scene's rotation on it. "
-        + `Now: Standings ${hub.state.show.standingsCycle.on ? `rotating ${hub.state.show.standingsCycle.views.join(", ")} every ${hub.state.show.standingsCycle.secs} s` : `showing ${hub.state.show.standingsView}`}; Teams ${hub.state.show.teamsCycle.on ? `rotating ${hub.state.show.teamsCycle.views.join(", ")}` : `showing ${hub.state.show.teamsView}`}.`,
+        + ". Coins scene views (its own OBS scene, Coins: Indy Coins): " + viewsOfScene("coins").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
+        + ". Scouting scene views (its own OBS scene, Scouting: the Crowd Scouting Report): " + viewsOfScene("scout").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
+        + ". Fantasy scene views (its own OBS scene, Fantasy: the fantasy league My Team): " + viewsOfScene("fantasy").map((v) => `${v.id} (${v.label}: ${v.hint})`).join("; ")
+        + ". A view goes to its own scene. team: whose Team profile (a team name, or 'auto' = side A of the set on air or next). rotate on/off (scene standings, teams, coins, scout or fantasy; default: the scene of the views given, else standings) plays the views listed in views (comma separated ids, all of one scene) in turn, each for secs seconds; choosing a view stops that scene's rotation on it. "
+        + `Now: Standings ${hub.state.show.standingsCycle.on ? `rotating ${hub.state.show.standingsCycle.views.join(", ")} every ${hub.state.show.standingsCycle.secs} s` : `showing ${hub.state.show.standingsView}`}; Teams ${hub.state.show.teamsCycle.on ? `rotating ${hub.state.show.teamsCycle.views.join(", ")}` : `showing ${hub.state.show.teamsView}`}; ${(["coins", "scout", "fantasy"] as const).map((sc) => { const c = hub.state.show[VIEW_KEYS[sc].cycle]; return `${SCENE_NAME[sc]} ${c?.on ? `rotating ${c.views.join(", ")}` : `showing ${hub.state.show[VIEW_KEYS[sc].view]}`}`; }).join("; ")}.`,
       params: [
         { name: "view", type: "string", description: "Which view", enum: STANDINGS_VIEW_IDS, optional: true },
         { name: "team", type: "string", description: "Team profile: a team name, or auto", optional: true },
         { name: "rotate", type: "string", description: "Rotation on or off", enum: ["on", "off"], optional: true },
-        { name: "scene", type: "string", description: "Which scene's rotation", enum: ["standings", "teams"], optional: true },
+        { name: "scene", type: "string", description: "Which scene's rotation", enum: VIEW_SCENES, optional: true },
         { name: "views", type: "string", description: "Rotation: view ids of one scene, comma separated (at least two)", optional: true },
         { name: "secs", type: "number", description: "Rotation: seconds per view", optional: true, min: 5, max: 120 },
       ],
       run: async (a) => {
         const show = hub.state.show;
-        const was = { standingsView: show.standingsView, standingsTeam: show.standingsTeam, standingsCycle: show.standingsCycle, teamsView: show.teamsView, teamsCycle: show.teamsCycle };
+        const was = { standingsView: show.standingsView, standingsTeam: show.standingsTeam, standingsCycle: show.standingsCycle, teamsView: show.teamsView, teamsCycle: show.teamsCycle, fantasyView: show.fantasyView, fantasyCycle: show.fantasyCycle, coinsView: show.coinsView, coinsCycle: show.coinsCycle, scoutView: show.scoutView, scoutCycle: show.scoutCycle };
         const next: Partial<HubState["show"]> = {};
         const list = a?.views !== undefined && a?.views !== "" ? String(a.views).split(/[,\s]+/).filter(Boolean) : null;
         const bad = (list ?? []).filter((x) => !isStandingsView(x));
@@ -401,12 +404,12 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         if (a?.view !== undefined && a?.view !== "" && !isStandingsView(a.view)) throw new Error(`No view "${a.view}". Views: ${STANDINGS_VIEW_IDS.join(", ")}.`);
         const view = isStandingsView(a?.view) ? a.view : null;
         // which scene: as asked, else the views', else the chosen view's, else Standings
-        const scene: ViewScene = a?.scene === "teams" || a?.scene === "standings" ? a.scene : list?.length ? sceneOfView(list[0] as StandingsView) : view ? sceneOfView(view) : "standings";
+        const scene: ViewScene = VIEW_SCENES.includes(a?.scene as ViewScene) ? (a?.scene as ViewScene) : list?.length ? sceneOfView(list[0] as StandingsView) : view ? sceneOfView(view) : "standings";
         if (list && list.some((x) => sceneOfView(x as StandingsView) !== scene)) throw new Error(`A rotation plays views of one scene. ${SCENE_NAME[scene]}: ${viewsOfScene(scene).map((v) => v.id).join(", ")}.`);
-        const cKey = scene === "teams" ? "teamsCycle" : "standingsCycle";
+        const cKey = VIEW_KEYS[scene].cycle;
         const cycle = { ...show[cKey] };
         if (view) {
-          if (sceneOfView(view) === "teams") next.teamsView = view as HubState["show"]["teamsView"]; else next.standingsView = view;
+          (next as Record<string, unknown>)[VIEW_KEYS[sceneOfView(view)].view] = view;
           if (a?.rotate === undefined && sceneOfView(view) === scene) cycle.on = false; // a chosen view shows now
         }
         if (a?.team !== undefined && a?.team !== "") {
@@ -426,7 +429,7 @@ export function showActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         hub.patch({ show: next });
         offerUndo(`${SCENE_NAME[scene]} screen`, () => hub.patch({ show: was }));
         const team = next.standingsTeam !== undefined ? (next.standingsTeam === null ? " (team profile: the set on air)" : ` (team profile: ${ctx.teams[next.standingsTeam]?.name})`) : "";
-        const showing = view ?? (scene === "teams" ? show.teamsView : show.standingsView);
+        const showing = view ?? (show[VIEW_KEYS[scene].view] as StandingsView);
         return cycle.on ? `${SCENE_NAME[scene]} rotates ${cycle.views.map((v) => viewInfo(v).label).join(", ")}, ${cycle.secs} s each${team}.` : `${SCENE_NAME[sceneOfView(showing)]} shows ${viewInfo(showing).label}${team}.`;
       } },
     {

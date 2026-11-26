@@ -1,0 +1,39 @@
+/* The Scouting scene's newer views (ScoutViews.tsx). Open layout: thin gold rules, no boxes. */
+.sv-ov { position: absolute; left: 120px; right: 120px; top: 262px; bottom: 40px; color: #f6ecd8; text-shadow: 0 3px 14px rgba(0,0,0,.85); }
+.sv-face { flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: #2a1d14; box-shadow: 0 0 0 3px var(--c), 0 6px 18px rgba(0,0,0,.6); }
+.sv-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 12%; clip-path: circle(50%); }
+.sv-face i { font-style: normal; font-weight: 800; font-size: 20px; }
+
+/* team ratings: six spider charts */
+.sv-teams { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 0 40px; justify-items: center; top: 236px; bottom: 70px; }
+.sv-team { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sv-team h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--display); font-size: 28px; font-weight: 800; position: relative; padding-bottom: 4px; }
+.sv-team h3::after { content: ""; position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); width: 70px; height: 3px; border-radius: 2px; background: var(--c); }
+.sv-team p { margin: 6px 0 0; font-size: 20px; color: #ecdcbc; }
+.sv-team p b { font-family: var(--display); font-size: 30px; color: var(--gold-hi, #f0d48f); }
+.sv-foot { position: absolute; left: 0; right: 0; bottom: -44px; margin: 0; text-align: center; font-size: 17px; color: rgba(246,236,216,.6); }
+
+/* best at each skill */
+.sv-skills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 50px; }
+.sv-hint { margin: 0 0 14px; font-size: 16px; color: rgba(246,236,216,.65); }
+.sv-skill-row { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 12px 0; }
+.sv-skill-row + .sv-skill-row { border-top: 1px solid rgba(212,172,90,.14); }
+.sv-who { display: flex; flex-direction: column; min-width: 0; }
+.sv-who b { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-skill-row.is-first .sv-who b { font-size: 30px; }
+.sv-who small { font-size: 15px; color: #ecdcbc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-n { font-family: var(--display); font-size: 34px; font-weight: 800; color: var(--gold-hi, #f0d48f); }
+.sv-skill-row.is-first .sv-n { font-size: 44px; }
+
+/* rate the players */
+.sv-how { display: grid; grid-template-columns: 1fr 420px; gap: 80px; align-items: center; top: 250px; }
+.sv-steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 24px; }
+.sv-steps li { counter-increment: s; display: grid; grid-template-columns: 64px 1fr; column-gap: 20px; }
+.sv-steps li::before { content: counter(s); grid-row: span 2; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 30px; font-weight: 800;
+  color: #1a120c; background: linear-gradient(#f0d48f, #c8a25a); text-shadow: none; }
+.sv-steps b { font-size: 34px; }
+.sv-steps span { font-size: 22px; color: #ecdcbc; }
+.sv-qr { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.sv-qr img { width: 340px; height: 340px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+.sv-qr b { font-size: 30px; color: var(--gold-hi, #f0d48f); }
+.sv-qr span { font-size: 20px; color: #ecdcbc; }

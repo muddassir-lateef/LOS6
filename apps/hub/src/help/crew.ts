@@ -101,12 +101,17 @@ Every card has a **?** that opens its help page here. The whole wiki is at **{si
   {
     slug: "on-air", audience: "crew", title: "Live → On air: scenes, replays, audio",
     summary: "Scenes, instant replays (½ speed, the corner), clips and loops, cameras, the mixer, the phone remote.",
-    keywords: "scene obs replay instant clip highlight loop slow motion corner pip mixer audio mic cameras phone remote keys",
+    keywords: "scene obs replay instant clip highlight loop slow motion corner pip mixer audio mic cameras phone remote keys scene settings panel pane per scene mute preset",
     body: `
 Everything OBS. Without OBS connected it shows how to connect.
 
 ## Scenes
 One click puts a scene on air. With **Mics follow scenes** on, each scene sets the right mics. Keys \`1\`–\`9\` are the first nine scenes. Look at the **Monitors** after every switch.
+
+**Each scene's settings, on the right.** Putting a scene on air also opens its panel on the right (switch that off with **Settings open with the scene**); the gear on a scene opens it without going on air, and **⚙ <scene>: settings** in the Live bar opens the one on air from any part (Show flow too). In it:
+- **On screen**: that scene's own settings, the same cards as in Graphics: Standings and Teams their views and rotation, Versus the teams and **Replay intro**, Draft the drafts, Starting Soon / BRB / Break the countdown, Casters the names, Game the scoreboard, lower third and clock, Champions the reveal. **Preview the graphic** shows what's on that screen.
+- **Audio on this scene**: caster mics, game sound and music live or muted when it's on air, and any single input set to **Always live here** or **Always muted here** (e.g. the crowd mic only on Champions). Saved for every dashboard at once and used on every cut to that scene; **Back to the default** undoes it.
+- **Mixer now**: mute and levels, on the spot.
 
 ## Replays
 - **Instant replay** 10 / 20 / 30 s (\`R\`): saves the last seconds and plays them on the Replay scene, then cuts back. \`Shift\`+\`R\` = slow motion.
@@ -336,11 +341,11 @@ Viewers' side: [Predictions & Indy Coins](/help/predictions).
 `,
   },
   {
-    slug: "standings-views", audience: "crew", title: "The Standings and Teams screens",
-    summary: "Live → Graphics: the Standings scene (the race and the numbers, eleven views) and the Teams scene (head to head, team profile, player leaders), each with a rotation you can switch on.",
-    keywords: "standings views road race scenarios what changed results grid team profile player leaders draft meta records today rotate rotation cycle background",
+    slug: "standings-views", audience: "crew", title: "The Standings, Teams, Coins, Scouting and Fantasy screens",
+    summary: "Live → Graphics: five scenes with several views each (Standings, Teams, Coins, Scouting, Fantasy), each with a rotation you can switch on.",
+    keywords: "standings views road race scenarios what changed results grid team profile player leaders draft meta records today rotate rotation cycle background coins indy pot predictions scouting crowd ratings fantasy my team leaderboard rate list",
     body: `
-**Live → Graphics → Standings scene** picks what the Standings scene shows, and **Teams scene** what the **Teams** scene shows (its own OBS scene: **Setup → rebuild scenes** adds it once). Switching animates on stream. Hover a view for a one-line description. Every view sits on a still, darkened background (in the v2 look) so the numbers read well; the moving video stays on Break, Draft and the Map Pool. Preview any view at **/overlay/standings?view=…** (Overlay gallery).
+**Live → Graphics → Standings scene** picks what the Standings scene shows, **Teams scene** what the **Teams** scene shows (its own OBS scene: **Setup → rebuild scenes** adds it once), and likewise **Coins**, **Scouting** and **Fantasy**. The same cards are in each scene's panel on the right in Live (open a scene's settings from the deck). Switching animates on stream. Hover a view for a one-line description. Every view sits on a still, darkened background (in the v2 look) so the numbers read well; the moving video stays on Break, Draft and the Map Pool. Preview any view at **/overlay/standings?view=…** (Overlay gallery).
 
 ## The race
 - **Table**: points, sets, maps, form.
@@ -359,7 +364,29 @@ Viewers' side: [Predictions & Indy Coins](/help/predictions).
 - **Today**: every set of the day: results, the one on air, up next, and the day's games and lengths.
 - **Draft meta**: most picked civs (and how they did), most banned (and how often picked or banned), the most common first ban, and the maps: picked, banned, played.
 - **Records**: longest game, fastest win, comebacks from 0–1, sets that went the distance, the longest set, winning runs (team and player), a civ specialist, the slowest map.
-- **Indy Coins** (the coin leaderboard and the last prediction's winners) and **3D towers**. (The old Civ & map stats view is now spread over Draft meta, Player leaders and Records; the venue TVs still have their own civ & map panel.)
+- **3D towers**. (The old Civ & map stats view is now spread over Draft meta, Player leaders and Records; the venue TVs still have their own civ & map panel.)
+
+## The Coins scene (Indy Coins)
+- **Leaderboard**: the coin leaderboard and the last prediction's winners.
+- **The pot**: the open prediction (or the last one): the coins on each answer, what each pays, how many staked.
+- **Right calls**: who called the most results right, with their coins.
+- **How it works**: earning and staking, the coin champion prize, and a QR code to the app.
+
+## The Scouting scene (the Crowd Scouting Report)
+- **Top players**: the crowd's best-rated players with Strategy, Economy, Army and Teamwork, where the crowd is split, players vs crowd.
+- **Crowd vs table**: the crowd's team order against the real table.
+- **Team ratings**: every team's crowd rating with its spider chart (dashed: the average team).
+- **Best at each skill**: the top five at each of the four skills.
+- **Rate the players**: how it works, the QR code to the form while it's open, how many answered.
+
+## The Fantasy scene (My Team)
+- **Leaderboard**: the top fantasy teams, their three players (captain marked) and points.
+- **Most picked**: who the managers picked most, and the favourite captains.
+- **Top scorers**: the players scoring the most fantasy points, and the best value per credit.
+- **Rate list**: every player's price, team by team.
+- **How to play**: the rules in four lines, the QR code to /fantasy and when picks lock.
+
+Coins, Scouting and Fantasy are their own OBS scenes (**Setup → rebuild scenes** adds them once), in the Scenes deck under **Between games**. Each one's views are also on the venue TVs.
 
 ## Rotate views
 Each scene has its own. Switch **Rotate views** on and tick the views to play in turn (at least two), and how long each stays (12 to 60 seconds). Every screen shows the same view at the same moment. A dot marks the ticked views. Picking a view while it rotates stops the rotation on that view; **Undo** starts it again. Switch it off to stay on one view. Copilot can do it too ("rotate the table, road and results grid every 20 seconds").

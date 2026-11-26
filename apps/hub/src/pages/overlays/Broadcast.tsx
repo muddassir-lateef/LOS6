@@ -3,6 +3,9 @@
 // The three.js parts load lazily from ./three so the plain overlays stay light.
 
 import { CrowdBoard, ExpectBoard } from "./ScoutBoards";
+import { FlBoard, FlJoin, FlPicked, FlPrices, FlScorers } from "./FantasyBoards";
+import { CoCalls, CoHow, CoPot } from "./CoinBoards";
+import { ScHow, ScSkills, ScTeams } from "./ScoutViews";
 import { SHOW_BASE, useShowTeams } from "../../lib/showTeams";
 import { mvpTally } from "../../lib/votes";
 import { eventDay } from "../../lib/event";
@@ -40,7 +43,7 @@ import { h2hSet, HeadToHeadBoard } from "./HeadToHeadBoard";
 import { CrowdSkills, CrowdTag, VsTeamRadar } from "./ScoutViz";
 import { useRoastInput } from "../../lib/roastInput";
 import { ChangedBoard, DraftBoard, GridBoard, PlayersBoard, profileTeam, RaceBoard, RecordsBoard, ScenariosBoard, TeamBoard, TodayBoard, useTodayTitle } from "./StandingsBoards";
-import { cycleView, isStandingsView, viewInfo } from "../../lib/standingsViews";
+import { cycleView, isStandingsView, sceneOfView, VIEW_KEYS, viewInfo, type StandingsView, type ViewScene } from "../../lib/standingsViews";
 import { serverNow } from "../../lib/serverTime";
 
 const VersusBanners = lazy(() => import("./three/Banners").then((m) => ({ default: m.VersusBanners })));
@@ -1196,14 +1199,29 @@ export function StandingsOverlay() {
   return <StandingsScene scene="standings" />;
 }
 
-function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
+/** The Coins scene: Indy Coins, its views and rotation (CoinBoard here, CoinBoards.tsx). */
+export function CoinsOverlay() {
+  return <StandingsScene scene="coins" />;
+}
+
+/** The Scouting scene: the Crowd Scouting Report, its views and rotation (ScoutBoards.tsx, ScoutViews.tsx). */
+export function ScoutingOverlay() {
+  return <StandingsScene scene="scout" />;
+}
+
+/** The Fantasy scene: the fantasy league (My Team), its views and rotation (FantasyBoards.tsx). */
+export function FantasyOverlay() {
+  return <StandingsScene scene="fantasy" />;
+}
+
+function StandingsScene({ scene }: { scene: ViewScene }) {
   const { state } = useHubState();
   const teams = useTeamsOrPlaceholders();
   const series = useSeries() ?? [];
   const q = new URLSearchParams(location.search).get("view");
   // each scene has its own view and rotation; the rotation works the view out from the clock, so every screen agrees
-  const cyc = scene === "teams" ? state.show.teamsCycle : state.show.standingsCycle;
-  const chosen = scene === "teams" ? state.show.teamsView : state.show.standingsView;
+  const cyc = state.show[VIEW_KEYS[scene].cycle];
+  const chosen = state.show[VIEW_KEYS[scene].view] as StandingsView;
   const [now, setNow] = useState(() => serverNow());
   const cycling = !!cyc?.on && !isStandingsView(q);
   useEffect(() => {
@@ -1211,6 +1229,7 @@ function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
     const t = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(t);
   }, [cycling]);
+  // ?view= shows that view on any of these pages (older links and TV slides point at /overlay/standings)
   const view = isStandingsView(q) ? q : cycleView(cyc, chosen, now);
   const demo = new URLSearchParams(location.search).has("demo");
   const rows = standings(series, teams.length);
@@ -1224,9 +1243,9 @@ function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
   const team = view === "team" ? profileTeam(series, teams, state.show.standingsTeam ?? null) : null;
   const today = useTodayTitle(series);
   const groupLine = `Group stage · ${played} of ${group.length} played`;
-  const kicker = view === "coins" ? "Predictions & polls" : view === "players" ? "From every game played" : view === "h2h" ? h2hTitle
+  const kicker = scene === "coins" ? "Indy Coins · predictions & polls" : scene === "scout" ? "The Crowd Scouting Report" : view === "coins" ? "Predictions & polls" : view === "players" ? "From every game played" : view === "h2h" ? h2hTitle
     : view === "draft" ? "From every finished draft" : view === "records" ? "So far at LOS6" : view === "today" ? today : view === "team" ? "Team profile"
-    : view === "changed" ? "After the last result" : view === "expect" || view === "crowd" ? "The Crowd Scouting Report" : groupLine;
+    : view === "changed" ? "After the last result" : view === "expect" || view === "crowd" ? "The Crowd Scouting Report" : scene === "fantasy" ? "My Team · the LOS6 fantasy league" : groupLine;
   const title = view === "team" && team !== null ? teams[team]?.name ?? "Team profile" : viewInfo(view).title;
   // the numbers read better on a still background: everything but the 3D towers covers the moving one
   const look = useLook(state);
@@ -1260,6 +1279,17 @@ function StandingsScene({ scene }: { scene: "standings" | "teams" }) {
             {view === "today" && <TodayBoard series={series} teams={teams} games={games} clock={clock} />}
             {view === "expect" && <ExpectBoard series={series} teams={teams} />}
             {view === "crowd" && <CrowdBoard teams={teams} />}
+            {view === "co_pot" && <CoPot />}
+            {view === "co_calls" && <CoCalls />}
+            {view === "co_how" && <CoHow />}
+            {view === "sc_teams" && <ScTeams teams={teams} />}
+            {view === "sc_skills" && <ScSkills teams={teams} />}
+            {view === "sc_how" && <ScHow />}
+            {view === "fl_board" && <FlBoard teams={teams} />}
+            {view === "fl_picked" && <FlPicked teams={teams} />}
+            {view === "fl_scorers" && <FlScorers teams={teams} />}
+            {view === "fl_prices" && <FlPrices teams={teams} />}
+            {view === "fl_join" && <FlJoin teams={teams} />}
           </motion.div>
         </AnimatePresence>
       </div>

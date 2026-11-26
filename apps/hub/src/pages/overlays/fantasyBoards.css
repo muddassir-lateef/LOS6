@@ -1,0 +1,60 @@
+/* The Fantasy scene's views (FantasyBoards.tsx). Open layout like every board: thin gold rules, text with a
+   soft shadow, no boxed panels; a team's colour is the ring round a face or a short underline. */
+.fl-ov { position: absolute; left: 120px; right: 120px; top: 262px; bottom: 40px; color: #f6ecd8; text-shadow: 0 3px 14px rgba(0,0,0,.85); }
+.fl-ov-two { display: grid; grid-template-columns: 1fr 520px; gap: 70px; }
+
+.fl-ov-face { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 3px var(--c), 0 6px 18px rgba(0,0,0,.6); background: #2a1d14; }
+.fl-ov-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 12%; }
+.fl-ov-face i { font-style: normal; font-weight: 800; font-size: 22px; }
+.fl-ov-face b { position: absolute; right: -6px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900;
+  background: linear-gradient(#f0d48f, #c8a25a); color: #1a120c; text-shadow: none; box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+
+.fl-ov-who { display: flex; flex-direction: column; min-width: 0; }
+.fl-ov-who b { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-ov-who small { font-size: 16px; color: #ecdcbc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* leaderboard */
+.fl-ov-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 560px 140px; gap: 18px; align-items: center; height: 88px; }
+.fl-ov-row + .fl-ov-row { border-top: 1px solid rgba(212,172,90,.16); }
+.fl-ov-picks { display: flex; gap: 22px; }
+.fl-ov-pick { display: flex; align-items: center; gap: 10px; min-width: 0; width: 172px; }
+.fl-ov-pick small { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-ov-pts { font-family: var(--display); font-size: 42px; font-weight: 800; color: var(--gold-hi, #f0d48f); text-align: right; }
+.fl-ov-pts small { font-family: inherit; font-size: 16px; margin-left: 6px; color: #ecdcbc; letter-spacing: .08em; }
+
+/* bars: most picked, top scorers */
+.fl-ov-bar { display: grid; grid-template-columns: 48px minmax(0, 300px) 1fr 90px; gap: 18px; align-items: center; height: 74px; }
+.fl-ov-bar + .fl-ov-bar { border-top: 1px solid rgba(212,172,90,.12); }
+.fl-ov-track { height: 10px; border-radius: 5px; background: rgba(255,255,255,.1); overflow: hidden; }
+.fl-ov-track i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--c, #d4ac5a) 70%, #000), var(--c, #d4ac5a)); }
+.fl-ov-pct { font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 700; text-align: right; color: var(--gold-hi, #f0d48f); }
+.fl-ov-cap { display: flex; align-items: center; gap: 18px; height: 98px; }
+.fl-ov-cap + .fl-ov-cap { border-top: 1px solid rgba(212,172,90,.12); }
+
+/* rate list */
+.fl-ov-rl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 60px; margin-top: 16px; }
+.fl-ov-rl-team h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding-bottom: 6px; font-family: var(--display); font-size: 26px; font-weight: 800; position: relative; }
+.fl-ov-rl-team h3::after { content: ""; position: absolute; left: 0; bottom: 0; width: 90px; height: 3px; border-radius: 2px; background: var(--c); }
+.fl-ov-rl-p { display: grid; grid-template-columns: 44px 1fr 50px; gap: 14px; align-items: center; height: 58px; font-size: 22px; }
+.fl-ov-rl-p span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-ov-rl-p b { font-family: var(--display); font-size: 32px; text-align: right; color: var(--gold-hi, #f0d48f); }
+
+/* how to play */
+.fl-ov-join { display: grid; grid-template-columns: 1fr 420px; gap: 80px; align-items: center; top: 250px; }
+.fl-ov-steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 22px; }
+.fl-ov-steps li { counter-increment: s; display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto auto; column-gap: 20px; }
+.fl-ov-steps li::before { content: counter(s); grid-row: span 2; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 30px; font-weight: 800;
+  color: #1a120c; background: linear-gradient(#f0d48f, #c8a25a); text-shadow: none; }
+.fl-ov-steps b { font-size: 34px; }
+.fl-ov-steps span { font-size: 22px; color: #ecdcbc; }
+.fl-ov-note { margin: 26px 0 0; font-size: 21px; color: #ecdcbc; }
+.fl-ov-ladder { display: flex; align-items: flex-end; gap: 30px; margin-top: 26px; }
+.fl-ov-ladder > span { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fl-ov-ladder small { font-size: 16px; }
+.fl-ov-ladder b { font-family: var(--display); font-size: 26px; color: var(--gold-hi, #f0d48f); }
+.fl-ov-ladder em { font-style: normal; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: rgba(246,236,216,.55); align-self: center; }
+.fl-ov-qr { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.fl-ov-qr img { width: 340px; height: 340px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+.fl-ov-qr b { font-size: 30px; color: var(--gold-hi, #f0d48f); }
+.fl-ov-qr span { font-size: 20px; color: #ecdcbc; }
+.fl-ov-face img { clip-path: circle(50%); }

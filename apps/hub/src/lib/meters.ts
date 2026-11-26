@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import type { HubConfig } from "./cameras";
 import type { Obs } from "./obs";
-import { roleOf, sceneAudio, type AudioRole } from "./sceneProfiles";
+import { inputWanted, roleOf, type AudioRole } from "./sceneProfiles";
 
 /** Below this the input counts as silent (room noise on a live mic is usually -60…-45 dB). */
 export const SILENT_DB = -55;
@@ -51,12 +51,13 @@ export type SilentInput = { name: string; role: AudioRole; secs: number; muted: 
  */
 export function silentInputs(obs: Obs, config: HubConfig, now = Date.now()): SilentInput[] {
   if (obs.status !== "connected" || !obs.info.program) return [];
-  const want = sceneAudio(config, obs.info.program.replace(/^LOS6 · /, ""));
+  const scene = obs.info.program.replace(/^LOS6 · /, "");
   const levels = levelsOf(obs);
   const out: SilentInput[] = [];
   for (const a of obs.info.audio) {
     const role = roleOf(config, a);
-    if (role === "none" || !want[role]) continue;
+    // live on this scene: its own setting there (always live / always muted), else its role's
+    if (role === "none" || !inputWanted(config, scene, a)) continue;
     const limit = SILENT_FOR[role];
     if (!limit) continue;
     // OBS's meters still move on a muted input, so a mute where the scene wants it live is its own problem

@@ -50,7 +50,7 @@ export function defaultCamIndex(slot: SlotDef, cameras: { id: string }[]) {
 }
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
-  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "teams" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes";
+  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "teams" | "fantasy" | "coins" | "scouting" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -68,6 +68,9 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   break: "/overlay/break",
   standings: "/overlay/standings",
   teams: "/overlay/teams",
+  fantasy: "/overlay/fantasy",
+  coins: "/overlay/coins",
+  scouting: "/overlay/scouting",
   mappool: "/overlay/mappool",
   poll: "/overlay/poll",
   champions: "/overlay/champions",
@@ -92,6 +95,9 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   break: "LOS6 Overlay · Break",
   standings: "LOS6 Overlay · Standings",
   teams: "LOS6 Overlay · Teams",
+  fantasy: "LOS6 Overlay · Fantasy",
+  coins: "LOS6 Overlay · Coins",
+  scouting: "LOS6 Overlay · Scouting",
   mappool: "LOS6 Overlay · Map Pool",
   poll: "LOS6 Overlay · Poll",
   champions: "LOS6 Overlay · Champions",
@@ -229,6 +235,9 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Standings", layers: [{ overlay: "backdrop3d" }, { overlay: "standings" }] },
   // the teams and players: head to head, a team profile, player leaders
   { name: "Teams", layers: [{ overlay: "backdrop3d" }, { overlay: "teams" }] },
+  { name: "Coins", layers: [{ overlay: "backdrop3d" }, { overlay: "coins" }] },
+  { name: "Scouting", layers: [{ overlay: "backdrop3d" }, { overlay: "scouting" }] },
+  { name: "Fantasy", layers: [{ overlay: "backdrop3d" }, { overlay: "fantasy" }] },
   { name: "Map Pool", layers: [{ overlay: "backdrop3d" }, { overlay: "mappool" }] },
   { name: "Champions", layers: [{ overlay: "champions" }] },
   // the prize ceremony: awards, the draft board, the wheel (Dashboard → Prizes)

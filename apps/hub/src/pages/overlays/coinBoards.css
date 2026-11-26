@@ -1,0 +1,40 @@
+/* The Coins scene's views (CoinBoards.tsx). Open layout: thin gold rules, text with a soft shadow, no boxes. */
+.co-ov { position: absolute; left: 140px; right: 140px; top: 262px; bottom: 40px; color: #f6ecd8; text-shadow: 0 3px 14px rgba(0,0,0,.85); }
+.co-face { flex: none; display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; background: #2a1d14; box-shadow: 0 0 0 2px rgba(212,172,90,.7); }
+.co-face img { width: 100%; height: 100%; object-fit: cover; }
+.co-face i { font-style: normal; font-weight: 800; font-size: 20px; }
+.co-track { height: 12px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
+.co-track i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--c, #d4ac5a) 65%, #000), var(--c, #e2bb67)); }
+.co-opt-n { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 26px; font-weight: 700; color: var(--gold-hi, #f0d48f); }
+.co-opt-n img { width: 30px; height: 30px; }
+.co-note { margin: 28px 0 0; font-size: 22px; color: #ecdcbc; }
+
+/* the pot */
+.co-q { margin: 18px 0 26px; font-family: var(--display); font-size: 52px; font-weight: 800; line-height: 1.1; }
+.co-opts { display: grid; gap: 22px; }
+.co-opt { display: grid; grid-template-columns: 420px 1fr 200px 190px; gap: 26px; align-items: center; }
+.co-opt-name { font-size: 34px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-opt-odds { font-size: 22px; color: #ecdcbc; text-align: right; }
+.co-opt-odds b { font-size: 34px; color: #f6ecd8; }
+.co-opt.is-won .co-opt-name { color: #8fe0a8; }
+.co-opt.is-lost { opacity: .5; }
+
+/* right calls */
+.co-row { display: grid; grid-template-columns: 44px 52px 360px 1fr 140px 200px; gap: 20px; align-items: center; height: 80px; }
+.co-row + .co-row { border-top: 1px solid rgba(212,172,90,.14); }
+.co-name { font-size: 28px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-calls { font-size: 20px; color: #ecdcbc; text-align: right; }
+.co-calls b { font-size: 34px; color: #f6ecd8; font-family: var(--display); }
+
+/* how it works */
+.co-how { display: grid; grid-template-columns: 1fr 420px; gap: 80px; align-items: center; top: 250px; }
+.co-steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 24px; }
+.co-steps li { counter-increment: s; display: grid; grid-template-columns: 64px 1fr; column-gap: 20px; }
+.co-steps li::before { content: counter(s); grid-row: span 2; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 30px; font-weight: 800;
+  color: #1a120c; background: linear-gradient(#f0d48f, #c8a25a); text-shadow: none; }
+.co-steps b { font-size: 34px; }
+.co-steps span { font-size: 22px; color: #ecdcbc; }
+.co-qr { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.co-qr img { width: 340px; height: 340px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+.co-qr b { font-size: 30px; color: var(--gold-hi, #f0d48f); }
+.co-qr span { font-size: 20px; color: #ecdcbc; }

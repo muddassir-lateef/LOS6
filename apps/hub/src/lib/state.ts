@@ -3,7 +3,7 @@ import { ALL_ON, type Features } from "./features";
 import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { clampTiming, DEFAULT_TIMING, type Timing, type TimingKey } from "./limits";
-import { DEFAULT_CYCLE, DEFAULT_TEAMS_CYCLE, isStandingsView, sceneOfView, type StandingsCycle, type StandingsView } from "./standingsViews";
+import { DEFAULT_COINS_CYCLE, DEFAULT_CYCLE, DEFAULT_FANTASY_CYCLE, DEFAULT_SCOUT_CYCLE, DEFAULT_TEAMS_CYCLE, isStandingsView, sceneOfView, type StandingsCycle, type StandingsView } from "./standingsViews";
 import type { TvPreset, TvScreenConfig, TvTakeover } from "./tvScreens";
 
 export type Scoreboard = {
@@ -68,8 +68,16 @@ export type Show = {
   /** The Standings scene plays these views in turn while on (lib/standingsViews.ts). */
   standingsCycle: StandingsCycle;
   /** The Teams scene: head to head, a team profile or player leaders, and its own rotation. */
-  teamsView: "h2h" | "team" | "players" | "crowd";
+  teamsView: "h2h" | "team" | "players";
   teamsCycle: StandingsCycle;
+  /** The Fantasy scene's view, and its rotation (lib/standingsViews.ts). */
+  fantasyView: StandingsView;
+  fantasyCycle: StandingsCycle;
+  /** The Coins (Indy Coins) and Scouting (Crowd Scouting Report) scenes' views and rotations. */
+  coinsView: StandingsView;
+  coinsCycle: StandingsCycle;
+  scoutView: StandingsView;
+  scoutCycle: StandingsCycle;
   /** Who sits at a player webcam, set by hand for one series (lib/seats.ts); otherwise from the line-up. */
   seats?: { series: string | null; names: Partial<Record<string, string>> };
   /** The big camera in the game scenes: rotates between these cameras every `secs` (lib/centerCam.ts). */
@@ -135,7 +143,7 @@ export const DEFAULT_STATE: HubState = {
   countdown: { title: "Age of Empires II · 3v3 LAN", subtitle: "Grab a drink, the first match is about to begin", endsAt: null },
   replay: { label: "", sub: "" },
   tv: { message: "", pin: null, off: [], screens: [], presets: null, takeover: null },
-  show: { introKey: 0, standingsView: "table", standingsTeam: null, standingsCycle: DEFAULT_CYCLE, teamsView: "h2h", teamsCycle: DEFAULT_TEAMS_CYCLE, trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false, playerCard: null, onAir: "" },
+  show: { introKey: 0, standingsView: "table", standingsTeam: null, standingsCycle: DEFAULT_CYCLE, teamsView: "h2h", teamsCycle: DEFAULT_TEAMS_CYCLE, fantasyView: "fl_board", fantasyCycle: DEFAULT_FANTASY_CYCLE, coinsView: "coins", coinsCycle: DEFAULT_COINS_CYCLE, scoutView: "crowd", scoutCycle: DEFAULT_SCOUT_CYCLE, trophyKey: 0, champion: null, poll: null, pollUntil: null, clock: "bl", look: "v1", castersMuted: false, prizeStage: "awards", replaySound: false, playerCard: null, onAir: "" },
   timing: DEFAULT_TIMING,
   cue: { text: "", at: null },
   features: ALL_ON,
@@ -151,8 +159,14 @@ function showDefaults(s: Partial<Show> | undefined): Show {
     // a teams view left over from when they were on the Standings scene: the table there
     standingsView: isStandingsView(show.standingsView) && sceneOfView(show.standingsView) === "standings" ? show.standingsView : "table",
     standingsCycle: { ...DEFAULT_CYCLE, ...(show.standingsCycle ?? {}), views: (show.standingsCycle?.views ?? DEFAULT_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "standings") },
-    teamsView: (["h2h", "team", "players", "crowd"] as const).includes(show.teamsView) ? show.teamsView : "h2h",
+    teamsView: (["h2h", "team", "players"] as const).includes(show.teamsView) ? show.teamsView : "h2h",
     teamsCycle: { ...DEFAULT_TEAMS_CYCLE, ...(show.teamsCycle ?? {}), views: (show.teamsCycle?.views ?? DEFAULT_TEAMS_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "teams") },
+    fantasyView: isStandingsView(show.fantasyView) && sceneOfView(show.fantasyView) === "fantasy" ? show.fantasyView : "fl_board",
+    fantasyCycle: { ...DEFAULT_FANTASY_CYCLE, ...(show.fantasyCycle ?? {}), views: (show.fantasyCycle?.views ?? DEFAULT_FANTASY_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "fantasy") },
+    coinsView: isStandingsView(show.coinsView) && sceneOfView(show.coinsView) === "coins" ? show.coinsView : "coins",
+    coinsCycle: { ...DEFAULT_COINS_CYCLE, ...(show.coinsCycle ?? {}), views: (show.coinsCycle?.views ?? DEFAULT_COINS_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "coins") },
+    scoutView: isStandingsView(show.scoutView) && sceneOfView(show.scoutView) === "scout" ? show.scoutView : "crowd",
+    scoutCycle: { ...DEFAULT_SCOUT_CYCLE, ...(show.scoutCycle ?? {}), views: (show.scoutCycle?.views ?? DEFAULT_SCOUT_CYCLE.views).filter((v) => isStandingsView(v) && sceneOfView(v) === "scout") },
   };
 }
 

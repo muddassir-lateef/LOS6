@@ -58,6 +58,8 @@ export type HubConfig = {
   audioRoles?: Record<string, "casters" | "game" | "music" | "none">;
   /** Per-scene audio, overriding the defaults: scene label → role → live or muted. */
   sceneAudio?: Record<string, Partial<Record<"casters" | "game" | "music", boolean>>>;
+  /** Per-scene, per-input exceptions to the roles: scene label → OBS input name → always live (true) or muted (false). */
+  sceneInputs?: Record<string, Record<string, boolean>>;
   /** Switching a scene also sets the mics (default on). */
   autoAudio?: boolean;
   /**

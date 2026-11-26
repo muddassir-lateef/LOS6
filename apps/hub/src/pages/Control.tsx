@@ -2,6 +2,7 @@ import {
   BarChart3, FlaskConical, Route, ArrowLeftRight, CalendarCheck, CircleHelp, Settings, Command, History, Workflow, Clapperboard, Palette, Camera, HardHat, Sparkles, Circle, ClipboardList, HandCoins, IdCard, Eye, Flag, Gift, Hourglass, Mic, MicOff, Monitor, Moon, Radio, SlidersHorizontal, Square, Sun, Timer, Type, Users as UsersIcon, Swords, BookOpen, ListChecks, Tv, UtensilsCrossed, Map as MapIcon, Volume2, VolumeX, Wrench, Wand2,
   Image as ImageIcon,
   Medal,
+  Settings2,
 } from "lucide-react";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -27,7 +28,11 @@ import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
 import { HighlightsPanel, useHighlights } from "./Highlights";
-import { GraphicsGroups, MatchPanel } from "./BroadcastControls";
+import { ChampionsCard, ClockCard, DraftsCard, GraphicsGroups, IntroCard, MatchPanel, SceneViewsCard } from "./BroadcastControls";
+import { openScenePane, ScenePane } from "../components/ScenePane";
+import { FantasyCard } from "../components/FantasyCard";
+import { CoinRaceCard } from "../components/ShowExtras";
+import { ScoutCard } from "../components/ScoutCard";
 import { SceneDeck } from "./SceneDeck";
 import { Copilot } from "./Copilot";
 import { AutomationsPanel, AutomationStrip } from "../components/Automations";
@@ -653,6 +658,10 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
   const hasLos6 = info.slots.length > 0;
   // the simulator: shown while a simulation runs (for everyone), or when someone opens it
   const sim = useSim();
+  // the scene pane (components/ScenePane.tsx): opened by the deck or the Live bar's Scene settings
+  const [pane, setPane] = useState<string | null>(null);
+  useEffect(() => { const f = (e: Event) => setPane((e as CustomEvent<string>).detail); addEventListener("los6:scene-pane", f); return () => removeEventListener("los6:scene-pane", f); }, []);
+  const programLabel = on && info.program ? sceneLabel(info.program) : null;
   const [simOpen, setSimOpenState] = useState(() => { try { return localStorage.getItem("los6.simOpen") === "1"; } catch { return false; } });
   const setSimOpen = (v: boolean) => { setSimOpenState(v); try { localStorage.setItem("los6.simOpen", v ? "1" : "0"); } catch {} };
   const simOn = !!sim?.started_at;
@@ -666,10 +675,15 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
           </button>
         ))}
         <StatusChips obs={obs} hub={hub} />
+        {programLabel && <button className="live-part live-scene-set" aria-pressed={pane === programLabel} onClick={() => (pane === programLabel ? setPane(null) : openScenePane(programLabel))}
+          title="The scene on air: its settings, audio and the mixer, in a panel on the right"><Settings2 size={16} /> <span>{programLabel}: settings</span></button>}
         <button className={`live-part live-sim${simOn ? " is-on" : ""}`} aria-pressed={simOn || simOpen} onClick={() => setSimOpen(!simOpen)} title="Rehearse sets on the real system, then put the event back">
           <FlaskConical size={16} /> <span>{simOn ? "Simulation on" : "Simulator"}</span>
         </button>
       </nav>
+      {pane && (() => { const ss = sceneSettings(pane, hub); return (
+        <ScenePane scene={pane} obs={obs} config={config} setConfig={setConfig} canSetUp settings={ss.node} note={ss.note} mixer={<Mixer obs={obs} compact />} onClose={() => setPane(null)} />
+      ); })()}
       {(simOn || simOpen) && <SimulatorBar hub={hub} me={me ?? null} admin={admin} onClose={simOn ? undefined : () => setSimOpen(false)} />}
       <RunOfShow />
       {part !== "flow" && <p className="muted small live-back">Full controls, for special needs. The usual steps are in <button className="btn btn-sm btn-ghost" onClick={() => setPart("flow")}><Route size={14} /> Show flow</button></p>}
@@ -1018,7 +1032,42 @@ function Toggle({ on, onClick, labels = ["On screen", "Hidden"] }: { on: boolean
   );
 }
 
-function OverlayControls({ hub }: { hub: Hub }) {
+/**
+ * Each scene's own settings, for its pane (components/ScenePane.tsx): the same cards as in Graphics, only the
+ * ones that scene shows. note: what feeds a scene that has nothing to set here.
+ */
+function sceneSettings(scene: string, hub: Hub): { node: React.ReactNode; note?: React.ReactNode } {
+  const ov = (...only: OverlayPart[]) => <OverlayControls hub={hub} only={only} />;
+  switch (scene) {
+    case "Starting Soon": return { node: ov("countdown"), note: "The headline, subtitle and countdown on the Starting Soon screen." };
+    case "BRB": return { node: ov("countdown"), note: "The BRB screen shows the countdown's subtitle and time." };
+    case "Break": return { node: ov("countdown"), note: "The Break screen counts down to the next match with this countdown, and shows what's next from the schedule." };
+    case "Ending": return { node: null, note: "The end screen: nothing to set." };
+    case "Trailer": return { node: null, note: "Plays the trailer video, with its own sound." };
+    case "Versus": return { node: <>{ov("scoreboard")}<IntroCard hub={hub} /></>, note: "The two teams come from the scoreboard (the set on air sets them by itself)." };
+    case "Draft": return { node: <DraftsCard />, note: "Shows both drafts of the set on air." };
+    case "Line-up": return { node: null, note: "From the game log: save the next game's map and civs (Live → Match → Record game) without a winner." };
+    case "Map Pool": return { node: null, note: "The map pool: nothing to set." };
+    case "Game": case "Game + PiP": return { node: <>{ov("scoreboard", "lowerThird")}<ClockCard hub={hub} /></> };
+    case "Player Cams": case "Team A": case "Team B": case "Room Cam": case "Both Teams":
+      return { node: ov("lowerThird"), note: "The cameras: Live → On air → Cameras." };
+    case "Replay": return { node: null, note: "The replay player: the Replays panel (On air or Show flow)." };
+    case "Casters": case "Casters + Teams": return { node: ov("casters", "lowerThird") };
+    case "Standings": return { node: <SceneViewsCard hub={hub} scene="standings" /> };
+    case "Teams": return { node: <SceneViewsCard hub={hub} scene="teams" /> };
+    case "Coins": return { node: <><SceneViewsCard hub={hub} scene="coins" /><CoinRaceCard /></>, note: "Indy Coins, live: pick a view or rotate several." };
+    case "Scouting": return { node: <><SceneViewsCard hub={hub} scene="scout" /><ScoutCard me={null} /></>, note: "The Crowd Scouting Report, live: pick a view or rotate several." };
+    case "Fantasy": return { node: <><SceneViewsCard hub={hub} scene="fantasy" /><FantasyCard /></>, note: "The fantasy league (My Team), live: pick a view or rotate several." };
+    case "Champions": return { node: <ChampionsCard hub={hub} /> };
+    case "Prizes": return { node: null, note: "The prize ceremony runs from the Prizes page." };
+    default: return { node: null, note: "One of your own OBS scenes: only its audio is set here." };
+  }
+}
+
+type OverlayPart = "scoreboard" | "lowerThird" | "casters" | "countdown";
+/** The stream's text graphics; only: just these cards (the scene pane shows the ones its scene uses). */
+function OverlayControls({ hub, only }: { hub: Hub; only?: OverlayPart[] }) {
+  const has = (k: OverlayPart) => !only || only.includes(k);
   const { state, patch } = hub;
   const teams = usePublishedTeams();
   const s = state.scoreboard;
@@ -1045,6 +1094,7 @@ function OverlayControls({ hub }: { hub: Hub }) {
             The overlay server didn’t accept your sign-in, so changes here won’t reach the stream. Try signing out and back in.
           </p>
         )}
+          {has("scoreboard") && (
           <div className="ov-card">
             <header><img className="ov-card-art" src="/brand/vs.webp" alt="" width={22} height={24} /> Scoreboard <Toggle on={s.visible} onClick={() => patch({ scoreboard: { visible: !s.visible } })} /></header>
             {teams && teams.length > 1 && (
@@ -1087,7 +1137,9 @@ function OverlayControls({ hub }: { hub: Hub }) {
             </div>
             <p className="muted xs">The score comes from the <b>game log</b> (Live → Match → Record game). Names and colours here are only how they look on stream.</p>
           </div>
+          )}
 
+          {has("lowerThird") && (
           <div className="ov-card">
             <header><Type size={16} /> Lower third <Toggle on={l.visible && (!l.until || l.until > Date.now())} onClick={() => patch({ lowerThird: { visible: !l.visible, until: null } })} /></header>
             <label className="field">Title<input className="input" maxLength={TEXT.lowerThirdTitle} value={lt.title} onChange={(e) => setLt({ ...lt, title: e.target.value })} /></label>
@@ -1099,7 +1151,9 @@ function OverlayControls({ hub }: { hub: Hub }) {
               <button className="btn btn-sm btn-ghost" onClick={() => patch({ lowerThird: { visible: false, until: null } })}>Hide</button>
             </div>
           </div>
+          )}
 
+          {has("casters") && (
           <div className="ov-card">
             <header><Mic size={16} /> Caster names <Toggle on={c.visible} onClick={() => patch({ casters: { visible: !c.visible } })} /></header>
             <div className="two">
@@ -1110,7 +1164,9 @@ function OverlayControls({ hub }: { hub: Hub }) {
             </div>
             <p className="muted xs">Shown on the Casters scene.</p>
           </div>
+          )}
 
+          {has("countdown") && (
           <div className="ov-card">
             <header>
               <Hourglass size={16} /> Countdown
@@ -1127,6 +1183,7 @@ function OverlayControls({ hub }: { hub: Hub }) {
               <button className="btn btn-ghost" onClick={() => patch({ countdown: { endsAt: null } })}>Clear</button>
             </div>
           </div>
+          )}
 
       </>
   );
@@ -1137,13 +1194,32 @@ function OverlayControls({ hub }: { hub: Hub }) {
 const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|ffmpeg_source|vlc_source)/;
 const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LOS6 Comms") || a.name === CASTER_MIC_INPUT || AUDIO_KIND.test(a.kind);
 
-function Mixer({ obs }: { obs: Obs }) {
+/** The OBS mixer. compact: no card, no tools, only the real audio sources (the scene pane). */
+function Mixer({ obs, compact = false }: { obs: Obs; compact?: boolean }) {
   const { info } = obs;
   const [showAll, setShowAll] = useState(false);
   const [tools, setTools] = useState<string | null>(null);
   if (!info.audio.length) return null;
   const real = info.audio.filter(isRealAudio);
-  const shown = showAll ? info.audio : real;
+  const shown = showAll && !compact ? info.audio : real;
+  if (compact) return (
+    <div className="mixer mixer-compact">
+      {shown.map((a) => (
+        <div key={a.name} className={`ch ${a.muted ? "is-muted" : ""}`}>
+          <button className="btn btn-icon btn-sm ch-mute" aria-pressed={a.muted} title={a.muted ? "Unmute" : "Mute"} aria-label={`${a.muted ? "Unmute" : "Mute"} ${a.name}`}
+            onClick={() => obs.obs.call("SetInputMute", { inputName: a.name, inputMuted: !a.muted })}>
+            {a.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+          <div className="ch-body">
+            <div className="ch-top"><span className="ch-name" title={a.name}>{a.name}</span><span className="ch-db mono">{a.volumeDb <= -100 ? "−∞" : a.volumeDb.toFixed(1)} dB</span></div>
+            <LevelBar obs={obs} name={a.name} />
+            <input type="range" min={-60} max={0} step={0.5} value={Math.max(-60, a.volumeDb)} aria-label={`${a.name} volume`}
+              onChange={(e) => obs.obs.call("SetInputVolume", { inputName: a.name, inputVolumeDb: Number(e.target.value) })} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
   const hidden = info.audio.length - real.length;
   return (
     <section className="card">

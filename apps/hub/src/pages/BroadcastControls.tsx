@@ -5,7 +5,7 @@
 
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
-import { ClipboardList, ImageDown, Tv, Users } from "lucide-react";
+import { ClipboardList, Coins, ImageDown, Medal, Tv, Users } from "lucide-react";
 import { resultCardFor } from "../lib/resultCard";
 import { BarChart3, Check, Clock, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -27,7 +27,7 @@ import { ScoutCard } from "../components/ScoutCard";
 import { FantasyCard } from "../components/FantasyCard";
 import { useFantasy } from "../lib/fantasy";
 import { useScoutState } from "../lib/scout";
-import { CYCLE_SECS, cycleView, SCENE_NAME, STANDINGS_GROUPS, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "../lib/standingsViews";
+import { CYCLE_SECS, cycleView, SCENE_NAME, STANDINGS_GROUPS, VIEW_KEYS, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "../lib/standingsViews";
 import { serverNow } from "../lib/serverTime";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -115,6 +115,9 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
         <IntroCard hub={hub} />
         <SceneViewsCard hub={hub} scene="standings" />
         <SceneViewsCard hub={hub} scene="teams" />
+        <SceneViewsCard hub={hub} scene="coins" />
+        <SceneViewsCard hub={hub} scene="scout" />
+        <SceneViewsCard hub={hub} scene="fantasy" />
         <ChampionsCard hub={hub} />
         <ClockCard hub={hub} />
       </Group>
@@ -223,7 +226,7 @@ function TeamPick({ s, side, teams, name, win, onErr }: { s: Series; side: "a" |
 
 // ---------------------------------------------------------------- versus, draft, standings, champions
 
-function IntroCard({ hub }: { hub: Hub }) {
+export function IntroCard({ hub }: { hub: Hub }) {
   return (
     <div className="ov-card">
       <header><Swords size={16} /> Versus intro</header>
@@ -236,7 +239,7 @@ function IntroCard({ hub }: { hub: Hub }) {
 }
 
 /** The drafts of the series on air (or next): where each stands, and a link to run them. */
-function DraftsCard() {
+export function DraftsCard() {
   const series = useSeries();
   const s = series?.find((x) => x.status === "live") ?? series?.find((x) => x.status === "upcoming") ?? null;
   const pair = useSeriesDraftPair(s?.id ?? null);
@@ -261,10 +264,9 @@ function DraftsCard() {
  * The views of one scene, its rotation and (for Teams) whose team profile. Two scenes: Standings (the
  * race and the numbers) and Teams (head to head, a team profile, player leaders).
  */
-function SceneViewsCard({ hub, scene }: { hub: Hub; scene: ViewScene }) {
+export function SceneViewsCard({ hub, scene }: { hub: Hub; scene: ViewScene }) {
   const teamsScene = scene === "teams";
-  const vKey = teamsScene ? "teamsView" : "standingsView";
-  const cKey = teamsScene ? "teamsCycle" : "standingsCycle";
+  const { view: vKey, cycle: cKey } = VIEW_KEYS[scene];
   const v = hub.state.show[vKey] as StandingsView;
   const cyc = hub.state.show[cKey];
   const views = viewsOfScene(scene);
@@ -292,7 +294,7 @@ function SceneViewsCard({ hub, scene }: { hub: Hub; scene: ViewScene }) {
   const groups = STANDINGS_GROUPS.filter((g) => views.some((x) => x.group === g.id));
   return (
     <div className="ov-card st-card">
-      <header>{teamsScene ? <Users size={16} /> : <BarChart3 size={16} />} {SCENE_NAME[scene]} scene <HelpLink slug="standings-views" label="Standings and Teams" /></header>
+      <header>{teamsScene ? <Users size={16} /> : scene === "fantasy" ? <Medal size={16} /> : scene === "coins" ? <Coins size={16} /> : scene === "scout" ? <ClipboardList size={16} /> : <BarChart3 size={16} />} {SCENE_NAME[scene]} scene <HelpLink slug="standings-views" label="Standings and Teams" /></header>
       {groups.map((g) => (
         <div key={g.id} className="st-group">
           {groups.length > 1 && <span className="st-group-l">{g.label}</span>}
@@ -333,7 +335,13 @@ function SceneViewsCard({ hub, scene }: { hub: Hub; scene: ViewScene }) {
           </>
         )}
       </div>
-      <p className="muted xs">{teamsScene
+      <p className="muted xs">{scene === "coins"
+        ? <>What the <b>Coins</b> scene shows: Indy Coins, live (its own OBS scene; Setup → rebuild scenes adds it).</>
+        : scene === "scout"
+        ? <>What the <b>Scouting</b> scene shows: the Crowd Scouting Report, live (its own OBS scene; Setup → rebuild scenes adds it).</>
+        : scene === "fantasy"
+        ? <>What the <b>Fantasy</b> scene shows: the fantasy league (My Team), live (its own OBS scene; Setup → rebuild scenes adds it).</>
+        : teamsScene
         ? <>What the <b>Teams</b> scene shows (its own OBS scene; Setup → rebuild scenes adds it). Switching animates on stream.</>
         : <>What the <b>Standings</b> scene shows; switching animates on stream. Head to head, Team profile and Player leaders are on the <b>Teams</b> scene.</>}{" "}
         Hover a view for what it is. With <b>Rotate views</b> on, the scene plays the views you tick in turn (a dot marks them), the same on every screen; picking a view stops the rotation on it (Undo starts it again).</p>
@@ -342,7 +350,7 @@ function SceneViewsCard({ hub, scene }: { hub: Hub; scene: ViewScene }) {
 }
 
 /** The small Pakistan-time clock on every scene. */
-function ClockCard({ hub }: { hub: Hub }) {
+export function ClockCard({ hub }: { hub: Hub }) {
   const c = hub.state.show.clock;
   return (
     <div className="ov-card">
@@ -355,7 +363,7 @@ function ClockCard({ hub }: { hub: Hub }) {
   );
 }
 
-function ChampionsCard({ hub }: { hub: Hub }) {
+export function ChampionsCard({ hub }: { hub: Hub }) {
   const teams = useTeamsOrPlaceholders();
   const c = hub.state.show.champion;
   return (

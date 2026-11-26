@@ -7,7 +7,7 @@ export const ORGANISERS: HelpPage[] = [
   {
     slug: "org-people", audience: "organisers", title: "Getting people in: invite links and roles",
     summary: "Send one link: whoever opens it signs in with Discord and gets their role. Who needs which role.",
-    keywords: "invite link join onboard new person add crew admin casting manager role users whatsapp promote access",
+    keywords: "invite link join onboard new person add crew admin casting manager role users whatsapp promote access qr code sign in login forgot can't sign in sign out logout phone",
     body: `
 ## Invite links (the easy way)
 1. Dashboard → **Users** → **Invite someone**.
@@ -29,6 +29,14 @@ Each link works **once**, for **48 hours**. Below the button, **Waiting** links 
 
 ## Without a link
 Someone already signed in? Pick their role next to their name in **Users**. Their open app switches by itself.
+
+## Can't get back in? The sign-in QR
+Someone who signed up before but can't sign in again (forgot which Discord, new phone): **Users → QR** next to their name. A big QR code opens on your screen; they scan it with their phone camera and are signed in to their **own** account, no Discord needed. The QR says **Signed in** the moment they've used it.
+- Each QR works **once**, for 10 minutes (2 to 30 if you make a new one), and a new one for the same person cancels the old one.
+- Only for spectators and players. Crew, casting managers and admins always sign in with Discord, so a QR can never open the dashboard. New people still sign up with Discord.
+- **QR sign-in** (above the list) shows every QR of the last two days: open (with time left), used (when, on what phone), ran out, cancelled. Cancel one, or **Cancel every open QR**. The switch turns it **off** completely: no QR works, even one already on a screen.
+- The sign-out button next to a name signs that person out on **every** device (each has to sign in again within the hour) and cancels their QRs. Nothing of theirs is deleted.
+- Every QR made and every sign-out is in the Activity log. Copilot can read it, switch it, cancel every QR and sign people out, but can't make a QR.
 
 ## What each person should read
 Send the page for their role (each opens with "Start here"): [spectators](/help/start), [players](/help/players), [captains](/help/captains), [casting manager and casters](/help/casting), [crew](/help/crew-job). Or just **{site}/help**: it asks who you are.

@@ -53,6 +53,8 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlays": lazy(() => retryImport(() => import("./pages/OverlayGallery")).then((m) => ({ default: m.OverlayGallery }))),
   "/recap": lazy(() => retryImport(() => import("./pages/Recap")).then((m) => ({ default: m.RecapPage }))),
   "/posters": lazy(() => retryImport(() => import("./pages/Posters")).then((m) => ({ default: m.PostersPage }))),
+  // the page an admin's sign-in QR opens (lib/loginPass.ts)
+  "/qr": lazy(() => retryImport(() => import("./pages/QrSignIn")).then((m) => ({ default: m.QrSignInPage }))),
   "/scouting": lazy(() => retryImport(() => import("./pages/ScoutResults")).then((m) => ({ default: m.ScoutResultsPage }))),
 };
 

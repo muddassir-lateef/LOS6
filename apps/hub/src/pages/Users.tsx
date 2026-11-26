@@ -1,4 +1,5 @@
-import { Copy, Link2, MessageCircle, RefreshCw, Search, Trash2, UserPlus, Users as UsersIcon, X } from "lucide-react";
+import { Copy, Link2, LogOut, MessageCircle, QrCode, RefreshCw, Search, Trash2, UserPlus, Users as UsersIcon, X } from "lucide-react";
+import { QrPassesCard, QrShow, signOutAsk } from "../components/QrSignIn";
 import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
 import { useCallback, useEffect, useState } from "react";
@@ -15,6 +16,8 @@ export function Users({ auth }: { auth: Auth }) {
   const [rows, setRows] = useState<Profile[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [qrFor, setQrFor] = useState<Profile | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("profiles").select("*").order("role").order("username");
@@ -60,6 +63,8 @@ export function Users({ auth }: { auth: Auth }) {
   return (
     <>
     <Invites people={rows} />
+    <QrPassesCard people={rows} />
+    {qrFor && <QrShow person={qrFor} onClose={() => setQrFor(null)} />}
     <section className="card">
       <div className="card-head">
         <h2 className="card-title"><UsersIcon size={16} /> Users</h2>
@@ -75,6 +80,7 @@ export function Users({ auth }: { auth: Auth }) {
           <button className="btn" onClick={load}><RefreshCw size={15} /> Refresh</button>
         </div>
         {error && <p className="error-text small" role="alert">{error}</p>}
+        {note && <p className="small" role="status">{note}</p>}
         <div className="tbl-wrap">
         <table className="tbl">
           <thead>
@@ -95,6 +101,8 @@ export function Users({ auth }: { auth: Auth }) {
                       <span className="muted small">can’t change your own role</span>
                     ) : (
                       <span className="users-actions">
+                        {p.role === "spectator" && <button className="btn btn-sm" title={`A one-use QR that signs ${displayName(p)} in on their phone`} onClick={() => setQrFor(p)}><QrCode size={14} /> QR</button>}
+                        <button className="btn btn-ghost btn-icon btn-sm" title={`Sign ${displayName(p)} out everywhere`} aria-label={`Sign ${displayName(p)} out everywhere`} onClick={() => signOutAsk(p, setNote)}><LogOut size={15} /></button>
                         <select className="select users-role" value={p.role} aria-label={`Role of ${displayName(p)}`} onChange={(e) => setRole(p, e.target.value as Role)}>
                           {(Object.keys(ROLE_NAME) as Role[]).map((r) => <option key={r} value={r}>{ROLE_NAME[r]}</option>)}
                         </select>

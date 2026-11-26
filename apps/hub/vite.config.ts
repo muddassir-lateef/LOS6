@@ -2,8 +2,8 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 /**
- * Dev only: serves POST /api/assistant like the Vercel function does, with the same
- * code (server/assistant.ts). Server secrets come from the monorepo's root .env
+ * Dev only: serves POST /api/assistant and /api/login-pass like the Vercel functions do, with the same
+ * code (server/assistant.ts, server/loginPass.ts). Server secrets come from the monorepo's root .env
  * (FIREWORKS_API_KEY) and never reach the browser bundle (only VITE_* does).
  */
 function assistantApi(mode: string): Plugin {
@@ -11,16 +11,16 @@ function assistantApi(mode: string): Plugin {
     name: "los6-assistant-api",
     configureServer(server) {
       const env = { ...loadEnv(mode, "../..", ""), ...loadEnv(mode, process.cwd(), "") };
-      server.middlewares.use("/api/assistant", async (req, res) => {
+      const route = (path: string, module: string, fn: string) => server.middlewares.use(path, async (req, res) => {
         try {
           const chunks: Buffer[] = [];
           for await (const c of req) chunks.push(c as Buffer);
-          const request = new Request("http://localhost/api/assistant", {
+          const request = new Request("http://localhost" + path, {
             method: req.method, headers: req.headers as Record<string, string>,
             body: req.method === "POST" ? Buffer.concat(chunks) : undefined,
           });
-          const { handleAssistant } = await server.ssrLoadModule("/server/assistant.ts");
-          const response: Response = await handleAssistant(request, env);
+          const handler = (await server.ssrLoadModule(module))[fn] as (r: Request, e: Record<string, string>) => Promise<Response>;
+          const response: Response = await handler(request, env);
           res.statusCode = response.status;
           response.headers.forEach((v, k) => res.setHeader(k, v));
           res.end(Buffer.from(await response.arrayBuffer()));
@@ -30,6 +30,9 @@ function assistantApi(mode: string): Plugin {
           res.end(JSON.stringify({ error: (e as Error).message }));
         }
       });
+      route("/api/assistant", "/server/assistant.ts", "handleAssistant");
+      // QR sign-in (server/loginPass.ts): needs SUPABASE_SECRET_KEY, already in the root .env
+      route("/api/login-pass", "/server/loginPass.ts", "handleLoginPass");
     },
   };
 }

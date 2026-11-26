@@ -6,6 +6,7 @@
 //   anything destructive isn't an action at all, so it can't be asked for
 // Every action and its outcome goes to assistant_log.
 
+import { loginPassActions } from "../lib/loginPass";
 import { showMatchActions } from "../lib/showMatchActions";
 import { clipActions } from "../lib/showcase";
 import { featureOn, toolOn } from "../lib/features";
@@ -138,6 +139,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...showMatchActions(),
     ...simActions({ world: { hub, teams: published ?? [], by: meId ?? null }, on: !!sim?.started_at, shifted: sim?.shifted_min ?? 0 }),
     ...checkpointActions({ rows: checkpoints ?? [], simOn: !!sim?.started_at, fullAdmin: !!admin }),
+    ...loginPassActions(!!admin),
     ...clipActions({ items: hlItems, teams, series, reload: hl.reload }),
     { id: "recap.read", label: "A day's recap", risk: "safe",
       description: "A day's recap as WhatsApp-ready text (results, MVPs, longest game, clip and predictor of the day) with the public link to the recap page (/recap). Read-only.",

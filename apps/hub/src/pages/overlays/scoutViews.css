@@ -37,3 +37,6 @@
 .sv-qr img { width: 340px; height: 340px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
 .sv-qr b { font-size: 30px; color: var(--gold-hi, #f0d48f); }
 .sv-qr span { font-size: 20px; color: #ecdcbc; }
+/* the photo fills exactly its circle (a tall cut-out photo used to spill below it) */
+.sv-face { position: relative; }
+.sv-face img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; clip-path: none; }

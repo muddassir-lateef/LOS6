@@ -7,7 +7,7 @@
 // Every change here can be undone (bottom bar / Ctrl+Z).
 
 import { ask } from "../lib/confirm";
-import { BellRing, Check, Clapperboard, Coins, Copy, Crown, Flag, ExternalLink, Image as ImageIcon, Trash2, Trophy, Undo2, X } from "lucide-react";
+import { BellRing, Check, Clapperboard, Coins, Copy, Crown, Flag, ExternalLink, Image as ImageIcon, Sparkles, Trash2, Trophy, Undo2, X } from "lucide-react";
 import { eventDay } from "../lib/event";
 import { crownPredictor, DEFAULT_BONUS, predictorLine, useDayPredictors } from "../lib/predictors";
 import { useEffect, useState } from "react";
@@ -20,6 +20,7 @@ import { usePolls, useSeries, useTeamsOrPlaceholders, type Series } from "../lib
 import { useSeriesClock } from "../lib/seriesClock";
 import type { useHubState } from "../lib/state";
 import { offerUndo } from "../lib/undo";
+import { CoinTest } from "./CoinTest";
 import { mvpTally, openMvpVote } from "../lib/votes";
 import { useMvpPolls } from "../lib/prizeCeremony";
 import { SITE_URL } from "../lib/site";
@@ -198,6 +199,7 @@ export function CoinRaceCard() {
   const [frozen, setFrozen] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
   const load = () => {
     supabase.rpc("coin_standings_staff", { n: 12 }).then(({ data, error }) => { if (error) setErr(error.message); else setRows(data as RaceRow[]); });
     supabase.from("coin_race").select("frozen_at").eq("id", 1).maybeSingle().then(({ data, error }) => !readFailed(error) && setFrozen((data as { frozen_at: string | null } | null)?.frozen_at ?? null));
@@ -255,7 +257,9 @@ export function CoinRaceCard() {
         {frozen
           ? <span className="muted small">Frozen {new Date(frozen).toLocaleString()}{champ ? ` · ${champ.name} is the coin champion` : ""}.</span>
           : <button className="btn btn-sm btn-primary" onClick={whistle}><Flag size={14} /> Final whistle</button>}
+        <button className="btn btn-sm btn-ghost" aria-expanded={testing} onClick={() => setTesting((v) => !v)}><Sparkles size={14} /> {testing ? "Hide coin effects" : "Test coin effects"}</button>
       </div>
+      {testing && <><p className="muted xs">What spectators' phones show and play. Here only: no coins move.</p><CoinTest className="coin-test-row" /></>}
       {msg && <p className="muted small">{msg}</p>}
       {err && <p className="error-text small" role="alert">{err}</p>}
     </div>

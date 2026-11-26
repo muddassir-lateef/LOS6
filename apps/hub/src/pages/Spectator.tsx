@@ -34,6 +34,7 @@ import { AskShaheen } from "../components/AskShaheen";
 import { CastingWelcome, YourDraft, YoureCasting, YourShowMatch } from "../components/RoleCards";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { coinShower, IndyCoin } from "../components/IndyCoin";
+import { CoinTest } from "../components/CoinTest";
 import { fx, useCoinSound } from "../lib/coinFx";
 import { Volume2, VolumeX } from "lucide-react";
 import "../styles/theme.css";
@@ -757,18 +758,7 @@ function RegistrationCard({ reg, onEdit }: { reg: Registration | null; onEdit: (
  * that didn't come in gets a quiet dull clink. Each result is celebrated once per device. The first
  * time this runs it only notes what's already settled, so nobody gets a shower for last week.
  */
-/** Open the Predict tab with ?cointest in the address to try every coin animation and sound. Changes nothing. */
-function CoinTest() {
-  return (
-    <div className="sp-coin-test" role="group" aria-label="Coin test">
-      <button className="btn btn-sm" onClick={() => fx.stake()}>Stake sound</button>
-      <button className="btn btn-sm" onClick={() => fx.reward()}>Vote +10 sound</button>
-      <button className="btn btn-sm btn-primary" onClick={() => coinShower(640)}>Payout shower</button>
-      <button className="btn btn-sm" onClick={() => coinShower(25, "Small win")}>Small shower</button>
-      <button className="btn btn-sm" onClick={() => fx.lose()}>Loss sound</button>
-    </div>
-  );
-}
+/** Open the Predict tab with ?cointest in the address to try every coin animation and sound (components/CoinTest.tsx). */
 
 function usePayoutCelebration(polls: Poll[], my: ReturnType<typeof useMyVotes>, me?: string) {
   const ready = my.loaded && polls.length > 0;

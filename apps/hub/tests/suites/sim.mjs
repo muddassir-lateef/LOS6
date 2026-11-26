@@ -40,6 +40,18 @@ ok("line-up: never the same civ on both sides", (() => { for (let k = 0; k < 50;
 
 // ---------------- the round trip on the real database
 const pages = async (t, order) => { let all = [], from = 0; for (;;) { const { data, error } = await svc.from(t).select("*").order(order).range(from, from + 999); if (error) throw new Error(`${t}: ${error.message}`); all = all.concat(data); if (data.length < 1000) return all; from += 1000; } };
+/** Which keys of the broadcast state differ (two levels deep), to say what changed. */
+function hubDiff(a, b, at = "") {
+  const out = [];
+  for (const k of new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) {
+    const x = a?.[k], y = b?.[k];
+    if (JSON.stringify(x) === JSON.stringify(y)) continue;
+    if (x && y && typeof x === "object" && typeof y === "object" && !Array.isArray(x) && !at) out.push(...hubDiff(x, y, k + "."));
+    else out.push(`${at}${k}: ${JSON.stringify(x)?.slice(0, 60)} → ${JSON.stringify(y)?.slice(0, 60)}`);
+  }
+  return out;
+}
+
 async function fingerprint() {
   const t = {
     series: await pages("series", "id"), series_games: await pages("series_games", "series_id"), series_clock: await pages("series_clock", "series_id"),
@@ -53,7 +65,7 @@ async function fingerprint() {
   const parts = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, sortRows(v)]));
   parts.hub = JSON.stringify(hub, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
   const h = (x) => createHash("sha1").update(JSON.stringify(x)).digest("hex").slice(0, 10);
-  return { all: h(parts), each: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, h(v)])), counts: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.length])) };
+  return { all: h(parts), each: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, h(v)])), counts: Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.length])), hub };
 }
 
 const anon = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
@@ -126,7 +138,7 @@ if (running) {
   const after = await fingerprint();
   const diff = Object.keys(before.each).filter((k) => before.each[k] !== after.each[k]);
   ok("…every table is back exactly as it was (series, game log, drafts, timers, polls, votes, coins, schedule, broadcast state)", before.all === after.all,
-    diff.length ? `changed: ${diff.join(", ")} · before ${JSON.stringify(before.counts)} after ${JSON.stringify(after.counts)}` : JSON.stringify(before.counts));
+    diff.length ? `changed: ${diff.join(", ")}${diff.includes("hub") ? ` (hub: ${hubDiff(before.hub, after.hub).join(", ")})` : ""} · before ${JSON.stringify(before.counts)} after ${JSON.stringify(after.counts)}` : JSON.stringify(before.counts));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

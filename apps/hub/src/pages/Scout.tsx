@@ -1,6 +1,6 @@
 // /scout: the Crowd Scouting Report form (lib/scout.ts, migrations 0071/0073), for anyone signed in, on
 // a phone first. One page: a card per player, by team. Tap a player to rate them: their Strategy,
-// Macro, Micro and Teamwork sliders open (1-10). Players never tapped count as not rated; Skip takes one
+// Economy, Army and Teamwork sliders open (1-10). Players never tapped count as not rated; Skip takes one
 // back off. To keep a sense of scale, each number shows the Elo it stands for in that skill (1 = under
 // 1000, 10 = 2000+), and each slider says who else you put at that level ("Same as Tiger") or between
 // whom ("Between Aqeel (5) and Combo (8)"). Answers can be changed until the crew locks it; half-done answers are kept on this device
@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Auth } from "../lib/auth";
 import { useFace } from "../lib/faces";
 import { usePublishedTeams } from "../lib/publishedTeams";
-import { COINS_FROM, loadMyScout, SKILLS, submitScout, useScoutState, type Rating, type SubmitResult } from "../lib/scout";
+import { COINS_FROM, loadMyScout, SCOUT_TABS, scoutTabHref, SKILLS, submitScout, useScoutState, type Rating, type ScoutTab, type SubmitResult } from "../lib/scout";
 import { TeamCrest } from "../lib/teamLogos";
 import "./scout.css";
 
@@ -88,7 +88,7 @@ export function ScoutPage({ auth }: { auth: Auth }) {
   const byTeam = [...new Set(players.map((p) => p.team))].map((t) => players.filter((p) => p.team === t));
 
   return (
-    <PublicShell kicker="Crowd scouting" title="Scouting form"
+    <PublicShell kicker="What the crowd thinks" title="Crowd scouting" tabs={SCOUT_TABS} tab={"rate" as ScoutTab} onTab={(t) => { if (t !== "rate") location.href = scoutTabHref(t); }}
       sub={<>Tap a player you know to rate them from 1 to 10 on each skill. Leave the rest. Only the totals are ever shown, never your own answers.</>}
       cta={<a className="btn btn-ghost sc-results-link" href="/scouting">See the results <ArrowRight size={14} /></a>}>
     <div className="sc sc-in-shell">
@@ -102,7 +102,7 @@ export function ScoutPage({ auth }: { auth: Auth }) {
         <b>The scale, in that skill</b>
         <div className="sc-guide-bar" aria-hidden="true"><span>1</span><span>5</span><span>10</span></div>
         <div className="sc-guide-elo"><span>under 1000 Elo</span><span>~1450</span><span>2000+ Elo</span></div>
-        <small>Rate each skill on its own: a player can be a 9 at micro and a 5 at strategy. Each slider shows who else you put at that level, to keep your ratings in proportion.</small>
+        <small>Rate each skill on its own: a player can be a 9 at army control and a 5 at strategy. Each slider shows who else you put at that level, to keep your ratings in proportion.</small>
       </div>
 
       <fieldset className="sc-body" disabled={!open}>

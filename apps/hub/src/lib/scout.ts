@@ -1,5 +1,5 @@
 // The Crowd Scouting Report (migrations 0071, 0073): anyone signed in taps the players they know and
-// rates each from 1 to 10 on Strategy, Macro, Micro and Teamwork (the ones not tapped aren't rated). One switch opens and
+// rates each from 1 to 10 on Strategy, Economy, Army and Teamwork (the ones not tapped aren't rated). One switch opens and
 // locks it (dashboard → Graphics → Crowd scouting, or Copilot). Only totals are shown (a player's from
 // scout_state.min_ratings ratings: 1, so from the first answer). The crowd's team order is
 // each team's average rating. The totals feed the crowd views on stream.
@@ -12,11 +12,28 @@ import { offerUndo } from "./undo";
 
 export const SKILLS = [
   { key: "strategy", label: "Strategy", hint: "Game plan, build orders, reading the opponent" },
-  { key: "macro", label: "Macro", hint: "Economy, production, never idle" },
-  { key: "micro", label: "Micro", hint: "Fights, unit control, raids" },
+  { key: "macro", label: "Economy", hint: "Villagers, production, booming, never idle" },
+  { key: "micro", label: "Army", hint: "Army control: fights, unit control, raids" },
   { key: "teamwork", label: "Teamwork", hint: "Calls, helping allies, playing for the team" },
 ] as const;
 export type Skill = (typeof SKILLS)[number]["key"];
+
+/** Crowd scouting is one page to a visitor: the form (/scout, "Rate players") and the results (/scouting) share these tabs. */
+export const SCOUT_TABS = [
+  { id: "rate", label: "Rate players", glyph: "polls" },
+  { id: "overview", label: "Overview", glyph: "leaderboard" },
+  { id: "roasts", label: "Roasts" },
+  { id: "memes", label: "Memes" },
+  { id: "players", label: "Players", glyph: "teams" },
+  { id: "skills", label: "Skills" },
+  { id: "teams", label: "Teams" },
+  { id: "talk", label: "Talking points" },
+  { id: "table", label: "Crowd vs table" },
+  { id: "compare", label: "Compare" },
+] as const;
+export type ScoutTab = (typeof SCOUT_TABS)[number]["id"];
+/** Where a tab lives: the form on /scout, everything else on /scouting. */
+export const scoutTabHref = (t: ScoutTab) => (t === "rate" ? "/scout" : t === "overview" ? "/scouting" : `/scouting#${t}`);
 
 export type ScoutState = { open: boolean; coins: number; min_ratings: number; answers_at: string | null; updated_at: string };
 export type ScoutPlayer = {
@@ -98,7 +115,7 @@ export async function setScoutOpen(open: boolean, me: string | null, undo = true
   const { error } = await supabase.from("scout_state").update({ open, updated_at: new Date().toISOString(), updated_by: me }).eq("id", 1);
   if (error) throw new Error(error.message);
   if (undo) offerUndo(open ? "Scouting report opened" : "Scouting report locked", () => { void setScoutOpen(!open, me, false); });
-  return open ? "The scouting report is open: anyone signed in can fill it in." : "The scouting report is locked: answers are frozen.";
+  return open ? "The scouting report is open: anyone signed in can fill it in, and the fantasy prices move with it." : "The scouting report is locked: answers and the fantasy prices are frozen.";
 }
 
 // ---------------------------------------------------------------- reading the totals
@@ -125,10 +142,10 @@ export function teamGaps(r: ScoutResults, table: number[]) {
 export function scoutActions(me: string | null, names: (team: number) => string): BroadcastAction[] {
   return [
     { id: "scout.read", label: "Crowd scouting report", risk: "safe",
-      description: "The Crowd Scouting Report: open or locked, how many filled it in (and how many were players), the crowd's team order (each team's average rating), the crowd's top-rated players with Strategy/Macro/Micro/Teamwork (1-10), where the crowd is most split, and where the players see someone differently from the crowd. Only totals (never anyone's own answers). Read-only.",
+      description: "The Crowd Scouting Report: open or locked, how many filled it in (and how many were players), the crowd's team order (each team's average rating), the crowd's top-rated players with Strategy/Economy (macro)/Army (micro)/Teamwork (1-10), where the crowd is most split, and where the players see someone differently from the crowd. Only totals (never anyone's own answers). Read-only.",
       run: async () => {
         const r = await scoutResults();
-        const top = crowdRanking(r).slice(0, 8).map((p, i) => `${i + 1}. ${p.name} (${names(p.team)}): ${p.overall} overall · strategy ${p.strategy} · macro ${p.macro} · micro ${p.micro} · teamwork ${p.teamwork} (${p.n} ratings)`);
+        const top = crowdRanking(r).slice(0, 8).map((p, i) => `${i + 1}. ${p.name} (${names(p.team)}): ${p.overall} overall · strategy ${p.strategy} · economy ${p.macro} · army ${p.micro} · teamwork ${p.teamwork} (${p.n} ratings)`);
         const teams = crowdTeamOrder(r).map((t, i) => `${i + 1}. ${names(t.team)} (team rating ${t.rating}, from ${t.n} rated players)`);
         const split = mostSplit(r).map((p) => `${p.name} (spread ${p.split})`);
         const pvc = playersVsCrowd(r).map(({ p, gap }) => `${p.name}: players ${p.by_players}, crowd ${p.crowd} (${gap > 0 ? "+" : ""}${gap.toFixed(1)})`);

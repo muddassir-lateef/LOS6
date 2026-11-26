@@ -1437,3 +1437,5 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
   .cam-tbl td.cam-tbl-x { position: absolute; top: 8px; right: 6px; }
   .cam-tbl td.cam-tbl-x::before { content: none; }
 }
+.sim-n { width: 64px; }
+.sim-crowd { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

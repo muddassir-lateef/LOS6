@@ -46,6 +46,23 @@ const rpc = async (fn: string, args?: Record<string, unknown>) => {
 };
 export const startSim = () => rpc("sim_start");
 export const endSim = () => rpc("sim_end");
+// ---------------------------------------------------------------- the test crowd (migration 0086)
+// Test spectators ("Test fan Ali 1") who do what real spectators do, through the same functions and rules,
+// only inside a simulation: End deletes them and everything they did. Each one makes the test spectators it's
+// short of first, so "6 fantasy teams" always gives 6.
+
+export type SimCrowd = { people: number; scouted: number; fantasy: number; votes: number; staked: number; caster_votes: number; coins: number };
+export type Stake = "random" | "small" | "big" | "all-in";
+export const simCrowd = () => rpc("sim_crowd") as Promise<SimCrowd>;
+export const simAddFans = async (n: number) => { const r = await rpc("sim_add_spectators", { p_n: n }); return `${r.added} test spectator${n === 1 ? "" : "s"} added (${r.total} in all).`; };
+export const simScout = async (n: number) => { const r = await rpc("sim_crowd_scout", { p_n: n }); return `${r.rated} test spectators filled in Crowd scouting.`; };
+export const simFantasy = async (n: number) => { const r = await rpc("sim_crowd_fantasy", { p_n: n }); return `${r.teams} fantasy teams entered${r.opened_league ? " (the league was closed: opened it)" : ""}; ${r.entries} teams in all.`; };
+export const simVote = async (n: number, opts: { poll?: string | null; choice?: number | null; stake?: Stake } = {}) => {
+  const r = await rpc("sim_crowd_vote", { p_n: n, p_poll: opts.poll ?? null, p_choice: opts.choice ?? null, p_stake: opts.stake ?? "random" });
+  return `${r.votes} votes on ${r.polls} open poll${r.polls === 1 ? "" : "s"}/prediction${r.polls === 1 ? "" : "s"}${Number(r.staked) ? `, ${r.staked} Indy Coins staked` : ""}${Number(r.skipped) ? ` (${r.skipped} turned away by the rules, e.g. too few coins)` : ""}.`;
+};
+export const simCaster = async (n: number) => { const r = await rpc("sim_crowd_caster", { p_n: n }); return `${r.votes} best caster votes.`; };
+
 /** Time passes: every timer, poll and countdown moves `minutes` into the past. */
 export const simJump = (minutes: number) => rpc("sim_jump", { p_minutes: Math.round(minutes) });
 
@@ -271,9 +288,12 @@ export async function lineUpSchedule(items: PlanItem[], series: Series[], s: Ser
 export function simActions(ctx: { world: SimWorld; on: boolean; shifted: number }): import("./actions").BroadcastAction[] {
   return [{
     id: "sim.run", label: "Simulator", risk: "sensitive",
-    description: `The rehearsal simulator (Live → Simulator). Now: ${ctx.on ? `a simulation is running (${ctx.shifted} min of time simulated)` : "off"}. do=status reads it; start copies the event (everything after is real for viewers until end); next plays one step of the set on air (put on air, drafts, line-up and start, game over, winner saved, End series); play plays whole sets (sets, default 1); jump moves time by minutes; end puts every result, draft, timer, poll, coin and schedule time back. winner a/b/random, result sweep/close/random, game minutes (0 = random) for next/play.`,
+    description: `The rehearsal simulator (Live → Simulator). Now: ${ctx.on ? `a simulation is running (${ctx.shifted} min of time simulated)` : "off"}. do=status reads it; start copies the event (everything after is real for viewers until end); next plays one step of the set on air (put on air, drafts, line-up and start, game over, winner saved, End series); play plays whole sets (sets, default 1); jump moves time by minutes; end puts every result, draft, timer, poll, coin and schedule time back and deletes the test crowd. The test crowd (only inside a simulation): fans adds n test spectators; scout has n fill in Crowd scouting; fantasy has n enter the fantasy league (opens it if closed); vote has n vote on every open poll and stake on every open prediction (choice, stake); caster has n vote for the best caster; crowd reads what the test crowd has done. Each makes the test spectators it's short of. winner a/b/random, result sweep/close/random, game minutes (0 = random) for next/play.`,
     params: [
-      { name: "do", type: "string", description: "What to do", enum: ["status", "start", "next", "play", "jump", "end"] },
+      { name: "do", type: "string", description: "What to do", enum: ["status", "start", "next", "play", "jump", "end", "fans", "scout", "fantasy", "vote", "caster", "crowd"] },
+      { name: "n", type: "number", description: "fans/scout/fantasy/vote/caster: how many test spectators", optional: true, min: 1, max: 200 },
+      { name: "choice", type: "number", description: "vote: the option every test spectator picks (0 = first; leave out for random)", optional: true, min: 0, max: 20 },
+      { name: "stake", type: "string", description: "vote: how much they stake on predictions", optional: true, enum: ["random", "small", "big", "all-in"] },
       { name: "sets", type: "number", description: "play: how many sets", optional: true, min: 1, max: 15 },
       { name: "minutes", type: "number", description: "jump: minutes", optional: true, min: 1, max: 1440 },
       { name: "winner", type: "string", description: "Who wins the set", optional: true, enum: ["a", "b", "random"] },
@@ -285,8 +305,15 @@ export function simActions(ctx: { world: SimWorld; on: boolean; shifted: number 
       const what = String(a?.do ?? "status");
       if (what === "status") return ctx.on ? `A simulation is running: ${ctx.shifted} min of time simulated. End puts the event back.` : "No simulation is running.";
       if (what === "start") { await startSim(); return "Simulation started: the event as it is now is saved."; }
-      if (what === "end") { await endSim(); return "Simulation ended: the event is back as it was."; }
+      if (what === "end") { await endSim(); return "Simulation ended: the event is back as it was (the test crowd is gone)."; }
       if (!ctx.on) throw new Error("Start a simulation first (do=start).");
+      const n = Math.max(1, Math.min(200, Math.round(Number(a?.n ?? 5))));
+      if (what === "fans") return simAddFans(Math.min(50, n));
+      if (what === "scout") return simScout(Math.min(50, n));
+      if (what === "fantasy") return simFantasy(Math.min(50, n));
+      if (what === "vote") return simVote(n, { choice: a?.choice !== undefined ? Number(a.choice) : null, stake: (a?.stake as Stake) ?? "random" });
+      if (what === "caster") return simCaster(n);
+      if (what === "crowd") { const c = await simCrowd(); return `Test crowd: ${c.people} people, ${c.scouted} scouted, ${c.fantasy} fantasy teams, ${c.votes} votes (${c.staked} coins staked on open predictions), ${c.caster_votes} caster votes, ${c.coins} coins between them.`; }
       const o: SimOptions = { ...SIM_DEFAULTS, ...(a?.winner ? { winner: a.winner as SimOptions["winner"] } : {}), ...(a?.result ? { result: a.result as SimOptions["result"] } : {}), ...(a?.game !== undefined ? { game: Number(a.game) } : {}) };
       if (what === "next") return simNext(ctx.world, o);
       if (what === "play") return simPlay(ctx.world, o, Math.max(1, Math.min(15, Number(a?.sets ?? 1))));

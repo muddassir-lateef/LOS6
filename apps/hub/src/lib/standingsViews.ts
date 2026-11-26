@@ -15,7 +15,7 @@ export const STANDINGS_VIEWS = [
   { id: "h2h", label: "Head to head", title: "Head to head", group: "teams", hint: "The set on air (or next), side by side" },
   { id: "team", label: "Team profile", title: "Team profile", group: "teams", hint: "One team: players, civs, maps, results, what it needs" },
   { id: "players", label: "Player leaders", title: "Player leaders", group: "teams", hint: "Most wins, best win rates, pocket and flank, MVPs" },
-  { id: "crowd", label: "Crowd ratings", title: "Crowd ratings", group: "teams", hint: "The crowd's top players: Strategy, Macro, Micro, Teamwork, tier; where it's split; players vs crowd" },
+  { id: "crowd", label: "Crowd ratings", title: "Crowd ratings", group: "teams", hint: "The crowd's top players: Strategy, Economy, Army, Teamwork, tier; where it's split; players vs crowd" },
   // numbers
   { id: "today", label: "Today", title: "Today's results", group: "numbers", hint: "Every set of the day: results, on air, still to come" },
   { id: "draft", label: "Draft meta", title: "The draft meta", group: "numbers", hint: "Most picked and banned civs and maps, first bans" },

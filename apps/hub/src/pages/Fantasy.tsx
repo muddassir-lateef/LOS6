@@ -1,4 +1,4 @@
-// /fantasy: the fantasy league "Apni Team" (lib/fantasy.ts, migration 0079). Anyone signed in.
+// /fantasy: the fantasy league "My Team" (lib/fantasy.ts, migration 0079). Anyone signed in.
 //   Pick         one card per player, by team: tap to pick (one per team; picking another from the same team
 //                swaps them), tap the star to make a pick your captain (×2), the budget bar, Save
 //   Leaderboard  everyone's points, live; once teams lock, everyone's picks too
@@ -6,17 +6,22 @@
 // After the lock (the first match's scheduled start) the pick tab shows your team and its points.
 
 import { AlertTriangle, ArrowLeft, Check, Lock, Save, Star, TrendingUp, Trophy, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { Auth, Profile } from "../lib/auth";
 import { PublicShell } from "../components/PublicShell";
 import { useFace } from "../lib/faces";
 import { playerPoints, submitFantasy, useFantasy, type Fantasy, type FantasyPrice } from "../lib/fantasy";
 import { usePublishedTeams, type PublishedTeam } from "../lib/publishedTeams";
 import { TeamCrest } from "../lib/teamLogos";
+import { SkillRadar } from "../components/SkillRadar";
+import { useScoutResults, type ScoutPlayer } from "../lib/scout";
 import "./fantasy.css";
 
+/** The crowd's skills by player id, for the small spider chart on each card. */
+const SkillsCtx = createContext<Map<string, ScoutPlayer>>(new Map());
+
 const TABS = [
-  { id: "pick", label: "My team", glyph: "teams" },
+  { id: "pick", label: "Your team", glyph: "teams" },
   { id: "board", label: "Leaderboard", glyph: "leaderboard" },
   { id: "rules", label: "How it works" },
 ] as const;
@@ -35,9 +40,12 @@ export function FantasyPage({ auth }: { auth: Auth & { profile: Profile } }) {
     ? <>Pick <b>{f.picks} players</b> from different teams within <b>{f.budget} credits</b>, one of them your captain (points ×2). Prices come from the crowd's ratings, and a player scores their team's points × their price. {f.entry_coins} Indy Coins for entering; the top 3 win {f.prizes.join(" / ")}.</>
     : "Loading…";
   const back = <a className="btn btn-ghost" href="/spectator"><ArrowLeft size={14} /> Back to the app</a>;
+  const scout = useScoutResults();
+  const skills = useMemo(() => new Map((scout?.players ?? []).filter((p) => p.overall !== null).map((p) => [p.id, p])), [scout]);
 
   return (
-    <PublicShell kicker="Apni Team" title="Fantasy league" sub={sub} cta={back} tabs={TABS} tab={tab} onTab={setTab}>
+    <SkillsCtx.Provider value={skills}>
+    <PublicShell kicker="My Team" title="Fantasy league" sub={sub} cta={back} tabs={TABS} tab={tab} onTab={setTab}>
       {!f ? <p className="muted">Loading…</p> : (
         <div className="fl" role="tabpanel">
           {tab === "pick" && <Pick f={f} teams={teams} me={me} mine={mine} />}
@@ -46,6 +54,7 @@ export function FantasyPage({ auth }: { auth: Auth & { profile: Profile } }) {
         </div>
       )}
     </PublicShell>
+    </SkillsCtx.Provider>
   );
 }
 
@@ -117,7 +126,7 @@ function Pick({ f, teams, me, mine }: { f: Fantasy; teams: PublishedTeam[]; me: 
     <>
       <div className="psh-panel fl-status">
         <p>{mine ? <><Check size={15} /> You're in. You can change your team until <b>{when(f.lock_at)}</b></> : <>Pick your team before <b>{when(f.lock_at)}</b> · <b>{f.entry_coins} Indy Coins</b> for entering</>}</p>
-        {f.prices_live && <p className="fl-live"><TrendingUp size={15} /> Prices move with Crowd scouting until <b>{when(f.prices_lock_at)}</b>, then they freeze.</p>}
+        {f.prices_live && <p className="fl-live"><TrendingUp size={15} /> <span>Prices move with Crowd scouting until it locks{f.prices_lock_at ? <> (by <b>{when(f.prices_lock_at)}</b> at the latest)</> : null}, then they freeze.</span></p>}
       </div>
       {mine?.over && <OverBudget f={f} cost={mine.cost} />}
       {teamIdx.map((t) => (
@@ -165,11 +174,13 @@ function PlayerCard({ p, teams, picked, captain, pct, points, self, tooDear, onT
 }) {
   const pl = teams[p.team]?.players.find((x) => x.user_id === p.id);
   const face = useFace({ id: p.id, url: pl?.photo ?? pl?.avatar, name: p.name });
+  const sk = useContext(SkillsCtx).get(p.id);
   return (
     <div className={`fl-card${picked ? " is-picked" : ""}${captain ? " is-cap" : ""}${tooDear ? " is-dear" : ""}`} style={{ ["--c" as any]: teams[p.team]?.color }}>
       <button className="fl-card-main" onClick={onTap} disabled={!onTap} aria-pressed={picked}>
         <span className="fl-face">{face ? <img src={face} alt="" /> : <span>{p.name.slice(0, 1)}</span>}</span>
         <span className="fl-who"><b>{p.name}{self && <em>you</em>}</b><small>{p.rating !== null ? `Crowd ${p.rating.toFixed(1)}` : "Not rated yet"} · scores ×{p.price} · {pct}% picked</small></span>
+        {sk ? <SkillRadar className="fl-radar" size={50} shapes={[{ values: sk, color: teams[p.team]?.color ?? "#e2bb67" }]} /> : <span />}
         <span className="fl-price">{p.price}<small>cr</small></span>
       </button>
       {points !== undefined && <span className="fl-card-pts">{points} pts{captain ? " (×2)" : ""}</span>}
@@ -186,7 +197,7 @@ function OverBudget({ f, cost }: { f: Fantasy; cost: number }) {
       <AlertTriangle size={20} />
       <p><b>Prices moved: your team now costs {cost} credits, {cost - f.budget} over the {f.budget}.</b> {f.locked
         ? "Teams are locked, so this team scores nothing."
-        : <>Swap a player for a cheaper one and save, before <b>{when(f.lock_at)}</b>. Until then it scores nothing.{f.prices_live ? <> Prices keep moving until {when(f.prices_lock_at)}.</> : null}</>}</p>
+        : <>Swap a player for a cheaper one and save, before <b>{when(f.lock_at)}</b>. Until then it scores nothing.{f.prices_live ? <> Prices keep moving until Crowd scouting locks{f.prices_lock_at ? ` (by ${when(f.prices_lock_at)})` : ""}.</> : null}</>}</p>
     </div>
   );
 }
@@ -210,7 +221,7 @@ function Board({ f, me, teams }: { f: Fantasy; me: string; teams: PublishedTeam[
   return (
     <section className="psh-panel">
       <h3><Trophy size={16} /> Leaderboard <small className="muted">{f.entries} {f.entries === 1 ? "team" : "teams"}</small></h3>
-      {f.prices_live && <p className="fl-live small"><TrendingUp size={14} /> Prices move with Crowd scouting until <b>{when(f.prices_lock_at)}</b>. A team pushed over {f.budget} credits is marked and scores nothing until its owner fixes it.</p>}
+      {f.prices_live && <p className="fl-live small"><TrendingUp size={14} /> <span>Prices move with Crowd scouting until it locks{f.prices_lock_at ? <> (by <b>{when(f.prices_lock_at)}</b>)</> : null}. A team pushed over {f.budget} credits is marked and scores nothing until its owner fixes it.</span></p>}
       <ol className="fl-board">
         {f.board.map((r, i) => {
           const picked = (r.picks ?? []).map((id) => byId.get(id)).filter((p): p is FantasyPrice => !!p);
@@ -247,7 +258,7 @@ function Rules({ f }: { f: Fantasy }) {
         <li><b>Your player scores their team's points × their price.</b> The team gets +3 for every map won, +2 for winning a series, +1 more for a 2–0, and +3 for beating a team the crowd rated higher. So a map won is worth 36 for a 12-credit star and 12 for a 4-credit pick.</li>
         <li><b>Every credit earns the same,</b> so spend your budget well: a cheap player on a strong team frees credits for a star elsewhere.</li>
         <li><b>Name your team.</b> Every team is public: anyone can see who picked whom, before the lock too.</li>
-        <li><b>Prices move with Crowd scouting until {when(f.prices_lock_at)}</b>, then freeze for the rest of the league. If a price rise pushes your saved team over {f.budget} credits, the page tells you and the leaderboard marks your team: swap a player and save. A team still over the budget scores nothing.</li>
+        <li><b>Prices move with Crowd scouting until it locks{f.prices_lock_at ? ` (by ${when(f.prices_lock_at)} at the latest)` : ""}</b>, then freeze for the rest of the league. If a price rise pushes your saved team over {f.budget} credits, the page tells you and the leaderboard marks your team: swap a player and save. A team still over the budget scores nothing.</li>
         <li><b>Change your team as often as you like until {when(f.lock_at)}</b> (the first match). Then everything locks for the whole tournament.</li>
         <li><b>Indy Coins:</b> {f.entry_coins} for entering, and {f.prizes.join(" / ")} for the top 3 at the end. Tournament players can play too, and pick themselves.</li>
       </ol>

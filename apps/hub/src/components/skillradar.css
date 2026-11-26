@@ -1,0 +1,9 @@
+/* SkillRadar.tsx: the four scouting skills as a small spider chart */
+.skr { flex: none; overflow: visible; }
+.skr-ring { fill: none; stroke: color-mix(in srgb, var(--text-2, #c9b99a) 28%, transparent); stroke-width: 1; }
+.skr-axis { stroke: color-mix(in srgb, var(--text-2, #c9b99a) 22%, transparent); stroke-width: 1; }
+.skr-avg { fill: none; stroke: #c8a25a; stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .85; }
+.skr-shape { fill-opacity: .38; stroke-width: 1.6; stroke-linejoin: round; }
+.skr-label { fill: var(--text-2, #c9b99a); font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.skr-label.is-initial { font-size: 9.5px; font-weight: 800; letter-spacing: 0; opacity: .9; }
+.skr-label { font-size: 12px; }

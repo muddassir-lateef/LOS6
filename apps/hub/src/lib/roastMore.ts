@@ -67,20 +67,20 @@ export const TEAM2: Rule<TX>[] = [
   ] },
   { id: "handsNoBrain", w: 6, when: (f) => f.handsNoBrain, about: ["team"], lines: [
     "{team} ke haath tez, dimaag slow. Pehle maarte hain, phir sochte hain kis ko maara.",
-    "{team} ki micro Ferrari, strategy rickshaw. Speed bohot, direction zero.",
+    "{team} ki army Ferrari, strategy rickshaw. Speed bohot, direction zero.",
     "{team} ka plan: click click click… plan? kaun sa plan?",
     "{team} fights first and asks questions never.",
   ], memes: [
     ["drake", "{team}: plan banao", "{team}: bas click karo"],
-    ["roll-safe", "strategy ki zaroorat nahi", "agar micro itni tez ho"],
+    ["roll-safe", "strategy ki zaroorat nahi", "agar army itni tez ho"],
   ] },
   { id: "brainNoHands", w: 6, when: (f) => f.brainNoHands, about: ["team"], lines: [
-    "{team} ki strategy PhD, micro KG. Plan perfect, execution 'oops'.",
+    "{team} ki strategy PhD, army KG. Plan perfect, execution 'oops'.",
     "{team} ko pata hai kya karna hai. Bas haath nahi maante.",
     "{team} ka plan white board pe kamaal, game mein 'kya hua tha?'.",
     "Big brain, small hands: {team} plans like Gru and clicks like Gru's minions.",
   ], memes: [
-    ["gru", "plan perfect", "timing perfect", "micro ka pata nahi", "micro ka pata nahi"],
+    ["gru", "plan perfect", "timing perfect", "army ka pata nahi", "army ka pata nahi"],
     ["pk-jethalal-thinking", "{team} ki strategy: 10/10", "{team} ki micro: dekh lenge"],
   ] },
   { id: "rival", w: 6, when: (f) => f.rival, about: ["team", "rival"], lines: [
@@ -375,7 +375,7 @@ export const COMPARE2: Rule<CX>[] = [
     "{L} ka {W} ke against sab se bara hathiyar: acha insaan hona.",
     "{L} beats {W} at exactly one thing: being a nice teammate. Cute.",
   ], memes: [
-    ["drake", "{L} ki strategy, macro, micro", "{L} ki teamwork"],
+    ["drake", "{L} ki strategy, economy, army", "{L} ki teamwork"],
     ["pk-babu-bhaiya", "{L} vs {W}", "teamwork mein to aage hai, baba"],
   ] },
   { id: "sameWeak", w: 5, when: (f) => f.sameWeak, about: ["W", "L"], lines: [

@@ -5,7 +5,7 @@
 
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
-import { ImageDown, Tv, Users } from "lucide-react";
+import { ClipboardList, ImageDown, Tv, Users } from "lucide-react";
 import { resultCardFor } from "../lib/resultCard";
 import { BarChart3, Check, Clock, Crown, ExternalLink, Lock, Map as MapIcon, Play, Plus, Radio, RotateCcw, ScrollText, Swords, Trash2, Trophy, Unlock, Vote } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -25,6 +25,8 @@ import { restoreClock } from "../lib/seriesClock";
 import { HelpLink } from "../components/HelpDrawer";
 import { ScoutCard } from "../components/ScoutCard";
 import { FantasyCard } from "../components/FantasyCard";
+import { useFantasy } from "../lib/fantasy";
+import { useScoutState } from "../lib/scout";
 import { CYCLE_SECS, cycleView, SCENE_NAME, STANDINGS_GROUPS, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "../lib/standingsViews";
 import { serverNow } from "../lib/serverTime";
 
@@ -51,11 +53,17 @@ export function MatchPanel({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: s
 }
 
 /** One Graphics group (outside GraphicsGroups so its cards keep their state between renders). */
-function Group({ id, icon, title, hint, badge, children, shut, toggle }: {
+function Group({ id, icon, title, hint, badge, children, shut, toggle, folded = false }: {
   id: string; icon: React.ReactNode; title: string; hint: string; badge?: React.ReactNode; children: React.ReactNode; shut: string[]; toggle: (id: string, open: boolean) => void;
+  /** starts closed (unless opened by hand): "+id" in the remembered list means opened */
+  folded?: boolean;
 }) {
+  const open = folded ? shut.includes("+" + id) : !shut.includes(id);
   return (
-    <details className="card gfx-group" open={!shut.includes(id)} onToggle={(e) => toggle(id, (e.target as HTMLDetailsElement).open)}>
+    <details className="card gfx-group" open={open} onToggle={(e) => {
+      const o = (e.target as HTMLDetailsElement).open;
+      if (o !== open) toggle(folded ? "+" + id : id, folded ? !o : o);
+    }}>
       <summary className="card-head">
         <h2 className="card-title">{icon} {title}</h2>
         <HelpLink slug="graphics" label={title} />
@@ -68,10 +76,12 @@ function Group({ id, icon, title, hint, badge, children, shut, toggle }: {
 }
 
 /**
- * Live → Graphics, in three groups that open and close (remembered on this dashboard), each
+ * Live → Graphics, in groups that open and close (remembered on this dashboard), each
  * saying in its header if something needs a look:
+ *   Before the event Crowd scouting (its lock is also the fantasy price lock) and the fantasy league: on top
+ *                    until the first match starts, then folded away at the bottom with a one-line summary
  *   On stream        scoreboard, lower third, caster names, countdown, versus intro, standings, champions, clock
- *   Audience         crowd photos (N waiting), predictor of the day and the day's recap
+ *   Audience         crowd photos (N waiting), predictor of the day, the coin race and its final whistle
  *   Venue & casters  the venue TVs, caster cues (cue showing)
  */
 export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: string | null; overlays: React.ReactNode; venue: React.ReactNode }) {
@@ -85,8 +95,21 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
     return n;
   });
   const g = { shut, toggle };
+  const f = useFantasy();
+  const scoutOpen = !!useScoutState()?.open;
+  const started = !!f?.locked;
+  const over = f?.board.filter((r) => r.over).length ?? 0;
+  const before = (
+    <Group {...g} id="before" folded={started} icon={<ClipboardList size={16} />} title="Before the event"
+      hint={started ? `Done: ${f?.entries ?? 0} fantasy teams, scouting ${scoutOpen ? "still open" : "locked"}${f?.paid_at ? ", fantasy prizes paid" : ""}` : "Crowd scouting and the fantasy league: locking scouting freezes the fantasy prices"}
+      badge={!started ? <>{scoutOpen ? <span className="pill pill-accent">prices moving</span> : null}{over ? <span className="pill pill-warn">{over} over budget</span> : null}</> : undefined}>
+      <ScoutCard me={me} />
+      <FantasyCard />
+    </Group>
+  );
   return (
     <>
+      {!started && before}
       <Group {...g} id="stream" icon={<Swords size={16} />} title="On stream" hint="What viewers see">
         {overlays}
         <IntroCard hub={hub} />
@@ -95,19 +118,18 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
         <ChampionsCard hub={hub} />
         <ClockCard hub={hub} />
       </Group>
-      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint={[photosOn && "Crowd photos", predictorOn && "predictor of the day", "the day's recap", "crowd scouting", "fantasy league"].filter(Boolean).join(", ")}
+      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint={[photosOn && "Crowd photos", predictorOn && "predictor of the day", "the coin race and its final whistle"].filter(Boolean).join(", ")}
         badge={waiting ? <span className="pill pill-warn">{waiting} photo{waiting === 1 ? "" : "s"} waiting</span> : undefined}>
         {photosOn && <PhotosCard me={me} />}
         <PredictorCard hub={hub} crowning={predictorOn} />
         <CoinRaceCard />
-        <ScoutCard me={me} />
-        <FantasyCard />
       </Group>
       <Group {...g} id="venue" icon={<Tv size={16} />} title="Venue & casters" hint="The venue TVs and the casters' tablet"
         badge={cue ? <span className="pill pill-accent">cue showing</span> : undefined}>
         {venue}
         <CasterCuesCard hub={hub} />
       </Group>
+      {started && before}
     </>
   );
 }

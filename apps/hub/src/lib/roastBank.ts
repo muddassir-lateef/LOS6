@@ -365,7 +365,7 @@ const PLAYER: Rule<PF>[] = [
     "{p} crowd ka number 1. Baqi sab ab {p} ke autograph ki line mein hain.",
     "{p} ki rating dekh ke baqi players ne chupke se apni rating screenshot karna band kar diya.",
     "{p} is the crowd's #1. Nazar utaar lo, chacha ke dhabay pe bhi log iski baat kar rahe hain.",
-    "{p} ka naam sun ke lobby mein sab ka micro apne aap slow ho jata hai.",
+    "{p} ka naam sun ke lobby mein sab ki army apne aap slow ho jata hai.",
   ], memes: [
     ["absolute-cinema", "{p} crowd ka #1", "absolute cinema"],
     ["pk-jethalal-peek", "Baqi 17 players jab {p} ki rating dekhein:"],
@@ -470,13 +470,13 @@ const PLAYER: Rule<PF>[] = [
     ["batman-slap", "crowd: {p} pro hai", "players: humne khela hai uske saath"],
   ] },
   { id: "micro", w: 4, when: (f) => f.micro, about: ["p"], lines: [
-    "{p} ki micro dekh ke lagta hai haath nahi, rickshaw ka meter chal raha hai.",
+    "{p} ki army dekh ke lagta hai haath nahi, rickshaw ka meter chal raha hai.",
     "{p} ke haath itne tez hain ke mouse ko overtime chahiye.",
   ], memes: [
-    ["pk-game-bajana", "{p} ki micro ke saamne:"],
+    ["pk-game-bajana", "{p} ki army ke saamne:"],
   ] },
   { id: "macro", w: 4, when: (f) => f.macro, about: ["p"], lines: [
-    "{p} ki macro: villagers itne ke census karna pare.",
+    "{p} ki economy: villagers itne ke census karna pare.",
     "{p} ka boom dekh ke lagta hai yeh banda real life mein bhi plot pe plot leta hai.",
   ], memes: [
     ["pk-babu-bhaiya", "{p} ka boom", "itne villagers, baba"],
@@ -516,11 +516,11 @@ const FIELD: Rule<FF>[] = [
     ["pk-kholi", "{lowP}, {topP} ke saath ek LAN pe:"],
   ] },
   { id: "bestAt", w: 6, when: () => true, about: ["bestMicro", "bestMacro"], lines: [
-    "Micro ka badshah {bestMicro}, macro ka badshah {bestMacro}. Dono ko ek team mein daal do to LAN band.",
+    "Army ka badshah {bestMicro}, economy ka badshah {bestMacro}. Dono ko ek team mein daal do to LAN band.",
     "Sab se tez haath {bestMicro}, sab se bara boom {bestMacro}, sab se gehri soch {bestStrat}.",
     "Teamwork ka asli khiladi {bestTeamwork}. Baqi sab 'main flank pe hoon' wale hain.",
   ], memes: [
-    ["handshake", "{bestMicro} ki micro", "{bestMacro} ki macro", "dream team"],
+    ["handshake", "{bestMicro} ki army", "{bestMacro} ki economy", "dream team"],
     ["pk-hera-trio", "{bestMicro}, {bestMacro}, {bestStrat}", "crowd ki dream team"],
   ] },
   { id: "worstTw", w: 6, when: (f) => f.hasSolo, about: ["soloTeam"], lines: [
@@ -836,11 +836,11 @@ Object.assign(MORE, {
     "{p} ki chaaron skills ek jaisi: na koi shikayat, na koi tareef. Sarkari naukri wali vibes.",
   ],
   "PLAYER:micro": [
-    "{p} ki micro itni tez ke archers ko bhi chakkar aa jate hain.",
+    "{p} ki army itni tez ke archers ko bhi chakkar aa jate hain.",
     "{p} ke clicks ki awaaz se padosi bhi jaag jate hain.",
   ],
   "PLAYER:macro": [
-    "{p} ka economy dekh ke State Bank bhi notes le raha hai.",
+    "{p} ki economy dekh ke State Bank bhi notes le raha hai.",
     "{p} itna boom karta hai ke villagers ko bhi overtime milta hai.",
   ],
   "PLAYER:strat": [

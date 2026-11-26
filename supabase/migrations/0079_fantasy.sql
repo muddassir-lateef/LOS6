@@ -1,4 +1,4 @@
--- Fantasy league ("Apni Team"): pick 3 players from different teams within a budget, one of them captain
+-- Fantasy league ("My Team"): pick 3 players from different teams within a budget, one of them captain
 -- (points ×2). Prices come from Crowd scouting (0071): 4 credits for the lowest-rated player up to 12 for the
 -- highest, 6 for anyone the crowd hasn't rated; they're frozen when the crew opens the fantasy league, so
 -- nobody can make a star cheap through the form afterwards. Picks lock at the first match's scheduled start.

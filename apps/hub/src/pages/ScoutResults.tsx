@@ -22,25 +22,16 @@ import { useEffect, useMemo, useState } from "react";
 import { PublicShell, PubTitle } from "../components/PublicShell";
 import { useFace } from "../lib/faces";
 import { usePublishedTeams, type PublishedTeam } from "../lib/publishedTeams";
-import { crowdRanking, crowdTeamOrder, mostSplit, playersVsCrowd, SKILLS, teamGaps, useScoutResults, type ScoutPlayer, type ScoutResults, type Skill } from "../lib/scout";
+import { SkillRadar } from "../components/SkillRadar";
+import { crowdRanking, crowdTeamOrder, mostSplit, playersVsCrowd, SCOUT_TABS, scoutTabHref, SKILLS, teamGaps, useScoutResults, type ScoutPlayer, type ScoutResults, type ScoutTab, type Skill } from "../lib/scout";
 import { standings, useSeries } from "../lib/series";
 import { TeamCrest } from "../lib/teamLogos";
 import "./scout.css";
 
 type SortKey = Skill | "overall";
-const TABS = [
-  { id: "overview", label: "Overview", glyph: "leaderboard" },
-  { id: "roasts", label: "Roasts" },
-  { id: "memes", label: "Memes" },
-  { id: "players", label: "Players", glyph: "teams" },
-  { id: "skills", label: "Skills" },
-  { id: "teams", label: "Teams" },
-  { id: "talk", label: "Talking points" },
-  { id: "table", label: "Crowd vs table" },
-  { id: "compare", label: "Compare" },
-] as const;
-type Tab = (typeof TABS)[number]["id"];
-const SKILL_TITLE: Record<Skill, string> = { strategy: "The tacticians", macro: "Economy machines", micro: "Micro masters", teamwork: "Team players" };
+const TABS = SCOUT_TABS;
+type Tab = Exclude<ScoutTab, "rate">;
+const SKILL_TITLE: Record<Skill, string> = { strategy: "The tacticians", macro: "Economy machines", micro: "Army generals", teamwork: "Team players" };
 const n1 = (v: number | null | undefined) => Number(v ?? 0).toFixed(1);
 const skillsOf = (p: ScoutPlayer) => SKILLS.map((s) => ({ key: s.key, label: s.label, v: Number(p[s.key] ?? 0) }));
 const shownOf = (r: ScoutResults) => r.players.filter((p) => p.shown && p.overall !== null);
@@ -87,14 +78,14 @@ export function ScoutResultsPage() {
   const { tab } = route;
   const go = nav.go;
   const name = (t: number) => teams[t]?.name ?? `Team ${t + 1}`;
-  const sub = r ? <>How {r.respondents} {r.respondents === 1 ? "person rates" : "people rate"} every player's <b>Strategy</b>, <b>Macro</b>, <b>Micro</b> and <b>Teamwork</b>, from 1 (under 1000 Elo) to 10 (2000+). Totals only, live.</> : "Loading…";
+  const sub = r ? <>How {r.respondents} {r.respondents === 1 ? "person rates" : "people rate"} every player's <b>Strategy</b>, <b>Economy</b>, <b>Army</b> and <b>Teamwork</b>, from 1 (under 1000 Elo) to 10 (2000+). Totals only, live.</> : "Loading…";
   const cta = r?.open
     ? <a className="btn btn-primary" href="/scout"><ClipboardList size={16} /> Add your ratings <ArrowRight size={15} /></a>
     : r ? <span className="pub-countdown"><Lock size={15} /> Closed: the crowd's final ratings</span> : null;
 
   return (
     <RoastCtx.Provider value={roast}>
-    <PublicShell kicker="What the crowd thinks" title="Crowd scouting" sub={sub} cta={cta} tabs={TABS} tab={tab} onTab={go}>
+    <PublicShell kicker="What the crowd thinks" title="Crowd scouting" sub={sub} cta={cta} tabs={TABS} tab={tab} onTab={(t) => (t === "rate" ? (location.href = scoutTabHref(t)) : go(t))}>
       {!r ? <p className="muted">Loading…</p> : !r.respondents ? <div className="psh-panel"><p>No ratings yet. {r.open ? "Be the first: tap Add your ratings." : ""}</p></div> : (
         <div className="sr" role="tabpanel">
           {tab === "overview" && <Overview r={r} teams={teams} name={name} go={go} nav={nav} />}
@@ -295,12 +286,15 @@ function PlayerRow({ p, rank, teams, sort, onCompare }: { p: ScoutPlayer; rank: 
       <span className="sr-n">{rank}</span>
       <Face p={p} teams={teams} />
       <span className="sr-who"><b>{p.name}</b><small><TeamCrest name={teams[p.team]?.name} size={14} /> {teams[p.team]?.name} · {p.n} rating{p.n === 1 ? "" : "s"}</small></span>
-      <span className="sr-skills">
-        {SKILLS.map((s) => (
-          <span key={s.key} className={`sr-skill${sort === s.key ? " is-sort" : ""}`}>
-            <em>{s.label}</em><span className="sr-bar"><i style={{ width: `${(Number(p[s.key]) / 10) * 100}%` }} /></span><b>{n1(p[s.key])}</b>
-          </span>
-        ))}
+      <span className="sr-skills sr-skills2">
+        <SkillRadar size={72} shapes={[{ values: p, color: teams[p.team]?.color ?? "#e2bb67" }]} />
+        <span className="sr-skill-cols">
+          {SKILLS.map((s) => (
+            <span key={s.key} className={`sr-skill2${sort === s.key ? " is-sort" : ""}`}>
+              <em>{s.label}</em><b>{n1(p[s.key])}</b><span className="sr-bar"><i style={{ width: `${(Number(p[s.key]) / 10) * 100}%` }} /></span>
+            </span>
+          ))}
+        </span>
       </span>
       <b className={`sr-overall${sort === "overall" ? " is-sort" : ""}`}>{n1(p.overall)}<small>overall</small></b>
       {onCompare && <button className="btn btn-ghost btn-sm sr-row-cmp" onClick={onCompare} aria-label={`Compare ${p.name}`}><ArrowLeftRight size={13} /> Compare</button>}

@@ -36,3 +36,17 @@
 .ov-crowdnum b { font-family: "JetBrains Mono", monospace; font-size: 20px; color: var(--gold-hi, #f0d48f); text-shadow: 0 2px 10px rgba(0,0,0,.9); }
 .ov-crowdnum > i { display: block; width: 70px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
 .ov-crowdnum > i > i { display: block; height: 100%; background: var(--c, var(--gold-hi, #f0d48f)); }
+
+/* the versus intro: each player's rating and four skill bars; each team's spider chart beside its banner */
+.ov-crowdsk { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 2px; }
+.ov-crowdsk > b { font-family: "JetBrains Mono", monospace; font-size: 20px; color: var(--gold-hi, #f0d48f); text-shadow: 0 2px 10px rgba(0,0,0,.9); }
+.ov-crowdsk-rows { display: grid; gap: 3px; width: 168px; }
+.ov-crowdsk-row { display: grid; grid-template-columns: 40px 1fr 30px; align-items: center; gap: 6px; }
+.ov-crowdsk-row em { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #d9c7a3; text-align: left; text-shadow: 0 1px 4px #000; }
+.ov-crowdsk-row > i { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+.ov-crowdsk-row > i > i { display: block; height: 100%; background: var(--c, var(--gold-hi, #f0d48f)); box-shadow: 0 0 8px color-mix(in srgb, var(--c, #f0d48f) 60%, transparent); }
+.ov-crowdsk-row small { font-family: "JetBrains Mono", monospace; font-size: 12px; color: #f6ecd8; text-align: right; text-shadow: 0 1px 4px #000; }
+.ov-vsradar { position: absolute; top: 210px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ov-vsradar.a { left: -40px; }
+.ov-vsradar.b { right: -40px; }
+.ov-vsradar small { font-size: 13px; letter-spacing: .06em; color: #d9c7a3; text-shadow: 0 2px 8px #000; }

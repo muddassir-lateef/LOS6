@@ -37,7 +37,7 @@ import { RoadBoard, useRoad } from "./RoadBoard";
 import { comingUp, type Coming } from "../../lib/flowTime";
 import { pkTime, usePublicPlan } from "../../lib/runOfShow";
 import { h2hSet, HeadToHeadBoard } from "./HeadToHeadBoard";
-import { CrowdNum, CrowdTag } from "./ScoutViz";
+import { CrowdSkills, CrowdTag, VsTeamRadar } from "./ScoutViz";
 import { useRoastInput } from "../../lib/roastInput";
 import { ChangedBoard, DraftBoard, GridBoard, PlayersBoard, profileTeam, RaceBoard, RecordsBoard, ScenariosBoard, TeamBoard, TodayBoard, useTodayTitle } from "./StandingsBoards";
 import { cycleView, isStandingsView, viewInfo } from "../../lib/standingsViews";
@@ -243,7 +243,7 @@ export function VersusOverlay() {
                         {c && <img className="bc-vs-civ" src={civEmblem(c.civ)} alt="" />}
                       </span>
                       <span>{p.name}</span>
-                      <CrowdNum x={scout} name={p.name} />
+                      <CrowdSkills x={scout} name={p.name} />
                       {c && <small className="bc-vs-civname"><b>{c.civ}</b>{c.position ? (c.position === "pocket" ? "Pocket" : "Flank") : ""}</small>}
                     </motion.div>
                   );
@@ -305,6 +305,7 @@ function VersusSplit({ sides, kicker, h2h, civOf, playKey }: {
             <FitText text={t.name} className="vx-name" max={78} min={40} />
             {t.record && <div className="vx-rec">{t.record}</div>}
             <CrowdTag x={scout} team={t.name} />
+            <VsTeamRadar x={scout} team={t.name} color={t.color} side={i ? "b" : "a"} />
             {t.players.length > 0 && (
               <div className="vx-players">
                 {t.players.map((p, j) => {
@@ -313,7 +314,7 @@ function VersusSplit({ sides, kicker, h2h, civOf, playKey }: {
                     <motion.div key={p.user_id} className="vx-player" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6 + i * 0.2 + j * 0.08 }}>
                       <span className="vx-ava"><Avatar url={p.avatar} photo={p.photo} name={p.name} size={128} />{c && <img className="vx-civ" src={civEmblem(c.civ)} alt="" />}</span>
                       <span className="vx-pname">{p.name}</span>
-                      <CrowdNum x={scout} name={p.name} />
+                      <CrowdSkills x={scout} name={p.name} />
                       {c && <small className="vx-civname"><b>{c.civ}</b>{c.position ? (c.position === "pocket" ? " · Pocket" : " · Flank") : ""}</small>}
                     </motion.div>
                   );

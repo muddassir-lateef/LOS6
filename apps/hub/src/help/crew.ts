@@ -227,7 +227,7 @@ The bin deletes a checkpoint (the event isn't changed). Copilot can list, save, 
 - **Start simulation** saves a copy of the event as it is now: every series result, the game log, the drafts, the series timers, polls with their votes and Indy Coins, predictor crowns, the run sheet's times and the broadcast state (scoreboard, countdown...).
 - From then on everything is **real for everyone watching**: the overlays show it, the who-wins predictions go to phones. So never during the real event, and tell anyone watching the stream that it's a rehearsal.
 - While it runs, the Live row says **Simulation on**, the bar stays at the top of Live for every crew member, and the Ready check shows a red **Simulation running**.
-- **End and put everything back** restores the copy: results, drafts, timers, predictions and their coins, schedule times and the broadcast state are back to the moment you pressed Start. Clips saved during the simulation are taken off the list (their files stay on the OBS PC). Teams, players, automations and settings are never touched.
+- **End and put everything back** restores the copy: results, drafts, timers, predictions and their coins, schedule times and the broadcast state are back to the moment you pressed Start. Clips saved during the simulation are taken off the list (their files stay on the OBS PC). The Crowd scouting and fantasy league switches go back too, and the **test crowd** is deleted with everything it did. Teams, players, automations, settings and real people's scouting answers and fantasy teams are never touched.
 
 ## Next, step by step
 **Next** does the next thing for the set on air (or puts the next set on air), the way the crew would:
@@ -250,6 +250,16 @@ Watch Show flow, the overlays and phones between steps. **Play out this set** ru
 - **Schedule: the set's slot starts now / was due 15 min ago / 45 min ago / in 20 min**: moves that set's whole day on the run sheet so its slot sits around now (the event is weeks away, so otherwise nothing is due). Then the Run of show bar, Timing (**Overdue**, **Will run over**), the next set's likely start and the Break screen's "Later today" all have something real to measure. End puts the schedule back.
 
 Copilot can run it too ("simulate the next step", "play out two sets", "jump 30 minutes"); starting and ending ask first.
+
+## The test crowd
+While a simulation runs, **Test crowd** fills the event with test spectators ("Test fan Ali 1") who do what real spectators do on their phones, through exactly the same rules. Pick **How many**, then:
+- **Add spectators**: new test spectators, signed up for the event, each starting on 1,000 Indy Coins like everyone.
+- **Fill in Crowd scouting**: each rates 3 to 8 players, close to what the crowd already thinks (Crowd scouting must be open). Their 100 coins are paid as for anyone, and the ratings move the fantasy prices.
+- **Fantasy teams**: each enters a random legal team (3 players from different teams within the budget, a captain, a team name) and gets the 50 coins. If the league is closed it's opened. Ask for 6 and you get 6.
+- **Best caster votes** (the vote must be open on the casting desk).
+- **Polls & predictions**: every open one or just one, random answers or all picking the same one, and how much they stake (random, small, big, all in). The coins really move: the pots, the odds and, when the set is settled, the payouts and the coin race. Someone the rules turn away (too few coins, plays in that set) is skipped and counted.
+
+Each button makes the test spectators it's short of first. The line on top says what the test crowd has done so far. Copilot can do all of it too ("add 20 test fans and have them all stake big on team A").
 
 ## Checkpoints
 Under the controls, **Checkpoints** saves the event (or the simulation) at a moment under a name and loads it back: rehearse the Grand Final from "End of day 2" without playing two days again. See [Checkpoints](/help/checkpoints).
@@ -396,7 +406,12 @@ To check a slide on any screen: **{site}/tv?slide=standings:grid** (or food, rec
     summary: "Scoreboard, lower third, countdown, standings, crowd photos, predictor of the day, venue TVs, caster cues.",
     keywords: "graphics overlay scoreboard lower third countdown versus standings champions clock crowd photos approve tv announcement pin caster cue",
     body: `
-Three groups that open and close (your dashboard remembers which), each saying in its header if something waits.
+Groups that open and close (your dashboard remembers which), each saying in its header if something waits.
+
+## Before the event
+On top until the first match starts, then folded away at the bottom with a one-line summary.
+- **Crowd scouting**: the switch for the Crowd Scouting Report (**Open: taking answers** / **Locked**; Undo works) and **Copy link** ({site}/scout) to share. Anyone signed in taps the players they know and rates each from 1 to 10 on Strategy, Economy, Army and Teamwork, for Indy Coins (once). **Locking it is also the fantasy price lock**: the fantasy prices move with the crowd's ratings while it's open and freeze the moment it locks. It locks itself at the date shown (Fri 27 Nov, 11:59 pm) if you haven't; **Move the date** changes that (Undo works), and it can't be reopened after the date until you move the date later. The card shows the totals so far: the crowd's team order (each team's average rating), the top-rated players, who the crowd is split on, players vs crowd. On stream: Standings → **Crowd vs table** and Teams → **Crowd ratings**. Test as much as you like: a tournament reset, loading a checkpoint or ending the simulator never takes away anyone's answers or their scouting coins.
+- **Fantasy league (My Team)**: the switch (**Open: taking teams** / **Closed**), when picks lock (the first match's scheduled start), whether prices still move, the entries, how many teams a price rise pushed over the budget (they score nothing until their owner fixes them), the most-picked players and the top 3. **Pay the top 3** (300 / 200 / 100 Indy Coins) after the Grand Final; if you forget, the coin race's **final whistle** pays them first. Undo works for both. The page is {site}/fantasy.
 
 ## On stream
 The **Scoreboard** look (the score itself comes from the game log), **Lower third**, **Caster names**, **Countdown**, the **Versus** intro, the **Standings** and **Teams** scenes (every view and a rotation: [The Standings screens](/help/standings-views)), the **Champions** reveal and the **Clock**. Things that come and go have a time box; 0 means "until I hide it".
@@ -404,8 +419,7 @@ The **Scoreboard** look (the score itself comes from the game log), **Lower thir
 ## Audience
 - **Crowd photos** ("3 photos waiting"): spectators share photos from the app. Approve only event photos that are fine on a big screen; **Take off the wall** removes one (Undo works).
 - **Predictor of the day**, with the day's recap link.
-- **Fantasy league**: the switch (**Open: taking teams** / **Closed**; prices follow Crowd scouting, 3 to 15 credits, until the price lock on Fri 27 Nov, then freeze; teams pushed over the budget are flagged and score nothing until fixed), when it locks (the first match's scheduled start), the entries, the most-picked players and the top 3. **Pay the top 3** (300 / 200 / 100 Indy Coins) after the Grand Final and **before the coin race's final whistle**; Undo works. The page is {site}/fantasy.
-- **Crowd scouting**: the switch for the Crowd Scouting Report (**Open: taking answers** / **Locked**; Undo works) and **Copy link** ({site}/scout) to share. Anyone signed in taps the players they know and rates each from 1 to 10 on Strategy, Macro, Micro and Teamwork, for Indy Coins (once). The card shows the totals so far, from the very first answer: the crowd's team order (each team's average rating), the top-rated players, who the crowd is split on, players vs crowd. On stream: Standings → **Crowd vs table** (the crowd's order against the real table) and Teams → **Crowd ratings**. Lock it before the first match so it stays the crowd's expectations. Test as much as you like: a tournament reset, loading a checkpoint or ending the simulator never takes away anyone's answers or their scouting coins.
+- **Coin race** and its **final whistle** (it pays the fantasy top 3 first if nobody has).
 
 ## Venue & casters
 - **Venue TVs**: each TV has its own tab and link ({site}/tv?screen=1, 2, …): a list of slides (TV panels, any stream scene, big text, QR codes) to rotate, one page to hold, or the stream to mirror; a **Takeover** puts one slide on every TV for a while; **Saved lists** switch a TV in one click. Type an **announcement** to scroll along the bottom of every TV. See [The venue TVs](/help/venue-tvs).

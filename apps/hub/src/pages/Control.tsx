@@ -11,7 +11,7 @@ import { holdCasters } from "../lib/sceneProfiles";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
-import { displayName, isFullAdmin, type Auth } from "../lib/auth";
+import { displayName, isFullAdmin, supabase, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camerasByRoom, camInputName, CASTER_MIC_INPUT, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { useSeats } from "../lib/seats";
@@ -115,9 +115,9 @@ const PAGES: { href: string; label: string; icon: typeof Radio; group: "Screens"
   { href: "/guide", label: "Event info", icon: BookOpen, group: "Public", hint: "The venue, the days, the rules, what to bring" },
   { href: "/recap", label: "Day recap", icon: History, group: "Public", hint: "The day's results, MVPs and clips, to share in WhatsApp" },
   { href: "/posters", label: "Posters", icon: ImageIcon, group: "Public", hint: "Match, team and result posters to post and print" },
-  { href: "/scout", label: "Scouting form", icon: ClipboardList, group: "Public", hint: "The crowd scouting form (open or lock it in Graphics → Audience)" },
+  { href: "/scout", label: "Scouting form", icon: ClipboardList, group: "Public", hint: "The crowd scouting form (open or lock it in Graphics → Before the event)" },
   { href: "/scouting", label: "Crowd scouting", icon: BarChart3, group: "Public", hint: "What the crowd thinks: the scouting report's totals, for anyone" },
-  { href: "/fantasy", label: "Fantasy league", icon: Medal, group: "Public", hint: "Apni Team: everyone picks 3 players (open it in Graphics → Audience)" },
+  { href: "/fantasy", label: "Fantasy league", icon: Medal, group: "Public", hint: "My Team: everyone picks 3 players (open it in Graphics → Before the event)" },
   { href: "/handbook", label: "Handbook", icon: BookOpen, group: "Printouts", hint: "Schedule, teams, food and rules (Print, or the PDF from /help)" },
   { href: "/guides", label: "Show & Role Guides", icon: HardHat, group: "Printouts", hint: "One page per role" },
   { href: "/daysheets", label: "Day Sheets", icon: ClipboardList, group: "Printouts", hint: "One page per day: who plays and casts, meals, checks" },
@@ -235,9 +235,20 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   useKeepDraftResults(onAirSeries?.id ?? null, hub.canEdit);
   // The scoreboard's score is the series on air's, which the database counts from the game log.
   const sbA = hub.state.scoreboard.scoreA, sbB = hub.state.scoreboard.scoreB;
+  // It waits a moment and reads the set again first: right after a simulation ends (or a checkpoint loads),
+  // this dashboard can still hold the old score, and must not write it back over the restored one.
   useEffect(() => {
     if (!onAirSeries || !hub.canEdit) return;
-    if (sbA !== onAirSeries.score_a || sbB !== onAirSeries.score_b) hub.patch({ scoreboard: { scoreA: onAirSeries.score_a, scoreB: onAirSeries.score_b } });
+    if (sbA === onAirSeries.score_a && sbB === onAirSeries.score_b) return;
+    const t = setTimeout(async () => {
+      const { data } = await supabase.from("series").select("status, score_a, score_b").eq("id", onAirSeries.id).maybeSingle();
+      const s = data as { status: string; score_a: number; score_b: number } | null;
+      if (!s || s.status !== "live") return;
+      const { data: h } = await supabase.from("hub_state").select("state").eq("id", 1).maybeSingle();
+      const sb = (h as { state: { scoreboard?: { scoreA?: number; scoreB?: number } } } | null)?.state?.scoreboard;
+      if (sb && (sb.scoreA !== s.score_a || sb.scoreB !== s.score_b)) hub.patch({ scoreboard: { scoreA: s.score_a, scoreB: s.score_b } });
+    }, 1200);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onAirSeries?.id, onAirSeries?.score_a, onAirSeries?.score_b, sbA, sbB, hub.canEdit]);
   const auto = useAutomationEngine({ obs, hub, config, hl, mode: admin ? "admin" : "crew", enabled: hub.canEdit });

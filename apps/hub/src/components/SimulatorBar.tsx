@@ -12,6 +12,7 @@ import { endSim, lineUpSchedule, resetPlans, SIM_DEFAULTS, simJump, simNext, sim
 import type { useHubState } from "../lib/state";
 import { HelpLink } from "./HelpDrawer";
 import { CheckpointsPanel } from "./Checkpoints";
+import { SimCrowd } from "./SimCrowd";
 
 type Hub = ReturnType<typeof useHubState>;
 const KEY = "los6.sim.options";
@@ -65,9 +66,9 @@ export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me
         <span className="small">since {new Date(sim.started_at!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{mins ? ` · ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`} of time simulated` : ""} · everything comes back when you end it</span>
         <span className="spacer" />
         <button className="btn btn-danger" disabled={!!busy} onClick={() => run("end", async () => {
-          if (!(await ask("End the simulation?\n\nEvery result, draft, timer, prediction (and its coins) and schedule time goes back to how it was when you started. Clips saved during it are removed from the list."))) return null;
+          if (!(await ask("End the simulation?\n\nEvery result, draft, timer, prediction (and its coins) and schedule time goes back to how it was when you started, and so do the Crowd scouting and fantasy league switches. The test crowd is deleted with everything it did. Clips saved during it are removed from the list."))) return null;
           const r = await endSim(); resetPlans();
-          return `Simulation ended: the event is back as it was${r?.clips_removed ? ` (${r.clips_removed} clip${r.clips_removed === 1 ? "" : "s"} from the simulation removed)` : ""}.`;
+          return `Simulation ended: the event is back as it was${r?.test_spectators_removed ? `, ${r.test_spectators_removed} test spectators removed` : ""}${r?.clips_removed ? ` (${r.clips_removed} clip${r.clips_removed === 1 ? "" : "s"} from the simulation removed)` : ""}.`;
         })}><RotateCcw size={15} /> End and put everything back</button>
       </div>
 
@@ -121,6 +122,8 @@ export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me
           <button key={m} className="btn btn-sm" disabled={!!busy || !focus || !plan} onClick={() => run("plan", () => lineUpSchedule(plan ?? [], series, focus!, m))}>{l}</button>
         ))}
       </div>
+
+      <SimCrowd busy={busy} run={run} />
 
       <CheckpointsPanel simOn admin={admin} say={say} />
       {log.length > 0 && <ol className="sim-log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}

@@ -168,7 +168,7 @@ export const TEAM3: Rule[] = [
     ["@vs", "{star}", "mera level", "{low}", "mera bhi level hai, bas neeche"],
     ["@leftOut", "{low}, {star} ke level ki baat chalte hue:"],
     ["@clown", "{low} ko team mein lo", "{low} ko gold do", "{low} ko flank pe bhejo", "{team}"],
-    ["@kill", "{low} ki micro", "{low} ki macro", "{low} ki strategy", "{star} ka gussa"],
+    ["@kill", "{low} ki army", "{low} ki economy", "{low} ki strategy", "{star} ka gussa"],
   ] },
   { id: "pCapLow", w: 8, when: (f) => f.capLow, about: ["team", "c"], lines: [
     "Kaptaan {c} te team vich sab ton thalle. Oye, armband utaar ke dekh, halka mehsoos hoyega.",
@@ -268,7 +268,7 @@ export const TEAM3: Rule[] = [
 export const PLAYER3: Rule[] = [
   { id: "pFirst", w: 7, when: (f) => f.first, about: ["p"], lines: [
     "{p} crowd da number 1. Oye, nazar utaar lo, te LAN te chappal vi sambhal ke rakhna.",
-    "{p} ka naam sun ke baqi players ka micro khud ba khud slow ho jata hai.",
+    "{p} ka naam sun ke baqi players ki army khud ba khud slow ho jata hai.",
     "{p} number 1 hai, aur yeh baat {p} ko pata hai. Problem yehi hai.",
   ], memes: [
     ["@celebrate", "{p} crowd ka #1", "shabaash"],

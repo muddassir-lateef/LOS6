@@ -161,7 +161,7 @@ const POSTERS: Poster[] = [
       const lock = f?.lock_at ? `${new Date(f.lock_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short" })}, ${clock(f.lock_at)}` : "the first match";
       return (
         <div className="ps-fl">
-          <Head kicker="Apni Team · the LOS6 fantasy league" title="Pick Your Team" small />
+          <Head kicker="My Team · the LOS6 fantasy league" title="Pick Your Team" small />
           {ladder.length > 0 && (
             <div className="ps-fl-ladder">
               {ladder.map((p) => {
@@ -203,7 +203,7 @@ const POSTERS: Poster[] = [
       const lock = f?.lock_at ? `${new Date(f.lock_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short" })}, ${clock(f.lock_at)}` : "the first match";
       return (
         <>
-          <Head kicker="Apni Team · the LOS6 fantasy league" title="How It Works" small />
+          <Head kicker="My Team · the LOS6 fantasy league" title="How It Works" small />
           <ol className="ps-steps ps-flh-steps">
             <li><b>1</b><span><strong>Pick 3 players</strong>Each from a <em>different team</em>, within <em>{budget} credits</em>. Prices come from Crowd scouting: {top} for the crowd's best, {low} for the lowest.</span></li>
             <li><b>2</b><span><strong>Name it, pick a captain</strong>Give your team a name and make one player captain: their points count <em>double</em>.</span></li>
@@ -224,12 +224,12 @@ const POSTERS: Poster[] = [
     id: "fantasy-prices", name: "Fantasy league: the rate list", group: "Event", hiRes: true,
     render: (d) => {
       const f = d.fantasy;
-      if (!f?.prices.length) return <><Head kicker="Apni Team" title="The Rate List" small /><p className="ps-note">Prices come out when the fantasy league opens.</p></>;
+      if (!f?.prices.length) return <><Head kicker="My Team" title="The Rate List" small /><p className="ps-note">Prices come out when the fantasy league opens.</p></>;
       const players = d.teams.flatMap((t) => t.players);
       const teamIdx = [...new Set(f.prices.map((p) => p.team))].sort((a, b) => a - b);
       return (
         <>
-          <Head kicker="Apni Team · prices from Crowd scouting" title="The Rate List" small />
+          <Head kicker="My Team · prices from Crowd scouting" title="The Rate List" small />
           <div className="ps-rl">
             {teamIdx.map((ti) => {
               const t = d.teams[ti];

@@ -1,7 +1,7 @@
 // The Crowd Scouting Report on stream (lib/scout.ts):
 //   ExpectBoard  (Standings → "Crowd vs table")  the crowd's team order against the real table, a line
 //                per team from where the crowd put it to where it is
-//   CrowdBoard   (Teams → "Crowd ratings")  the crowd's top-rated players with Strategy, Macro, Micro and
+//   CrowdBoard   (Teams → "Crowd ratings")  the crowd's top-rated players with Strategy, Economy, Army and
 //                Teamwork, where the crowd is split, and players vs crowd
 // Same language as the other boards: open layout, thin gold rules, no boxes.
 

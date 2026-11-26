@@ -3,7 +3,7 @@ import { featureOn, toolOn } from "../lib/features";
 import { SharePhotoCard } from "../components/SharePhoto";
 import { Users, BedDouble, CalendarDays, Car, ClipboardList, Coins, Home, LayoutDashboard, LogOut, Mic, Monitor, Moon, Pencil, Sun, Swords, Trophy, User, Vote } from "lucide-react";
 import { BookOpen, Download, Gift, ListChecks, Map as MapIcon } from "lucide-react";
-import { Crown, Flame, Gamepad2 } from "lucide-react";
+import { Check, Crown, Flame, Gamepad2 } from "lucide-react";
 import { page } from "../lib/site";
 import { BestCasterCard } from "../components/BestCaster";
 import { useOnCastingDesk } from "../lib/casting";
@@ -37,7 +37,7 @@ import { coinShower, IndyCoin } from "../components/IndyCoin";
 import { fx, useCoinSound } from "../lib/coinFx";
 import { Volume2, VolumeX } from "lucide-react";
 import "../styles/theme.css";
-import { useScoutState } from "../lib/scout";
+import { loadMyScout, useScoutState } from "../lib/scout";
 import { useFantasy } from "../lib/fantasy";
 import { EVENT_SECTIONS, EventSections, type EventSection } from "./Public";
 import { SiteMenu } from "../components/SiteNav";
@@ -202,32 +202,54 @@ function EventTab() {
   return <EventSections section={section} onSection={pick} />;
 }
 
-/** Crowd scouting, while the form is open: rate the players you know for coins, and see what the crowd thinks. */
-function ScoutCard() {
+/**
+ * My Team, one card for the two halves of the same story: rate the players in Crowd scouting (the ratings
+ * become the fantasy prices), then pick your fantasy team. Each step says if it's done; once the
+ * tournament starts, it's your team's points and place.
+ */
+function MyTeamCard({ me }: { me?: string }) {
   const st = useScoutState();
-  if (!st?.open) return null;
-  return (
-    <a className="card sp-info-link sp-scout" href="/scout">
-      <ClipboardList size={18} />
-      <span><b>Crowd scouting</b><span className="muted small">Rate the players you know on Strategy, Macro, Micro and Teamwork. {st.coins} Indy Coins for filling it in.</span></span>
+  const f = useFantasy();
+  const [rated, setRated] = useState<boolean | null>(null);
+  useEffect(() => { if (me && st?.open) loadMyScout(me).then((m) => setRated(!!m.submittedAt), () => setRated(null)); }, [me, st?.open]);
+  const fantasyOn = !!f && (f.open || f.locked) && !!f.prices.length;
+  if (!st?.open && !fantasyOn) return null;
+  const i = f ? f.board.findIndex((r) => r.user_id === me) : -1;
+  const mine = f && i >= 0 ? f.board[i] : null;
+  const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
+  if (f?.locked) return (
+    <a className="card sp-info-link sp-scout" href="/fantasy">
+      <Users size={18} />
+      <span><b>My Team{mine ? `: ${mine.team_name ?? "your team"} · ${mine.points} pts · ${nth(i + 1)} of ${f.board.length}` : ""}</b>
+        <span className="muted small">{mine ? (mine.over ? "Over the budget when teams locked: it scores nothing." : "Your team is locked in. Points come in as maps are won.") : "Teams are locked. See the leaderboard."}</span></span>
       <span aria-hidden="true">›</span>
     </a>
   );
-}
-
-/** The fantasy league: pick your team while it's open; once it locks, your points and place. */
-function FantasyHomeCard({ me }: { me?: string }) {
-  const f = useFantasy();
-  if (!f || (!f.open && !f.locked) || !f.prices.length) return null;
-  const i = f.board.findIndex((r) => r.user_id === me);
-  const mine = i >= 0 ? f.board[i] : null;
   return (
-    <a className="card sp-info-link sp-scout" href="/fantasy">
-      <Users size={18} />
-      <span><b>Fantasy league{mine ? `: ${mine.points} pts · ${i + 1}${["th", "st", "nd", "rd"][(i + 1) % 100 > 10 && (i + 1) % 100 < 14 ? 0 : (i + 1) % 10] ?? "th"} of ${f.board.length}` : ""}</b>
-        <span className="muted small">{mine ? (mine.over ? `Prices moved: your team costs ${mine.cost} of ${f.budget} credits. Fix it or it scores nothing.` : f.locked ? "Your team is locked in. Points come in as maps are won." : "You're in. You can still change your team until the first match.") : `Pick 3 players within ${f.budget} credits, one as captain. ${f.entry_coins} Indy Coins for entering.`}</span></span>
-      <span aria-hidden="true">›</span>
-    </a>
+    <section className="card sp-myteam" aria-label="My Team">
+      <header><Users size={18} /> <b>My Team</b><span className="muted small">the fantasy league, priced by the crowd</span></header>
+      <ol>
+        {st?.open && (
+          <li className={rated ? "is-done" : ""}>
+            <a href="/scouting">
+              <span className="sp-step">{rated ? <Check size={14} /> : 1}</span>
+              <span><b>{rated ? "Players rated" : "Rate the players"}</b><span className="muted small">{rated ? "Change your ratings any time while Crowd scouting is open." : `Strategy, Economy, Army, Teamwork. ${st.coins} Indy Coins. The crowd's ratings set the prices.`}</span></span>
+              <span aria-hidden="true">›</span>
+            </a>
+          </li>
+        )}
+        {fantasyOn && f && (
+          <li className={mine && !mine.over ? "is-done" : mine?.over ? "is-warn" : ""}>
+            <a href="/fantasy">
+              <span className="sp-step">{mine && !mine.over ? <Check size={14} /> : st?.open ? 2 : 1}</span>
+              <span><b>{mine ? (mine.over ? "Fix your team" : `${mine.team_name ?? "Your team"} is in`) : "Pick your team"}</b>
+                <span className="muted small">{mine ? (mine.over ? `Prices moved: it costs ${mine.cost} of ${f.budget} credits. Until it's fixed it scores nothing.` : "You can change it until the first match.") : `3 players within ${f.budget} credits, one as captain. ${f.entry_coins} Indy Coins for entering.`}{st?.open ? " Prices move until Crowd scouting locks." : ""}</span></span>
+              <span aria-hidden="true">›</span>
+            </a>
+          </li>
+        )}
+      </ol>
+    </section>
   );
 }
 
@@ -245,8 +267,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
         <YoureCasting me={me} />
       </ErrorBoundary>
       <HomeHero hub={hub} />
-      <ScoutCard />
-      <FantasyHomeCard me={me} />
+      <MyTeamCard me={me} />
       <LiveDraftCard />
       <BestCasterCard me={me} />
       <NextMealCard onOpen={() => { location.hash = "#event/food"; }} />

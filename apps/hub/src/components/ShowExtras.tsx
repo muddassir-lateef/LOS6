@@ -225,11 +225,12 @@ export function CoinRaceCard() {
   };
   const include = (r: RaceRow) => run(supabase.from("coin_ineligible").delete().eq("user_id", r.user_id), `${r.name} can win the coin prize again.`);
   const whistle = async () => {
-    if (!(await ask("Blow the final whistle? The coins freeze for good (no more stakes, payouts or bonuses) and the coin champion is decided. Every prediction with stakes must be settled or deleted first."))) return;
+    if (!(await ask("Blow the final whistle? The coins freeze for good (no more stakes, payouts or bonuses) and the coin champion is decided. If the fantasy league's top 3 aren't paid yet, they're paid first (so their prizes count). Every prediction with stakes must be settled or deleted first."))) return;
     const { data, error } = await supabase.rpc("coin_final_whistle");
     if (error) return setErr(error.message);
-    const r = data as { champion: string | null; coins: number | null };
-    setErr(null); setMsg(r.champion ? `Final whistle! Coin champion: ${r.champion} with ${coinFmt(r.coins ?? 0)} Indy Coins.` : "Final whistle. Nobody eligible has played.");
+    const r = data as { champion: string | null; coins: number | null; fantasy: { name: string; coins: number }[] | null };
+    const fl = r.fantasy?.length ? ` Fantasy top 3 paid: ${r.fantasy.map((p) => `${p.name} ${p.coins}`).join(", ")}.` : "";
+    setErr(null); setMsg((r.champion ? `Final whistle! Coin champion: ${r.champion} with ${coinFmt(r.coins ?? 0)} Indy Coins.` : "Final whistle. Nobody eligible has played.") + fl);
     load();
     offerUndo("Final whistle", async () => { await supabase.rpc("coin_reopen_race"); load(); });
   };

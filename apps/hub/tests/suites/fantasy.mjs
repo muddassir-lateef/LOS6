@@ -1,4 +1,4 @@
-// LOS6 test suite "fantasy": the fantasy league "Apni Team" (migration 0079) with throwaway accounts.
+// LOS6 test suite "fantasy": the fantasy league "My Team" (migration 0079) with throwaway accounts.
 // Run with: npm run test:ui -- fantasy   (see tests/README.md). The test accounts (and their entries and coins)
 // are removed afterwards, and the league's state (open, prices) is put back as it was. If real people have
 // already entered, the league is never reopened or repriced by the test.

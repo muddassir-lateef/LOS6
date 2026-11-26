@@ -12,6 +12,7 @@ import "./sitenav.css";
 export const SITE_PAGES = [
   { href: "/public", label: "Home", match: /^\/public$/ },
   { href: "/scouting", label: "Crowd scouting", match: /^\/scout(ing)?$/ },
+  { href: "/fantasy", label: "My Team", match: /^\/fantasy$/ },
   { href: "/recap", label: "Day recap", match: /^\/recap$/ },
   { href: "/guide", label: "Event info", match: /^\/guide$/ },
   { href: "/food", label: "Food", match: /^\/food$/ },
@@ -22,7 +23,6 @@ export const APP_PAGES = [
   { href: "/spectator#predict", label: "Predict" },
   { href: "/spectator#polls", label: "Polls" },
   { href: "/spectator#ranks", label: "Ranks" },
-  { href: "/fantasy", label: "Fantasy" },
 ] as const;
 
 const here = () => location.pathname.replace(/^\/los6(?=\/|$)/i, "").replace(/\/$/, "") || "/";

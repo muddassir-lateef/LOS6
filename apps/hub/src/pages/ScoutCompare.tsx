@@ -5,6 +5,7 @@
 //   TeamProfiles   every team's four skills on one chart (a line per team)
 // Only totals, like the rest of the page.
 
+import { SkillRadar } from "../components/SkillRadar";
 import { ArrowLeft, ArrowLeftRight, Shuffle, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { standings, useSeries } from "../lib/series";
@@ -245,6 +246,11 @@ export function Compare({ r, teams, name, sel, setSel }: { r: ScoutResults; team
             <div style={{ ["--c" as any]: a.color }}><b>{a.label}</b><small>{a.sub}</small><span className="sr-cmp-ov">{n1(a.overall)}</span></div>
             <span className="sr-cmp-vs">vs</span>
             <div style={{ ["--c" as any]: b.color }}><b>{b.label}</b><small>{b.sub}</small><span className="sr-cmp-ov">{n1(b.overall)}</span></div>
+          </div>
+          <div className="sr-cmp-radar">
+            <SkillRadar size={260} labels="full" title={`${a.label} vs ${b.label}`}
+              shapes={[{ key: "a", values: a.sk, color: a.color ?? "#e2bb67" }, { key: "b", values: b.sk, color: b.color && b.color !== a.color ? b.color : "#f0d48f" }]} />
+            <span className="sr-cmp-key"><i style={{ background: a.color ?? "#e2bb67" }} />{a.label} <i style={{ background: b.color && b.color !== a.color ? b.color : "#f0d48f" }} />{b.label}</span>
           </div>
           <div className="sr-fly">
             {rows.map((x) => (

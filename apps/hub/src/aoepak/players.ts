@@ -100,6 +100,7 @@ function renderLive() {
   const wrap = $("lv"), n = $("lv-n"), listEl = $("lv-list");
   if (!wrap || !n || !listEl) return;
   wrap.hidden = false;
+  wrap.classList.remove("is-loading");
   wrap.classList.toggle("is-zero", live.playing === 0);
   n.textContent = String(live.playing);
   document.querySelectorAll<HTMLElement>("[data-live-count]").forEach((el) => (el.textContent = String(live.playing)));
@@ -112,10 +113,12 @@ function renderLive() {
     return;
   }
   const ours = new Set(people.flatMap((p) => p.ids));
+  // our players' flags from the list (a game's own data sometimes has none)
+  const country = new Map(people.flatMap((p) => p.accounts.map((a) => [a.profile_id, a.country] as const)));
   const side = (t: LiveMatch["teams"][number]) => `<div class="lv-side">${t.players.map((pl) => {
     const mine = ours.has(pl.profileId);
     const { name } = splitClan(pl.name ?? "?");
-    return `<a class="lv-p${mine ? " is-ours" : ""}" href="${esc(profileUrl(pl.profileId))}" target="_blank" rel="noopener">${pl.civImageUrl ? `<img src="${esc(pl.civImageUrl)}" alt="" width="20" height="20" loading="lazy" />` : "<i></i>"}<span>${mine ? "" : flag(pl.country) + " "}${esc(name)}</span>${pl.rating ? `<small>${esc(pl.rating)}</small>` : ""}</a>`;
+    return `<a class="lv-p${mine ? " is-ours" : ""}" href="${esc(profileUrl(pl.profileId))}" target="_blank" rel="noopener">${pl.civImageUrl ? `<img src="${esc(pl.civImageUrl)}" alt="" width="20" height="20" loading="lazy" />` : "<i></i>"}<span>${flag(pl.country ?? country.get(pl.profileId))} ${esc(name)}</span>${pl.rating ? `<small>${esc(pl.rating)}</small>` : ""}</a>`;
   }).join("")}</div>`;
   listEl.innerHTML = live.matches.map((m) => `<article class="lv-m">
     <div class="lv-m-top">${m.mapImageUrl ? `<img src="${esc(m.mapImageUrl)}" alt="" width="34" height="34" loading="lazy" />` : ""}<div><b>${esc(m.mapName ?? "Custom map")}</b><span>${esc(m.leaderboardName ?? "Lobby")} · ${minsSince(m.started)} min</span></div></div>
@@ -136,7 +139,13 @@ async function start() {
   catch { const b = $("lb"); if (b) b.innerHTML = `<p class="lb-empty">Couldn't load the players. Refresh to try again.</p>`; return; }
   const total = $("lb-total"); if (total) total.textContent = `${people.length} Pakistani players`;
   renderBoards(); renderTable();
-  watchLive(people, (l) => { live = l; renderLive(); renderTable(); });
+  watchLive(people, (l) => { live = l; renderLive(); renderTable(); }, 60_000, () => {
+    // the first check failed (aoe2companion busy): no pill, and say so in the sidebar; the next round tries again
+    const w = $("lv"); if (!w?.classList.contains("is-loading")) return;
+    w.hidden = true;
+    const n = $("lv-side-n"); if (n) n.textContent = "";
+    const l = $("lv-side-list"); if (l) l.innerHTML = `<p class="lv-none">Couldn't check right now; trying again in a minute.</p>`;
+  });
 
   $<HTMLInputElement>("lb-q")?.addEventListener("input", (e) => { query = (e.target as HTMLInputElement).value; shown = PAGE; renderTable(); });
   document.querySelectorAll<HTMLButtonElement>("[data-only]").forEach((b) => b.addEventListener("click", () => {
@@ -146,6 +155,11 @@ async function start() {
   }));
   $<HTMLSelectElement>("lb-sort")?.addEventListener("change", (e) => { sortBy = (e.target as HTMLSelectElement).value as typeof sortBy; shown = PAGE; renderTable(); });
   $("lb-more")?.addEventListener("click", () => { shown = Infinity; renderTable(); });
+  $("lb-copy")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    try { await navigator.clipboard.writeText(b.dataset.name ?? ""); b.textContent = "Copied"; } catch { b.textContent = b.dataset.name ?? ""; }
+    setTimeout(() => (b.textContent = "Copy username"), 2000);
+  });
   $("lv-pill")?.addEventListener("click", () => openPanel(Boolean($("lv-panel")?.hidden ?? true)));
   $("lv-x")?.addEventListener("click", () => openPanel(false));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") openPanel(false); });

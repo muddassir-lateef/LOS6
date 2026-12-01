@@ -11,6 +11,18 @@
 .lb-top .head { margin-bottom: 36px; }
 .lb-top .lead b { color: var(--text); }
 
+/* ---------- "not on the list?" note ---------- */
+.lb-note { display: flex; align-items: center; gap: 16px; margin: 0 0 22px; padding: 14px 18px;
+  background: linear-gradient(100deg, rgba(88, 101, 242, .22), rgba(88, 101, 242, .06) 60%), rgba(6, 20, 13, .8); border: 1px solid rgba(140, 150, 255, .45);
+  clip-path: polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+.lb-note-ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; background: var(--discord); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: 0 0 24px rgba(88, 101, 242, .6); }
+.lb-note-ico svg { width: 20px; height: 20px; }
+.lb-note p { flex: 1; margin: 0; font-size: 14px; color: var(--dim); }
+.lb-note p b { color: var(--text); }
+.lb-note .lb-note-name { padding: 1px 8px; color: #fff; background: rgba(88, 101, 242, .45); font-family: ui-monospace, Consolas, monospace; letter-spacing: .02em; }
+.lb-note .btn { --c1: #7984ff; --c2: #4752d6; --edge: #b6bcff; flex: none; }
+@media (max-width: 620px) { .lb-note { flex-wrap: wrap; } .lb-note p { flex-basis: calc(100% - 60px); } .lb-note .btn { margin-left: 60px; } }
+
 /* ---------- tools ---------- */
 .lb-tools { display: grid; gap: 12px; margin-bottom: 16px; }
 .lb-boards { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -119,6 +131,12 @@
 }
 
 /* ---------- playing now: the pill and its panel ---------- */
+.spin { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(116, 232, 168, .25); border-top-color: var(--green-hi); animation: spin .8s linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.lv-pill .spin, .lv-checking { display: none; }
+.lv.is-loading .lv-pill .spin, .lv.is-loading .lv-checking { display: inline-block; }
+.lv.is-loading .lv-pill .live, .lv.is-loading #lv-n, .lv.is-loading .lv-word { display: none; }
+.lv.is-loading .lv-pill { color: var(--dim); }
 .lv { position: fixed; z-index: 30; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .lv[hidden], .lv-panel[hidden] { display: none; }
 .lv-pill { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; font: inherit; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text); cursor: pointer;

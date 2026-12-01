@@ -27,7 +27,7 @@ export async function loadPeople(): Promise<Person[]> {
 export type Live = { matches: LiveMatch[]; byId: Map<number, LiveMatch>; playing: number };
 
 /** Checks who is in a game every `everyMs` while the page is visible; calls `onLive` after each check. */
-export function watchLive(people: Person[], onLive: (l: Live) => void, everyMs = 60_000) {
+export function watchLive(people: Person[], onLive: (l: Live) => void, everyMs = 60_000, onFail?: () => void) {
   const ids = people.flatMap((p) => p.ids);
   let timer: ReturnType<typeof setTimeout> | undefined, ctrl: AbortController | null = null;
   const tick = async () => {
@@ -39,7 +39,7 @@ export function watchLive(people: Person[], onLive: (l: Live) => void, everyMs =
         const byId = new Map(matches.flatMap((m) => m.teams.flatMap((t) => t.players.map((p) => [p.profileId, m] as const))));
         const playing = people.filter((p) => p.ids.some((id) => byId.has(id))).length;
         onLive({ matches, byId, playing });
-      } catch { /* aoe2companion busy: keep what's shown, try again next round */ }
+      } catch { onFail?.(); /* aoe2companion busy: keep what's shown, try again next round */ }
     }
     timer = setTimeout(tick, everyMs);
   };

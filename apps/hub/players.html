@@ -148,6 +148,12 @@
             <p class="lead"><b id="lb-total">Every Pakistani player</b> on the Age of Empires II ladder. Tap a player for their profile, match history and rating graphs.</p>
           </div>
 
+          <div class="lb-note">
+            <span class="lb-note-ico"><svg><use href="#i-discord" /></svg></span>
+            <p><b>Can't find yourself, or play with another country's flag?</b> Message <b class="lb-note-name">decade0</b> on Discord with your aoe2companion profile link and you'll be added.</p>
+            <button type="button" class="btn btn-sm" id="lb-copy" data-name="decade0">Copy username</button>
+          </div>
+
           <div class="lb-tools">
             <div class="lb-boards" role="tablist" aria-label="Rank by" id="lb-boards"></div>
             <div class="lb-tools-row">
@@ -172,22 +178,22 @@
               <div class="lb-foot"><button class="btn" id="lb-more" type="button" hidden>Show more</button></div>
             </div>
             <aside class="lb-aside" aria-label="Playing now">
-              <div class="lv-head"><b><span class="live"></span> Playing now <em id="lv-side-n">0</em></b><small>updates every minute</small></div>
+              <div class="lv-head"><b><span class="live"></span> Playing now <em id="lv-side-n"><span class="spin"></span></em></b><small>updates every minute</small></div>
               <div class="lv-list" id="lv-side-list"><p class="lv-none">Checking who's in a game…</p></div>
             </aside>
           </div>
-          <p class="lb-src">Ratings and games from <a href="https://www.aoe2companion.com" target="_blank" rel="noopener">aoe2companion</a>. Pakistani and not on the list? Ask on <a href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener">Discord</a>.</p>
+          <p class="lb-src">Ratings and games from <a href="https://www.aoe2companion.com" target="_blank" rel="noopener">aoe2companion</a>. Not on the list? Message <b>decade0</b> on <a href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener">Discord</a>.</p>
         </div>
       </section>
     </main>
 
     <!-- who is in a game: a small pill, opens a panel -->
-    <div class="lv" id="lv" hidden>
+    <div class="lv is-loading" id="lv">
       <div class="lv-panel" id="lv-panel" hidden role="dialog" aria-label="Playing now">
         <div class="lv-head"><b><span class="live"></span> Playing now</b><small>updates every minute</small><button type="button" class="lv-x" id="lv-x" aria-label="Close">×</button></div>
         <div class="lv-list" id="lv-list"></div>
       </div>
-      <button type="button" class="lv-pill" id="lv-pill" aria-expanded="false" aria-controls="lv-panel"><span class="live"></span><b id="lv-n">0</b> playing now</button>
+      <button type="button" class="lv-pill" id="lv-pill" aria-expanded="false" aria-controls="lv-panel"><span class="spin"></span><span class="live"></span><b id="lv-n">0</b><span class="lv-word"> playing now</span><span class="lv-checking">Checking who's playing…</span></button>
     </div>
 
     <footer>

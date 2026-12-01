@@ -191,6 +191,17 @@
       .ccard.big b { margin-top: 0; font-size: 28px; }
       .ccard.big p { margin-bottom: 0; }
 
+      /* ---------- the live player count (src/aoepak/home.ts; the list is on /players) ---------- */
+      .hero-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; padding: 8px 20px; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--green-hi); background: rgba(5, 17, 11, .6); border: 1px solid rgba(116, 232, 168, .35); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: background .2s; }
+      .hero-chip:hover { background: rgba(20, 64, 41, .8); }
+      .hero-chip [data-live-wrap] { display: inline-flex; align-items: center; gap: 7px; color: var(--text); }
+      .hero-chip [data-live-wrap][hidden] { display: none; }
+      .hero-chip-sep { width: 1px; height: 14px; margin: 0 4px; background: rgba(116, 232, 168, .35); }
+      .nav-count { display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; padding: 1px 7px; font-size: 10px; letter-spacing: .06em; color: #03190d; background: var(--green-hi); border-radius: 9px; vertical-align: 1px; }
+      .nav-count[hidden] { display: none; }
+      .nav-links > a.nav-hi { opacity: 1; color: var(--green-hi); }
+      @media (max-width: 620px) { .nav .nav-count { display: none; } .nav .btn-discord { font-size: 0; gap: 0; padding: 9px 12px; } .nav .btn-discord svg { width: 18px; height: 18px; } }
+
       /* ---------- footer ---------- */
       footer { position: relative; padding: 50px 0 60px; border-top: 1px solid rgba(116, 232, 168, .12); background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .35)); color: var(--mute); font-size: 13px; }
       footer .wrap { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; }
@@ -250,6 +261,7 @@
         <a class="nav-logo" href="/" aria-label="Age of Empires Pakistan home"><img src="/aoepak/emblem.png" alt="" width="52" height="52" /><span><b>Age of Empires</b><small>Pakistan</small></span></a>
         <nav class="nav-links">
           <a href="/los6/public">LOS6</a>
+          <a class="nav-hi" href="/players">Players<span class="nav-count" data-live-wrap hidden title="In a game right now"><span data-live-count>0</span> live</span></a>
           <a class="hide-sm" href="#tournaments">Tournaments</a>
           <a class="hide-sm" href="#community">Watch</a>
           <a class="btn btn-sm btn-discord" href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener"><svg><use href="#i-discord" /></svg>Discord</a>
@@ -269,6 +281,7 @@
             <a class="btn btn-main" href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener"><svg><use href="#i-discord" /></svg>Join the community</a>
             <a class="btn" href="/los6/public">League of Shaheens VI →</a>
           </div>
+          <a class="hero-chip" href="/players">Meet the players →<span data-live-wrap hidden><i class="hero-chip-sep"></i><span class="live"></span><b data-live-count>0</b> in a match</span></a>
         </div>
         <a class="scroll" href="#los6" aria-label="Scroll down"></a>
       </section>
@@ -372,6 +385,7 @@
       </div>
     </footer>
 
+    <script type="module" src="/src/aoepak/home.ts"></script>
     <script>
       // LOS6 countdown (17 Dec 2026, 2 pm Lahore time = 09:00 UTC); turns into "Live now" during the event
       (function () {

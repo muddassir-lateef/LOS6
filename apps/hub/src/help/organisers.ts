@@ -38,6 +38,14 @@ Someone who signed up before but can't sign in again (forgot which Discord, new 
 - The sign-out button next to a name signs that person out on **every** device (each has to sign in again within the hour) and cancels their QRs. Nothing of theirs is deleted.
 - Every QR made and every sign-out is in the Activity log. Copilot can read it, switch it, cancel every QR and sign people out, but can't make a QR.
 
+## The Pakistani players list on aoepak.com
+**aoepak.com/players** lists Pakistani players as a leaderboard (1v1, team, Empire Wars, unranked), with a small **playing now** button that opens the games in progress. The front page links to it (**Players** in the nav, with how many are in a game). You look after the list in **Users → Pakistani community**:
+- **Sync from aoe2companion** pulls every player with the Pakistani flag on any leaderboard (about 240). It runs in your browser and takes a minute or two the first time (it also groups each person's linked accounts). Press it again every week or so to pick up new players; it never deletes anyone. **Stop** keeps what was saved.
+- **Add**: paste an aoe2companion player link (or the profile ID) for someone of Pakistani origin without the flag, or someone who only plays lobby games and isn't on a leaderboard.
+- **Hide** (the eye) takes someone off the list (wrong flag, a smurf); a sync never brings them back. The **Hidden** tab shows them again. Hand-added ones can be removed (the bin). Each has Undo.
+- **LOS6 players** who registered with an AoE2 account are on it automatically, with a LOS6 badge.
+- Who is in a game is checked by each visitor's own browser once a minute (from aoe2companion, free, no server of ours); a game shows about a minute after it starts, and lobbies don't count. Copilot can read the list, add by link, hide, show and remove.
+
 ## What each person should read
 Send the page for their role (each opens with "Start here"): [spectators](/help/start), [players](/help/players), [captains](/help/captains), [casting manager and casters](/help/casting), [crew](/help/crew-job). Or just **{site}/help**: it asks who you are.
 `,

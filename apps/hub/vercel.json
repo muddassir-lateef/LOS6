@@ -15,7 +15,7 @@
   ],
   "redirects": [
     {
-      "source": "/:path((?!los6(?:/|$)|api/|cm-api/|assets/|brand/)[^.]+)",
+      "source": "/:path((?!los6(?:/|$)|players/?$|api/|cm-api/|assets/|brand/)[^.]+)",
       "destination": "/los6/:path",
       "permanent": false
     }
@@ -28,6 +28,10 @@
     {
       "source": "/los6/:file((?:brand|assets|aoepak|geo|downloads)/.*|[^/]+\\.[A-Za-z0-9]+)",
       "destination": "/:file"
+    },
+    {
+      "source": "/players",
+      "destination": "/players.html"
     },
     {
       "source": "/los6",

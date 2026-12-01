@@ -1,5 +1,6 @@
 import { Copy, Link2, LogOut, MessageCircle, QrCode, RefreshCw, Search, Trash2, UserPlus, Users as UsersIcon, X } from "lucide-react";
 import { QrPassesCard, QrShow, signOutAsk } from "../components/QrSignIn";
+import { CommunityCard } from "../components/CommunityCard";
 import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
 import { useCallback, useEffect, useState } from "react";
@@ -64,6 +65,7 @@ export function Users({ auth }: { auth: Auth }) {
     <>
     <Invites people={rows} />
     <QrPassesCard people={rows} />
+    <CommunityCard />
     {qrFor && <QrShow person={qrFor} onClose={() => setQrFor(null)} />}
     <section className="card">
       <div className="card-head">

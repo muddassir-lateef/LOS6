@@ -38,7 +38,8 @@ function assistantApi(mode: string): Plugin {
 }
 
 /**
- * Two pages: index.html is the Age of Empires Pakistan front page (aoepak.com), los6.html is the LOS6 hub,
+ * Three pages: index.html is the Age of Empires Pakistan front page (aoepak.com), players.html its players
+ * page (aoepak.com/players), los6.html is the LOS6 hub,
  * served for every other address (aoepak.com/los6/..., and old addresses like /public or /overlay/...). In
  * production vercel.json does the routing; this does the same in dev.
  */
@@ -51,6 +52,8 @@ function hubPages(): Plugin {
         const isFile = /\.[a-z0-9]+$/i.test(path) || /^\/(@|src\/|node_modules\/|api\/|cm-api\/)/.test(path);
         // files under /los6/ (e.g. OBS loading /los6/brand/los6-trailer.mp4) are the root files
         if (/^\/los6\/.+\.[a-z0-9]+$/i.test(path)) { req.url = req.url!.replace(/^\/los6/i, ""); return next(); }
+        // aoepak.com/players: the Pakistani players page
+        if (path === "/players" || path === "/players/") { req.url = "/players.html"; return next(); }
         if (path !== "/" && path !== "/index.html" && !isFile) req.url = "/los6.html" + (req.url!.includes("?") ? req.url!.slice(req.url!.indexOf("?")) : "");
         next();
       });
@@ -76,6 +79,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     // The map chunk (MapLibre, ~290 KB gz) is lazy-loaded only where a map is shown.
-    build: { chunkSizeWarningLimit: 1100, rollupOptions: { input: { home: "index.html", los6: "los6.html" } } },
+    build: { chunkSizeWarningLimit: 1100, rollupOptions: { input: { home: "index.html", players: "players.html", los6: "los6.html" } } },
   };
 });

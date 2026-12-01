@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#06120c" />
+    <title>Pakistani players · Age of Empires Pakistan</title>
+    <meta name="description" content="Every Pakistani Age of Empires II player on the ladder: ratings, and who is in a game right now." />
+    <meta property="og:title" content="Pakistani players · Age of Empires Pakistan" />
+    <meta property="og:description" content="Every Pakistani Age of Empires II player on the ladder: ratings, and who is in a game right now." />
+    <meta property="og:image" content="https://www.aoepak.com/aoepak/los6-trailer-poster.webp" />
+    <meta property="og:url" content="https://www.aoepak.com/players" />
+    <link rel="icon" href="/aoepak/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/aoepak/favicon-64.png" sizes="64x64" type="image/png" />
+    <link rel="apple-touch-icon" href="/aoepak/apple-touch-icon.png" />
+    <!-- base styles copied from index.html (nav, buttons, headings, footer) by its generator; the page's own
+         styles are in src/aoepak/players.css -->
+    <style>
+      :root {
+        --bg: #05110b; --bg2: #081a11; --text: #e9f3ed; --dim: #a6c2b2; --mute: #6f8f7d;
+        --green: #2fbf71; --green-hi: #74e8a8; --green-deep: #0f5a33; --gold: #f2c35c; --gold-hi: #ffe3a1;
+        --discord: #5865f2; --twitch: #9146ff; --youtube: #ff0033;
+        --cut: 14px;
+        --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0; color: var(--text); font-family: var(--font); line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden;
+        background:
+          radial-gradient(900px 600px at 85% 40%, rgba(47, 191, 113, .07), transparent 70%),
+          radial-gradient(800px 600px at 10% 75%, rgba(242, 195, 92, .05), transparent 70%),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='208' viewBox='0 0 240 208'%3E%3Cg fill='none' stroke='%2374e8a8' stroke-opacity='.045'%3E%3Cpath d='M0 0l60 104L120 0l60 104L240 0M0 208l60-104 60 104 60-104 60 104M0 0v208M60 104H0m240 0h-60'/%3E%3C/g%3E%3C/svg%3E"),
+          var(--bg);
+      }
+      a { color: inherit; }
+      img, video { display: block; max-width: 100%; }
+      .wrap { width: min(1160px, 100% - 32px); margin-inline: auto; position: relative; }
+
+      /* ---------- buttons: chamfered, like the diamond in the logo ---------- */
+      .btn {
+        --c1: rgba(255, 255, 255, .06); --c2: rgba(255, 255, 255, .02); --edge: rgba(116, 232, 168, .45);
+        position: relative; display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; isolation: isolate;
+        font-weight: 800; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--text);
+        clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+        background: var(--edge); transition: transform .15s, filter .15s;
+      }
+      .btn::before { /* the face, 1.5 px inside the edge colour = a border that follows the cut corners */
+        content: ""; position: absolute; inset: 1.5px; z-index: -1; background: linear-gradient(180deg, var(--c1), var(--c2)), var(--bg);
+        clip-path: polygon(calc(var(--cut) - 1px) 0, 100% 0, 100% calc(100% - var(--cut) + 1px), calc(100% - var(--cut) + 1px) 100%, 0 100%, 0 calc(var(--cut) - 1px));
+      }
+      .btn::after { /* sheen */
+        content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .16) 50%, transparent 65%); transform: translateX(-120%); transition: transform .6s;
+      }
+      .btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+      .btn:hover::after { transform: translateX(120%); }
+      .btn svg { width: 18px; height: 18px; flex: none; }
+      .btn-main { --c1: #7debb0; --c2: #22a862; --edge: #b5f5d2; color: #03190d; text-shadow: 0 1px 0 rgba(255, 255, 255, .3); }
+      .btn-gold { --c1: #ffe7a6; --c2: #d99b2b; --edge: #fff1c9; color: #2b1702; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+      .btn-discord { --c1: #7984ff; --c2: #4752d6; --edge: #b6bcff; }
+      .btn-sm { padding: 9px 16px; font-size: 12px; --cut: 10px; }
+      .live { width: 9px; height: 9px; border-radius: 50%; background: #ff4747; box-shadow: 0 0 10px #ff4747; animation: pulse 1.6s infinite; }
+      @keyframes pulse { 50% { opacity: .35; } }
+
+      /* ---------- nav ---------- */
+      .nav { position: fixed; inset: 0 0 auto; z-index: 20; background: rgba(4, 13, 8, .8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid rgba(116, 232, 168, .1); }
+      .nav-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; padding: 0 clamp(16px, 3vw, 40px); }
+      .nav-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+      .nav-logo img { width: 52px; height: 52px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .6)); transition: transform .2s; }
+      .nav-logo:hover img { transform: scale(1.06) rotate(-3deg); }
+      .nav-logo span { display: flex; flex-direction: column; line-height: 1.05; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+      .nav-logo b { font-size: 15px; color: var(--text); }
+      .nav-logo small { font-size: 12px; font-weight: 800; letter-spacing: .32em; color: var(--green-hi); }
+      .nav-links { display: flex; align-items: center; gap: 24px; font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+      .nav-links > a:not(.btn) { text-decoration: none; opacity: .8; }
+      .nav-links > a:not(.btn):hover { opacity: 1; color: var(--green-hi); }
+
+      /* ---------- sections ---------- */
+      section { position: relative; padding: 96px 0; }
+      .head { text-align: center; max-width: 720px; margin: 0 auto 44px; }
+      .kicker { margin: 0; display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase; color: var(--green-hi); }
+      .kicker::before, .kicker::after { content: ""; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
+      h2 { margin: 10px 0 0; font-size: clamp(30px, 4.4vw, 48px); line-height: 1.08; font-weight: 900; letter-spacing: .01em; }
+      .orn { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 18px auto 0; width: min(360px, 80%); }
+      .orn::before, .orn::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+      .orn::after { background: linear-gradient(270deg, transparent, var(--gold)); }
+      .orn i { width: 12px; height: 12px; border: 1.5px solid var(--gold); transform: rotate(45deg); box-shadow: 0 0 12px rgba(242, 195, 92, .5); }
+      .lead { margin: 16px auto 0; color: var(--dim); max-width: 620px; }
+
+      /* floating low-poly shards */
+      .shard { position: absolute; z-index: 0; pointer-events: none; opacity: .5; animation: float 9s ease-in-out infinite alternate; }
+      @keyframes float { to { transform: translateY(-16px) rotate(4deg); } }
+
+      /* ---------- footer ---------- */
+      footer { position: relative; padding: 50px 0 60px; border-top: 1px solid rgba(116, 232, 168, .12); background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .35)); color: var(--mute); font-size: 13px; }
+      footer .wrap { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; }
+      footer img { height: 54px; width: auto; }
+      footer p { margin: 0; max-width: 640px; }
+      .socials { display: flex; gap: 10px; }
+      .socials a { display: grid; place-items: center; width: 40px; height: 40px; background: rgba(255, 255, 255, .06); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); transition: background .2s; }
+      .socials a:hover { background: rgba(116, 232, 168, .25); }
+      .socials svg { width: 18px; height: 18px; }
+
+      @media (max-width: 620px) {
+        .nav-links > a.hide-sm { display: none; }
+        .nav-links { gap: 14px; }
+        .nav-logo img { width: 42px; height: 42px; }
+        .nav-logo b { font-size: 13px; }
+        .nav-logo small { font-size: 10px; }
+        footer .wrap { grid-template-columns: 1fr; justify-items: start; }
+        .shard { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) { .shard, .live { animation: none; } .btn { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-discord" viewBox="0 0 24 24"><path fill="#fff" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.5 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.7 19.7 0 0 0 6 3l1.3-2.1a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.6 19.6 0 0 0 6-3c.5-5.1-.8-9.6-3.5-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></symbol>
+        <symbol id="i-twitch" viewBox="0 0 24 24"><path fill="#fff" d="M4.3 3 3 6.4v13.4h4.6V22h2.6l2.4-2.2h3.7l5-4.7V3H4.3Zm15.4 11-2.9 2.8h-4.6l-2.4 2.2v-2.2H6V4.7h13.7V14Z"/><path fill="#fff" d="M15.9 7.6h1.7v4.9h-1.7zm-4.6 0H13v4.9h-1.7z"/></symbol>
+        <symbol id="i-youtube" viewBox="0 0 24 24"><path fill="#fff" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.7 15.1V8.9l5.8 3.1-5.8 3.1Z"/></symbol>
+        <symbol id="shard" viewBox="0 0 100 120"><path fill="#2fbf71" fill-opacity=".35" d="M50 0 100 40 70 120 0 70Z"/><path fill="#74e8a8" fill-opacity=".35" d="M50 0 70 120 0 70Z"/><path fill="#0f5a33" fill-opacity=".6" d="M50 0 100 40 70 120Z"/></symbol>
+      </defs>
+    </svg>
+
+    <header class="nav">
+      <div class="nav-in">
+        <a class="nav-logo" href="/" aria-label="Age of Empires Pakistan home"><img src="/aoepak/emblem.png" alt="" width="52" height="52" /><span><b>Age of Empires</b><small>Pakistan</small></span></a>
+        <nav class="nav-links">
+          <a href="/los6/public">LOS6</a>
+          <a class="nav-hi" href="/players" aria-current="page">Players<span class="nav-count" data-live-wrap hidden title="In a game right now"><span data-live-count>0</span> live</span></a>
+          <a class="hide-sm" href="/#tournaments">Tournaments</a>
+          <a class="hide-sm" href="/#community">Watch</a>
+          <a class="btn btn-sm btn-discord" href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener"><svg><use href="#i-discord" /></svg>Discord</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="lb-top">
+        <svg class="shard" style="width:76px;right:4%;top:110px;animation-delay:-3s"><use href="#shard" /></svg>
+        <svg class="shard" style="width:54px;left:3%;top:200px;animation-delay:-7s"><use href="#shard" /></svg>
+        <div class="wrap">
+          <div class="head">
+            <p class="kicker">Our players</p>
+            <h1 class="lb-h1">Pakistani players</h1>
+            <div class="orn"><i></i></div>
+            <p class="lead"><b id="lb-total">Every Pakistani player</b> on the Age of Empires II ladder. Tap a player for their profile, match history and rating graphs.</p>
+          </div>
+
+          <div class="lb-tools">
+            <div class="lb-boards" role="tablist" aria-label="Rank by" id="lb-boards"></div>
+            <div class="lb-tools-row">
+              <input class="lb-field" id="lb-q" type="search" placeholder="Search a player" aria-label="Search a player" autocomplete="off" />
+              <select class="lb-field lb-sort" id="lb-sort" aria-label="Sort by">
+                <option value="rating">Sort: rating</option>
+                <option value="recent">Sort: last game played</option>
+                <option value="name">Sort: name</option>
+              </select>
+              <div class="lb-seg" role="group" aria-label="Show">
+                <button type="button" data-only="all" aria-pressed="true">All</button>
+                <button type="button" data-only="live" aria-pressed="false">In a game</button>
+                <button type="button" data-only="los6" aria-pressed="false">LOS6</button>
+              </div>
+              <span class="lb-count" id="lb-count"></span>
+            </div>
+          </div>
+
+          <div class="lb-layout">
+            <div class="lb-main">
+              <div class="lb" id="lb" role="table" aria-label="Pakistani players leaderboard"><p class="lb-empty">Loading players…</p></div>
+              <div class="lb-foot"><button class="btn" id="lb-more" type="button" hidden>Show more</button></div>
+            </div>
+            <aside class="lb-aside" aria-label="Playing now">
+              <div class="lv-head"><b><span class="live"></span> Playing now <em id="lv-side-n">0</em></b><small>updates every minute</small></div>
+              <div class="lv-list" id="lv-side-list"><p class="lv-none">Checking who's in a game…</p></div>
+            </aside>
+          </div>
+          <p class="lb-src">Ratings and games from <a href="https://www.aoe2companion.com" target="_blank" rel="noopener">aoe2companion</a>. Pakistani and not on the list? Ask on <a href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener">Discord</a>.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- who is in a game: a small pill, opens a panel -->
+    <div class="lv" id="lv" hidden>
+      <div class="lv-panel" id="lv-panel" hidden role="dialog" aria-label="Playing now">
+        <div class="lv-head"><b><span class="live"></span> Playing now</b><small>updates every minute</small><button type="button" class="lv-x" id="lv-x" aria-label="Close">×</button></div>
+        <div class="lv-list" id="lv-list"></div>
+      </div>
+      <button type="button" class="lv-pill" id="lv-pill" aria-expanded="false" aria-controls="lv-panel"><span class="live"></span><b id="lv-n">0</b> playing now</button>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <img src="/aoepak/emblem.png" alt="" width="54" height="54" />
+        <p>© Age of Empires Pakistan. Age of Empires II: Definitive Edition © Microsoft Corporation. This site uses game content under Microsoft's "Game Content Usage Rules" and is not endorsed by or affiliated with Microsoft.</p>
+        <div class="socials">
+          <a href="https://discord.gg/q3nun4SjrD" target="_blank" rel="noopener" aria-label="Discord"><svg><use href="#i-discord" /></svg></a>
+          <a href="https://www.twitch.tv/aoe2pakistan" target="_blank" rel="noopener" aria-label="Twitch"><svg><use href="#i-twitch" /></svg></a>
+          <a href="https://www.youtube.com/@AgeofEmpiresPakistan" target="_blank" rel="noopener" aria-label="YouTube"><svg><use href="#i-youtube" /></svg></a>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/aoepak/players.ts"></script>
+  </body>
+</html>

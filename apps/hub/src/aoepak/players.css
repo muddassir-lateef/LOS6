@@ -41,14 +41,18 @@
 .lb-count { margin-left: auto; font-size: 13px; color: var(--mute); }
 
 /* ---------- the table ---------- */
-.lb { --cols: 64px minmax(0, 1fr) repeat(5, 76px) 110px; display: grid; gap: 3px; }
+.lb { --cols: 34px 56px minmax(0, 1fr) repeat(5, 76px) 110px; display: grid; gap: 3px; }
 .lb-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 10px; min-height: 60px; padding: 6px 18px 6px 10px; text-decoration: none; position: relative;
   background: linear-gradient(90deg, rgba(14, 44, 29, .75), rgba(7, 22, 14, .75)); border-left: 2px solid transparent; transition: background .15s, border-color .15s; }
 .lb-row:nth-child(even) { background: linear-gradient(90deg, rgba(12, 36, 24, .6), rgba(6, 18, 12, .6)); }
 .lb-row:hover { background: linear-gradient(90deg, rgba(24, 72, 46, .9), rgba(9, 30, 19, .9)); border-left-color: var(--green-hi); }
 .lb-row.is-live { border-left-color: var(--green-hi); background: linear-gradient(90deg, rgba(47, 191, 113, .2), rgba(7, 22, 14, .75) 60%); }
 .lb-head { min-height: 0; padding-top: 8px; padding-bottom: 8px; background: none !important; border: 0; font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
-.lb-head span:nth-child(n + 3) { text-align: right; }
+.lb-head span:nth-child(n + 4) { text-align: right; }
+.lb-head .lb-hrank { text-align: center; }
+/* the position in the list as it is sorted and filtered now (the rank stays each player's real rank) */
+.lb-n { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mute); }
+.lb-head .lb-hn { text-align: right; }
 .lb-head .is-board { color: var(--gold); }
 
 .lb-rank { justify-self: center; display: grid; place-items: center; width: 40px; height: 40px; font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--dim); }
@@ -84,17 +88,19 @@
 
 @media (max-width: 960px) {
   /* rank, player, the chosen rating, last played */
-  .lb { --cols: 48px minmax(0, 1fr) 90px 100px; }
+  .lb { --cols: 28px 48px minmax(0, 1fr) 90px 100px; }
   .lb-row > .lb-r:not(.is-board), .lb-head > .lb-hr:not(.is-board) { display: none; }
   .lb-row { padding-right: 12px; }
 }
 @media (max-width: 620px) {
   /* phones: rank, player, the chosen rating */
-  .lb { --cols: 38px minmax(0, 1fr) 64px; }
+  .lb { --cols: 22px 34px minmax(0, 1fr) 64px; }
   .lb-row { padding: 6px 10px 6px 4px; gap: 0 8px; }
   .lb-last, .lb-head > .lb-hl { display: none; }
   .lb-av { width: 36px; height: 36px; }
   .lb-rank { width: 32px; height: 32px; font-size: 13px; }
+  .lb-n { font-size: 11px; }
+  .lb-head .lb-hrank { letter-spacing: .06em; }
   .lb-count { margin-left: 0; width: 100%; }
   .lb-boards button { padding: 9px 12px; }
 }

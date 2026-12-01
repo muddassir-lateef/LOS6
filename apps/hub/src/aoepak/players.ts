@@ -73,9 +73,9 @@ function renderTable() {
     if (more) more.hidden = true;
     return;
   }
-  const head = `<div class="lb-row lb-head${board === "all" ? " is-all" : ""}" role="row"><span>#</span><span>Player</span>${COLS.map((c) => `<span class="lb-hr${c.id === board ? " is-board" : ""}">${esc("short" in c ? c.short : c.label)}</span>`).join("")}<span class="lb-hbest">Best</span><span class="lb-hl">Last game</span></div>`;
+  const head = `<div class="lb-row lb-head${board === "all" ? " is-all" : ""}" role="row"><span class="lb-hn" title="Position in this list">#</span><span class="lb-hrank">Rank</span><span>Player</span>${COLS.map((c) => `<span class="lb-hr${c.id === board ? " is-board" : ""}">${esc("short" in c ? c.short : c.label)}</span>`).join("")}<span class="lb-hbest">Best</span><span class="lb-hl">Last game</span></div>`;
   let sepDone = false;
-  const rows = list.slice(0, shown).map((p) => {
+  const rows = list.slice(0, shown).map((p, i) => {
     const r = rank.get(p);
     const sep = sortBy === "rating" && !r && !sepDone && rated.some(keep) ? ((sepDone = true), `<div class="lb-sep">${board === "all" ? "No rating yet" : `No ${esc(COLS.find((c) => c.id === board)!.label)} rating`}</div>`) : "";
     const { clan, name } = splitClan(p.main.name);
@@ -84,6 +84,7 @@ function renderTable() {
       ? `<small class="lb-now"><span class="live"></span>In a game · ${esc(g.mapName ?? "")}</small>`
       : `<small>${flag(p.main.country)}${clan ? ` [${esc(clan)}]` : ""}${p.accounts.length > 1 ? ` · ${p.accounts.length} accounts` : ""}</small>`;
     return `${sep}<a class="lb-row${g ? " is-live" : ""}" role="row" href="${esc(profileUrl(p.main.profile_id))}" target="_blank" rel="noopener">
+      <span class="lb-n">${i + 1}</span>
       <span class="lb-rank${r && r <= 3 ? ` r${r}` : ""}">${r ?? "–"}</span>
       <span class="lb-player">${avatar(p)}<span class="lb-name"><b>${esc(name)}${p.los6 ? `<span class="lb-los6" title="Playing LOS6">LOS6</span>` : ""}</b>${sub}</span></span>
       ${COLS.map((c) => { const v = rating(p, c.id); return `<span class="lb-r${lit(p, c.id) ? " is-board" : ""}${v ? "" : " none"}">${v ?? "–"}${board === "all" ? `<small>${esc("short" in c ? c.short : c.label)}</small>` : ""}</span>`; }).join("")}${board === "all" && !bestCol(p) ? `<span class="lb-r is-board none lb-only-narrow">–</span>` : ""}

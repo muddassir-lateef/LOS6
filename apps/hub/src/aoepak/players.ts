@@ -122,7 +122,7 @@ function renderLive() {
     return `<a class="lv-p${mine ? " is-ours" : ""}" href="${esc(profileUrl(pl.profileId))}" target="_blank" rel="noopener">${pl.civImageUrl ? `<img src="${esc(pl.civImageUrl)}" alt="" width="20" height="20" loading="lazy" />` : "<i></i>"}<span>${flag(pl.country ?? country.get(pl.profileId))} ${esc(name)}</span>${pl.rating ? `<small>${esc(pl.rating)}</small>` : ""}</a>`;
   }).join("")}</div>`;
   listEl.innerHTML = live.matches.map((m) => `<article class="lv-m">
-    <div class="lv-m-top">${m.mapImageUrl ? `<img src="${esc(m.mapImageUrl)}" alt="" width="34" height="34" loading="lazy" />` : ""}<div><b>${esc(m.mapName ?? "Custom map")}</b><span>${esc(m.leaderboardName ?? "Lobby")} · ${minsSince(m.started)} min</span></div></div>
+    <div class="lv-m-top">${m.mapImageUrl ? `<img src="${esc(m.mapImageUrl)}" alt="" width="34" height="34" loading="lazy" />` : ""}<div><b>${esc(m.mapName ?? "Custom map")}</b><span>${esc(m.leaderboardName ?? "Lobby")} · ${minsSince(m.started)} min</span></div><a class="lv-watch" href="aoe2de://1/${esc(m.matchId)}" title="Watch this game live in Age of Empires II: DE (opens the game; it needs to be installed)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z"/></svg>Spectate</a></div>
     ${m.teams.filter((t) => t.players?.length).map(side).join(`<span class="lv-vs">vs</span>`)}
   </article>`).join("");
   if (sideList) sideList.innerHTML = listEl.innerHTML;

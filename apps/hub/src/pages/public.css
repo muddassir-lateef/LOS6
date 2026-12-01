@@ -292,3 +292,29 @@
 .psh-sky { background: radial-gradient(ellipse 60% 55% at 50% 100%, rgba(255, 170, 90, .35), transparent 70%), linear-gradient(180deg, #120b08 0%, #2c0f0e 45%, #5a1a12 80%, #7a3418 100%); }
 .psh-city { bottom: -46%; filter: brightness(.22) saturate(.6); opacity: .9; }
 .psh-sub { text-shadow: 0 2px 8px rgba(0, 0, 0, .9); color: #f6ecd8; }
+
+/* ---- visitors abroad: their own time next to Lahore's (lib/localTime.ts) ---- */
+.pub-mytime { display: flex; justify-content: center; align-items: center; gap: 8px; margin: -6px auto 16px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.pub-mytime input { width: 16px; height: 16px; accent-color: #c9a14a; cursor: pointer; }
+.pub-mytime b { color: #f0d48f; font-weight: 700; }
+.pub-tl.has-my .pub-tl-row { grid-template-columns: 84px 30px minmax(0, 1fr); }
+.pub-tl.has-my .pub-tl-row::before { left: 98px; }
+.pub-tl-time b small { font-family: var(--font-body, inherit); font-size: 9px; font-weight: 800; letter-spacing: .1em; color: #c8a25a; }
+.pub-tl-time .pub-my { margin-top: 3px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #9fd3ff; background: rgba(120, 180, 255, .12); white-space: nowrap; }
+.pub-mc-when { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
+.pub-mc-my { color: #9fd3ff; letter-spacing: .08em; }
+/* a team's crest and name open its card on the Teams tab */
+.pub-mc-open { all: unset; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; cursor: pointer; border-radius: 12px; padding: 4px 6px; transition: background .15s, transform .15s; }
+.pub-mc-open:hover { background: rgba(240, 212, 143, .08); transform: translateY(-2px); }
+.pub-mc-open:focus-visible { outline: 2px solid #f0d48f; outline-offset: 2px; }
+.pub-tname-open { all: unset; display: inline-flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.pub-tname-open:hover span { color: #f0d48f; text-decoration: underline; text-underline-offset: 3px; }
+.pub-team.is-flash { animation: pub-flash 1.6s ease-out; }
+@keyframes pub-flash { 0%, 30% { box-shadow: 0 0 0 3px #f0d48f, 0 0 40px rgba(240, 212, 143, .5); } 100% { box-shadow: 0 16px 30px -18px rgba(0, 0, 0, .9); } }
+.pub-mc-open { width: 100%; box-sizing: border-box; }
+@media (max-width: 560px) {
+  /* phones: "your time" wraps under itself in the narrow time column */
+  .pub-tl-time .pub-my { white-space: normal; text-align: right; line-height: 1.25; padding: 2px 5px; font-size: 10px; }
+  .pub-tl.has-my .pub-tl-row { grid-template-columns: 74px 30px minmax(0, 1fr); }
+  .pub-tl.has-my .pub-tl-row::before { left: 88px; }
+}

@@ -1,7 +1,6 @@
 // aoepak.com/players: every Pakistani player as a leaderboard (ranked by the chosen game type), a "playing now"
 // list (sidebar on wide screens, a pill + panel on small ones) and a card per player. The list comes from the
-// database (community_list: synced Pakistani-flag players, ones added by hand, LOS6 players, and their games in
-// the last 7 days as of the admin's last sync); who is in a game is asked of aoe2companion by this browser once
+// database (community_list: synced Pakistani-flag players, ones added by hand, LOS6 players); who is in a game is asked of aoe2companion by this browser once
 // a minute while the page is visible, or on Refresh (data.ts). Plain DOM, no React.
 
 import { avatarUrl, BOARDS, getJson, limitedFor, RateLimited, waitText, profileUrl, recentMatches, splitClan, type LiveMatch, type Match, type Person } from "../lib/community";
@@ -21,12 +20,11 @@ type Col = (typeof COLS)[number]["id"];
 type Board = Col | "all";
 const TABS: { id: Board; label: string }[] = [{ id: "all", label: "All" }, ...COLS];
 const PAGE = 50;
-const WEEK = 7 * 86400;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 let people: Person[] = [];
-let live: Live = { matches: [], byId: new Map(), playing: 0, lastSeen: new Map(), seen: new Map(), checkedAt: 0 };
-let sortBy: "rating" | "recent" | "week" | "name" = "rating";
+let live: Live = { matches: [], byId: new Map(), playing: 0, lastSeen: new Map(), checkedAt: 0 };
+let sortBy: "rating" | "recent" | "name" = "rating";
 let board: Board = "all", query = "", only: "all" | "live" | "los6" = "all", shown = PAGE;
 let checking = true;
 /** why the last check of who is playing failed (shown above the games until a check works again) */
@@ -43,16 +41,6 @@ const lit = (p: Person, c: Col) => (board === "all" ? bestCol(p) === c : board =
 const gameOf = (p: Person) => p.ids.map((id) => live.byId.get(id)).find(Boolean) ?? null;
 /** last game: the list's (as of the last sync), or a newer one this page has seen since */
 const lastOf = (p: Person) => p.ids.reduce<string | null>((m, id) => { const s = live.lastSeen.get(id); return s && (!m || s > m) ? s : m; }, p.last_match);
-/** games in the last 7 days: the sync's count plus games seen since; null = not counted yet */
-const weekOf = (p: Person): number | null => {
-  const games = new Map(p.week ?? []);
-  for (const id of p.ids) for (const [m, t] of live.seen.get(id) ?? []) games.set(m, t);
-  if (!p.week) return null;   // not counted yet (the admin's sync counts them)
-  const since = Date.now() / 1000 - WEEK;
-  let n = 0; for (const t of games.values()) if (t >= since) n++;
-  return n;
-};
-
 function avatar(p: Person, size = 42) {
   const src = avatarUrl(p.accounts.find((a) => a.avatar)?.avatar);
   const { name } = splitClan(p.main.name);
@@ -81,11 +69,10 @@ function renderTable() {
   const rank = new Map(rated.map((p, i) => [p, i + 1]));
   const unrated = people.filter((p) => !rating(p, board)).sort((a, b) => (lastOf(b) ?? "").localeCompare(lastOf(a) ?? ""));
   const keep = (p: Person) => (!q || p.accounts.some((a) => a.name.toLowerCase().includes(q))) && (only !== "live" || !!gameOf(p)) && (only !== "los6" || p.los6);
-  // rating order (rated first); last game played (whoever is in a game first); most games this week; name
+  // rating order (rated first); last game played (whoever is in a game first); name
   const recent = (a: Person, b: Person) => Number(!!gameOf(b)) - Number(!!gameOf(a)) || (lastOf(b) ?? "").localeCompare(lastOf(a) ?? "");
   const list = (sortBy === "rating" ? [...rated, ...unrated]
     : [...people].sort(sortBy === "name" ? (a, b) => splitClan(a.main.name).name.localeCompare(splitClan(b.main.name).name, undefined, { sensitivity: "base" })
-      : sortBy === "week" ? (a, b) => (weekOf(b) ?? -1) - (weekOf(a) ?? -1) || recent(a, b)
       : recent)).filter(keep);
   const count = $("lb-count"); if (count) count.textContent = `${list.length} player${list.length === 1 ? "" : "s"}`;
   const more = $("lb-more");
@@ -94,14 +81,13 @@ function renderTable() {
     if (more) more.hidden = true;
     return;
   }
-  const head = `<div class="lb-row lb-head${board === "all" ? " is-all" : ""}" role="row"><span class="lb-hn" title="Position in this list">#</span><span class="lb-hrank">Rank</span><span>Player</span>${COLS.map((c) => `<span class="lb-hr${c.id === board ? " is-board" : ""}">${esc("short" in c ? c.short : c.label)}</span>`).join("")}<span class="lb-hbest">Best</span><span class="lb-hw${sortBy === "week" ? " is-board" : ""}" title="Games played in the last 7 days">7 days</span><span class="lb-hl">Last game</span></div>`;
+  const head = `<div class="lb-row lb-head${board === "all" ? " is-all" : ""}" role="row"><span class="lb-hn" title="Position in this list">#</span><span class="lb-hrank">Rank</span><span>Player</span>${COLS.map((c) => `<span class="lb-hr${c.id === board ? " is-board" : ""}">${esc("short" in c ? c.short : c.label)}</span>`).join("")}<span class="lb-hbest">Best</span><span class="lb-hl">Last game</span></div>`;
   let sepDone = false;
   const rows = list.slice(0, shown).map((p, i) => {
     const r = rank.get(p);
     const sep = sortBy === "rating" && !r && !sepDone && rated.some(keep) ? ((sepDone = true), `<div class="lb-sep">${board === "all" ? "No rating yet" : `No ${esc(COLS.find((c) => c.id === board)!.label)} rating`}</div>`) : "";
     const { clan, name } = splitClan(p.main.name);
     const g = gameOf(p);
-    const w = weekOf(p);
     const sub = g
       ? `<small class="lb-now"><span class="live"></span>In a game · ${esc(g.mapName ?? "")}</small>`
       : `<small>${flag(p.main.country)}${clan ? ` [${esc(clan)}]` : ""}${p.accounts.length > 1 ? ` · ${p.accounts.length} accounts` : ""}</small>`;
@@ -110,7 +96,6 @@ function renderTable() {
       <span class="lb-rank${r && r <= 3 ? ` r${r}` : ""}">${r ?? "–"}</span>
       <span class="lb-player">${avatar(p)}<span class="lb-name"><b>${esc(name)}${p.los6 ? `<span class="lb-los6" title="Playing LOS6">LOS6</span>` : ""}</b>${sub}</span></span>
       ${COLS.map((c) => { const v = rating(p, c.id); return `<span class="lb-r${lit(p, c.id) ? " is-board" : ""}${v ? "" : " none"}">${v ?? "–"}${board === "all" ? `<small>${esc("short" in c ? c.short : c.label)}</small>` : ""}</span>`; }).join("")}${board === "all" && !bestCol(p) ? `<span class="lb-r is-board none lb-only-narrow">–</span>` : ""}
-      <span class="lb-w${w ? "" : " none"}" title="Games in the last 7 days">${w ?? "–"}</span>
       <span class="lb-last">${g ? "now" : esc(ago(lastOf(p)))}</span>
     </a>`;
   }).join("");
@@ -195,7 +180,6 @@ function loadExtra(p: Person) {
 function cardHtml(p: Person, x?: Extra | "failed") {
   const { clan, name } = splitClan(p.main.name);
   const g = gameOf(p);
-  const w = weekOf(p);
   const best = bestCol(p);
   const total = p.accounts.reduce((s, a) => s + (a.games ?? 0), 0);
   const loading = `<p class="pc-wait"><span class="spin"></span> Asking aoe2companion…</p>`;
@@ -245,7 +229,7 @@ function cardHtml(p: Person, x?: Extra | "failed") {
   </div>
   <div class="pc-stats">
     <div><b>${best ? rating(p, best) : "–"}</b><span>Best rating${best ? ` · ${esc(COLS.find((c) => c.id === best)!.label)}` : ""}</span></div>
-    <div><b>${w ?? "–"}</b><span>Games in 7 days</span></div>
+    <div><b>${g ? "Now" : esc(ago(lastOf(p)) || "–")}</b><span>Last game</span></div>
     <div><b>${data ? recentWl : pend}</b><span>Last ${data?.matches.length || 20} games W–L</span></div>
     <div><b>${total ? total.toLocaleString("en") : "–"}</b><span>Games in total</span></div>
   </div>
@@ -329,7 +313,7 @@ function startWatch() {
 function syncLine(text?: string, kind: "" | "is-busy" | "is-bad" = "") {
   const el = $("lb-synced"); if (!el) return;
   el.className = `lb-synced ${kind}`;
-  el.textContent = text ?? (syncedAt ? `Ratings, 7-day games and last games synced from aoe2companion ${ago(syncedAt)}.${admin ? " Refresh syncs everything again." : ""} Who is playing updates every minute.` : "");
+  el.textContent = text ?? (syncedAt ? `Ratings synced from aoe2companion ${ago(syncedAt)}.${admin ? " Refresh syncs everything again." : ""} Who is playing updates every minute.` : "");
 }
 
 function setButton(running: boolean) {
@@ -337,7 +321,7 @@ function setButton(running: boolean) {
   b.classList.toggle("is-busy", running);
   const label = b.querySelector("span");
   if (label) label.textContent = running ? (admin ? "Stop" : "Refreshing…") : admin ? "Sync everything" : "Refresh";
-  b.title = admin ? "Sync everything from aoe2companion: every Pakistani player, ratings, linked accounts, games in the last 7 days, last games (a few minutes), then reload" : "Load the latest list and check who is playing now";
+  b.title = admin ? "Sync everything from aoe2companion: every Pakistani player, ratings, linked accounts (a minute or two), then reload" : "Load the latest list and check who is playing now";
 }
 
 /** Refresh: (admins) the full sync from aoe2companion, then reload the list and check who is playing */
@@ -349,7 +333,7 @@ async function refreshAll() {
     if (admin) {
       syncLine("Starting the sync…", "is-busy");
       const r = await admin.syncCommunity({ onProgress: (t) => syncLine(t, "is-busy"), signal: busy.signal });
-      syncLine(`Synced: ${r.found} players with the Pakistani flag (${r.new} new), ${r.counted} played in the last 7 days. Loading…`, "is-busy");
+      syncLine(`Synced: ${r.found} players with the Pakistani flag (${r.new} new). Loading…`, "is-busy");
     }
     const [list, at] = await Promise.all([loadPeople(), lastSync()]);
     syncedAt = at;

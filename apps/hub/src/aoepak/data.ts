@@ -28,8 +28,6 @@ export type Live = {
   matches: LiveMatch[]; byId: Map<number, LiveMatch>; playing: number;
   /** newest game start seen per account (finished games too), fresher than the list's last sync */
   lastSeen: Map<number, string>;
-  /** games seen per account while the page is open: matchId -> started (epoch s), for "games in 7 days" */
-  seen: Map<number, Map<number, number>>;
   checkedAt: number;
 };
 
@@ -40,7 +38,7 @@ export type Live = {
 export function watchLive(people: Person[], onLive: (l: Live) => void, everyMs = 60_000, onFail?: (e: Error) => void) {
   const ids = people.flatMap((p) => p.ids);
   const mine = new Set(ids);
-  const lastSeen = new Map<number, string>(), seen = new Map<number, Map<number, number>>();
+  const lastSeen = new Map<number, string>();
   let timer: ReturnType<typeof setTimeout> | undefined, ctrl: AbortController | null = null;
   const tick = async () => {
     clearTimeout(timer);
@@ -51,14 +49,12 @@ export function watchLive(people: Person[], onLive: (l: Live) => void, everyMs =
         for (const m of recent) for (const t of m.teams ?? []) for (const p of t.players ?? []) {
           if (!mine.has(p.profileId)) continue;
           if ((lastSeen.get(p.profileId) ?? "") < m.started) lastSeen.set(p.profileId, m.started);
-          if (!seen.has(p.profileId)) seen.set(p.profileId, new Map());
-          seen.get(p.profileId)!.set(m.matchId, Math.round(Date.parse(m.started) / 1000));
         }
         const matches = recent.filter(isLive);
         const byId = new Map(matches.flatMap((m) => m.teams.flatMap((t) => t.players.map((p) => [p.profileId, m] as const))));
         const playing = people.filter((p) => p.ids.some((id) => byId.has(id))).length;
         if (my !== ctrl) return;   // stopped meanwhile
-        onLive({ matches, byId, playing, lastSeen, seen, checkedAt: Date.now() });
+        onLive({ matches, byId, playing, lastSeen, checkedAt: Date.now() });
       } catch (e) {
         if ((e as Error).name === "AbortError") return;   // a newer check (Refresh) took over; it schedules the next one
         onFail?.(e as Error);   // keep what's shown, try again next round

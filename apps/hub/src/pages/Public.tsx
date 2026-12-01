@@ -26,6 +26,7 @@ import "./food.css";
 import "./public.css";
 import { PollNudge } from "../components/PollNudge";
 import { appPath, SITE_URL } from "../lib/site";
+import { myTime, useMyTime } from "../lib/localTime";
 
 type Tab = "schedule" | "teams" | "matches" | "prizes" | "maps" | "food" | "info";
 const TABS: { id: Tab; label: string; glyph?: string; icon: typeof Trophy }[] = [
@@ -95,6 +96,7 @@ export function PublicPage() {
   const champ = gf && gf.status === "done" ? winnerOf({ ...gf, team_a: sideTeam(gf, "a", series, teams.length), team_b: sideTeam(gf, "b", series, teams.length) }) : null;
   const players = teams.reduce((a, t) => a + t.players.length, 0);
 
+  const openTeam = useOpenTeam(go);
   const share = async () => {
     const url = `${SITE_URL}/public${location.hash}`;
     try {
@@ -105,6 +107,7 @@ export function PublicPage() {
 
   return (
     <CastersCtx.Provider value={casting}>
+    <OpenTeamCtx.Provider value={openTeam}>
     <div className="sp pub">
       <PaperBackdrop />
       <PollNudge />
@@ -175,6 +178,7 @@ export function PublicPage() {
         </footer>
       </main>
     </div>
+    </OpenTeamCtx.Provider>
     </CastersCtx.Provider>
   );
 }
@@ -192,8 +196,10 @@ export function EventSections({ section, onSection }: { section: Tab; onSection:
   const teams = useTeamsOrPlaceholders(6);
   const casting = useSeriesCasters();
   const now = useNow();
+  const openTeam = useOpenTeam(onSection);
   return (
     <CastersCtx.Provider value={casting}>
+    <OpenTeamCtx.Provider value={openTeam}>
       <div className="pub sp-event">
         <nav className="sp-event-tabs" aria-label="Event">
           {EVENT_SECTIONS.map((s) => <button key={s.id} className={`chip ${section === s.id ? "is-on" : ""}`} aria-pressed={section === s.id} onClick={() => onSection(s.id)}>{s.label}</button>)}
@@ -211,6 +217,7 @@ export function EventSections({ section, onSection }: { section: Tab; onSection:
           {section === "info" && <><Title kicker="Times, venue, what to bring, the rules" title="Event info" /><InfoView /></>}
         </div>
       </div>
+    </OpenTeamCtx.Provider>
     </CastersCtx.Provider>
   );
 }
@@ -249,6 +256,7 @@ function ScheduleTab({ now, series, teams, go }: { now: Date; series: Series[]; 
   const days = useMemo(() => [...new Set((items ?? []).map((i) => i.day))].filter((d) => d >= EVENT.days[0]), [items]);
   const today = lahoreDay(now);
   const [day, setDay] = useState<string | null>(null);
+  const myTimes = useMyTime().show;
   const shown = day ?? (days.includes(today) ? today : days[0]) ?? null;
   if (!items) return <p className="muted small">Loading the schedule…</p>;
 
@@ -269,7 +277,8 @@ function ScheduleTab({ now, series, teams, go }: { now: Date; series: Series[]; 
 
   return (
     <>
-      <Title kicker="Lahore time" title="Schedule" />
+      <Title kicker="Lahore time (PKT)" title="Schedule" />
+      <MyTimeSwitch />
       <div className="fg-days" role="tablist" aria-label="Day">
         {days.map((d) => (
           <button key={d} role="tab" aria-selected={d === shown} className="fg-day" onClick={() => setDay(d)}>
@@ -280,15 +289,16 @@ function ScheduleTab({ now, series, teams, go }: { now: Date; series: Series[]; 
         ))}
       </div>
       {shown && <h3 className="fg-day-title">{dayLong(shown)}</h3>}
-      <ol className="pub-tl">
+      <ol className={`pub-tl${myTimes ? " has-my" : ""}`}>
         {list.map((i) => {
           const st = state(i);
           const s = seriesFor(i);
           return (
             <li key={i.id} className={`pub-tl-row k-${i.kind} is-${st}`}>
               <div className="pub-tl-time">
-                <b>{ampm(i.starts)}</b>
+                <b>{ampm(i.starts)}{myTimes && <small> PKT</small>}</b>
                 {i.ends && <span>to {ampm(i.ends)}</span>}
+                <MyTime at={realStart(i.day, i.starts)} />
               </div>
               <span className="pub-tl-node">{kindIcon(i)}</span>
               <div className="pub-tl-body">
@@ -318,6 +328,39 @@ function kindIcon(i: Item) {
   return <Flag size={15} />;
 }
 
+/** Opens a team's card on the Teams tab (clicking a crest or a name anywhere on the page). */
+const OpenTeamCtx = createContext<((i: number) => void) | null>(null);
+function useOpenTeam(go: (t: Tab) => void) {
+  return (i: number) => {
+    go("teams");
+    // once the Teams tab is drawn: bring that team's card into view and flash it
+    setTimeout(() => {
+      const el = document.getElementById(`pub-team-${i}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.remove("is-flash"); void el.offsetWidth; el.classList.add("is-flash");
+    }, 120);
+  };
+}
+
+/** "8:30 am your time" under a Lahore time, for visitors abroad (lib/localTime.ts) */
+function MyTime({ at, className }: { at: Date; className?: string }) {
+  const { show } = useMyTime();
+  return show ? <span className={className ?? "pub-my"} title="Your time (from this device's time zone)">{myTime(at)} your time</span> : null;
+}
+
+/** The switch for it, under "Lahore time" (abroad only) */
+function MyTimeSwitch() {
+  const { abroad, on, setOn, tzLabel } = useMyTime();
+  if (!abroad) return null;
+  return (
+    <label className="pub-mytime">
+      <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+      <span>Also show my time · <b>{tzLabel}</b></span>
+    </label>
+  );
+}
+
 /** Who casts each series (lib/casting.ts), for the match cards. */
 const CastersCtx = createContext<CasterRow[] | null>(null);
 
@@ -325,11 +368,20 @@ const CastersCtx = createContext<CasterRow[] | null>(null);
 function MatchCard({ s, all, teams, compact }: { s: Series; all: Series[]; teams: Teams; compact?: boolean }) {
   const a = teamOf(s, "a", all, teams), b = teamOf(s, "b", all, teams);
   const cast = castersOf(useContext(CastersCtx), s.id);
+  const openTeam = useContext(OpenTeamCtx);
+  const { show: myTimes } = useMyTime();
   const w = s.status === "done" ? winnerOf({ ...s, team_a: a.i, team_b: b.i }) : null;
   const side = (t: typeof a, score: number, right?: boolean) => (
     <div className={`pub-mc-team${right ? " r" : ""}${w !== null ? (w === t.i ? " is-win" : " is-lose") : ""}`} style={{ ["--c" as any]: t.color }}>
-      {teamLogo(t.name) ? <TeamCrest name={t.name} className="pub-mc-crest" /> : <span className="pub-mc-seed">{t.name.slice(0, 3)}</span>}
-      <span className="pub-mc-name">{t.name}</span>
+      {t.i !== null && openTeam ? (
+        <button type="button" className="pub-mc-open" onClick={() => openTeam(t.i!)} title={`See ${t.name}: players and record`}>
+          {teamLogo(t.name) ? <TeamCrest name={t.name} className="pub-mc-crest" /> : <span className="pub-mc-seed">{t.name.slice(0, 3)}</span>}
+          <span className="pub-mc-name">{t.name}</span>
+        </button>
+      ) : <>
+        {teamLogo(t.name) ? <TeamCrest name={t.name} className="pub-mc-crest" /> : <span className="pub-mc-seed">{t.name.slice(0, 3)}</span>}
+        <span className="pub-mc-name">{t.name}</span>
+      </>}
       {s.status !== "upcoming" && <b className="pub-mc-score">{score}</b>}
     </div>
   );
@@ -337,7 +389,7 @@ function MatchCard({ s, all, teams, compact }: { s: Series; all: Series[]; teams
     <div className={`pub-mc${s.stage === "final" ? " is-final" : ""}${s.status === "live" ? " is-live" : ""}${compact ? " compact" : ""}`}>
       <div className="pub-mc-head">
         <span>{s.label} · Best of {s.best_of}</span>
-        {s.status === "live" ? <span className="pub-mc-live"><span className="fg-pulse" /> Live</span> : s.status === "done" ? <span className="muted">Final score</span> : s.starts_at ? <span className="muted">{lahoreClock(s.starts_at)}</span> : null}
+        {s.status === "live" ? <span className="pub-mc-live"><span className="fg-pulse" /> Live</span> : s.status === "done" ? <span className="muted">Final score</span> : s.starts_at ? <span className="muted pub-mc-when">{lahoreClock(s.starts_at)}{myTimes && " PKT"}<MyTime at={new Date(s.starts_at)} className="pub-mc-my" /></span> : null}
       </div>
       <div className="pub-mc-body">
         {side(a, s.score_a)}
@@ -363,7 +415,7 @@ function TeamsTab({ series, teams }: { series: Series[]; teams: Teams }) {
         {teams.map((t, i) => {
           const r = rows[rankOf(i)];
           return (
-            <article key={t.name + i} className="pub-team" style={{ ["--c" as any]: t.color }}>
+            <article key={t.name + i} id={`pub-team-${i}`} className="pub-team" style={{ ["--c" as any]: t.color }}>
               <img className="pub-team-orn tl" src="/brand/ornament-top-left.svg" alt="" />
               <img className="pub-team-orn tr" src="/brand/ornament-top-right.svg" alt="" />
               <div className="pub-team-badge">
@@ -396,6 +448,7 @@ function MatchesTab({ series, teams }: { series: Series[]; teams: Teams }) {
     const d = t ? lahoreDay(t) : "tbd";
     byDay.set(d, [...(byDay.get(d) ?? []), s]);
   }
+  const openTeam = useContext(OpenTeamCtx);
   const medal = ["/brand/medal-gold.webp", "/brand/medal-silver.webp", "/brand/medal-bronze.webp"];
   return (
     <>
@@ -407,7 +460,7 @@ function MatchesTab({ series, teams }: { series: Series[]; teams: Teams }) {
           return (
             <div key={r.team} className={`pub-tr${i < FINALISTS ? " is-in" : ""}`} style={{ ["--c" as any]: t?.color }}>
               <span className="pub-pos">{played && i < 3 ? <img src={medal[i]} alt={`${i + 1}`} /> : i + 1}</span>
-              <span className="pub-tname"><TeamCrest name={t?.name} className="pub-t-crest" /><span>{t?.name}</span></span>
+              <span className="pub-tname">{openTeam && t ? <button type="button" className="pub-tname-open" onClick={() => openTeam(r.team)} title={`See ${t.name}`}><TeamCrest name={t?.name} className="pub-t-crest" /><span>{t?.name}</span></button> : <><TeamCrest name={t?.name} className="pub-t-crest" /><span>{t?.name}</span></>}</span>
               <span>{r.played}</span>
               <span>{r.wins}–{r.losses}</span>
               <span className="pub-maps">{r.gw}–{r.gl}</span>

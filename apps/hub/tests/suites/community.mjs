@@ -55,15 +55,6 @@ try {
   l = await list();
   ok("linked accounts: the alt points to the main account, the main to nobody", lk.data === 2 && l.find((r) => r.profile_id === B)?.person_id === A && l.find((r) => r.profile_id === A)?.person_id === null, JSON.stringify(l.filter((r) => ids.includes(r.profile_id)).map((r) => [r.profile_id, r.person_id])));
 
-  const wkDeny = await rpc("a", "community_week", { p_rows: [{ profile_id: A, week: [[1, 1]] }] });
-  ok("games this week: a spectator can't store them", !wkDeny.ok, wkDeny.msg);
-  const now = Math.round(Date.now() / 1000);
-  const wk = await rpc("org", "community_week", { p_rows: [{ profile_id: A, week: [[11, now - 3600], [12, now - 7200]], last_match: new Date((now - 3600) * 1000).toISOString() }] });
-  l = await list();
-  const la = l.find((r) => r.profile_id === A);
-  ok("…the admin's sync stores them; the list has them and the last game moves on", wk.data === 1 && la?.week?.length === 2 && Date.parse(la.last_match) > Date.parse("2026-11-30T10:00:00Z"), JSON.stringify(la?.week) + " " + la?.last_match);
-  ok("…and someone never counted has none (the page shows –)", l.find((r) => r.profile_id === B)?.week == null);
-
   await rpc("org", "community_set_hidden", { p_id: A, p_hidden: true });
   l = await list();
   ok("hide: gone from the public list", !l.some((r) => r.profile_id === A));

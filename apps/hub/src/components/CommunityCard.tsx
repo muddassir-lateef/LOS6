@@ -29,7 +29,7 @@ export function CommunityCard() {
     setMsg(null); setBusy("Starting…");
     try {
       const r = await syncCommunity({ onProgress: setBusy, signal: stop.current.signal, relinkAll });
-      setMsg({ ok: true, text: `Found ${r.found} players with the Pakistani flag (${r.new} new).${r.linked ? ` Checked linked accounts for ${r.linked}.` : ""} ${r.counted} played in the last 7 days.${r.missed ? ` ${r.missed} LOS6 account${r.missed === 1 ? "" : "s"} couldn't be read (aoe2companion busy): press Sync again in a minute.` : ""}` });
+      setMsg({ ok: true, text: `Found ${r.found} players with the Pakistani flag (${r.new} new).${r.linked ? ` Checked linked accounts for ${r.linked}.` : ""}${r.missed ? ` ${r.missed} LOS6 account${r.missed === 1 ? "" : "s"} couldn't be read (aoe2companion busy): press Sync again in a minute.` : ""}` });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).name === "AbortError" ? "Stopped. What was saved stays; press Sync again to finish." : (e as Error).message });
     } finally { setBusy(null); stop.current = null; }

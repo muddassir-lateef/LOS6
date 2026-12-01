@@ -40,7 +40,7 @@ Someone who signed up before but can't sign in again (forgot which Discord, new 
 
 ## The Pakistani players list on aoepak.com
 **aoepak.com/players** lists Pakistani players as a leaderboard (1v1, team, Empire Wars, unranked), with a small **playing now** button that opens the games in progress. The front page links to it (**Players** in the nav, with how many are in a game). You look after the list in **Users → Pakistani community**:
-- **Sync from aoe2companion** pulls every player with the Pakistani flag on any leaderboard (about 240). It runs in your browser and takes a few minutes (it also groups each person's linked accounts, and counts everyone's games in the last 7 days for the **7 days** column). Press it every day or two so that column and **Last game** stay right; it never deletes anyone. **Stop** keeps what was saved.
+- **Sync from aoe2companion** pulls every player with the Pakistani flag on any leaderboard (about 240). It runs in your browser and takes a minute or two (it also groups each person's linked accounts). Press it every few days to pick up new players and ratings; it never deletes anyone. **Last game** also updates by itself while the page is open, from the games it sees. **Stop** keeps what was saved.
 - **Add**: paste an aoe2companion player link (or the profile ID) for someone of Pakistani origin without the flag, or someone who only plays lobby games and isn't on a leaderboard.
 - **Hide** (the eye) takes someone off the list (wrong flag, a smurf); a sync never brings them back. The **Hidden** tab shows them again. Hand-added ones can be removed (the bin). Each has Undo.
 - **LOS6 players** who registered with an AoE2 account are on it automatically, with a LOS6 badge.

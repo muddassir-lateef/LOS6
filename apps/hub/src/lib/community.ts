@@ -7,7 +7,6 @@
 //   fetchAccount(id)   one account, for adding by link
 //   liveMatches(ids)   the games those accounts are in right now
 //   recentMatches(ids) their newest games (finished ones too), one request per 60 accounts
-//   fetchWeek(ids)     every game they played in the last 7 days (the admin's sync; a few dozen requests)
 //   profileIdFrom()    a pasted aoe2companion link or bare ID -> the profile ID
 
 export const AOE2C = "https://data.aoe2companion.com/api";
@@ -20,8 +19,6 @@ export type CommunityPlayer = {
   profile_id: number; name: string; country: string | null; avatar?: string | null; person_id?: number | null;
   ratings: Record<string, Rating>; games: number | null; last_match: string | null;
   source?: "sync" | "manual" | "los6"; los6?: boolean; hidden?: boolean;
-  /** games in the 7 days before the last sync: [matchId, started (epoch seconds)] */
-  week?: [number, number][] | null; week_at?: string | null;
 };
 
 /** the leaderboards shown as ratings, in this order, with short names */
@@ -173,32 +170,6 @@ export async function liveMatches(ids: number[], signal?: AbortSignal): Promise<
   return (await recentMatches(ids, signal)).filter(isLive);
 }
 
-/**
- * Every game these accounts played in the last 7 days: { profileId: [[matchId, started epoch s], ...] }.
- * Pages back through their games 60 accounts at a time (20 games a page), slowly enough for aoe2companion.
- */
-export async function fetchWeek(ids: number[], onProgress?: (text: string) => void, signal?: AbortSignal) {
-  const since = Date.now() - 7 * 86400_000;
-  const out = new Map<number, Map<number, number>>(ids.map((id) => [id, new Map()]));
-  let req = 0;
-  for (let i = 0; i < ids.length; i += 60) {
-    const batch = ids.slice(i, i + 60);
-    for (let page = 1; page <= 60; page++) {
-      onProgress?.(`Counting games in the last 7 days: players ${i + 1}–${i + batch.length} of ${ids.length}, page ${page} (${++req} requests)…`);
-      const d = await getJson<{ matches: Match[] }>(`/matches?profile_ids=${batch.join(",")}&page=${page}`, signal);
-      await sleep(400);   // well under aoe2companion's limit: a long run shouldn't get this connection blocked
-      let older = false;
-      for (const m of d.matches) {
-        const t = Date.parse(m.started);
-        if (t < since) { older = true; continue; }
-        for (const tm of m.teams ?? []) for (const p of tm.players ?? []) out.get(p.profileId)?.set(m.matchId, Math.round(t / 1000));
-      }
-      if (older || d.matches.length < 20) break;
-    }
-  }
-  return new Map([...out].map(([id, g]) => [id, [...g.entries()] as [number, number][]]));
-}
-
 /** A pasted aoe2companion link (players/ or profile/) or a bare profile ID. */
 export function profileIdFrom(text: string): number | null {
   const t = text.trim();
@@ -228,9 +199,7 @@ export function groupPeople(rows: CommunityPlayer[]) {
     const ratings: Record<string, Rating> = {};
     for (const a of accs) for (const [k, v] of Object.entries(a.ratings ?? {})) if (!ratings[k] || v.r > ratings[k].r) ratings[k] = v;
     const last = accs.reduce<string | null>((m, a) => later(m, a.last_match), null);
-    // recent games of all their accounts (a game two of them were in counts once); null: never counted
-    const week = accs.some((a) => a.week) ? new Map(accs.flatMap((a) => a.week ?? [])) : null;
-    return { main: accs[0], accounts: accs, ids: accs.map((a) => a.profile_id), ratings, last_match: last, los6: accs.some((a) => a.los6), week };
+    return { main: accs[0], accounts: accs, ids: accs.map((a) => a.profile_id), ratings, last_match: last, los6: accs.some((a) => a.los6) };
   });
 }
 export type Person = ReturnType<typeof groupPeople>[number];

@@ -6,6 +6,8 @@
 //   fetchLinks(ids)    which accounts belong to one person (aoe2companion's linked profiles) + avatars
 //   fetchAccount(id)   one account, for adding by link
 //   liveMatches(ids)   the games those accounts are in right now
+//   recentMatches(ids) their newest games (finished ones too), one request per 60 accounts
+//   fetchWeek(ids)     every game they played in the last 7 days (the admin's sync; a few dozen requests)
 //   profileIdFrom()    a pasted aoe2companion link or bare ID -> the profile ID
 
 export const AOE2C = "https://data.aoe2companion.com/api";
@@ -18,6 +20,8 @@ export type CommunityPlayer = {
   profile_id: number; name: string; country: string | null; avatar?: string | null; person_id?: number | null;
   ratings: Record<string, Rating>; games: number | null; last_match: string | null;
   source?: "sync" | "manual" | "los6"; los6?: boolean; hidden?: boolean;
+  /** games in the 7 days before the last sync: [matchId, started (epoch seconds)] */
+  week?: [number, number][] | null; week_at?: string | null;
 };
 
 /** the leaderboards shown as ratings, in this order, with short names */
@@ -28,18 +32,50 @@ export const BOARDS: { id: string; short: string }[] = [
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** GET with aoe2companion's rate limit in mind: when it says slow down, wait and try again (a few times). */
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+/** How long, in words, until aoe2companion takes requests again. */
+export const waitText = (s: number) => (s < 90 ? `${Math.max(10, Math.round(s / 10) * 10)} seconds` : `about ${Math.ceil(s / 60)} minutes`);
+
+/**
+ * aoe2companion said this connection is making too many requests (it limits per internet connection, so
+ * everyone on the same Wi-Fi shares it). `waitS`: about how long until it takes requests again.
+ */
+export class RateLimited extends Error {
+  waitS: number;
+  constructor(waitS: number) {
+    super(`aoe2companion is limiting requests from your internet connection right now (too many in a short time). Try again in ${waitText(waitS)}.`);
+    this.name = "RateLimited";
+    this.waitS = waitS;
+  }
+}
+let limitedUntil = 0;
+/** seconds until aoe2companion should take requests from here again (0 = fine) */
+export const limitedFor = () => Math.max(0, Math.round((limitedUntil - Date.now()) / 1000));
+
+/**
+ * GET with aoe2companion's rate limit in mind: paces itself by its headers, and when it says slow down, waits
+ * and tries again (`retries` times). Still limited after that: throws RateLimited, and later calls throw it
+ * straight away (no request) until the wait is over, so a blocked connection isn't kept blocked.
+ */
+export async function getJson<T>(path: string, signal?: AbortSignal, retries = 6): Promise<T> {
   for (let attempt = 0; ; attempt++) {
+    if (limitedFor() > 0) throw new RateLimited(limitedFor());
     const r = await fetch(AOE2C + path, { signal });
     if (r.ok) {
+      limitedUntil = 0;
       // nearly out of requests for this window: pause before the next one
       if (Number(r.headers.get("X-RateLimit-Remaining") ?? 9) <= 1) await sleep(1000 * Number(r.headers.get("X-RateLimit-Reset") ?? 2));
       return (await r.json()) as T;
     }
-    // too many requests: wait (longer each time) and try again
-    if ((r.status === 429 || r.status === 403 || r.status >= 500) && attempt < 7) { await sleep(1000 * Math.max(2 + attempt * 2, Number(r.headers.get("Retry-After") ?? 3))); continue; }
-    throw new Error(r.status === 404 ? "aoe2companion doesn't know that account." : `aoe2companion answered ${r.status}${r.status === 429 || r.status === 403 ? " (too many requests: try again in a minute)" : ""}.`);
+    if (r.status === 429 || r.status === 403) {
+      // 429: slow down for a few seconds. 403: "too many requests", a block that lasts minutes
+      const wait = Number(r.headers.get("Retry-After")) || Number(r.headers.get("X-RateLimit-Reset")) || (r.status === 403 ? 300 : 30);
+      if (attempt < (r.status === 403 ? Math.min(retries, 1) : retries) && wait <= 60) { await sleep(1000 * Math.max(2 + attempt * 2, wait)); continue; }
+      if (attempt < (r.status === 403 ? Math.min(retries, 1) : retries)) { await sleep(1000 * (4 + attempt * 4)); continue; }
+      limitedUntil = Date.now() + 1000 * wait;
+      throw new RateLimited(wait);
+    }
+    if (r.status >= 500 && attempt < retries) { await sleep(1000 * (2 + attempt * 2)); continue; }
+    throw new Error(r.status === 404 ? "aoe2companion doesn't know that account." : r.status >= 500 ? "aoe2companion isn't answering right now. Try again in a few minutes." : `aoe2companion answered ${r.status}.`);
   }
 }
 
@@ -111,23 +147,56 @@ export async function fetchLinks(ids: number[], onProgress?: (text: string) => v
   return ids.map((id) => ({ profile_id: id, person_id: mainOf.get(id) ?? id, avatar: avatar.get(id) ?? null }));
 }
 
-export type LivePlayer = { profileId: number; name: string; civName: string | null; civImageUrl: string | null; team: number | null; rating: number | null; colorHex: string | null; country: string | null };
+export type LivePlayer = { profileId: number; name: string; civName: string | null; civImageUrl: string | null; team: number | null; rating: number | null; ratingDiff?: number | null; won?: boolean | null; colorHex: string | null; country: string | null };
 export type LiveMatch = {
   matchId: number; started: string; finished: string | null; mapName: string; mapImageUrl: string | null; leaderboardName: string | null; name: string | null;
   server: string | null; teams: { teamId?: number | null; players: LivePlayer[] }[];
 };
 
-/** Games in progress for these accounts (60 per request; a game started over 4 hours ago is left out as stale). */
-export async function liveMatches(ids: number[], signal?: AbortSignal): Promise<LiveMatch[]> {
-  const out = new Map<number, LiveMatch>();
+export type Match = LiveMatch & { abandoned?: boolean | null };
+
+/** The newest games of these accounts, finished or not (one request per 60 accounts, newest 20 each). */
+export async function recentMatches(ids: number[], signal?: AbortSignal, retries?: number): Promise<Match[]> {
+  const out = new Map<number, Match>();
   for (let i = 0; i < ids.length; i += 60) {
-    const d = await getJson<{ matches: (LiveMatch & { abandoned?: boolean | null })[] }>(`/matches?profile_ids=${ids.slice(i, i + 60).join(",")}&page=1`, signal);
-    for (const m of d.matches) {
-      if (m.finished || m.abandoned || Date.now() - Date.parse(m.started) > 4 * 3600_000) continue;
-      out.set(m.matchId, m);
-    }
+    const d = await getJson<{ matches: Match[] }>(`/matches?profile_ids=${ids.slice(i, i + 60).join(",")}&page=1`, signal, retries);
+    for (const m of d.matches) out.set(m.matchId, m);
   }
   return [...out.values()].sort((a, b) => b.started.localeCompare(a.started));
+}
+
+/** in progress: not finished, not abandoned, started in the last 4 hours (older ones are stale) */
+export const isLive = (m: Match) => !m.finished && !m.abandoned && Date.now() - Date.parse(m.started) < 4 * 3600_000;
+
+/** Games in progress for these accounts. */
+export async function liveMatches(ids: number[], signal?: AbortSignal): Promise<LiveMatch[]> {
+  return (await recentMatches(ids, signal)).filter(isLive);
+}
+
+/**
+ * Every game these accounts played in the last 7 days: { profileId: [[matchId, started epoch s], ...] }.
+ * Pages back through their games 60 accounts at a time (20 games a page), slowly enough for aoe2companion.
+ */
+export async function fetchWeek(ids: number[], onProgress?: (text: string) => void, signal?: AbortSignal) {
+  const since = Date.now() - 7 * 86400_000;
+  const out = new Map<number, Map<number, number>>(ids.map((id) => [id, new Map()]));
+  let req = 0;
+  for (let i = 0; i < ids.length; i += 60) {
+    const batch = ids.slice(i, i + 60);
+    for (let page = 1; page <= 60; page++) {
+      onProgress?.(`Counting games in the last 7 days: players ${i + 1}–${i + batch.length} of ${ids.length}, page ${page} (${++req} requests)…`);
+      const d = await getJson<{ matches: Match[] }>(`/matches?profile_ids=${batch.join(",")}&page=${page}`, signal);
+      await sleep(400);   // well under aoe2companion's limit: a long run shouldn't get this connection blocked
+      let older = false;
+      for (const m of d.matches) {
+        const t = Date.parse(m.started);
+        if (t < since) { older = true; continue; }
+        for (const tm of m.teams ?? []) for (const p of tm.players ?? []) out.get(p.profileId)?.set(m.matchId, Math.round(t / 1000));
+      }
+      if (older || d.matches.length < 20) break;
+    }
+  }
+  return new Map([...out].map(([id, g]) => [id, [...g.entries()] as [number, number][]]));
 }
 
 /** A pasted aoe2companion link (players/ or profile/) or a bare profile ID. */
@@ -159,7 +228,9 @@ export function groupPeople(rows: CommunityPlayer[]) {
     const ratings: Record<string, Rating> = {};
     for (const a of accs) for (const [k, v] of Object.entries(a.ratings ?? {})) if (!ratings[k] || v.r > ratings[k].r) ratings[k] = v;
     const last = accs.reduce<string | null>((m, a) => later(m, a.last_match), null);
-    return { main: accs[0], accounts: accs, ids: accs.map((a) => a.profile_id), ratings, last_match: last, los6: accs.some((a) => a.los6) };
+    // recent games of all their accounts (a game two of them were in counts once); null: never counted
+    const week = accs.some((a) => a.week) ? new Map(accs.flatMap((a) => a.week ?? [])) : null;
+    return { main: accs[0], accounts: accs, ids: accs.map((a) => a.profile_id), ratings, last_match: last, los6: accs.some((a) => a.los6), week };
   });
 }
 export type Person = ReturnType<typeof groupPeople>[number];

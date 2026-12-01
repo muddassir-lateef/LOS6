@@ -145,7 +145,7 @@
             <p class="kicker">Our players</p>
             <h1 class="lb-h1">Pakistani players</h1>
             <div class="orn"><i></i></div>
-            <p class="lead"><b id="lb-total">Every Pakistani player</b> on the Age of Empires II ladder. Tap a player for their profile, match history and rating graphs.</p>
+            <p class="lead"><b id="lb-total">Every Pakistani player</b> on the Age of Empires II ladder. Tap a player for their card: ratings, recent games, favourite civs and all their accounts.</p>
           </div>
 
           <div class="lb-note">
@@ -158,9 +158,11 @@
             <div class="lb-boards" role="tablist" aria-label="Rank by" id="lb-boards"></div>
             <div class="lb-tools-row">
               <input class="lb-field" id="lb-q" type="search" placeholder="Search a player" aria-label="Search a player" autocomplete="off" />
+              <button type="button" class="btn btn-main lb-sync" id="lb-sync" title="Load the latest list and check who is playing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.4A10 10 0 1 0 22 13h-2a8 8 0 1 1-8-9z"/></svg><span>Refresh</span></button>
               <select class="lb-field lb-sort" id="lb-sort" aria-label="Sort by">
                 <option value="rating">Sort: rating</option>
                 <option value="recent">Sort: last game played</option>
+                <option value="week">Sort: most games in 7 days</option>
                 <option value="name">Sort: name</option>
               </select>
               <div class="lb-seg" role="group" aria-label="Show">
@@ -170,6 +172,7 @@
               </div>
               <span class="lb-count" id="lb-count"></span>
             </div>
+            <p class="lb-synced" id="lb-synced"></p>
           </div>
 
           <div class="lb-layout">
@@ -178,7 +181,7 @@
               <div class="lb-foot"><button class="btn" id="lb-more" type="button" hidden>Show more</button></div>
             </div>
             <aside class="lb-aside" aria-label="Playing now">
-              <div class="lv-head"><b><span class="live"></span> Playing now <em id="lv-side-n"><span class="spin"></span></em></b><small>updates every minute</small></div>
+              <div class="lv-head"><b><span class="live"></span> Playing now <em id="lv-side-n"><span class="spin"></span></em></b><small data-checked>Checking…</small></div>
               <div class="lv-list" id="lv-side-list"><p class="lv-none">Checking who's in a game…</p></div>
             </aside>
           </div>
@@ -190,10 +193,16 @@
     <!-- who is in a game: a small pill, opens a panel -->
     <div class="lv is-loading" id="lv">
       <div class="lv-panel" id="lv-panel" hidden role="dialog" aria-label="Playing now">
-        <div class="lv-head"><b><span class="live"></span> Playing now</b><small>updates every minute</small><button type="button" class="lv-x" id="lv-x" aria-label="Close">×</button></div>
+        <div class="lv-head"><b><span class="live"></span> Playing now</b><small data-checked>Checking…</small><button type="button" class="lv-x" id="lv-x" aria-label="Close">×</button></div>
         <div class="lv-list" id="lv-list"></div>
       </div>
       <button type="button" class="lv-pill" id="lv-pill" aria-expanded="false" aria-controls="lv-panel"><span class="spin"></span><span class="live"></span><b id="lv-n">0</b><span class="lv-word"> playing now</span><span class="lv-checking">Checking who's playing…</span></button>
+    </div>
+
+    <!-- a player's card (players.ts) -->
+    <div class="pc" id="pc" hidden>
+      <div class="pc-back" data-close></div>
+      <div class="pc-box" id="pc-box" role="dialog" aria-modal="true" aria-labelledby="pc-title"></div>
     </div>
 
     <footer>

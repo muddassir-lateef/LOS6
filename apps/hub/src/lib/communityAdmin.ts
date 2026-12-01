@@ -2,7 +2,8 @@
 // page, the card is on Users). Writes go through admin-only database functions; the aoe2companion calls run in
 // the admin's own browser (lib/community.ts).
 //   useCommunity()        every row (hidden ones too, for admins) + the LOS6 accounts, live
-//   syncCommunity()       pull every Pakistani-flag player from aoe2companion, then their linked accounts
+//   syncCommunity()       pull every Pakistani-flag player from aoe2companion, then their linked accounts,
+//                         then everyone's games in the last 7 days
 //   addCommunity(link)    add an account by aoe2companion link / ID (un-hides it if hidden)
 //   setCommunityHidden(), removeCommunity()
 //   communityActions()    Copilot: status / search / add / hide / show / remove (admins)
@@ -10,7 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./auth";
 import { offerUndo } from "./undo";
-import { fetchAccount, fetchLinks, fetchPkPlayers, profileIdFrom, splitClan, type CommunityPlayer } from "./community";
+import { fetchAccount, fetchLinks, fetchPkPlayers, fetchWeek, profileIdFrom, splitClan, type CommunityPlayer } from "./community";
 
 export type CommunityRow = CommunityPlayer & { hidden: boolean; linked_at?: string | null };
 export type CommunityState = { synced_at: string | null; found: number | null };
@@ -85,7 +86,18 @@ export async function syncCommunity(opts: { onProgress?: (t: string) => void; si
     const links = await fetchLinks(toLink.slice(i, i + 25), (t) => onProgress?.(`${t.replace(/(\d+) of \d+/, (_m, k) => `${i + Number(k)} of ${toLink.length}`)}`), signal);
     linked += await rpc<number>("community_link", { p_rows: links });
   }
-  return { ...res, linked, missed };
+  // games in the last 7 days (and the true last game, unranked lobbies included), 60 accounts at a time,
+  // saved as it goes
+  const { data: shown } = await supabase.from("community_players").select("profile_id").eq("hidden", false);
+  const all = ((shown ?? []) as { profile_id: number }[]).map((r) => r.profile_id);
+  let counted = 0;
+  for (let i = 0; i < all.length; i += 60) {
+    const wk = await fetchWeek(all.slice(i, i + 60), (t) => onProgress?.(t.replace(/players (\d+)–(\d+) of \d+/, (_m, a, b) => `players ${i + Number(a)}–${i + Number(b)} of ${all.length}`)), signal);
+    const rows = [...wk].map(([profile_id, week]) => ({ profile_id, week, last_match: week.length ? new Date(1000 * Math.max(...week.map((g) => g[1]))).toISOString() : null }));
+    await rpc("community_week", { p_rows: rows });
+    counted += rows.filter((r) => r.week.length).length;
+  }
+  return { ...res, linked, missed, counted };
 }
 
 /** Add someone by aoe2companion link or profile ID. Returns the account added. */

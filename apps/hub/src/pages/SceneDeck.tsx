@@ -29,7 +29,7 @@ const SCENE_ICON: Record<string, typeof Radio> = {
 };
 const ROLE_ICON: Record<AudioRole, [typeof Mic, typeof Mic]> = { casters: [Mic, MicOff], game: [Volume2, VolumeX], music: [Music, Music] };
 const REPLAY_LENGTHS = [10, 20, 30];
-const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|ffmpeg_source|vlc_source)/;
+const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audio|ffmpeg_source|vlc_source)/;
 
 /** canSetUp: may change which mics each scene uses and what each audio input is (admins). The crew just uses the deck. */
 export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: HL; canSetUp?: boolean }) {

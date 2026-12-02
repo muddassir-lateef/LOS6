@@ -20,7 +20,7 @@ import { inputOverride, inputWanted, ROLE_LABEL, roleOf, ROLES, sceneAudio, type
 import { SITE_URL } from "../lib/site";
 import "./scenePane.css";
 
-const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|ffmpeg_source|vlc_source)/;
+const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audio|ffmpeg_source|vlc_source)/;
 
 /** Opens the pane for a scene (from anywhere on the dashboard). */
 export const openScenePane = (scene: string) => dispatchEvent(new CustomEvent("los6:scene-pane", { detail: scene }));

@@ -265,7 +265,9 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
           )}
           <p className="muted small">
             <b>Game sound:</b> Rebuild adds <b>{GAME_SOUND_INPUT}</b>, which only hears CaptureAge (or the AoE2 window). Keep <b>Desktop Audio muted</b> all the time:
-            it would put Discord and Windows sounds on stream. The window capture itself has no sound, so nothing doubles up. The Ready check warns if Desktop Audio is on.
+            it would put Discord and system sounds on stream. The window capture itself has no sound, so nothing doubles up. The Ready check warns if Desktop Audio is on.
+            <br /><b>Linux:</b> the game capture works on X11 and Wayland (on Wayland, OBS asks once which window to share: pick CaptureAge).
+            Game-only sound needs the <b>obs-pipewire-audio-capture</b> plugin (OBS has no app audio capture built in on Linux); install it, restart OBS, then Rebuild.
           </p>
         </div>
       </section>

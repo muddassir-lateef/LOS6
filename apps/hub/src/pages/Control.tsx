@@ -1191,7 +1191,7 @@ function OverlayControls({ hub, only }: { hub: Hub; only?: OverlayPart[] }) {
 
 // Real audio: devices, desktop/app capture, media files. Browser sources (our overlays and
 // the silent camera feeds) and video captures also get a mixer channel in OBS; hide those.
-const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|ffmpeg_source|vlc_source)/;
+const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audio|ffmpeg_source|vlc_source)/;
 const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LOS6 Comms") || a.name === CASTER_MIC_INPUT || AUDIO_KIND.test(a.kind);
 
 /** The OBS mixer. compact: no card, no tools, only the real audio sources (the scene pane). */

@@ -247,68 +247,117 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
 ];
 
 const GAME_CAPTURE = "LOS6 Game Capture";
+/** CaptureAge first (the observer spectates in it), the AoE2 window as the fallback (Steam/Proton names it steam_app_813780) */
+const GAME_RE = [/CaptureAge|CA:DE/i, /AoE2DE|Age of Empires II|steam_app_813780/i];
+/** an input's settings before the rebuild, with its kind (only reused by the same kind: a Windows choice means nothing on Linux) */
+export type PrevInput = { kind: string; settings: Record<string, unknown> } | null;
+
+/** Pick CaptureAge (else AoE2) from one of an input's list properties; null when neither is running. */
+async function pickGame(obs: OBSWebSocket, inputName: string, props: string[]) {
+  for (const propertyName of props) {
+    try {
+      const { propertyItems } = await obs.call("GetInputPropertiesListPropertyItems", { inputName, propertyName });
+      const items = propertyItems as { itemName: string; itemValue: string }[];
+      for (const re of GAME_RE) {
+        const it = items.find((x) => re.test(`${x.itemName} ${x.itemValue}`));
+        if (it) return { prop: propertyName, ...it };
+      }
+    } catch { /* not this input's property */ }
+  }
+  return null;
+}
+
+const kindsOf = async (obs: OBSWebSocket) => new Set((await obs.call("GetInputKindList")).inputKinds as string[]);
+const isLinux = (k: Set<string>) => [...k].some((x) => /^(pulse_|alsa_|jack_|xcomposite_|xshm_|pipewire)/i.test(x));
 
 /**
- * The game's own sound: an Application Audio Capture (built into OBS 28+, Windows) that only
- * hears CaptureAge (or the AoE2 window), so Desktop Audio can stay muted (no Discord or Windows
- * sounds on stream). It sits in the Game slot, so it plays wherever the game is on screen; the
- * scene presets mute it where the game's sound isn't wanted (e.g. the Replay scene).
+ * The game's own sound, hearing only CaptureAge (or the AoE2 window), so Desktop Audio can stay muted (no
+ * Discord or system sounds on stream). It sits in the Game slot, so it plays wherever the game is on screen;
+ * the scene presets mute it where the game's sound isn't wanted (e.g. the Replay scene).
+ *   Windows: Application Audio Capture (built into OBS 28+).
+ *   Linux:   the obs-pipewire-audio-capture plugin's Application Audio Capture (OBS has none built in).
  */
-async function addGameSound(obs: OBSWebSocket, scene: string, previous: Record<string, unknown> | null, log: (s: string) => void) {
-  const { inputKinds } = await obs.call("GetInputKindList");
-  if (!(inputKinds as string[]).includes("wasapi_process_output_capture")) {
-    log("Application Audio Capture isn’t available (needs OBS 28+ on Windows): add the game’s sound another way.");
+const SOUND_KINDS = [
+  { kind: "wasapi_process_output_capture", props: ["window"], base: { priority: 2 /* match by executable */ } },
+  { kind: "pipewire_audio_application_capture", props: ["TargetName"], base: {} },
+];
+async function addGameSound(obs: OBSWebSocket, scene: string, previous: PrevInput, log: (s: string) => void) {
+  const kinds = await kindsOf(obs);
+  const k = SOUND_KINDS.find((x) => kinds.has(x.kind));
+  if (!k) {
+    log(isLinux(kinds)
+      ? "Game sound on Linux needs the obs-pipewire-audio-capture plugin (OBS has no app audio capture built in): install it, restart OBS and Rebuild. Until then, add the game’s sound by hand; keep Desktop Audio muted."
+      : "Application Audio Capture isn’t available (needs OBS 28+): add the game’s sound another way.");
     return;
   }
-  const settings: Record<string, unknown> = previous ?? { priority: 2 /* match by executable */ };
-  await obs.call("CreateInput", { sceneName: scene, inputName: GAME_SOUND_INPUT, inputKind: "wasapi_process_output_capture", inputSettings: settings as any, sceneItemEnabled: true });
-  if (settings.window) return log("Game sound keeps its previous program");
-  try {
-    const { propertyItems } = await obs.call("GetInputPropertiesListPropertyItems", { inputName: GAME_SOUND_INPUT, propertyName: "window" });
-    const items = propertyItems as { itemName: string; itemValue: string }[];
-    const match = (re: RegExp) => items.find((it) => re.test(`${it.itemName} ${it.itemValue}`));
-    const pick = match(/CaptureAge|CA:DE/i) ?? match(/AoE2DE|Age of Empires II/i);
-    if (pick) {
-      await obs.call("SetInputSettings", { inputName: GAME_SOUND_INPUT, inputSettings: { window: pick.itemValue, priority: 2 } });
-      return log(`Game sound → ${pick.itemName}`);
-    }
-  } catch {}
+  const settings: Record<string, unknown> = previous?.kind === k.kind ? previous.settings : { ...k.base };
+  await obs.call("CreateInput", { sceneName: scene, inputName: GAME_SOUND_INPUT, inputKind: k.kind, inputSettings: settings as any, sceneItemEnabled: true });
+  if (previous?.kind === k.kind && k.props.some((p) => settings[p])) return log("Game sound keeps its previous program");
+  const pick = await pickGame(obs, GAME_SOUND_INPUT, k.props);
+  if (pick) {
+    await obs.call("SetInputSettings", { inputName: GAME_SOUND_INPUT, inputSettings: { ...k.base, [pick.prop]: pick.itemValue } as any });
+    return log(`Game sound → ${pick.itemName}`);
+  }
   log(`Game sound created. Open CaptureAge, then pick it in OBS → “${GAME_SOUND_INPUT}” → Properties (or rebuild).`);
 }
 
 /**
- * Window capture for the observer's view. The observer spectates in CaptureAge
- * (CA:DE), so that window is preferred; the AoE2 game window is the fallback.
- * Reuses the previous window choice across rebuilds. Windows-only source kind;
- * on other platforms the placeholder stays and the user adds a capture.
+ * Capture of the observer's view: CaptureAge (CA:DE) preferred, the AoE2 window as the fallback. Reuses the
+ * previous window across rebuilds.
+ *   Windows:      Window Capture, "Windows 10 (1903 and up)" method (GPU windows come out black with BitBlt).
+ *   Linux (X11):  Window Capture (Xcomposite), picked by window like on Windows.
+ *   Linux (Wayland): Window Capture (PipeWire). Apps can't be picked from outside there: OBS opens the
+ *                 system's "share a window" dialog, the operator picks CaptureAge once, and OBS remembers it.
+ *   Otherwise a whole-screen capture (X11 screen, Windows display, macOS screen): the game must be on it.
+ * With none of these the placeholder stays and the operator adds a capture by hand. Any capture that isn't
+ * pointed at a window yet sits over the "Game feed" placeholder, which shows until it draws something.
  */
-async function addGameCapture(obs: OBSWebSocket, scene: string, previous: Record<string, unknown> | null, log: (s: string) => void) {
-  const { inputKinds } = await obs.call("GetInputKindList");
-  if (!(inputKinds as string[]).includes("window_capture")) {
-    log("Window capture isn't available on this OS: add your game capture to the Game slot by hand.");
+const CAPTURE_KINDS = [
+  { kind: "window_capture", props: ["window"], base: { capture_cursor: false, priority: 2 /* match by executable */, method: 2 } },
+  { kind: "xcomposite_input", props: ["capture_window"], base: { show_cursor: false } },
+  { kind: "pipewire-window-capture-source", props: [], base: { ShowCursor: false } },
+  { kind: "pipewire-screen-capture-source", props: [], base: { ShowCursor: false } },
+  { kind: "pipewire-desktop-capture-source", props: [], base: { ShowCursor: false } },
+  // whole screen only: last resorts
+  { kind: "xshm_input", props: [], base: { show_cursor: false }, screen: true },
+  { kind: "monitor_capture", props: [], base: { capture_cursor: false }, screen: true },
+  { kind: "screen_capture", props: [], base: { show_cursor: false }, screen: true },
+  { kind: "display_capture", props: [], base: { show_cursor: false }, screen: true },
+] as { kind: string; props: string[]; base: Record<string, unknown>; screen?: boolean }[];
+async function addGameCapture(obs: OBSWebSocket, scene: string, previous: PrevInput, log: (s: string) => void) {
+  const kinds = await kindsOf(obs);
+  // a PipeWire capture under a name we don't know yet (OBS renames these now and then) counts too
+  const k = CAPTURE_KINDS.find((x) => kinds.has(x.kind))
+    ?? [...kinds].filter((x) => /^pipewire.*capture/i.test(x) && !/audio/i.test(x)).map((kind) => ({ kind, props: [] as string[], base: {} as Record<string, unknown>, screen: false }))[0];
+  if (!k) {
+    log("This OBS has no window capture: add your game capture to the Game slot by hand.");
     return null;
   }
-  // method 2 = "Windows 10 (1903 and up)" capture: GPU-rendered windows (CaptureAge, the game)
-  // often come out black with the older BitBlt method.
-  const settings: Record<string, unknown> = previous ?? { capture_cursor: false, priority: 2 /* match by executable */, method: 2 };
+  const same = previous?.kind === k.kind;
+  const settings: Record<string, unknown> = same ? previous!.settings : { ...k.base };
   const { sceneItemId } = await obs.call("CreateInput", {
-    sceneName: scene, inputName: GAME_CAPTURE, inputKind: "window_capture", inputSettings: settings as any, sceneItemEnabled: true,
+    sceneName: scene, inputName: GAME_CAPTURE, inputKind: k.kind, inputSettings: settings as any, sceneItemEnabled: true,
   });
-  let hasWindow = Boolean(settings.window);
-  if (!hasWindow) {
-    try {
-      const { propertyItems } = await obs.call("GetInputPropertiesListPropertyItems", { inputName: GAME_CAPTURE, propertyName: "window" });
-      const items = propertyItems as { itemName: string; itemValue: string }[];
-      const match = (re: RegExp) => items.find((it) => re.test(`${it.itemName} ${it.itemValue}`));
-      const pick = match(/CaptureAge|CA:DE/i) ?? match(/AoE2DE|Age of Empires II/i);
-      if (pick) {
-        await obs.call("SetInputSettings", { inputName: GAME_CAPTURE, inputSettings: { window: pick.itemValue, priority: 2, method: 2 } });
-        hasWindow = true;
-        log(`Game capture → ${pick.itemName}`);
-      }
-    } catch {}
-  } else {
-    log("Game capture keeps its previous window");
+  if (k.screen) {
+    log("Game capture: this OBS only captures the whole screen. Put CaptureAge (or the game) full screen on that display, or swap “LOS6 Game Capture” for a window capture in the Game slot.");
+    return { id: sceneItemId as number, hasWindow: false };
+  }
+  // PipeWire (Wayland): the choice lives in a restore token; without one OBS is showing the share dialog now
+  if (!k.props.length) {
+    const kept = same && Boolean(settings.RestoreToken);
+    log(kept ? "Game capture keeps its previous window"
+      : `Game capture (Wayland): OBS is asking what to share. Pick the CaptureAge or “Age of Empires II” window (not the monitor). No dialog? OBS → “${GAME_CAPTURE}” → Properties → Open Selector. Some desktops ask again after OBS restarts.`);
+    return { id: sceneItemId as number, hasWindow: kept };
+  }
+  let hasWindow = same && k.props.some((p) => settings[p]);
+  if (hasWindow) log("Game capture keeps its previous window");
+  else {
+    const pick = await pickGame(obs, GAME_CAPTURE, k.props);
+    if (pick) {
+      await obs.call("SetInputSettings", { inputName: GAME_CAPTURE, inputSettings: { ...k.base, [pick.prop]: pick.itemValue } as any });
+      hasWindow = true;
+      log(`Game capture → ${pick.itemName}`);
+    }
   }
   if (!hasWindow) log(`Game capture created. Open CaptureAge, then pick its window in OBS → “${GAME_CAPTURE}” → Properties (or rebuild).`);
   return { id: sceneItemId as number, hasWindow };
@@ -370,10 +419,10 @@ export async function removeLos6(obs: OBSWebSocket, log: (s: string) => void) {
   }
   const { inputs } = await obs.call("GetInputList");
   // Remember which window the game capture (and game sound) was pointed at, so a rebuild doesn't lose it.
-  const settingsOf = async (name: string) =>
-    (inputs as { inputName: string }[]).some((i) => i.inputName === name)
-      ? ((await obs.call("GetInputSettings", { inputName: name })).inputSettings as Record<string, unknown>)
-      : null;
+  const settingsOf = async (name: string): Promise<PrevInput> => {
+    const inp = (inputs as { inputName: string; inputKind: string }[]).find((i) => i.inputName === name);
+    return inp ? { kind: inp.inputKind, settings: (await obs.call("GetInputSettings", { inputName: name })).inputSettings as Record<string, unknown> } : null;
+  };
   const captureSettings = await settingsOf(GAME_CAPTURE);
   const soundSettings = await settingsOf(GAME_SOUND_INPUT);
   for (const inp of inputs as { inputName: string }[]) {

@@ -65,12 +65,12 @@ export function guessRole(a: AudioInput): AudioRole | "none" {
   if (a.name === GAME_SOUND_INPUT) return "game";
   if (a.name.startsWith("LOS6")) return "none"; // our comms feeds, replay player and overlays
   if (/music|spotify|playlist|song|bgm|lofi/.test(n)) return "music";
-  // Desktop Audio would carry Discord and Windows sounds too: it stays muted (the Ready check says so);
+  // Desktop Audio would carry Discord and system sounds too: it stays muted (the Ready check says so);
   // the game's sound comes from LOS6 Game Sound (Setup), which only hears CaptureAge / AoE2.
-  if (/wasapi_output/.test(a.kind) || /^desktop audio/.test(n)) return "none";
-  if (/game|aoe|captureage/.test(n) || /wasapi_process_output/.test(a.kind)) return "game";
+  if (/wasapi_output|pulse_output|pipewire_audio_output/.test(a.kind) || /^desktop audio/.test(n)) return "none";
+  if (/game|aoe|captureage/.test(n) || /wasapi_process_output|pipewire_audio_application/.test(a.kind)) return "game";
   if (/mic|caster|\bdesk\b|host|rode|shure|yeti|headset|voice/.test(n)) return "casters";
-  if (/wasapi_input|coreaudio_input/.test(a.kind)) return "casters";
+  if (/wasapi_input|coreaudio_input|pulse_input|alsa_input|pipewire_audio_input/.test(a.kind)) return "casters";
   return "none";
 }
 export const roleOf = (cfg: HubConfig, a: AudioInput) => cfg.audioRoles?.[a.name] ?? guessRole(a);

@@ -84,7 +84,7 @@ const D = await tab();
 await D.send("Page.addScriptToEvaluateOnNewDocument", { source: blockAutomations });
 await D.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 await D.send("Page.navigate", { url: at("/__blank") }); await sleep(600);
-await D.ev(signIn(`localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.config", JSON.stringify({ obs: { host: "127.0.0.1", port: 4466, password: "" } }))`));
+await D.ev(signIn(`localStorage.setItem("los6.livePart","air"); localStorage.setItem("los6.flowTab","on"); localStorage.setItem("los6.config", JSON.stringify({ obs: { host: "127.0.0.1", port: 4466, password: "" } }))`));
 await D.send("Page.navigate", { url: at("/los6/#live") }); await sleep(8000);
 const top = await D.ev(`document.querySelector('.dash-status')?.textContent ?? ''`);
 ok("one status pill instead of OBS / Overlays / Ready / Stream pills", /All good|to check|problem/.test(top) && !/OBS connected|Overlays synced|Ready \d/.test(top), top);

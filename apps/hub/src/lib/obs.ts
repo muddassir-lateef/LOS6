@@ -191,6 +191,7 @@ export function useObs() {
   const resolver = useRef<null | (() => Promise<ObsConnection | null>)>(null);
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
   const retrying = useRef(false); // only one reconnect loop at a time
+  const lastCode = useRef<number | null>(null); // the last failed attempt's close code (4007–4009: OBS said no to the password)
 
   /** One attempt; true when connected. */
   const attempt = useCallback(
@@ -230,6 +231,7 @@ export function useObs() {
       } finally {
         inAttempt.current = false;
       }
+      lastCode.current = last?.code ?? null;
       setError(explain(last, c));
       return false;
     },
@@ -243,7 +245,34 @@ export function useObs() {
       resolver.current = follow ?? null;
       setStatus("connecting");
       setError(null);
-      if (!(await attempt(c))) setStatus("disconnected");
+      if (await attempt(c)) return;
+      // A remote OBS PC that didn't answer: a connector that has just started has a brand-new tunnel address,
+      // which can take up to a minute to work (and a browser that looked it up too early keeps failing for a
+      // bit). Keep trying for ~90 s, looking up its latest address each time. A password problem stops at once.
+      const pw = lastCode.current === 4007 || lastCode.current === 4008 || lastCode.current === 4009;
+      if (!follow || pw) { setStatus("disconnected"); return; }
+      retrying.current = true;
+      let tries = 1;
+      const again = async () => {
+        if (resolver.current !== follow || !retrying.current) return;
+        tries++;
+        const next = await follow().catch(() => null);
+        if (next && (await attempt(next))) { retrying.current = false; return; }
+        const nopw = lastCode.current === 4007 || lastCode.current === 4008 || lastCode.current === 4009;
+        if (nopw || tries >= 18) {
+          retrying.current = false;
+          setStatus("disconnected");
+          if (!nopw) setError(next
+            ? "Couldn't reach the OBS PC for 90 seconds. Check the LOS6 Connector window there shows “Online”; if it does, close it and run it again (it gets a fresh address), then Connect."
+            : "That OBS PC is offline: its LOS6 Connector window isn't running (or lost the internet).");
+          return;
+        }
+        waiting(tries);
+        retry.current = setTimeout(again, 5000);
+      };
+      const waiting = (n: number) => setError(`The OBS PC didn't answer yet: a connector that just started can take up to a minute. Trying again (${n + 1} of 18)…`);
+      waiting(tries);
+      retry.current = setTimeout(again, 5000);
     },
     [attempt],
   );

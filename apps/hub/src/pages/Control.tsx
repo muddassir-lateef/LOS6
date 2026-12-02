@@ -4,6 +4,7 @@ import {
   Medal,
   Settings2,
 } from "lucide-react";
+import { useFlowTab } from "../lib/flowTab";
 import { PlayerCardBar } from "../components/PlayerCardBar";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
@@ -621,10 +622,13 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
   const { info } = obs;
   const call = obs.obs.call.bind(obs.obs);
   const on = obs.status === "connected";
-  const [part, setPartState] = useState<LivePart>(() => {
+  // the Show flow tab is off unless Settings turns it on (lib/flowTab.ts): then On air stands in for it
+  const flowTab = useFlowTab();
+  const [stored, setPartState] = useState<LivePart>(() => {
     try { const v = localStorage.getItem("los6.livePart"); if (v === "flow" || v === "air" || v === "match" || v === "graphics") return v; } catch {}
-    return "flow";
+    return "air";
   });
+  const part: LivePart = stored === "flow" && !flowTab ? "air" : stored;
   const setPart = (p: LivePart) => { setPartState(p); try { localStorage.setItem("los6.livePart", p); } catch {} };
   const [record, setRecord] = useState<{ series: string; game: number; key: number } | null>(null);
   // "Waiting for you" (top bar) jumps here: a part of Live, and maybe a game's record form
@@ -671,7 +675,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
   return (
     <div className="live-grid">
       <nav className="live-parts" aria-label="Live">
-        {LIVE_PARTS.map(({ id, label, icon: Icon, hint }) => (
+        {LIVE_PARTS.filter((p) => p.id !== "flow" || flowTab).map(({ id, label, icon: Icon, hint }) => (
           <button key={id} className="live-part" aria-current={part === id ? "page" : undefined} onClick={() => setPart(id)} title={hint}>
             <Icon size={16} /> <span>{label}</span>
           </button>
@@ -688,7 +692,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
       ); })()}
       {(simOn || simOpen) && <SimulatorBar hub={hub} me={me ?? null} admin={admin} onClose={simOn ? undefined : () => setSimOpen(false)} />}
       <RunOfShow />
-      {part !== "flow" && <p className="muted small live-back">Full controls, for special needs. The usual steps are in <button className="btn btn-sm btn-ghost" onClick={() => setPart("flow")}><Route size={14} /> Show flow</button></p>}
+      {flowTab && part !== "flow" && <p className="muted small live-back">Full controls, for special needs. The usual steps are in <button className="btn btn-sm btn-ghost" onClick={() => setPart("flow")}><Route size={14} /> Show flow</button></p>}
       {part === "flow" && (
         // the flow on the left; the whole Replays panel stays on the right (sticky), whatever the step
         <div className="flow-layout">

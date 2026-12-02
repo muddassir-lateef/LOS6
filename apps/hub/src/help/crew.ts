@@ -79,7 +79,7 @@ Start with the **status pill** in the top bar ("All good" / "2 to check"): click
 The bar at the top of Live reads the **Schedule** tab: **On time** or **12 min behind**, what's on now and next, and a heads-up before a break runs over. **Push back 12 min** moves that set and the rest of today on the Schedule (asks first; Undo works; nothing changes on stream).
 
 ## Show flow
-**Live → Show flow** (the first part of Live) runs a set as one guided path: one big button for the usual next move, a few other choices, the scenes that fit, and the Replays panel on the right. The whole walk-through: [Running a set with Show flow](/help/show-flow).
+**Live → Show flow** runs a set as one guided path (its tab is off by default: turn it on in **Settings → Show flow tab**; without it Live opens on **On air**): one big button for the usual next move, a few other choices, the scenes that fit, and the Replays panel on the right. The whole walk-through: [Running a set with Show flow](/help/show-flow).
 
 ## Show flow and Full controls
 Everything usual happens in **Live → Show flow**: from **Doors open** to **End of day**, one big button for what's next. **On air**, **Match** and **Graphics** are the **Full controls**, for special needs (a scene the flow doesn't offer, the mixer, fixing a result, a TV list); each has a **Show flow** button back.
@@ -138,7 +138,7 @@ Open **{site}/remote** on your phone (crew sign-in): big buttons for instant rep
     summary: "The easy way to run a set: Live → Show flow, step by step, with the replays beside it.",
     keywords: "show flow guided steps rail next button choices automatic prediction payout replays pane random drafts rehearsal keyboard space pre-show check player card road head to head",
     body: `
-**Live → Show flow** is the first part of Live and the easiest way to run a set. It shows only what's needed right now: one big button for the usual next move, a few other choices, the scenes that fit, and the replays on the right. Everything else is one click away in **On air**, **Match** and **Graphics** (**Full controls**).
+**Live → Show flow** is the easiest way to run a set. Its tab is hidden until you turn on **Settings → Show flow tab** (per dashboard); without it, Live opens on **On air**, which has the scenes, replays, player cards and the same keys. It shows only what's needed right now: one big button for the usual next move, a few other choices, the scenes that fit, and the replays on the right. Everything else is one click away in **On air**, **Match** and **Graphics** (**Full controls**).
 
 It reads where the set really is (drafts, game timer, game log, the scene on air). A reload, a second laptop, or someone pressing buttons in On air or Match never confuses it: it just moves to the right step.
 

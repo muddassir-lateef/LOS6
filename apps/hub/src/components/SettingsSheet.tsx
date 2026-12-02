@@ -13,6 +13,7 @@ import type { ThemeMode } from "../lib/theme";
 import { offerUndo } from "../lib/undo";
 import { FEATURES, featureOn } from "../lib/features";
 import { HelpLink } from "./HelpDrawer";
+import { setFlowTab, useFlowTab } from "../lib/flowTab";
 
 type Hub = ReturnType<typeof useHubState>;
 
@@ -27,6 +28,7 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
   }, [open, onClose]);
+  const flowTab = useFlowTab();
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   if (!open) return null;
@@ -62,6 +64,7 @@ export function SettingsSheet({ open, onClose, hub, config, setConfig, eventDay,
         <h3>This dashboard</h3>
         <p className="muted xs">Only here: other people’s dashboards keep their own.</p>
         <Row label="Event-day mode" hint="Hides Setup, Sign-ups, Teams, Venue plan and Event info from the menu." on={eventDay} onChange={() => flip("Event-day mode", eventDay, setEventDay)} />
+        <Row label="Show flow tab" hint="Live → Show flow: the set step by step. Off, Live opens on On air (scenes, replays, player cards, the same keys)." on={flowTab} onChange={() => flip("Show flow tab", flowTab, setFlowTab)} />
         <Row label="½ speed replays" hint="Instant replays and Play on air run in slow motion. Shift+R is always slow." on={slow} onChange={() => flip("½ speed replays", slow, setSlow)} />
         <div className="set-row">
           <span><b>Look</b><small>Light, dark, or follow this device.</small></span>

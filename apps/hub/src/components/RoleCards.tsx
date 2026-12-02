@@ -122,7 +122,7 @@ export function YourShowMatch({ me }: { me?: string }) {
       <ul className="rw-list">
         {t.players.map((p) => <li key={p.user_id}>{p.user_id === t.captain && <Crown size={14} aria-label="Captain" />}<span>{p.name}{p.user_id === me ? " (you)" : ""}{p.user_id === t.captain ? ", captain" : ""}</span></li>)}
       </ul>
-      <p className="muted small">{t.captain === me ? "You’re the captain: when the draft starts it shows here, with Open as captain." : captain ? `${captain.name} does the draft; it shows here when it starts, so you can watch.` : "The draft shows here when it starts."} You can’t stake Indy Coins on this match.</p>
+      <p className="muted small">{t.captain === me ? "You’re the captain: when the draft starts it shows here, with Open as captain." : captain ? `${captain.name} does the draft; it shows here when it starts, so you can watch.` : "The draft shows here when it starts."} You can stake Indy Coins on this match like anyone.</p>
       <div className="rw-actions"><a className="btn btn-sm btn-ghost" href="/help/captains">How the draft works</a></div>
     </section>
   );

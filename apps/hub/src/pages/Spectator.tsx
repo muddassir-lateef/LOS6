@@ -313,7 +313,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
         <SectionHead icon={Coins} title="How Indy Coin works" img="/brand/coin-96.webp" />
         <ol className="card sp-steps">
           <li><span>1</span><div><b>Get coins</b><p>Everyone starts with {coinFmt(START_COINS)}. Every poll you vote in adds {VOTE_REWARD}.</p></div></li>
-          <li><span>2</span><div><b>Predict</b><p>Stake at least {MIN_STAKE} on a prediction before it locks. Right callers split the whole pot by stake, plus {HOUSE_BONUS} from the house. Players can't stake on their own series.</p></div></li>
+          <li><span>2</span><div><b>Predict</b><p>Stake at least {MIN_STAKE} on a prediction before it locks. Right callers split the whole pot by stake, plus {HOUSE_BONUS} from the house.</p></div></li>
           <li><span>3</span><div><b>Climb</b><p>The leaderboard is on stream and on the venue TVs. Top holders get crowned at the end.</p></div></li>
         </ol>
         <p className="muted xs sp-note">Indy Coins are just for fun. They can’t be bought or cashed out. <a href="/help/predictions">Full rules and examples</a></p>

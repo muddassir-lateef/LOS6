@@ -22,6 +22,8 @@ export type RemoteRunner = {
   clip: (seconds?: number) => Promise<{ id: string; label: string | null; game: number | null } | null>;
   /** Saves the last N seconds and plays it (returns once it starts; playback carries on). */
   replay: (seconds: number, slow: boolean) => Promise<{ id: string; game: number | null } | null>;
+  /** why a clip of this length can't be taken now (a replay on air or just ended), or null */
+  replayBlock?: (seconds: number) => string | null;
   playLast: (series?: string | null, game?: number | null, o?: { slow?: boolean }) => string;
   stop: () => void;
   /** Mutes (or unmutes) the caster mics, held through scene cuts; returns how many mics. */
@@ -93,12 +95,16 @@ export function useRemoteRunner(obs: Obs, runner: RemoteRunner, me: { id: string
       const secs = Math.min(120, Math.max(5, Number(row.args.seconds) || 20));
       try {
         if (row.cmd === "clip") {
+          const why = r.replayBlock?.(secs);
+          if (why) throw new Error(why);
           const h = await r.clip(secs);
           if (!h) throw new Error("couldn't save it (is the replay buffer running?)");
           result = `Saved the last ${secs} s${h.game ? ` (game ${h.game})` : ""}.`;
           args = { ...row.args, clipId: h.id };
         } else if (row.cmd === "replay") {
           const slow = row.args.slow === true;
+          const why = r.replayBlock?.(secs);
+          if (why) throw new Error(why);
           const h = await r.replay(secs, slow);
           if (!h) throw new Error("couldn't save it (is the replay buffer running?)");
           result = `Replaying the last ${secs} s${slow ? " at half speed" : ""}.`;

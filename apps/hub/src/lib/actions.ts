@@ -43,6 +43,10 @@ export type BroadcastAction = {
 export type ReplayControls = {
   clip: (seconds?: number) => Promise<unknown>;
   instant: (seconds?: number, o?: { slow?: boolean }) => Promise<unknown>;
+  /** why a clip of this length can't be taken now (a replay on air or just ended), or null */
+  replayBlock?: (seconds: number) => string | null;
+  /** the clip length used last (the default) */
+  lastLen?: number;
   playStarred: () => Promise<void>;
   /** Plays the latest clip of a game (or the series) once. */
   playLast: (series?: string | null, game?: number | null, o?: { slow?: boolean }) => string;
@@ -128,6 +132,8 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
         { name: "slow", type: "boolean", description: "true = half speed (slow motion)", optional: true },
       ],
       run: async (a) => {
+        const why = replay.replayBlock?.(a?.seconds === undefined ? replay.lastLen ?? 20 : clampTiming("replaySecs", a.seconds));
+        if (why) throw new Error(why);
         const back = sceneLabel(obs.info.program);
         await applySceneAudio(obs, config, "Replay", "before");
         await replay.instant(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds), a?.slow === undefined || a?.slow === "" ? {} : { slow: a.slow === true || a.slow === "true" });
@@ -136,7 +142,11 @@ export function broadcastActions(ctx: { obs: Obs; hub: Hub; config: HubConfig; r
     },
     { id: "replay.clip", label: "Save a clip", risk: "safe", description: "Save the last N seconds to the highlights list without playing it.",
       params: [{ name: "seconds", type: "number", description: "Clip length", optional: true, min: TIMING.replaySecs.min, max: TIMING.replaySecs.max }],
-      run: async (a) => { await replay.clip(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds)); } },
+      run: async (a) => {
+        const why = replay.replayBlock?.(a?.seconds === undefined ? replay.lastLen ?? 20 : clampTiming("replaySecs", a.seconds));
+        if (why) throw new Error(why);
+        await replay.clip(a?.seconds === undefined ? undefined : clampTiming("replaySecs", a.seconds));
+      } },
     { id: "replay.reel", label: "Play the highlight reel", risk: "safe", description: "Play every starred clip back to back, then cut back.", run: () => replay.playStarred() },
     { id: "replay.loop", label: "Loop a game's highlights", risk: "safe",
       description: "Play the clips of one game over and over on the Replay scene until stopped (replay.stop) or someone cuts to another scene. Clips are tagged with the game that was running when they were saved.",

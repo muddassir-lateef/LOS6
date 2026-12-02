@@ -217,6 +217,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   // the phone replay remote (/remote): this dashboard runs its commands while it has OBS
   useRemoteRunner(obs, {
     clip: (s) => hl.clip(s),
+    replayBlock: hl.replayBlock,
     replay: async (s, slow) => {
       const h = await hl.clip(s);
       if (h) void hl.playList([{ ...h, label: h.label || "Instant replay" }], { slow });

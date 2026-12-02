@@ -186,7 +186,7 @@ It reads where the set really is (drafts, game timer, game log, the scene on air
 - The **Break** scene's corner also shows the sets **later today** with the time each is now likely to start (the set on air, or one that's overdue, pushes the rest back), and **Up next** shows the likely start when a set is running late.
 
 ## Showcase reels
-In the Replays pane, **Showcase…** lists every team and player with clips tagged **Good play by…** (with how many). **Play** plays them all once, oldest first, with "Showcase · their name" and "3 of 7" on the Replay badge; **Loop** plays them until Stop. Tag good plays all event and the reels build up to the Grand Final.
+In the Replays pane, **Showcase…** lists every team and player with clips tagged **Good play by…** (with how many), and every set and game with clips (**M3 · whole set**, **M3 · game 2**: all of their clips, tagged or not). **Play** plays them all once, oldest first, with the name and "3 of 7" on the Replay badge; **Loop** plays them until Stop. Tag good plays all event and the reels build up to the Grand Final.
 
 ## The day, start to end
 - **Doors open** (nothing played today, the stream not live yet): the **Ready list** right on the page (OBS, scenes, replay buffer, disk, audio, cameras, teams, the data, yesterday saved as a checkpoint, no simulation left on), and the big button **Go live**. Starting Soon with the countdown first.
@@ -330,7 +330,7 @@ With automations on, some steps happen by themselves; watch the strip under the 
 - **Prediction** (who wins): viewers stake coins; when settled, the people who called it split the whole pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions). A "who wins" between the two teams is paid out when you save the game's result; others you settle by clicking the right option.
 - When you open one it **pops up on everyone's phone and PC** with the countdown. The window ("closes after 2 min") runs on the server's clock, so it's the same everywhere.
 - Every prediction has a window (3 min if you don't set one), and the ones about the live series **lock by themselves when a game starts** (its line-up is saved). You can still lock earlier.
-- **Players can't stake** on predictions about their own series (the database refuses it).
+- **Players can stake** on predictions about their own series too, like anyone else.
 - Clicked the wrong answer? Click it again to undo, then the right one: payouts are redone. **Reopen** takes the payouts back and lets people vote again.
 - **Show on stream** puts a poll in the corner of whatever scene is on air, and on the venue TVs. Hide it when you're done.
 - Deleting a prediction gives everyone their stake back (and can't be undone). A **settled** one can't be deleted: Reopen it first (takes the payouts back), then delete.

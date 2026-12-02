@@ -74,7 +74,7 @@ export const GUIDE = {
 - **Space** presses the big button, **1** to **4** the other choices.
 - Before each set, the **Pre-show check** turns green when the mics hear sound, the scoreboard shows the set, its casters are named and its drafts are started.
 - **Player card** buttons put a player's card on stream for 12 s; **Head to head** and **Tonight's scenarios** are choices before a set, **What just changed** after one (Graphics → Standings scene and Teams scene have every view and **Rotate views**; Head to head, Team profile and Player leaders are on the **Teams** scene).
-- The Replays panel stays on the right; **R** and **H** work there too. **Showcase…** plays a team's or player's good plays.
+- The Replays panel stays on the right; **R** and **H** work there too. **Showcase…** plays a team's or player's good plays, or every clip of a set or one game (once, or on a loop).
 - **Automatic** shows the who-wins prediction (opens by itself when a game starts, 60 s) and the payout (its result on stream for 30 s).
 - The sections below are the same steps by hand.
 
@@ -238,7 +238,7 @@ export const GUIDE = {
 - **Predictions** (who wins): stake coins before the window closes (it locks when the game starts). If you called it, you split the whole pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions).
 - Below ${COMEBACK} coins? You are topped back up to ${COMEBACK} once a day.
 - The **predictor of the day** gets ${PREDICTOR_BONUS} bonus coins.
-- Players can't stake on their own matches.
+- You can stake on your own matches too.
 
 ## Fantasy league (My Team)
 - ${link("/fantasy")}: pick **3 players from 3 different teams** within **27 credits**, name your team, and make one player your **captain** (points ×2).

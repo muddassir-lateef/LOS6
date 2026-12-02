@@ -509,7 +509,8 @@ export function DraftOverlay() {
   const games = demo ? demo.games : (allGames ?? []).filter((g) => g.series_id === live?.id);
   const bestOf = demo ? demoBo : live?.best_of ?? 3;
   const size = demo ? demoSize : teamSize(live ?? undefined);
-  const names = { a: demo ? "Falcons" : s.teamA, b: demo ? "Lions" : s.teamB };
+  // ?demo&a=…&b=… tries long team names
+  const names = { a: demo ? q.get("a") || "Falcons" : s.teamA, b: demo ? q.get("b") || "Lions" : s.teamB };
   const playedIn = played(games);
   // the draft being played right now: maps first, then civs
   const active = maps && !maps.done ? maps : civs && !civs.done ? civs : null;
@@ -668,6 +669,9 @@ function CivBan({ e }: { e: DraftEntry }) {
   );
 }
 
+/** a team name's font size so it fits the 520px centre column on one line (48px for short names, down to 28) */
+const fitName = (name: string) => Math.max(28, Math.min(48, Math.floor(500 / (Math.max(name.length, 1) * 0.62))));
+
 function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
   active: LiveDraft | null; maps: LiveDraft | null; civs: LiveDraft | null; games: SeriesGame[]; bestOf: number;
   names: { a: string; b: string }; message?: string;
@@ -686,10 +690,13 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
             {message ? <b className="bc-dc-msg">{message}</b>
               : active && now && now.side !== "none" ? <>
                 <small>{active.isMaps ? "Map draft" : "Civ draft"} · turn {active.next + 1} of {active.turns.length}</small>
-                <b className="bc-dc-who" style={{ fontSize: names[sideOf(now.side as "host" | "guest")].length > 16 ? 36 : names[sideOf(now.side as "host" | "guest")].length > 12 ? 42 : undefined }}>{names[sideOf(now.side as "host" | "guest")]}</b>
+                <b className="bc-dc-who" style={{ fontSize: fitName(names[sideOf(now.side as "host" | "guest")]) }}>{names[sideOf(now.side as "host" | "guest")]}</b>
                 <span className={`bc-dc-act ${isPick(now.action) ? "pick" : "ban"}`}>{isPick(now.action) ? "picks" : "bans"} a {active.isMaps ? "map" : "civ"}</span>
               </>
-              : doneBoth ? <><small>Drafts complete</small><b className="bc-dc-msg">{decided ? `${a > b ? names.a : names.b} win the series` : `Game ${nextGame} up next`}</b></>
+              : doneBoth ? (decided
+                // the winner's name on its own line (a long one would run over the team columns otherwise)
+                ? <><small>Drafts complete</small><b className="bc-dc-who" style={{ fontSize: fitName(a > b ? names.a : names.b) }}>{a > b ? names.a : names.b}</b><span className="bc-dc-act pick">win the series</span></>
+                : <><small>Drafts complete</small><b className="bc-dc-msg">Game {nextGame} up next</b></>)
               : <><small>Waiting for the {maps?.done ? "civ" : "map"} draft</small><b className="bc-dc-msg">Starting soon</b></>}
           </motion.div>
         </AnimatePresence>
@@ -763,6 +770,7 @@ function useDemoSet(on: boolean, step: string | null, bo = 3, size = 3) {
   const games: SeriesGame[] = [];
   if (k >= g1) games.push({ series_id: "demo", game: 1, map: "Arabia", winner: "a", updated_at: "", civs: [...team("a", ["Lithuanians", "Persians", "Chinese"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Mayans", "Huns", "Byzantines"], ["Zain", "Omar", "Saad"])] });
   if (k >= g1 + 1) games.push({ series_id: "demo", game: 2, map: "Lombardia", winner: "b", updated_at: "", civs: [...team("a", ["Chinese", "Lithuanians", "Persians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Huns", "Byzantines", "Mayans"], ["Zain", "Omar", "Saad"])] });
+  if (k >= g1 + 2) games.push({ series_id: "demo", game: 3, map: "Arena", winner: "b", updated_at: "", civs: [...team("a", ["Persians", "Chinese", "Lithuanians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Byzantines", "Mayans", "Huns"], ["Zain", "Omar", "Saad"])] });
   return { maps, civs, games };
 }
 

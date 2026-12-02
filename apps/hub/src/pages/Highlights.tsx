@@ -135,6 +135,32 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
       });
     });
 
+  // A clip never holds replay footage (a replay of a replay of a replay…): no clip while a replay is on air
+  // (from any dashboard: OBS's program is the Replay scene), nor until a clip of that length would start
+  // after the replay ended.
+  const onReplay = !!playing || obs.info.program === REPLAY;
+  const offReplayAt = useRef(0);
+  const wasOnReplay = useRef(false);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (wasOnReplay.current && !onReplay) offReplayAt.current = Date.now();
+    wasOnReplay.current = onReplay;
+    if (onReplay) return;
+    // tick (for the buttons' countdown) until even the longest clip is clear of the replay
+    const until = offReplayAt.current + Math.max(...CLIP_LENGTHS) * 1000;
+    if (Date.now() >= until) return;
+    const t = setInterval(() => { setTick((x) => x + 1); if (Date.now() >= until) clearInterval(t); }, 500);
+    return () => clearInterval(t);
+  }, [onReplay]);
+  /** seconds until a clip of `secs` holds no replay (Infinity while one is on air; 0 = go) */
+  const replayWait = (secs: number) => (onReplay ? Infinity : Math.max(0, Math.ceil((offReplayAt.current + secs * 1000 - Date.now()) / 1000)));
+  /** why a clip of `secs` can't be taken now, or null */
+  const replayBlock = (secs: number) => {
+    const w = replayWait(secs);
+    return w === Infinity ? "A replay is on air: wait until it ends (a clip now would record the replay itself)."
+      : w > 0 ? `Wait ${w} s: a ${secs} s clip now would still have the replay in it.` : null;
+  };
+
   const [lastLen, setLastLen] = useState(() => {
     try { return Number(localStorage.getItem("los6.clipLen")) || DEFAULT_CLIP; } catch { return DEFAULT_CLIP; }
   });
@@ -143,6 +169,8 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     const secs = seconds ?? lastLen;
     if (seconds) { setLastLen(seconds); try { localStorage.setItem("los6.clipLen", String(seconds)); } catch {} }
     if (busy) return null;
+    const blocked = replayBlock(secs);
+    if (blocked) { setError(blocked); return null; }
     if (obs.info.replayBuffer !== true) {
       setError("The Replay Buffer isn’t running, so there’s nothing to clip yet.");
       return null;
@@ -181,7 +209,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
       setBusy(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, lastLen, obs.info.replayBuffer, obs.info.streaming, obs.info.recording, obs.info.program, hub.state.scoreboard, auth.profile?.id, clock, live]);
+  }, [busy, lastLen, onReplay, obs.info.replayBuffer, obs.info.streaming, obs.info.recording, obs.info.program, hub.state.scoreboard, auth.profile?.id, clock, live]);
 
   /** Changes a clip; with `text`, offers an undo that puts the changed fields back. */
   const update = async (id: string, patch: Partial<Highlight>, text?: string) => {
@@ -500,7 +528,7 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
   };
 
   const setSound = (on: boolean) => hub.patch({ show: { replaySound: on } });
-  return { items, busy, error, playing, looping, clip, instant, playStarred, loop, playLast, showcase, showcaseName, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, castersOn, setCasters, setCorner, slow, setSlow, sound, setSound, teams };
+  return { items, busy, error, playing, looping, clip, instant, replayWait, replayBlock, playStarred, loop, playLast, showcase, showcaseName, clipVote, playClipWinner, lastLen, update, remove, playList, stop, reload: load, series, clock, live, polls, pipOn, setPip, castersOn, setCasters, setCorner, slow, setSlow, sound, setSound, teams };
 }
 
 type HL = ReturnType<typeof useHighlights>;
@@ -565,10 +593,15 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
           <span className="hl-length-label"><Play size={15} /> Instant replay</span>
           {hl.playing ? (
             <button className="btn btn-danger" onClick={hl.stop} title="Stop and cut back"><Square size={14} fill="currentColor" /> Stop {hl.looping ? "loop" : "replay"}</button>
-          ) : [10, 20, 30].map((n) => (
-            <button key={n} className="btn btn-primary hl-clip-btn" disabled={!rb || hl.busy} onClick={() => hl.instant(n)}
-              title={`Save the last ${n} seconds and play them on air now, then cut back${n === hl.lastLen ? " (also the R key; Shift+R for slow motion)" : ""}`}>Last {n}s</button>
-          ))}
+          ) : [10, 20, 30].map((n) => {
+            const w = hl.replayWait(n);
+            return (
+              <button key={n} className="btn btn-primary hl-clip-btn" disabled={!rb || hl.busy || w > 0} onClick={() => hl.instant(n)}
+                title={w > 0 ? hl.replayBlock(n)! : `Save the last ${n} seconds and play them on air now, then cut back${n === hl.lastLen ? " (also the R key; Shift+R for slow motion)" : ""}`}>
+                Last {n}s{w > 0 && w !== Infinity && <small className="hl-wait"> · {w}</small>}
+              </button>
+            );
+          })}
           <label className="hl-pip" title="Instant replays and Play on air from this dashboard run at half speed (OBS media speed). Loops and reels stay normal. Shift+R is always a slow replay.">
             <input type="checkbox" checked={hl.slow} onChange={(e) => hl.setSlow(e.target.checked)} />
             <Snail size={15} /> ½ speed
@@ -589,12 +622,13 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
         <div className="hl-clips" role="group" aria-label="Save a clip of the last N seconds">
           <span className="hl-length-label"><Zap size={15} /> Save a clip</span>
           {CLIP_LENGTHS.map((n) => (
-            <button key={n} className={`btn ${n === hl.lastLen ? "btn-primary" : ""} hl-clip-btn`} disabled={!rb || hl.busy} onClick={() => hl.clip(n)}
-              title={n === hl.lastLen ? "Also on the H key" : undefined}>
+            <button key={n} className={`btn ${n === hl.lastLen ? "btn-primary" : ""} hl-clip-btn`} disabled={!rb || hl.busy || hl.replayWait(n) > 0} onClick={() => hl.clip(n)}
+              title={hl.replayBlock(n) ?? (n === hl.lastLen ? "Also on the H key" : undefined)}>
               {n}s{n === hl.lastLen && <span className="kbd hl-kbd">H</span>}
             </button>
           ))}
           {hl.busy && <span className="muted xs">Saving…</span>}
+          {!hl.busy && hl.replayWait(5) > 0 && <span className="muted xs">{hl.replayWait(5) === Infinity ? "No new clips while a replay is on air" : "Clips open up once the replay is out of them"}</span>}
         </div>
         <div className="hl-actions">
           {hl.playing ? (
@@ -616,7 +650,7 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
             </>
           )}
         </div>
-        <p className="muted xs">Clips are exactly what was on stream, tagged with the game that’s running: click right after the moment. <b>Good play</b> on a clip says which team or player made it, for their showcase reel later. <span className="kbd">R</span> instant replay, <span className="kbd">H</span> save a clip (the length you used last). <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
+        <p className="muted xs">Clips are exactly what was on stream, tagged with the game that’s running: click right after the moment. <b>Good play</b> on a clip says which team or player made it, for their showcase reel later. <span className="kbd">R</span> instant replay, <span className="kbd">H</span> save a clip (the length you used last). No clips while a replay is on air, nor until the replay is out of the last N seconds (no replays of replays). <b>Loop</b> plays a game’s clips over and over until Stop, or until you cut to another scene.</p>
         <SeriesClock live={live} tc={tc} compact />
         {rb !== null && <BufferLength obs={obs} />}
         {note && <p className="muted small">{note}</p>}
@@ -688,23 +722,56 @@ export function HighlightsPanel({ obs, hl, hub }: { obs: Obs; hl: HL; hub: Hub }
  * "Good play by…": the team (a team play) or the player who made the play. Only the clip's two teams
  * (every team for clips without a series). Undo puts the old tag back.
  */
-/** Showcase: pick a team or a player with good plays, then Play (once) or Loop. */
+/**
+ * Showcase: pick a team or a player with good plays, or a whole set or one game of it (every clip saved
+ * in it), then Play (once) or Loop.
+ */
 function ShowcasePicker({ hl, counts, onNote }: { hl: HL; counts: ReturnType<typeof showcaseCounts>; onNote: (m: string) => void }) {
   const [v, setV] = useState("");
   const teamOpts = [...counts.teams.entries()].map(([team, n]) => ({ v: `t:${team}`, label: `${hl.showcaseName({ team })} (${n})` }));
   const playerOpts = [...counts.players.entries()].map(([player, n]) => ({ v: `p:${player}`, label: `${hl.showcaseName({ player })} (${n})` }));
-  if (!teamOpts.length) return null;
-  const who = v.startsWith("t:") ? { team: Number(v.slice(2)) } : v.startsWith("p:") ? { player: v.slice(2) } : null;
-  const go = (loop: boolean) => { if (!who) return; try { onNote(hl.showcase(who, { loop })); } catch (e) { onNote((e as Error).message); } };
+  // sets with clips (the one on air first, then in schedule order), each followed by its games that have clips
+  const sets = (hl.series ?? [])
+    .filter((s) => hl.items.some((h) => h.series_id === s.id))
+    .sort((a, b) => Number(b.id === hl.live?.id) - Number(a.id === hl.live?.id) || a.position - b.position)
+    .map((s) => ({
+      s, n: clipsOf(hl.items, s, "all").length,
+      games: Array.from({ length: s.best_of }, (_, i) => i + 1).map((g) => ({ g, n: clipsOf(hl.items, s, g).length })).filter((x) => x.n > 0),
+    }));
+  if (!teamOpts.length && !sets.length) return null;
+  const go = (loop: boolean) => {
+    try {
+      if (v.startsWith("t:") || v.startsWith("p:")) {
+        onNote(hl.showcase(v.startsWith("t:") ? { team: Number(v.slice(2)) } : { player: v.slice(2) }, { loop }));
+        return;
+      }
+      // s:<series id> (the whole set) or g:<series id>:<game>
+      const [kind, id, g] = v.split(":");
+      const s = hl.series?.find((x) => x.id === id);
+      if (!s) return;
+      const game = kind === "g" ? Number(g) : "all";
+      if (loop) { onNote(hl.loop(s.id, game)); return; }
+      const list = clipsOf(hl.items, s, game);
+      if (!list.length) throw new Error(`No clips for ${loopName(s, game)} yet.`);
+      hl.playList(list, { reel: `Highlights · ${loopName(s, game)}` });
+      onNote(`Playing ${list.length} clip${list.length === 1 ? "" : "s"} of ${loopName(s, game)}, then cutting back.`);
+    } catch (e) { onNote((e as Error).message); }
+  };
   return (
-    <span className="hl-showcase" title="Every clip tagged as a good play by one team (and its players) or one player, oldest first, with “Showcase” on the replay badge">
+    <span className="hl-showcase" title="A team's or player's good plays (clips tagged Good play by…), or every clip of a set or of one game: oldest first, with the name on the replay badge">
       <select className="input input-sm" value={v} onChange={(e) => setV(e.target.value)} aria-label="Showcase">
         <option value="">Showcase…</option>
-        <optgroup label="Teams">{teamOpts.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</optgroup>
-        {playerOpts.length > 0 && <optgroup label="Players">{playerOpts.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</optgroup>}
+        {teamOpts.length > 0 && <optgroup label="Teams (good plays)">{teamOpts.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</optgroup>}
+        {playerOpts.length > 0 && <optgroup label="Players (good plays)">{playerOpts.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}</optgroup>}
+        {sets.length > 0 && <optgroup label="Sets and games (every clip)">
+          {sets.flatMap(({ s, n, games }) => [
+            <option key={s.id} value={`s:${s.id}`}>{s.code} · whole set ({n})</option>,
+            ...games.map(({ g, n: gn }) => <option key={`${s.id}:${g}`} value={`g:${s.id}:${g}`}>{"   "}{s.code} · game {g} ({gn})</option>),
+          ])}
+        </optgroup>}
       </select>
-      <button className="btn" disabled={!who} onClick={() => go(false)}><Play size={14} /> Play</button>
-      <button className="btn" disabled={!who} onClick={() => go(true)} title="Over and over until Stop"><Repeat size={14} /> Loop</button>
+      <button className="btn" disabled={!v} onClick={() => go(false)}><Play size={14} /> Play</button>
+      <button className="btn" disabled={!v} onClick={() => go(true)} title="Over and over until Stop"><Repeat size={14} /> Loop</button>
     </span>
   );
 }

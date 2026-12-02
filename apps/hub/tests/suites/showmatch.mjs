@@ -1,6 +1,6 @@
 // LOS6 test suite "showmatch": the spectators' 4v4 show match. Dashboard → Show match (pick players,
 // name a team, make a captain, Undo), the player's Home card, the database rules (who may change the
-// teams, four civs a team in the game log, show players can't stake on it) and the 4v4 civ draft.
+// teams, four civs a team in the game log, show players may stake on it like anyone) and the 4v4 civ draft.
 // Run with: npm run test:ui -- showmatch   (see tests/README.md). The show teams are one real row: the
 // runner saves it first and puts it back afterwards. Test rows are named FN… and removed.
 //
@@ -110,11 +110,12 @@ try {
   ok("a 4v4 with two pockets and two flanks a team is recorded", four.status === 201, JSON.stringify(four.data).slice(0, 120));
   ok("…and counts in its score", (await rest("org", `series?id=eq.${s.id}&select=score_a`)).data?.[0]?.score_a === 1);
 
-  // ---------- show players can't stake on it
+  // ---------- players may stake on their own series (0090), the show match too
   console.log("\n— Indy Coins");
   const [poll] = (await rest("org", "polls", "POST", { kind: "predict", question: "FN Who wins the show match?", options: ["FN Falcons", "Show team 2"], status: "open", series_id: s.id, house_bonus: 100 })).data ?? [];
   const stake = await rest("bilal", "poll_votes", "POST", { poll_id: poll.id, user_id: P.bilal.id, choice: 0, stake: 100 });
-  ok("a show player can't stake on the show match", stake.status >= 400, JSON.stringify(stake.data).slice(0, 140));
+  ok("a show player can stake on the show match", stake.status === 201, JSON.stringify(stake.data).slice(0, 140));
+  await rest("bilal", `poll_votes?poll_id=eq.${poll.id}&user_id=eq.${P.bilal.id}`, "DELETE"); // the stake goes back
 
   // ---------- the game log form and the draft lobby (dashboard)
   console.log("\n— The dashboard's game log and draft");

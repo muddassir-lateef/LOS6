@@ -56,7 +56,7 @@ Indy Coins are just for fun: they can't be bought or cashed out.
 - Voting in a **poll** earns **${VOTE_REWARD}** coins (once per poll).
 - A **prediction** takes a stake of at least **${MIN_STAKE}** coins. You can't stake more than you have.
 - When the result is in, everyone who called it **splits the whole pot** in proportion to what they staked, plus **${HOUSE_BONUS}** coins from the house (each gets at most their stake again from that). Grand Final predictions get a **${FINAL_JACKPOT.toLocaleString()}** jackpot from the house.
-- Players can't stake on their own series.
+- Players can stake on their own series too.
 - Down to almost nothing? Once a day you're topped back up to **${COMEBACK}** coins, so you're never out.
 - Called it wrong? Your stake is gone.
 

@@ -188,7 +188,7 @@ The players see **You're in the show match** on Home in their app, with their te
 - [ ] During Match 6, start the **map draft** and the **civ draft** for SHOW at /draft (12 civ picks a team: four players x three games). The captains get **Open as captain** on Home.
 
 ## On the day
-It runs like any match: **Live → Match → Put on scoreboard**, then **Start game 1**: the line-up form has four civs a team (two flanks, two pockets). Predictions, the MVP vote, replays and the game log work as usual. Show players can't stake Indy Coins on it. The show match doesn't count in the standings.
+It runs like any match: **Live → Match → Put on scoreboard**, then **Start game 1**: the line-up form has four civs a team (two flanks, two pockets). Predictions, the MVP vote, replays and the game log work as usual. Show players can stake Indy Coins on it like anyone. The show match doesn't count in the standings.
 `,
   },
   {

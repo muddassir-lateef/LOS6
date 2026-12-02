@@ -633,7 +633,7 @@ const POSTERS: Poster[] = [
           <div><b>{COMEBACK}</b><span>comeback coins: never below {COMEBACK} at the start of a day</span></div>
           <div><b>Lock</b><span>predictions close when the game starts</span></div>
         </div>
-        <p className="ps-note">Right callers split the whole pot by stake. Players can’t stake on their own series. The most Indy Coins at the final whistle wins a prize.</p>
+        <p className="ps-note">Right callers split the whole pot by stake. The most Indy Coins at the final whistle wins a prize.</p>
       </>
     ),
   },

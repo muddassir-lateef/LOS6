@@ -163,7 +163,7 @@ export function PrizePlanPage() {
 - A player gets at most one prize from the draft or the wheel (the database refuses a second). The caster and coin awards are separate: they reward a different contribution.
 
 ## Indy Coin can't be gamed
-- Players can't stake on their own matches. Predictions lock the moment a game starts.
+- Players can stake on their own matches too. Predictions lock the moment a game starts.
 - Winners split the pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions), capped at their own stake, so a tiny bet can't scoop a huge bonus.
 - Anyone who falls below ${COMEBACK} coins is topped back up to ${COMEBACK} once a day, so nobody is knocked out early.
 - At the final whistle the coins freeze and the champion is stored; crew and admins are excluded.

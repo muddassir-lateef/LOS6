@@ -2,7 +2,7 @@
 // step from the real state). One big "next" button, a few branches, the scenes that make sense
 // now and the replay buttons. Everything else stays in On air / Match / Graphics ("Full controls").
 
-import { ArrowRight, Check, Coins, ExternalLink, IdCard, Radio, Workflow } from "lucide-react";
+import { ArrowRight, Check, Coins, ExternalLink, Radio, Workflow } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ask } from "../lib/confirm";
 import { broadcastActions, sceneLabel, showActions, type BroadcastAction } from "../lib/actions";
@@ -10,10 +10,10 @@ import type { HubConfig } from "../lib/cameras";
 import { featureOn, toolOn } from "../lib/features";
 import { bindings, shortcutFor } from "../lib/shortcuts";
 import { PreShowCheck } from "./PreShowCheck";
-import { CARD_SECONDS, showPlayerCard } from "../lib/players";
+import { PlayerCardBar } from "./PlayerCardBar";
 import { gameActions } from "../lib/gameActions";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
-import { nextSeries, sideName, sideTeam, teamAt, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
+import { nextSeries, sideName, usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import { useSeriesClock } from "../lib/seriesClock";
 import { useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
 import { draftsBlock, draftSteps } from "../lib/seriesDrafts";
@@ -147,14 +147,6 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
   keysRef.current = { primary: f.primary, options: f.options, run, busy: !!busy };
   const kb = bindings();
   const optKey = (i: number) => kb[`scene${i + 1}` as "scene1"] ?? null;
-  // the player cards: the players of the set on air (or about to be)
-  const focus = live ?? null;
-  const players = focus ? (["a", "b"] as const).flatMap((side) => {
-    const t = teamAt(teams, sideTeam(focus, side, series, teams.length));
-    return t ? t.players.map((p) => ({ name: p.name, color: t.color })) : [];
-  }) : [];
-  const card = hub.state.show.playerCard;
-  const cardOn = card && card.until && card.until > Date.now() ? card.name : null;
 
   return (
     <section className="flow" aria-label="Show flow">
@@ -219,17 +211,7 @@ export function ShowFlow({ obs, hub, config, hl, tc, onFull }: {
         </div>
       )}
 
-      {players.length > 0 && (
-        <div className="card flow-tools">
-          <div className="flow-row" role="group" aria-label="Player cards">
-            <span className="flow-row-l" title={`Their card on stream, bottom left, for ${CARD_SECONDS} s (any scene)`}><IdCard size={14} /> Player card</span>
-            {players.map((p) => (
-              <button key={p.name} className={`btn btn-sm flow-pc${cardOn === p.name ? " btn-primary" : ""}`} style={{ ["--c" as any]: p.color }} aria-pressed={cardOn === p.name}
-                onClick={() => { showPlayerCard(hub, p.name); setMsg(`${p.name}'s card is on stream for ${CARD_SECONDS} s.`); }}>{p.name}</button>
-            ))}
-          </div>
-        </div>
-      )}
+      <PlayerCardBar hub={hub} onNote={setMsg} className="card flow-tools" />
 
       {record && (
         <div ref={recordRef} className="flow-record">

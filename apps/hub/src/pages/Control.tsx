@@ -4,6 +4,7 @@ import {
   Medal,
   Settings2,
 } from "lucide-react";
+import { PlayerCardBar } from "../components/PlayerCardBar";
 import { featureOn, toolOn } from "../lib/features";
 import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
@@ -703,6 +704,8 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         </div>
       )}
       {part === "air" && <>
+        {/* player cards, pinned while scrolling: for running the show without the Show flow (cards work on any scene, no OBS needed) */}
+        <PlayerCardBar hub={hub} className="air-cards" />
         {!on && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
         {on && <Monitors obs={obs} config={config} />}
         {on && <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}

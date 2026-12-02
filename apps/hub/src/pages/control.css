@@ -1440,3 +1440,6 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .sim-n { width: 64px; }
 .sim-crowd { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .coin-test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* Live → On air: the player card buttons, pinned under the parts bar while scrolling (components/PlayerCardBar.tsx) */
+.air-cards { position: sticky; top: 72px; z-index: 4; padding: 8px 12px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .6); }

@@ -65,16 +65,30 @@ export async function captureLayout(obs: OBSWebSocket): Promise<SavedLayout> {
       seen.add(it.sourceName);
       const t: Transform = {};
       for (const k of WRITABLE) if (it.sceneItemTransform?.[k] !== undefined) t[k] = it.sceneItemTransform[k];
-      items.push({ source: it.sourceName, transform: t, ...(isSlot ? {} : { enabled: it.sceneItemEnabled }) });
+      items.push({ source: it.sourceName, transform: writable(t), ...(isSlot ? {} : { enabled: it.sceneItemEnabled }) });
     }
     out.scenes[sceneName] = { items };
   }
   return out;
 }
 
+/**
+ * What OBS will take back: an item with no picture (an audio-only source: comms, the caster mic, music) reports
+ * a 0 x 0 bounding box, which OBS then refuses ("below the minimum of 1"): leave the box out for those.
+ */
+function writable(t: Transform): Transform {
+  const out = { ...t };
+  if (!(Number(out.boundsWidth) >= 1) || !(Number(out.boundsHeight) >= 1)) {
+    delete out.boundsWidth; delete out.boundsHeight;
+    if (out.boundsType && out.boundsType !== "OBS_BOUNDS_NONE") delete out.boundsType;
+  }
+  return out;
+}
+
 /** Scale a saved transform to the current canvas (e.g. layout saved at 1080p, OBS now 1440p). */
 function scaled(t: Transform, f: number): Transform {
-  if (f === 1) return t;
+  if (f === 1) return writable(t);
+  t = writable(t);
   const n = (k: keyof Transform) => (typeof t[k] === "number" ? (t[k] as number) * f : t[k]);
   return { ...t, positionX: n("positionX"), positionY: n("positionY"), boundsWidth: n("boundsWidth"), boundsHeight: n("boundsHeight"),
     ...(t.boundsType === "OBS_BOUNDS_NONE" ? { scaleX: n("scaleX"), scaleY: n("scaleY") } : {}) };
@@ -96,6 +110,7 @@ export async function applyLayout(obs: OBSWebSocket, layout: SavedLayout, log: (
   let placed = 0;
   let added = 0;
   const missing = new Set<string>();
+  const skipped: string[] = [];
   for (const [scene, { items }] of Object.entries(layout.scenes)) {
     if (!existing.has(scene)) continue;
     const { sceneItems } = await obs.call("GetSceneItemList", { sceneName: scene });
@@ -110,12 +125,18 @@ export async function applyLayout(obs: OBSWebSocket, layout: SavedLayout, log: (
         id = (await obs.call("CreateSceneItem", { sceneName: scene, sourceName: item.source })).sceneItemId as number;
         added++;
       }
-      await obs.call("SetSceneItemTransform", { sceneName: scene, sceneItemId: id, sceneItemTransform: scaled(item.transform, f) as any });
-      if (item.enabled !== undefined) await obs.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: id, sceneItemEnabled: item.enabled });
-      placed++;
+      // one item OBS won't take mustn't stop the rest of the layout
+      try {
+        await obs.call("SetSceneItemTransform", { sceneName: scene, sceneItemId: id, sceneItemTransform: scaled(item.transform, f) as any });
+        if (item.enabled !== undefined) await obs.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: id, sceneItemEnabled: item.enabled });
+        placed++;
+      } catch (e: any) {
+        skipped.push(`${item.source} in ${scene.replace(/^LOS6 · /, "")} (${e?.message ?? e})`);
+      }
     }
   }
   log(`Applied saved layout: ${placed} items placed${added ? `, ${added} of your own sources added back` : ""}${f !== 1 ? ` (scaled ×${f.toFixed(2)} for this canvas)` : ""}`);
   if (missing.size) log(`Not in OBS any more, skipped: ${[...missing].join(", ")}`);
+  if (skipped.length) log(`Couldn't place ${skipped.length} saved item${skipped.length === 1 ? "" : "s"} (left as built): ${skipped.slice(0, 4).join("; ")}${skipped.length > 4 ? "…" : ""}`);
   return placed;
 }

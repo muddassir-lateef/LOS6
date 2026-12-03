@@ -68,7 +68,7 @@ export const dayCheckpointName = (today: string | undefined, days: readonly stri
   return n ? `End of day ${n}` : "End of the day";
 };
 
-const GAME_SCENES = ["Game", "Game + PiP", "Player Cams", "Team A", "Team B"];
+const GAME_SCENES = ["Game", "Team A · In game", "Team B · In game"];
 
 export function showFlow(x: FlowInput): Flow {
   const obs = x.program !== null;
@@ -101,7 +101,7 @@ export function showFlow(x: FlowInput): Flow {
         why: "Let the crowd pick the set's MVP, show the table, then a break until the next set.",
         primary: { label: `Open the MVP vote for ${done.code}`, id: "mvp.open", args: { series: done.code }, hint: "On every phone and on stream" },
         options: opts(done.stage === "group" ? changed() : road(), breakOpt(obs, has), putNext && { ...putNext, label: `Skip the vote: ${putNext.label}` }, stand("table", "Standings", "The table after this result")),
-        scenes: sceneList("Casters", "Standings", "Break", "Champions"),
+        scenes: sceneList("Casters", "Team A · Room", "Team B · Room", "Standings", "Break", "Champions"),
       };
     }
     // ---------------- the day's last set is over: the end of the day (or of the event)
@@ -124,7 +124,7 @@ export function showFlow(x: FlowInput): Flow {
           { label: "Copy the day's recap link", id: "flow.recap", hint: "For the WhatsApp groups" },
           go("Ending", "Thanks for watching"),
         ),
-        scenes: sceneList("Casters", "Standings", ...(next ? [] : ["Champions", "Prizes"]), "Ending"),
+        scenes: sceneList("Casters", "Team A · Room", "Team B · Room", "Standings", ...(next ? [] : ["Champions", "Prizes"]), "Ending"),
       };
     }
     if (!next) return { phase: "done", rail, title: "No sets left", why: "Every set is played. Champions, prizes, then Ending.", primary: null, gameLive: false,
@@ -165,8 +165,8 @@ export function showFlow(x: FlowInput): Flow {
       phase: "game", rail: railFor(live, g, x, "game"), title: `Game ${g} is live`, gameLive: true,
       why: "Replay the big moments (R), save good ones (H). When the game ends, record the winner: that ends its timer and moves the score.",
       primary: { label: `Game ${g} over: record the winner`, id: "record", args: { series: live.code, game: g }, hint: "Map, civs and players are already filled in" },
-      options: opts(obs && !GAME_SCENES.includes(x.program ?? "") && go("Game", "Back to the game"), go("Player Cams", "Game with the player cams"), go("Game + PiP", "Game with a camera in the corner"), go("Team A", `${x.names.a}'s cams`), go("Team B", `${x.names.b}'s cams`)),
-      scenes: sceneList("Game", "Player Cams", "Game + PiP", "Team A", "Team B", "Casters"),
+      options: opts(obs && !GAME_SCENES.includes(x.program ?? "") && go("Game", "Back to the game"), go("Team A · In game", `${x.names.a}'s cams`), go("Team B · In game", `${x.names.b}'s cams`)),
+      scenes: sceneList("Game", "Team A · In game", "Team B · In game", "Wall View", "Full Camera", "Casters"),
     };
   }
   // ---------------- a game ended but isn't recorded
@@ -193,15 +193,17 @@ export function showFlow(x: FlowInput): Flow {
   // ---------------- drafts not done yet (game 1 waits for them)
   if (st.canStart && st.next === 1 && !st.games.length && x.draftsBlock) {
     const seriesPredicted = x.polls.some((p) => p.kind === "predict" && /series/i.test(p.question) && p.answer === null && p.status !== "closed");
+    // a best of 5 has its own draft scene (the five-game list needs the room the cabins take in the other one)
+    const draftScene = (live.best_of ?? 3) > 3 ? "Draft · Bo5" : "Draft";
     return {
       phase: "drafts", rail: railFor(live, null, x, "drafts"), title: "Drafts", gameLive: false,
       why: `${x.draftsBlock.replace(/ Start it at \/draft\.?/, "")} Show the Draft scene while the captains pick; the line-up can be filled in meanwhile.`,
-      primary: go("Draft", "Bans and picks live on stream", "Show the draft") ?? { label: "Fill in game 1's line-up", id: "record", args: { series: live.code, game: 1 }, hint: "Saved for later; it starts after the drafts" },
+      primary: go(draftScene, "Bans and picks live on stream", "Show the draft") ?? { label: "Fill in game 1's line-up", id: "record", args: { series: live.code, game: 1 }, hint: "Saved for later; it starts after the drafts" },
       options: opts(go("Versus", "The versus intro"),
         !seriesPredicted && { label: "Prediction: who wins the set?", id: "poll.open", args: { kind: "predict", question: "Who wins the series?", options: `${x.names.a} | ${x.names.b}` }, hint: "Indy Coins on every phone" },
         h2h() ?? go("Map Pool", "The maps and what teams pick"),
         { label: "Game 1 line-up", id: "record", args: { series: live.code, game: 1 }, hint: "Fill it in now, it starts after the drafts" }),
-      scenes: sceneList("Draft", "Versus", "Casters", "Map Pool"),
+      scenes: sceneList(draftScene, "Versus", "Casters", "Map Pool"),
     };
   }
   // ---------------- the next game can start

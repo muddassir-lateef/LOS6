@@ -3,7 +3,7 @@
 // Layout model:
 //   * Every camera is ONE browser source, created once and referenced from
 //     every slot scene, so it stays connected and switching is instant.
-//   * A "slot" is a nested scene (LOS6 [slot] PiP, ...) holding all cameras,
+//   * A "slot" is a nested scene (LOS6 [slot] Center, ...) holding all cameras,
 //     with exactly one visible. The dashboard picks the camera by toggling
 //     visibility. A slot is placed in any number of layout scenes.
 //   * Layout scenes (LOS6 · Game, ...) position slots and overlays.
@@ -12,8 +12,9 @@
 // scenes and sources in the collection are left alone.
 
 import type OBSWebSocket from "obs-websocket-js";
-import { camInputName, CASTER_MIC_INPUT, casterMicViewUrl, commsInputName, commsViewUrl, GAME_SOUND_INPUT, viewUrl, type HubConfig } from "./cameras";
-import { FRAME_PREFIX, SCENE_PREFIX, SLOT_PREFIX } from "./obs";
+import { camInputName, effectiveCameras, CASTER_MIC_INPUT, casterMicViewUrl, commsInputName, commsViewUrl, GAME_SOUND_INPUT, viewUrl, type HubConfig } from "./cameras";
+import { addMusic, applyMusicDuck, musicOn } from "./music";
+import { CENTER_FADE_FILTER, CENTER_FADE_SCENE, FRAME_PREFIX, SCENE_PREFIX, SLOT_PREFIX } from "./obs";
 
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
 const FULL: Box = { x: 0, y: 0, w: 1, h: 1 };
@@ -26,31 +27,43 @@ type SlotDef = { name: string; defaultCam: string[] | null };
 export const SLOTS: SlotDef[] = [
   { name: "Game", defaultCam: null }, // game window capture (+ placeholder)
   { name: "Desk", defaultCam: ["casters"] },
-  { name: "Team A Cam", defaultCam: ["faceoff", "aMain", "a2"] },
-  { name: "Team B Cam", defaultCam: ["roaming", "bMain", "b2"] },
-  { name: "PiP", defaultCam: ["faceoff", "aMain"] },
+  { name: "Team A Cam", defaultCam: ["wallA", "aMain", "a2"] },
+  { name: "Team B Cam", defaultCam: ["wallB", "bMain", "b2"] },
+  // the two wall cams side by side (the "Both cabins · Wall cams joined" camera, 3840 x 1080), for Wall View.
+  // Holds only joined cameras (a wide picture in a 16:9 spot would be squashed or cut).
+  { name: "Wall", defaultCam: ["wall"] },
   { name: "Feature", defaultCam: ["crowd"] },
   // the game scenes' three cameras along the bottom (Game, Team A, Team B): a team each side, and the big
   // one in the middle rotating between the crowd and the casters (lib/centerCam.ts)
-  { name: "Left", defaultCam: ["a2", "aSide", "aMain"] },
+  // the game scenes' three cameras along the bottom (Game, Team A, Team B): each team side-on from its own wall
+  // cam (the whole team, not one player), and the big one in the middle rotating between the crowd and the
+  // casters (lib/centerCam.ts)
+  { name: "Left", defaultCam: ["wallA", "aMain", "a2"] },
   { name: "Center", defaultCam: ["crowd", "casters"] },
-  { name: "Right", defaultCam: ["b2", "bSide", "bMain"] },
-  // Room 3: the team playing next warms up there, and the captains draft there (Break, Draft)
+  { name: "Right", defaultCam: ["wallB", "bMain", "b2"] },
+  // Room 3: the team playing next warms up there (Break)
   { name: "Warm-up", defaultCam: ["room3", "crowd"] },
-  // the player-cam strip (Player Cams scene): one per seat, named after whoever sits there
+  // each team's scene: its three players' webcams stacked bottom left (one per seat, named after whoever sits
+  // there) and its back cam bottom right
   ...(["A1", "A2", "A3", "B1", "B2", "B3"] as const).map((seat) => ({ name: `Seat ${seat}`, defaultCam: [seat.toLowerCase()] })),
+  { name: "Back A", defaultCam: ["backA", "aMain"] },
+  { name: "Back B", defaultCam: ["backB", "bMain"] },
+  // a team's room scene (an interview after a game): its back cam big, with the team's name on the frame
+  { name: "Room A", defaultCam: ["backA", "aMain"] },
+  { name: "Room B", defaultCam: ["backB", "bMain"] },
 ];
 /** Which camera a slot starts on (index into the camera list). */
-export function defaultCamIndex(slot: SlotDef, cameras: { id: string }[]) {
+export function defaultCamIndex(slot: SlotDef, cameras: { id: string; kind?: string }[]) {
+  const fits = (c: { kind?: string }) => (c.kind === "join") === (slot.name === "Wall");
   for (const id of slot.defaultCam ?? []) {
-    const i = cameras.findIndex((c) => c.id === id);
+    const i = cameras.findIndex((c) => c.id === id && fits(c));
     if (i >= 0) return i;
   }
-  return 0;
+  return Math.max(0, cameras.findIndex(fits));
 }
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
-  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "teams" | "fantasy" | "coins" | "scouting" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes";
+  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "teams" | "fantasy" | "coins" | "scouting" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes" | "wallview";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -77,6 +90,7 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   clock: "/overlay/clock",
   lineup: "/overlay/lineup",
   prizes: "/overlay/prizes",
+  wallview: "/overlay/wallview",
 };
 const OVERLAY_NAME: Record<Overlay, string> = {
   backdrop: "LOS6 Overlay · Backdrop",
@@ -104,6 +118,7 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   clock: "LOS6 Overlay · Clock",
   lineup: "LOS6 Overlay · Line-up",
   prizes: "LOS6 Overlay · Prizes",
+  wallview: "LOS6 Overlay · Wall View",
 };
 
 // comms: that team's voice feed. It only exists in the scenes that list it, so OBS
@@ -141,42 +156,64 @@ const FRAME_STYLE: Record<string, string> = {
   "Team A Cam": "team=A",
   "Team B Cam": "team=B",
   Desk: "label=Casters",
-  PiP: "",
   Feature: "",
   "Warm-up": "label=Room 3",
+  Wall: "wide=1",
+  "Back A": "thin=1",
+  "Back B": "thin=1",
+  "Room A": "team=A",
+  "Room B": "team=B",
   Left: "side=A",
-  Center: "",
+  Center: "thin=1", // the thin gold line only: the ornate frame is too much on a camera this size
   Right: "side=B",
   ...Object.fromEntries((["A1", "A2", "A3", "B1", "B2", "B3"] as const).map((s) => [`Seat ${s}`, `seat=${s}`])),
 };
 const frameInputName = (slot: string) => `LOS6 Frame · ${slot}`;
 
-// The game scenes' cameras, in the room CaptureAge leaves on its 1920x1080 layout: a small one left of the
-// minimap, the big one bottom centre between the minimap and the dashboard, a small one bottom right just
-// above the dashboard, and in a team's scene one more above that, under the player score list.
+// The game scenes' cameras, as laid out by hand on CaptureAge's 1920x1080 layout and saved (Save layout,
+// 3 Dec 2026), in canvas pixels: a small one bottom left, the middle one between the minimap and the team
+// panel, a small one bottom right above the panel. Every scene with the game uses the same middle camera.
 // CaptureAge has to fill the frame at 16:9 for these to line up; otherwise move them in OBS and Save layout.
-const CAM_LEFT: Box = { x: 0.004, y: 0.732, w: 0.125, h: 0.125 };
-const CAM_CENTER: Box = { x: 0.392, y: 0.785, w: 0.215, h: 0.215 };
-const CAM_RIGHT: Box = { x: 0.871, y: 0.715, w: 0.125, h: 0.125 };
-const CAM_RIGHT_UP: Box = { x: 0.871, y: 0.582, w: 0.125, h: 0.125 };
+const px = (x: number, y: number, w: number, h: number): Box => ({ x: x / 1920, y: y / 1080, w: w / 1920, h: h / 1080 });
+const CAM_LEFT = px(0, 815, 263, 148);
+const CAM_CENTER = px(728, 822, 459, 258);
+const CAM_RIGHT = px(1657, 765, 263, 148);
+/** a camera the size of the bottom-left one, `up` places above it (stacked edge to edge) */
+const leftStack = (up: number) => px(0, 815 - up * 148, 263, 148);
 
-// A team's scene: the game, the big centre camera as always, and that team's three players
-// (their seat webcams, each named) instead of one camera per team, plus that team's comms
-// (and a badge saying whose comms you hear).
+// A team's scene: the game, the middle camera as always, that team's three players' webcams stacked bottom left
+// (each named; the bottom one where the Game scene's left camera is), its back cam bottom right, and its comms
+// (with a badge saying whose comms you hear).
 const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
-  name: `Team ${team}`,
+  name: `Team ${team} · In game`,
   layers: [
     { slot: "Game" },
-    { slot: `Seat ${team}1`, box: CAM_LEFT },
+    { slot: `Seat ${team}1`, box: leftStack(2) },
+    { slot: `Seat ${team}2`, box: leftStack(1) },
+    { slot: `Seat ${team}3`, box: leftStack(0) },
     { slot: "Center", box: CAM_CENTER },
-    { slot: `Seat ${team}2`, box: CAM_RIGHT_UP },
-    { slot: `Seat ${team}3`, box: CAM_RIGHT },
+    { slot: `Back ${team}`, box: CAM_RIGHT },
     { overlay: team === "A" ? "commsA" : "commsB" },
     { comms: team },
   ],
 });
 
-// Bottom layer first. PiP sits mid-left, clear of the AoE2 minimap and score panel.
+// A team's room, not in game: someone walks in after a win or a loss for a quick question. The room's back cam big
+// (the whole room, the team's name on its frame), the team's side view from its wall cam and the middle player's
+// face beside it, the scoreboard, and the room's voices (the team's comms webcam hears the room).
+const roomScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
+  name: `Team ${team} · Room`,
+  layers: [
+    { overlay: "backdrop" },
+    { slot: `Room ${team}`, box: { x: 0.03, y: 0.12, w: 0.62, h: 0.62 } },
+    { slot: team === "A" ? "Left" : "Right", box: { x: 0.67, y: 0.12, w: 0.3, h: 0.3 } },
+    { slot: `Seat ${team}2`, box: { x: 0.67, y: 0.44, w: 0.3, h: 0.3 } },
+    { overlay: "scoreboard" },
+    { comms: team },
+  ],
+});
+
+// Bottom layer first.
 const LAYOUTS: { name: string; layers: Layer[] }[] = [
   { name: "Starting Soon", layers: [{ overlay: "starting" }] },
   { name: "Trailer", layers: [{ trailer: true }] }, // full screen, nothing on top (no pop-ups or clock)
@@ -194,42 +231,32 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   // Game scenes carry no scoreboard of ours: CaptureAge (the spectator tool) draws its own.
   // the game with Team A's camera bottom left, Team B's bottom right, and the crowd / casters rotating in the big one
   { name: "Game", layers: [{ slot: "Game" }, { slot: "Left", box: CAM_LEFT }, { slot: "Center", box: CAM_CENTER }, { slot: "Right", box: CAM_RIGHT }] },
-  {
-    name: "Game + PiP",
-    layers: [
-      { slot: "Game" },
-      { slot: "PiP", box: { x: 0.012, y: 0.5, w: 0.24, h: 0.24 } },
-    ],
-  },
-  // the player-cam strip: Team A's three seats down the left edge, Team B's down the right, mid-height
-  // (clear of CaptureAge's top bar and bottom panel; move them in OBS and Save layout if they cover something)
-  {
-    name: "Player Cams",
-    layers: [
-      { slot: "Game" },
-      ...(["A", "B"] as const).flatMap((t) => [1, 2, 3].map((n) => ({ slot: `Seat ${t}${n}`, box: { x: t === "A" ? 0.005 : 0.875, y: 0.27 + (n - 1) * 0.135, w: 0.12, h: 0.12 } }))),
-    ],
-  },
   teamScene("A"),
   teamScene("B"),
-  { name: "Room Cam", layers: [{ slot: "Feature" }] },
-  {
-    name: "Both Teams",
-    layers: [
-      { overlay: "backdrop" },
-      { slot: "Team A Cam", box: { x: 0.02, y: 0.24, w: 0.47, h: 0.47 } },
-      { slot: "Team B Cam", box: { x: 0.51, y: 0.24, w: 0.47, h: 0.47 } },
-      { overlay: "scoreboard" },
-    ],
-  },
+  { name: "Full Camera", layers: [{ slot: "Feature" }] },
+  roomScene("A"),
+  roomScene("B"),
+  // both cabins as one picture, as if a camera saw through the glass: the joined wall cams in one frame, the
+  // team names on their sides (big enough here to name them)
+  // the wide picture across the middle (a band 1843 x 518 px, y 281–799), the team names and crests above it, the
+  // LOS6 mark on the join, the series score below (overlays/Overlays.tsx WallViewOverlay)
+  { name: "Wall View", layers: [{ overlay: "backdrop" }, { slot: "Wall", box: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 } }, { overlay: "wallview" }] },
+
   { name: REPLAY_SCENE, layers: [{ media: "replay" }, { pip: "Game" }, { overlay: "replay" }] },
   // Before a set: the versus intro (plays each time it's cut to), then the civ draft with the casters on top.
   { name: "Versus", layers: [{ overlay: "versus" }] },
   // before each game: both teams' civs, who plays each, flank/pocket and their record on it
   { name: "Line-up", layers: [{ overlay: "backdrop3d" }, { overlay: "lineup" }] },
+  // The draft happens beforehand, each captain in their own cabin (so neither hears the other team): the scene
+  // shows both cabins, the wall cams side by side, along the bottom under the games list, as wide as the centre
+  // column allows without touching the team columns or their bans (the band is 676 x 190 px, x 622–1298,
+  // y 886–1076, in the middle of its 16:9 spot)
   { name: "Draft", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" },
-    // Room 3, where the captains draft: bottom left, under Team A's bans
-    { slot: "Warm-up", box: { x: 0.036, y: 0.8, w: 0.177, h: 0.177 } }] },
+    { slot: "Wall", box: px(622, 791, 676, 380) }] },
+  // A best-of-5 draft lists five games, which runs the centre column down over that band: here each team's own
+  // wall cam sits in its bottom corner instead, under its column's bans (231 x 130 px; the 3v3 bans end at y 942)
+  { name: "Draft · Bo5", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" },
+    { slot: "Left", box: px(70, 946, 231, 130) }, { slot: "Right", box: px(1619, 946, 231, 130) }] },
   // Between sets: up next, countdown, Room 3 (the next team warming up), standings, donor ticker.
   { name: "Break", layers: [{ overlay: "backdrop3d" }, { slot: "Warm-up", box: { x: 0.552, y: 0.148, w: 0.406, h: 0.406 } }, { overlay: "break" }] },
   { name: "Standings", layers: [{ overlay: "backdrop3d" }, { overlay: "standings" }] },
@@ -377,7 +404,7 @@ export async function syncCameraSources(obs: OBSWebSocket, cfg: HubConfig): Prom
   const { inputs } = await obs.call("GetInputList");
   const existing = new Set((inputs as { inputName: string }[]).map((i) => i.inputName));
   const targets = [
-    ...cfg.cameras.map((c) => ({ name: camInputName(c), url: viewUrl(c, cfg), label: `${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : "test pattern"}` })),
+    ...effectiveCameras(cfg).map((c) => ({ name: camInputName(c), url: viewUrl(c, cfg), label: `${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : c.kind === "join" ? "two cameras joined" : "sample picture"}` })),
     ...cfg.comms.map((cm) => ({ name: commsInputName(cm.team), url: commsViewUrl(cm, cfg), label: `Team ${cm.team} comms` })),
     ...(cfg.casterMic?.source === "vdo" ? [{ name: CASTER_MIC_INPUT, url: casterMicViewUrl(cfg), label: "Caster mic (VDO.Ninja)" }] : []),
   ];
@@ -506,10 +533,19 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
       await addGameSound(obs, scene, soundSettings, log);
       continue;
     }
-    for (const [i, cam] of cfg.cameras.entries()) {
+    const cams = effectiveCameras(cfg);
+    for (const [i, cam] of cams.entries()) {
+      // the wide joined camera: only in its own spot (Wall); the Wall spot holds nothing else
+      if ((cam.kind === "join") !== (slot.name === "Wall")) continue;
+      if (cam.kind === "join") {
+        // two 1920 x 1080 pictures side by side, fitted across the spot's width (a band through its middle)
+        const id = await addSource(scene, camInputName(cam), { ...browser(viewUrl(cam, cfg)), width: W * 2, height: H }, i === defaultCamIndex(slot, cams));
+        await place(scene, id, FULL);
+        continue;
+      }
       // a light webcam renders at 720p: a quarter less work for OBS per camera, and it's only ever shown small
       const src = cam.quality === "light" ? { ...browser(viewUrl(cam, cfg)), width: Math.round(W * 2 / 3), height: Math.round(H * 2 / 3) } : browser(viewUrl(cam, cfg));
-      const camId = await addSource(scene, camInputName(cam), src, i === defaultCamIndex(slot, cfg.cameras));
+      const camId = await addSource(scene, camInputName(cam), src, i === defaultCamIndex(slot, cams));
       if (cam.quality === "light") await place(scene, camId, FULL); // scaled up to fill the slot
     }
   }
@@ -527,7 +563,23 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     }
   }
   if (kept.length) log(`Kept ${kept.length} of your own sources in slots (${[...new Set(kept.map((k) => k.source))].join(", ")})`);
-  log(`Created ${SLOTS.length} camera slots with ${cfg.cameras.length} cameras`);
+  const added = effectiveCameras(cfg).length - cfg.cameras.length;
+  log(`Created ${SLOTS.length} camera slots with ${effectiveCameras(cfg).length} cameras (${cfg.cameras.length} from Setup → Cameras${added ? " + the joined wall camera" : ""})`);
+  // an older camera list: no player webcams, so the player-cam spots borrow another camera
+  if (!cfg.cameras.some((c) => c.seat)) log("No player webcams in the camera list: Setup → Cameras → Load LOS6 camera kit (14 cameras), then Rebuild.");
+
+  // --- 3b. the rotating centre camera's fade layer: the same cameras again, see-through (a Color Correction
+  // filter at 0 opacity). On a rotation the next camera fades in on top of the one showing, then the slot below
+  // takes it over and the layer goes back to see-through (lib/centerCam.ts): a soft cross-fade, not a cut.
+  {
+    await obs.call("CreateScene", { sceneName: CENTER_FADE_SCENE });
+    const cams = effectiveCameras(cfg).filter((c) => c.kind !== "join");
+    for (const cam of cams) {
+      const id = await addSource(CENTER_FADE_SCENE, camInputName(cam), null, false);
+      if (cam.quality === "light") await place(CENTER_FADE_SCENE, id, FULL);
+    }
+    await obs.call("CreateSourceFilter", { sourceName: CENTER_FADE_SCENE, filterName: CENTER_FADE_FILTER, filterKind: "color_filter_v2", filterSettings: { opacity: 0 } }).catch(() => log("Couldn't add the centre camera's fade (it will cut instead)."));
+  }
 
   // --- 4. framed wrappers: slot + frame, as one resizable item ---
   const framed = [...new Set(LAYOUTS.flatMap((l) => l.layers.filter((x): x is { slot: string; box: Box } => "slot" in x && !!x.box).map((x) => x.slot)))];
@@ -536,6 +588,8 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     await obs.call("CreateScene", { sceneName: scene });
     const camId = await addSource(scene, SLOT_PREFIX + slot, null);
     await place(scene, camId, FULL);
+    // the centre camera: its fade layer just above it, under the frame
+    if (slot === "Center") await place(scene, await addSource(scene, CENTER_FADE_SCENE, null), FULL);
     const frameId = await addSource(scene, frameInputName(slot), browser(`${cfg.overlayBase}/overlay/frame?${FRAME_STYLE[slot] ?? ""}`));
     await place(scene, frameId, FULL);
   }
@@ -545,6 +599,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   // OBS puts each new scene at the top of its list, so create them last-first. All of them exist
   // (empty) before any is filled: the Replay scene holds the Game scene, which is created after it.
   for (const layout of [...LAYOUTS].reverse()) await obs.call("CreateScene", { sceneName: SCENE_PREFIX + layout.name });
+  let musicMade = false;
   for (const layout of [...LAYOUTS].reverse()) {
     const scene = SCENE_PREFIX + layout.name;
     // On top of every scene: the poll, the lower third and the Pakistan-time clock (one shared
@@ -553,6 +608,8 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     const bare = layout.layers.some((x) => "trailer" in x); // the trailer plays clean
     const top: Layer[] = bare ? [] : TOP_LAYERS.map((overlay) => ({ overlay }));
     const mic: Layer[] = cfg.casterMic?.source === "vdo" ? [{ mic: true }] : [];
+    // the event's music: in every scene but the trailer (each scene's sound settings say where it's live)
+    if (!bare && musicOn(cfg)) { await addMusic(obs, scene, cfg, musicMade); musicMade = true; }
     for (const layer of [...layout.layers, ...top, ...mic]) {
       if ("mic" in layer) {
         await addSource(scene, CASTER_MIC_INPUT, {
@@ -571,6 +628,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
       } else if ("slot" in layer) {
         const id = await addSource(scene, (layer.box ? FRAME_PREFIX : SLOT_PREFIX) + layer.slot, null);
         await place(scene, id, layer.box ?? FULL);
+
       } else if ("media" in layer) {
         const { sceneItemId } = await obs.call("CreateInput", {
           sceneName: scene, inputName: REPLAY_PLAYER, inputKind: "ffmpeg_source", sceneItemEnabled: true,
@@ -601,6 +659,8 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     }
   }
   log(`Created ${LAYOUTS.length} layout scenes`);
+  if (musicMade) log(`Music: LOS6 Music plays the trailer's music on a loop in every scene. ${await applyMusicDuck(obs, cfg).catch((e) => `Couldn't set its lowering under voices: ${e?.message ?? e}`)}`);
+  else log("Music is switched off (Setup → Music).");
 
   await obs.call("SetCurrentProgramScene", { sceneName: SCENE_PREFIX + "Starting Soon" });
   log("Done. Program is on “LOS6 · Starting Soon”.");

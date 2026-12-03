@@ -429,10 +429,11 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 
 /* ---------- player card (PlayerCardLayer.tsx): bottom left, open, a soft shade behind the text ---------- */
 .ov-pc { position: absolute; left: 60px; bottom: 96px; display: flex; align-items: flex-end; gap: 22px; }
-.ov-pc-shade { position: absolute; left: -60px; right: -160px; top: -70px; bottom: -96px; pointer-events: none;
-  background: radial-gradient(ellipse 70% 62% at 32% 62%, rgba(12,8,5,.82) 0%, rgba(12,8,5,.55) 50%, rgba(12,8,5,0) 100%); }
+/* dark enough behind the text to read over a busy game (the map, CaptureAge's panels), fading out at the edges */
+.ov-pc-shade { position: absolute; left: -60px; right: -240px; top: -110px; bottom: -96px; pointer-events: none;
+  background: radial-gradient(ellipse 72% 70% at 34% 62%, rgba(10,7,4,.95) 0%, rgba(10,7,4,.9) 42%, rgba(10,7,4,.6) 68%, rgba(10,7,4,0) 100%); }
 .ov-pc-photo { position: relative; height: 330px; width: auto; max-width: 300px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 10px 24px rgba(0,0,0,.7)); }
-.ov-pc-body { position: relative; padding-bottom: 6px; text-shadow: 0 3px 14px rgba(0,0,0,.9); }
+.ov-pc-body { position: relative; padding-bottom: 6px; text-shadow: 0 2px 4px rgba(0,0,0,.95), 0 3px 18px rgba(0,0,0,.9); }
 .ov-pc-team { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-hi); }
 .ov-pc-crest { height: 44px; width: auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
 .ov-pc-team em { font-style: normal; margin-left: 6px; padding: 1px 10px; border-radius: 4px; font-size: 17px; letter-spacing: .16em; color: #1b1206; background: var(--gold-hi); text-shadow: none; }
@@ -526,3 +527,42 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 @keyframes tvv-rise { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; transform: translate(var(--dx), -1150px); } }
 @keyframes tvv-bokeh { from { opacity: .35; transform: translateY(0) scale(1); } to { opacity: .8; transform: translateY(-30px) scale(1.08); } }
 @keyframes tvv-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-5%, 3%); } 50% { transform: translate(4%, -4%); } 75% { transform: translate(-3%, -2%); } 100% { transform: translate(0, 0); } }
+
+/* Wall View (?wall=1): the seam where the two wall cams meet, and each team's name low on its side */
+.fr-wall { position: absolute; inset: 0; }
+.fr-wall-name { position: absolute; bottom: 64px; display: flex; align-items: center; gap: 16px; max-width: 760px; color: #fff7e6;
+  font-family: var(--display, "Cinzel", serif); font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,.9), 0 0 28px rgba(0,0,0,.75); }
+.fr-wall-name.is-a { right: calc(50% + 48px); flex-direction: row-reverse; text-align: right; }
+.fr-wall-name.is-b { left: calc(50% + 48px); }
+.fr-wall-name i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px rgba(255,247,230,.85); }
+.fr-wall-text { display: block; max-width: 700px; overflow: hidden; white-space: nowrap; line-height: 1.1; letter-spacing: .02em; }
+
+/* the two wall cams side by side (?wide=1): a 32:9 band across the middle of the 16:9 spot */
+.fr-wide { position: absolute; left: 0; right: 0; top: 270px; height: 540px; }
+/* a double gold edge, a soft shade inside it, and the corner pieces on the band's corners */
+.fr-wide-edge { position: absolute; inset: 0;
+  box-shadow: inset 0 0 0 5px #f0d48f, inset 0 0 0 12px rgba(10,8,6,.7), inset 0 0 0 14px rgba(240,212,143,.6), inset 0 0 90px 10px rgba(0,0,0,.55); }
+.fr-wide .fr-corner { width: 150px; height: 150px; }
+.fr-wide .fr-tl { left: -22px; top: -22px; }
+.fr-wide .fr-tr { right: -22px; top: -22px; left: auto; }
+.fr-wide .fr-bl { left: -22px; bottom: -22px; top: auto; }
+.fr-wide .fr-br { right: -22px; bottom: -22px; left: auto; top: auto; }
+
+/* Wall View's labels round the wide picture (WallViewOverlay): the band is x 38–1882, y 281–799 */
+.wv { position: absolute; inset: 0; color: #fff7e6; text-shadow: 0 2px 6px rgba(0,0,0,.85), 0 0 30px rgba(0,0,0,.6); }
+.wv-kicker { position: absolute; left: 0; right: 0; top: 92px; display: flex; align-items: center; justify-content: center; gap: 22px;
+  font-size: 22px; font-weight: 800; letter-spacing: .34em; text-transform: uppercase; color: var(--gold); }
+.wv-kicker i { width: 140px; height: 2px; background: linear-gradient(90deg, transparent, var(--gold)); }
+.wv-kicker i:last-child { transform: scaleX(-1); }
+.wv-team { position: absolute; top: 150px; height: 112px; display: flex; align-items: center; gap: 22px; max-width: 760px; }
+.wv-team.is-a { left: 70px; }
+.wv-team.is-b { right: 70px; flex-direction: row-reverse; text-align: right; }
+.wv-crest { width: 104px; height: 104px; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+.wv-who { display: flex; flex-direction: column; min-width: 0; }
+.wv-who small { font-size: 18px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--c); filter: brightness(1.35); }
+.wv-name { display: block; max-width: 620px; overflow: hidden; white-space: nowrap; font-family: var(--display); font-weight: 800; line-height: 1.1; letter-spacing: .02em; }
+.wv-mark { position: absolute; left: 50%; top: 222px; width: 118px; height: 118px; margin-left: -59px; object-fit: contain; filter: drop-shadow(0 8px 18px rgba(0,0,0,.7)); }
+.wv-score { position: absolute; left: 0; right: 0; top: 838px; display: flex; align-items: center; justify-content: center; gap: 40px; }
+.wv-score b { font-family: var(--display); font-size: 92px; font-weight: 800; line-height: 1; min-width: 80px; text-align: center; }
+.wv-score span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 22px; font-weight: 800; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+.wv-score span small { font-size: 26px; letter-spacing: .08em; text-transform: none; color: #fff7e6; font-family: var(--display); }

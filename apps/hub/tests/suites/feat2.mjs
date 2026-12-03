@@ -57,7 +57,7 @@ ok("nextText reads well", /Next: Start game 1/.test(N.nextText(n)), N.nextText(n
 
 // ---------------- show flow (pure): the guided path through a set
 const F = await load("/src/lib/showFlow.ts");
-const fb = { ...base, names: { a: "Lahore", b: "Karachi" }, draftsBlock: null, scenes: ["Game", "Casters", "Versus", "Line-up", "Standings", "Teams", "Draft", "Break", "Starting Soon", "Map Pool", "Game + PiP", "Team A", "Team B"] };
+const fb = { ...base, names: { a: "Lahore", b: "Karachi" }, draftsBlock: null, scenes: ["Game", "Casters", "Versus", "Line-up", "Standings", "Teams", "Draft", "Break", "Starting Soon", "Map Pool", "Wall View", "Team A · In game", "Team B · In game"] };
 const nowOf = (f) => f.rail.find((r) => r.state === "now")?.key;
 let f = F.showFlow({ ...fb, series: [S({ code: "M1", position: 1 }), S({ code: "M2", position: 2 })] });
 ok("flow: nothing on air → Before M1, put it on air; Break / Starting Soon as branches", f.phase === "before" && f.primary?.id === "series.scoreboard" && f.options.some((o) => o.id === "flow.break") && nowOf(f) === "before", JSON.stringify({ p: f.phase, o: f.options.map((o) => o.label) }));
@@ -66,7 +66,7 @@ ok("flow: on air, drafts not done → Drafts: show the Draft scene, series predi
 f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "live" })] });
 ok("flow: drafts done → Start game 1 (Versus, Line-up, game prediction)", f.primary?.label === "Start game 1" && f.options.some((o) => o.args?.scene === "Versus") && f.options.some((o) => o.args?.game === 1 && o.id === "poll.open") && nowOf(f) === "g1", JSON.stringify(f.options.map((o) => o.label)));
 f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "live" })], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: null }] });
-ok("flow: game 1 running → record the winner; game cams as branches; replays first", f.gameLive && f.primary?.id === "record" && f.primary.args.game === 1 && f.options.some((o) => o.args?.scene === "Team A"));
+ok("flow: game 1 running → record the winner; game cams as branches; replays first", f.gameLive && f.primary?.id === "record" && f.primary.args.game === 1 && f.options.some((o) => o.args?.scene === "Team A · In game"));
 const fg1 = { series_id: "M1", game: 1, winner: "a", map: "Arabia", civs: [], updated_at: now };
 f = F.showFlow({ ...fb, series: [S({ code: "M1", status: "live", score_a: 1 })], games: [fg1], clips: [{ series_id: "M1", game: 1 }], clock: [{ series_id: "M1", game: 0, started_at: now, ended_at: null }, { series_id: "M1", game: 1, started_at: now, ended_at: now }] });
 ok("flow: game 1 recorded → between games: Start game 2, loop game 1's clips", f.primary?.label === "Start game 2" && f.options.some((o) => o.id === "replay.loop") && f.rail.find((r) => r.key === "g1")?.state === "done" && nowOf(f) === "g2", JSON.stringify(f.options.map((o) => o.label)));
@@ -328,25 +328,26 @@ ok("replay.instant takes slow", ri.params.some((p) => p.name === "slow"));
 const pr = await P.predictorActions(hub)[0].run({});
 ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
 
-// ---- 11 cameras, 5 rooms, the player-cam seats
+// ---- 15 cameras (14 and the joined wall cams), 6 rooms, the player-cam seats
 {
   const C = await load("/src/lib/cameras.ts");
   const SU = await load("/src/lib/setup.ts");
   const SE = await load("/src/lib/seats.ts");
   const kit = C.LOS6_CAMERAS;
-  ok("camera kit: 11 cameras, unique ids and stream ids, each in a room", kit.length === 11 && new Set(kit.map((c) => c.id)).size === 11 && new Set(kit.map((c) => c.streamId)).size === 11 && kit.every((c) => c.room), kit.map((c) => c.id).join(","));
-  ok("…grouped by room in order: Cabin A, Cabin B, Room 3, Casting room, Lounge", C.camerasByRoom(kit).map((g) => g.room).join("|") === "Cabin A|Cabin B|Room 3|Casting room|Lounge", C.camerasByRoom(kit).map((g) => `${g.room}:${g.cams.length}`).join(" "));
+  const real = kit.filter((c) => c.kind !== "join");
+  ok("camera kit: 14 cameras with unique ids and stream ids, each in a room, plus the joined wall cams", real.length === 14 && new Set(kit.map((c) => c.id)).size === 15 && new Set(real.map((c) => c.streamId)).size === 14 && kit.every((c) => c.room) && kit.find((c) => c.kind === "join")?.join?.left === "wallA", kit.map((c) => c.id).join(","));
+  ok("…grouped by room in order: Cabin A, Cabin B, Both cabins, Room 3, Casting room, Lounge", C.camerasByRoom(kit).map((g) => g.room).join("|") === "Cabin A|Cabin B|Both cabins|Room 3|Casting room|Lounge", C.camerasByRoom(kit).map((g) => `${g.room}:${g.cams.length}`).join(" "));
   ok("…six light seat webcams, only A2's and B2's mics on", kit.filter((c) => c.seat).length === 6 && kit.filter((c) => c.seat).every((c) => c.quality === "light") && kit.filter((c) => c.seat && c.mic).map((c) => c.seat).join() === "A2,B2");
   ok("…the comms come from cameras whose mic is on", C.DEFAULT_COMMS.every((cm) => kit.find((c) => c.id === cm.cameraId)?.mic !== false));
   const cfg = { vdoPassword: "x", overlayBase: "http://x" };
-  const a1 = kit.find((c) => c.id === "a1"), fo = kit.find((c) => c.id === "faceoff");
-  ok("light webcam: pushes 720p with no audio, OBS asks 2 Mbps; a full camera 1080p at 6 Mbps", /quality=1/.test(C.pushUrl(a1, cfg)) && /audiodevice=0/.test(C.pushUrl(a1, cfg)) && /videobitrate=2000/.test(C.viewUrl(a1, cfg)) && /quality=0/.test(C.pushUrl(fo, cfg)) && !/audiodevice/.test(C.pushUrl(fo, cfg)) && /videobitrate=6000/.test(C.viewUrl(fo, cfg)));
+  const a1 = kit.find((c) => c.id === "a1"), fo = { ...kit.find((c) => c.id === "wallA"), mic: undefined };
+  ok("light webcam: pushes 720p with no audio, OBS asks 2 Mbps; a full camera 1080p at 6 Mbps", /quality=1/.test(C.pushUrl(a1, cfg)) && /audiodevice=0/.test(C.pushUrl(a1, cfg)) && /videobitrate=2000/.test(decodeURIComponent(C.viewUrl(a1, cfg))) && /quality=0/.test(C.pushUrl(fo, cfg)) && !/audiodevice/.test(C.pushUrl(fo, cfg)) && /videobitrate=6000/.test(decodeURIComponent(C.viewUrl(fo, cfg))));
   const slot = (n) => SU.SLOTS.find((s) => s.name === n);
   const startOn = (n, cams) => cams[SU.defaultCamIndex(slot(n), cams)]?.id;
-  ok("slots start on the right camera of the new kit", startOn("Desk", kit) === "casters" && startOn("Team A Cam", kit) === "faceoff" && startOn("Team B Cam", kit) === "roaming" && startOn("Warm-up", kit) === "room3" && startOn("Seat B3", kit) === "b3" && startOn("Feature", kit) === "crowd");
+  ok("slots start on the right camera of the new kit", startOn("Desk", kit) === "casters" && startOn("Team A Cam", kit) === "wallA" && startOn("Team B Cam", kit) === "wallB" && startOn("Wall", kit) === "wall" && startOn("Warm-up", kit) === "room3" && startOn("Seat B3", kit) === "b3" && startOn("Feature", kit) === "crowd");
   const old = ["aMain", "aSide", "bMain", "bSide", "casters", "crowd"].map((id) => ({ id }));
   ok("…and of the old 6-camera kit (nothing breaks before Load kit)", startOn("Team A Cam", old) === "aMain" && startOn("Team B Cam", old) === "bMain" && startOn("Warm-up", old) === "crowd" && startOn("Seat A1", old) === "aMain");
-  ok("Player Cams, Break and Draft use the new slots", SU.SLOT_USAGE["Seat A1"]?.includes("Player Cams") && SU.SLOT_USAGE["Warm-up"]?.includes("Break") && SU.SLOT_USAGE["Warm-up"]?.includes("Draft"), JSON.stringify(SU.SLOT_USAGE["Warm-up"]));
+  ok("Team A, Break and the drafts use the new slots (the draft shows the cabins, not Room 3)", SU.SLOT_USAGE["Seat A1"]?.includes("Team A · In game") && SU.SLOT_USAGE["Back A"]?.includes("Team A · In game") && SU.SLOT_USAGE["Room A"]?.includes("Team A · Room") && SU.SLOT_USAGE["Warm-up"]?.includes("Break") && !SU.SLOT_USAGE["Warm-up"]?.includes("Draft") && SU.SLOT_USAGE["Wall"]?.includes("Draft") && SU.SLOT_USAGE["Left"]?.includes("Draft · Bo5"), JSON.stringify({ warm: SU.SLOT_USAGE["Warm-up"], wall: SU.SLOT_USAGE["Wall"], left: SU.SLOT_USAGE["Left"] }));
   const base = { rosterA: ["Ali", "Bilal", "Chand"], rosterB: ["Dani", "Ejaz", "Faiz"], seriesId: "S1", teamA: "A", teamB: "B", colorA: "#00f", colorB: "#f00" };
   const civs = [{ side: "a", civ: "Franks", player: "Chand", position: "flank" }, { side: "a", civ: "Mayans", player: "Ali", position: "pocket" }, { side: "a", civ: "Huns", player: "Bilal", position: "flank" }];
   const n1 = SE.seatNames({ ...base, civs, set: null });
@@ -357,7 +358,7 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   const n3 = SE.seatNames({ ...base, civs, set: { series: "S0", names: { A1: "Bilal" } } });
   ok("…and is forgotten when the next series starts", n3[0].name === "Chand" && !n3[0].manual);
   const GS = await load("/src/lib/replayPip.ts");
-  ok("Player Cams counts as a game scene (replay corner, show flow)", GS.GAME_SCENES.some((n) => n.endsWith("Player Cams")));
+  ok("Team A counts as a game scene (replay corner, show flow)", GS.GAME_SCENES.some((n) => n.endsWith("Team A · In game")) && !GS.GAME_SCENES.some((n) => n.endsWith("Player Cams")));
 }
 
 // ---- the prize draft: inside a team, the most MVP votes picks first
@@ -390,10 +391,10 @@ ok("predictor.read lists today", /FN Admin|Nobody/.test(pr), pr.split("\n")[0]);
   ok("…held (off): nothing to switch", CC.centerTarget({ ...c, on: false }, cams, 0) === null);
   ok("…cameras that aren't in the list are skipped", CC.centerTarget({ ...c, cams: ["nope", "casters"] }, cams, 0) === "casters");
   const usedIn = (slot) => SU2.SLOT_USAGE[slot] ?? [];
-  ok("Game: Left, Center and Right; Team A: Center and A's three seats", ["Left", "Center", "Right"].every((s) => usedIn(s).includes("Game")) && ["Center", "Seat A1", "Seat A2", "Seat A3"].every((s) => usedIn(s).includes("Team A")) && !usedIn("Seat B1").includes("Team A") && usedIn("Seat B2").includes("Team B"), JSON.stringify({ center: usedIn("Center"), a1: usedIn("Seat A1") }));
+  ok("Game: Left, Center and Right; Team A: Center and A's three seats", ["Left", "Center", "Right"].every((s) => usedIn(s).includes("Game")) && ["Center", "Seat A1", "Seat A2", "Seat A3"].every((s) => usedIn(s).includes("Team A · In game")) && !usedIn("Seat B1").includes("Team A · In game") && usedIn("Seat B2").includes("Team B · In game"), JSON.stringify({ center: usedIn("Center"), a1: usedIn("Seat A1") }));
   const kit = (await load("/src/lib/cameras.ts")).LOS6_CAMERAS;
   const start = (n) => kit[SU2.defaultCamIndex(SU2.SLOTS.find((x) => x.name === n), kit)].id;
-  ok("…Left starts on A2's webcam, Right on B2's, Center on the crowd", start("Left") === "a2" && start("Right") === "b2" && start("Center") === "crowd");
+  ok("…Left starts on Cabin A's wall cam, Right on Cabin B's, Center on the crowd, Wall on the joined wall cams", start("Left") === "wallA" && start("Right") === "wallB" && start("Center") === "crowd" && start("Wall") === "wall");
 }
 
 // ---- crowd scouting banter: each jab only when its condition holds, the same words every time

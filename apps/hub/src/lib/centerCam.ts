@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import type { BroadcastAction } from "./actions";
 import { offerUndo } from "./undo";
 import { camInputName, type HubConfig } from "./cameras";
-import type { Obs } from "./obs";
+import { CENTER_FADE_FILTER, CENTER_FADE_SCENE, type Obs } from "./obs";
 import { serverNow } from "./serverTime";
 import type { useHubState } from "./state";
 
@@ -57,7 +57,40 @@ export function centerActions(hub: Hub, cameras: { id: string; name: string }[])
   } as BroadcastAction];
 }
 
-/** On the dashboard: keeps the Center slot on the rotation's camera. */
+const FADE_MS = 900;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * A soft change of the centre camera: the next camera fades in over the one showing (on the fade layer, setup.ts),
+ * then the slot below switches to it and the layer goes back to see-through, so nothing jumps. False when there's
+ * no fade layer (scenes built before it): the caller cuts instead.
+ */
+export async function crossfade(o: Obs, slot: { scene: string; items: { id: number; enabled: boolean }[] }, itemId: number, source: string) {
+  const call = o.obs.call.bind(o.obs);
+  const layer = (await call("GetSceneItemList", { sceneName: CENTER_FADE_SCENE }).catch(() => null))?.sceneItems as { sceneItemId: number; sourceName: string; sceneItemEnabled: boolean }[] | undefined;
+  const top = layer?.find((it) => it.sourceName === source);
+  if (!layer || !top) return false;
+  const opacity = (v: number) => call("SetSourceFilterSettings", { sourceName: CENTER_FADE_SCENE, filterName: CENTER_FADE_FILTER, filterSettings: { opacity: v }, overlay: true });
+  try { await opacity(0); } catch { return false; } // no fade filter
+  // the next camera on the (still see-through) layer, alone
+  await call("SetSceneItemEnabled", { sceneName: CENTER_FADE_SCENE, sceneItemId: top.sceneItemId, sceneItemEnabled: true });
+  for (const it of layer) if (it.sceneItemId !== top.sceneItemId && it.sceneItemEnabled) await call("SetSceneItemEnabled", { sceneName: CENTER_FADE_SCENE, sceneItemId: it.sceneItemId, sceneItemEnabled: false });
+  // fade it in, easing in and out
+  const steps = Math.round(FADE_MS / 45);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    await opacity(t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2).catch(() => {});
+    await sleep(FADE_MS / steps);
+  }
+  // the slot below takes the same camera (no visible change), then the layer goes back to see-through
+  await call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: itemId, sceneItemEnabled: true });
+  for (const it of slot.items) if (it.id !== itemId && it.enabled) await call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: it.id, sceneItemEnabled: false });
+  await sleep(80);
+  await opacity(0).catch(() => {});
+  return true;
+}
+
+/** On the dashboard: keeps the Center slot on the rotation's camera, cross-fading between them. */
 export function useCenterCam(obs: Obs, config: HubConfig, hub: Hub) {
   const latest = useRef({ obs, config, hub });
   latest.current = { obs, config, hub };
@@ -75,9 +108,11 @@ export function useCenterCam(obs: Obs, config: HubConfig, hub: Hub) {
       if (!slot || !item || (item.enabled && slot.items.every((it) => it === item || !it.enabled))) return;
       busy.current = true;
       try {
-        // the new one first, then the rest off: no empty frame in between
-        await o.obs.call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: item.id, sceneItemEnabled: true });
-        for (const it of slot.items) if (it.id !== item.id && it.enabled) await o.obs.call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: it.id, sceneItemEnabled: false });
+        // a soft cross-fade; without the fade layer (older scenes): the new one first, then the rest off
+        if (!(await crossfade(o, slot, item.id, item.source))) {
+          await o.obs.call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: item.id, sceneItemEnabled: true });
+          for (const it of slot.items) if (it.id !== item.id && it.enabled) await o.obs.call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: it.id, sceneItemEnabled: false });
+        }
       } catch { /* OBS busy or rebuilding: next tick tries again */ } finally { busy.current = false; }
     }, 1000);
     return () => clearInterval(t);

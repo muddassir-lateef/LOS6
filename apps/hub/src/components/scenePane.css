@@ -20,3 +20,5 @@
 .mixer-compact { display: grid; gap: 8px; }
 /* wide screens: the page makes room for the pane instead of hiding under it */
 @media (min-width: 1500px) { body:has(.scene-pane) .dash-main { padding-right: 464px; } }
+
+.sp-pane-what { margin: 0; padding: 8px 10px; border-radius: var(--r); background: var(--surface-2); color: var(--text-2); }

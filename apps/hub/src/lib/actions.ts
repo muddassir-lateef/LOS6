@@ -12,7 +12,7 @@ import { offerUndo } from "./undo";
 import { restoreClock } from "./seriesClock";
 import { resolveTag } from "./showcase";
 import { supabase } from "./auth";
-import type { HubConfig } from "./cameras";
+import { MUSIC_INPUT, type HubConfig } from "./cameras";
 import type { PublishedTeam } from "./publishedTeams";
 import { putOnScoreboard, updateSeries, type Poll, type Series } from "./series";
 import { TV_PANELS, type HubState } from "./state";
@@ -20,7 +20,7 @@ import { tvControlAction } from "./tvScreens";
 import { isStandingsView, SCENE_NAME, sceneOfView, STANDINGS_VIEW_IDS, VIEW_KEYS, VIEW_SCENES, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "./standingsViews";
 import { clampTiming, describeTiming, fit, rangeText, TEXT, TIMING, untilFrom, type TimingKey } from "./limits";
 import { SCENE_PREFIX, type Obs } from "./obs";
-import { audioPlan, holdCasters, REPLAY_LABEL, roleOf, sceneFade, sceneTransition, sceneVolume } from "./sceneProfiles";
+import { audioPlan, currentSceneName, holdCasters, REPLAY_LABEL, roleOf, sceneFade, sceneTransition, sceneVolume } from "./sceneProfiles";
 import { fadeIn, fadeOut, ramp, stopRamp } from "./audioFade";
 import { cutTo, setTransitionKind } from "./replayPip";
 import type { useHubState } from "./state";
@@ -107,7 +107,9 @@ export async function applySceneAudio(obs: Obs, config: HubConfig, label: string
     for (const a of obs.info.audio) {
       const to = sceneVolume(config, scene, a.name);
       if (to === undefined || a.muted || on.includes(a.name) || off.includes(a.name) || Math.abs(a.volumeDb - to) < 0.25) continue;
-      if (fade > 0) void ramp(obs, a.name, a.volumeDb, to, fade);
+      // the music glides to its new level (down under a game, back up after) even when the scene has no fade
+      const glide = fade > 0 ? fade : a.name === MUSIC_INPUT ? 1200 : 0;
+      if (glide > 0) void ramp(obs, a.name, a.volumeDb, to, glide);
       else { stopRamp(a.name); await call("SetInputVolume", { inputName: a.name, inputVolumeDb: to }).catch(() => {}); }
     }
   }
@@ -142,7 +144,10 @@ export async function setCastersMuted(obs: Obs, hub: Hub, config: HubConfig, on:
  * cut (the replays' own way, lib/replayPip.ts cutTo); otherwise the scene's transition, the LOS6 Stinger
  * unless set otherwise.
  */
-export async function goToScene(obs: Obs, config: HubConfig, label: string) {
+export async function goToScene(obs: Obs, config: HubConfig, asked: string) {
+  // a renamed scene: the new name, unless this OBS still has the old one (not rebuilt yet)
+  const renamed = currentSceneName(asked);
+  const label = obs.info.scenes.some((s) => sceneLabel(s) === renamed || s === renamed) ? renamed : obs.info.scenes.some((s) => sceneLabel(s) === asked) ? asked : renamed;
   await applySceneAudio(obs, config, label, "before");
   // Our scenes go by their short label ("Game"); the user's own OBS scenes by their full name.
   const target = obs.info.scenes.includes(label) ? label : sceneName(label);

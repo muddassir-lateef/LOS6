@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { ask } from "../lib/confirm";
-import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, Mic, MonitorPlay, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
+import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, Mic, MonitorPlay, Music, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { camInputName, ROOMS, casterMicPushUrl, commsPushUrl, monitorPushUrl, DEFAULT_CASTER_MIC, DEFAULT_COMMS, GAME_SOUND_INPUT, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
 import { isFullAdmin, type Auth } from "../lib/auth";
@@ -22,6 +22,9 @@ const EXTRA_URLS = [
 ];
 import { ConnectPanel } from "./Control";
 import { offerUndo } from "../lib/undo";
+import { applyMusicDuck, DEFAULT_MUSIC, DUCK_LABEL, MUSIC_INPUT } from "../lib/music";
+import { GAME_SHOWN, MUSIC_GAME_DB } from "../lib/sceneProfiles";
+import { sceneLabel } from "../lib/actions";
 
 export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void; auth: Auth }) {
   const [log, setLog] = useState<string[]>([]);
@@ -115,7 +118,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
     setConfig({ ...config, comms: comms.map((c) => (c.team === team ? { ...c, ...p } : c)) });
 
   const loadKit = async () => {
-    if (!(await ask("Replace the camera list with the LOS6 kit? 11 VDO.Ninja cameras: a webcam on each player's monitor (A1–A3, B1–B3), the face-off cam, Room 3, the casters, and in the lounge the crowd Insta360 and the roaming cam. Team comms come from the A2 and B2 webcams. Then Rebuild in OBS."))) return;
+    if (!(await ask("Replace the camera list with the LOS6 kit? 14 VDO.Ninja cameras: in each cabin the wall cam, a webcam on each player's monitor (A1–A3, B1–B3) and the back cam; then Room 3, the casters, and in the lounge the crowd Insta360 and the roaming cam. Team comms come from the A2 and B2 webcams. Then Rebuild in OBS."))) return;
     change("Camera list replaced with the LOS6 kit", { ...config, cameras: LOS6_CAMERAS, comms: DEFAULT_COMMS });
   };
 
@@ -148,9 +151,35 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                     </td>
                     <td data-label="Type">
                       <select className="select" value={c.kind} aria-label="Camera type" onChange={(e) => setCam(i, { kind: e.target.value as Camera["kind"] })}>
-                        <option value="test">Test pattern</option>
+                        <option value="test">Sample picture (no camera)</option>
                         <option value="vdo">VDO.Ninja</option>
+                        <option value="join">Two cameras joined</option>
                       </select>
+                      {c.kind === "join" && (
+                        <div className="cam-join">
+                          {(["left", "right"] as const).map((side) => (
+                            <label key={side}>{side === "left" ? "Left" : "Right"}
+                              <select className="select" value={c.join?.[side] ?? ""} aria-label={`${c.name}: ${side} camera`}
+                                onChange={(e) => setCam(i, { join: { left: c.join?.left ?? "", right: c.join?.right ?? "", ...c.join, [side]: e.target.value } })}>
+                                <option value="">Pick…</option>
+                                {config.cameras.filter((x) => x.kind !== "join").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                              </select>
+                            </label>
+                          ))}
+                          <label title="How wide the soft glow over the join is (% of the whole picture's width)">Glow width · {(c.join?.feather ?? 3).toFixed(2).replace(/\.?0+$/, "")}%
+                            <input type="range" min="0" max="15" step="0.25" value={c.join?.feather ?? 3}
+                              onChange={(e) => setCam(i, { join: { left: "", right: "", ...c.join, feather: Number(e.target.value) } })} />
+                          </label>
+                          <label title="How strong the glow's colour is (0: only the soft blur)">Glow strength · {Math.round((c.join?.glowStrength ?? 0.22) * 100)}%
+                            <input type="range" min="0" max="1" step="0.01" value={c.join?.glowStrength ?? 0.22}
+                              onChange={(e) => setCam(i, { join: { left: "", right: "", ...c.join, glowStrength: Number(e.target.value) } })} />
+                          </label>
+                          <label title="The glow's colour">Glow colour
+                            <input type="color" className="input-color" value={c.join?.glowColor ?? "#f0be6e"}
+                              onChange={(e) => setCam(i, { join: { left: "", right: "", ...c.join, glowColor: e.target.value } })} />
+                          </label>
+                        </div>
+                      )}
                     </td>
                     <td data-label="Quality">
                       <select className="select" value={c.quality ?? "full"} aria-label={`${c.name} quality`} title="Light: 720p at 2 Mbps, for webcams shown small. Full: 1080p at 6 Mbps." onChange={(e) => setCam(i, { quality: e.target.value === "light" ? "light" : undefined })}>
@@ -271,6 +300,8 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
           </p>
         </div>
       </section>
+
+      <MusicCard obs={obs} config={config} setConfig={setConfig} />
 
       <section className="card">
         <div className="card-head"><h2 className="card-title"><Hammer size={16} /> Build OBS scenes</h2></div>
@@ -537,6 +568,63 @@ function MonitorSetup({ obs, config, setConfig }: { obs: Obs; config: HubConfig;
           <span className="url">{url}</span>
           <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(url)}><Copy size={14} /> Copy</button>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Music for the whole event (lib/music.ts): "LOS6 Music" plays the LOS6 trailer's music on a loop in every scene
+ * (each scene's sound settings say where it's live), going quieter while the casters talk. On/off takes effect on
+ * Rebuild; the levels and the lowering apply at once.
+ */
+function MusicCard({ obs, config, setConfig }: { obs: Obs; config: HubConfig; setConfig: (c: HubConfig) => void }) {
+  const m = { ...DEFAULT_MUSIC, ...config.music };
+  const [note, setNote] = useState<string | null>(null);
+  const on = obs.status === "connected";
+  const save = (p: Partial<typeof m>, text: string, duckNow = false) => {
+    const was = config;
+    const next = { ...config, music: { ...m, ...p } };
+    setConfig(next);
+    offerUndo(text, () => { setConfig(was); if (duckNow && on) void applyMusicDuck(obs.obs, was).then(setNote, () => {}); });
+    if (duckNow && on) applyMusicDuck(obs.obs, next).then(setNote, (e) => setNote((e as Error).message));
+  };
+  return (
+    <section className="card">
+      <div className="card-head"><h2 className="card-title"><Music size={16} /> Music</h2></div>
+      <div className="card-body stack">
+        <p className="muted small">
+          <b>LOS6 Music</b> plays the LOS6 trailer's music on a loop, in every scene (from the hub: nothing to install on the OBS PC).
+          Each scene's sound settings (Live → Sound) say where it's live and how loud: its normal level on Starting Soon, Break and the boards,
+          a quiet bed under the game. Switching it on or off takes effect on <b>Rebuild</b>; the levels and the lowering apply at once.
+        </p>
+        <label className="row" style={{ gap: 8 }}>
+          <input type="checkbox" checked={m.on !== false} onChange={(e) => save({ on: e.target.checked }, `Music ${e.target.checked ? "on" : "off"} (Rebuild to apply)`)} />
+          <span><b>Music on</b></span>
+        </label>
+        <label className="field" style={{ maxWidth: 260 }}>
+          Level · {m.volumeDb} dB <span className="muted xs">(Starting Soon, Break, the boards…)</span>
+          <input type="range" min={-40} max={0} step={1} value={m.volumeDb ?? -14}
+            onChange={(e) => { const v = Number(e.target.value); setConfig({ ...config, music: { ...m, volumeDb: v } }); if (on && !GAME_SHOWN.includes(sceneLabel(obs.info.program))) obs.obs.call("SetInputVolume", { inputName: MUSIC_INPUT, inputVolumeDb: v }).catch(() => {}); }} />
+        </label>
+        <label className="field" style={{ maxWidth: 260 }} title="Game, Team A/B · In game and Replay: the music stays on, just a quiet bed under the game">
+          Level during games · {m.gameVolumeDb ?? MUSIC_GAME_DB} dB
+          <input type="range" min={-50} max={-10} step={1} value={m.gameVolumeDb ?? MUSIC_GAME_DB}
+            onChange={(e) => { const v = Number(e.target.value); setConfig({ ...config, music: { ...m, gameVolumeDb: v } }); if (on && GAME_SHOWN.includes(sceneLabel(obs.info.program))) obs.obs.call("SetInputVolume", { inputName: MUSIC_INPUT, inputVolumeDb: v }).catch(() => {}); }} />
+        </label>
+        <label className="row" style={{ gap: 8 }}>
+          <input type="checkbox" checked={!!m.duck} onChange={(e) => save({ duck: e.target.checked }, `Music lowering under voices ${e.target.checked ? "on" : "off"}`, true)} />
+          <span><b>Lower the music while the casters talk</b> <span className="muted small">(OBS listens to the caster mic and brings the music back about a second after they stop)</span></span>
+        </label>
+        {m.duck && (
+          <label className="field" style={{ maxWidth: 260 }}>
+            How much quieter
+            <select className="select" value={m.duckAmount ?? "medium"} onChange={(e) => save({ duckAmount: e.target.value as typeof m.duckAmount }, "Music lowering changed", true)}>
+              {Object.entries(DUCK_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+        )}
+        {note && <p className="muted small" role="status">{note}</p>}
       </div>
     </section>
   );

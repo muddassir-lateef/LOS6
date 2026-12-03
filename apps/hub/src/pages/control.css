@@ -1482,3 +1482,19 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .sg-db:placeholder-shown { opacity: .5; }
 .sg-meter { width: 100%; max-width: 110px; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
 .sg-meter > span { display: block; height: 100%; background: var(--ok); transition: width .3s; }
+
+/* Setup → Cameras: a joined camera's two sides, blend and cut (Wall View) */
+.cam-join { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.cam-join label { display: grid; gap: 2px; }
+.cam-join .select, .cam-join .input { font-size: 12px; padding: 3px 6px; min-height: 0; height: auto; }
+
+/* the ? next to a scene's name (components/SceneHelp.tsx) */
+.scene-help { position: relative; display: inline-flex; vertical-align: middle; }
+.scene-help-btn { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--muted); }
+.scene-help-btn:hover, .scene-help-btn[aria-expanded="true"] { color: var(--accent); background: var(--surface-2); }
+.scene-help-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.scene-help-pop { position: fixed; z-index: 1000; width: 280px; box-sizing: border-box; padding: 10px 12px; border-radius: var(--r);
+  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg); color: var(--text); font-size: 12.5px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal; text-transform: none; letter-spacing: 0; }
+.scene-help-pop b { display: block; margin-bottom: 3px; font-size: 13px; }
+.scene-help-pop.is-up { transform: translateY(-100%); }
+.deck-scene .scene-help { position: absolute; top: 6px; right: 62px; }

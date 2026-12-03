@@ -8,7 +8,8 @@
 // dashboard sees it at once), applied on every cut to a scene (lib/actions.ts goToScene / applySceneAudio).
 // Every change offers Undo; a change to the scene on air applies at once.
 
-import { AlertTriangle, HelpCircle, Play, RotateCcw, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, ListChecks, Play, RotateCcw, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
+import { SceneHelp } from "./SceneHelp";
 import { useMemo, useRef, useState } from "react";
 import { applySceneAudio, goToScene, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
@@ -22,14 +23,14 @@ import { offerUndo } from "../lib/undo";
 
 const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audio|ffmpeg_source|vlc_source)/;
 const DESKTOP = /wasapi_output_capture|pulse_output_capture|pipewire_audio_output_capture|coreaudio_output_capture/;
-const GAME_SCENES = ["Game", "Game + PiP", "Player Cams", "Team A", "Team B", "Room Cam"];
-const DESK_SCENES = ["Casters", "Casters + Teams", "Both Teams"];
+const GAME_SCENES = ["Game", "Team A · In game", "Team B · In game", "Full Camera"];
+const DESK_SCENES = ["Casters", "Casters + Teams", "Wall View"];
 const fadeText = (ms: number) => (ms ? `${ms / 1000} s` : "None");
 const dbText = (db: number) => (db <= -100 ? "−∞" : `${db > 0 ? "+" : ""}${db.toFixed(db % 1 ? 1 : 0)}`);
 
 /** The audio inputs worth showing: ours (comms, caster mic, game sound) and the user's own sound sources. */
 export const gridInputs = (audio: AudioInput[]) =>
-  audio.filter((a) => a.name.startsWith("LOS6 Comms") || a.name === "LOS6 Caster Mic" || a.name === "LOS6 Game Sound" || (!a.name.startsWith("LOS6") && AUDIO_KIND.test(a.kind)));
+  audio.filter((a) => a.name.startsWith("LOS6 Comms") || a.name === "LOS6 Caster Mic" || a.name === "LOS6 Game Sound" || a.name === "LOS6 Music" || (!a.name.startsWith("LOS6") && AUDIO_KIND.test(a.kind)));
 
 /** What going to a scene would do to each input right now, in plain words. */
 export function sceneCheck(cfg: HubConfig, scene: string, audio: AudioInput[], program: string | null) {
@@ -59,7 +60,9 @@ function warnings(cfg: HubConfig, inputs: AudioInput[], transitions: string[]) {
   const game = inputs.filter((a) => roleOf(cfg, a) === "game");
   for (const s of GAME_SCENES) {
     if (game.length && !game.some((a) => inputWanted(cfg, s, a))) w.push(`Game sound is off on ${s}.`);
-    if (inputs.some((a) => roleOf(cfg, a) === "music" && inputWanted(cfg, s, a))) w.push(`Music plays under the game on ${s}.`);
+    // music under a game is fine when it's a quiet bed; loud, it fights the casters and the game
+    const loud = inputs.filter((a) => roleOf(cfg, a) === "music" && inputWanted(cfg, s, a) && (sceneVolume(cfg, s, a.name) ?? a.volumeDb) > -24);
+    if (loud.length) w.push(`Music is loud under the game on ${s} (${loud.map((a) => a.name).join(", ")}): keep it around -30 dB or lower.`);
   }
   for (const a of inputs.filter((x) => DESKTOP.test(x.kind))) {
     const on = SCENE_GROUPS.flatMap((g) => g.scenes).filter((s) => inputOverride(cfg, s, a.name) === true);
@@ -196,10 +199,10 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
                   return (
                     <tr key={s} className={program === s ? "is-air" : ""}>
                       <th className="sg-scene">
-                        <span className="sg-sname">{s}{program === s && <span className="pill pill-live">On air</span>}</span>
+                        <span className="sg-sname">{s}<SceneHelp scene={s} />{program === s && <span className="pill pill-live">On air</span>}</span>
                         <span className="sg-acts">
                           {on && program !== s && !isReplay && <button className="btn btn-ghost btn-icon btn-sm" title={`Put ${s} on air`} aria-label={`Put ${s} on air`} onClick={() => go(s)}><Play size={13} /></button>}
-                          {on && <button className="btn btn-ghost btn-icon btn-sm" title="What would change if it went on air now" aria-label={`Check ${s}`} onClick={() => setCheck(s)}><HelpCircle size={13} /></button>}
+                          {on && <button className="btn btn-ghost btn-icon btn-sm" title="What would change if it went on air now" aria-label={`Check ${s}`} onClick={() => setCheck(s)}><ListChecks size={13} /></button>}
                           {changed(s) && <button className="btn btn-ghost btn-icon btn-sm" title="Back to the defaults" aria-label={`Reset ${s}`} onClick={() => resetScene(s)}><RotateCcw size={13} /></button>}
                         </span>
                       </th>

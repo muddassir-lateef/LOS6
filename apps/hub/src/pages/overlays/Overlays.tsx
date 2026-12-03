@@ -264,7 +264,7 @@ export function Placeholder() {
   );
 }
 
-/** Branded background behind split-screen layouts (Team A/B, Both Pods, Casters + Teams). */
+/** Branded background behind layouts with framed cameras (Casters + Teams, Wall View). */
 export function BackdropOverlay() {
   const { state } = useHubState();
   // no corner pieces here: the camera frames on top of it wear them, and doubled up they clash
@@ -302,20 +302,129 @@ export function CommsOverlay() {
  */
 export function FrameOverlay() {
   const q = new URLSearchParams(location.search);
-  if (q.get("side") === "A" || q.get("side") === "B") return <SideFrame team={q.get("side") as "A" | "B"} />;
+  if (q.get("wide")) return <WideFrame />;
+  if (q.get("wall")) return <WallSeam />;
+  if (q.get("side") === "A" || q.get("side") === "B" || q.get("thin")) return <SideFrame />;
   return q.get("seat") ? <SeatFrame seat={q.get("seat")!.toUpperCase()} /> : <CamFrame />;
 }
 
-/** A team's small camera in the game scene (?side=A): the team's name, drawn as big as a seat's. */
-function SideFrame({ team }: { team: "A" | "B" }) {
-  const { state } = useHubState();
-  const s = state.scoreboard;
-  const name = team === "A" ? s.teamA : s.teamB;
+/**
+ * A team's small camera along the bottom of the game scenes (?side=A): just the thin gold line round it, no
+ * team name. It's shown at an eighth of the screen, so a name would eat the little room the picture has
+ * (and the camera's side of the screen already says whose it is).
+ */
+function SideFrame() {
   return (
     <Stage>
-      <div className="fr fr-seat" style={{ ["--c" as any]: team === "A" ? s.colorA : s.colorB }}>
-        <div className="fr-seat-line" />
-        {name && <div className="fr-seat-name"><i /><FitText text={name} className="fr-seat-text" max={200} min={110} /></div>}
+      <div className="fr fr-seat"><div className="fr-seat-line" /></div>
+    </Stage>
+  );
+}
+
+/**
+ * The frame round the two wall cams side by side (?wide=1, the Wall slot, Wall View): the picture is 32:9, so it
+ * fills a band through the middle of its 16:9 spot. A double gold edge with a soft shade inside, and the LOS6
+ * corner pieces on the band's corners.
+ */
+function WideFrame() {
+  return (
+    <Stage>
+      <div className="fr fr-wide">
+        <div className="fr-wide-edge" />
+        {(["tl", "tr", "bl", "br"] as const).map((k) => (
+          <img key={k} className={`fr-corner fr-${k}`} src={`/brand/corner-${({ tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" } as const)[k]}.svg`} alt="" />
+        ))}
+      </div>
+    </Stage>
+  );
+}
+
+/**
+ * Wall View's labels, round the wide picture of both cabins (the picture's band is x 38–1882, y 281–799): a small
+ * "Live from the cabins" title, each team's crest and name above its own side, the LOS6 mark on the join, and the
+ * series score below. Open and clean: text and crests on the backdrop, no boxes.
+ */
+/**
+ * The event's music (LOS6 Music, lib/music.ts): plays ?src= (the LOS6 trailer's music) on a seamless loop, nothing
+ * to see. Through the Web Audio API (fetched, decoded, looped), which OBS's browser plays by itself; an <audio>
+ * element can be held back there. If the sound can't start yet, it keeps trying.
+ */
+export function MusicOverlay() {
+  const src = new URLSearchParams(location.search).get("src") ?? "";
+  useEffect(() => {
+    if (!src) return;
+    let alive = true, ctx: AudioContext | null = null, node: AudioBufferSourceNode | null = null;
+    const start = async () => {
+      try {
+        ctx = new AudioContext();
+        const buf = await ctx.decodeAudioData(await (await fetch(src)).arrayBuffer());
+        if (!alive) return;
+        node = ctx.createBufferSource();
+        node.buffer = buf;
+        node.loop = true;
+        node.connect(ctx.destination);
+        node.start();
+      } catch { if (alive) setTimeout(start, 5000); } // offline or not served yet: try again
+    };
+    void start();
+    // a browser that suspends sound until it's allowed: keep asking
+    const t = setInterval(() => { if (ctx?.state === "suspended") ctx.resume().catch(() => {}); }, 2000);
+    return () => { alive = false; clearInterval(t); try { node?.stop(); } catch { /* not started */ } ctx?.close().catch(() => {}); };
+  }, [src]);
+  return <></>;
+}
+
+export function WallViewOverlay() {
+  const { state } = useHubState();
+  const s = state.scoreboard;
+  const side = (t: "A" | "B") => {
+    const name = t === "A" ? s.teamA : s.teamB;
+    return (
+      <div className={`wv-team ${t === "A" ? "is-a" : "is-b"}`} style={{ ["--c" as any]: t === "A" ? s.colorA : s.colorB }}>
+        <TeamCrest name={name} className="wv-crest" />
+        <div className="wv-who"><small>Cabin {t}</small><FitText text={name} className="wv-name" max={58} min={30} /></div>
+      </div>
+    );
+  };
+  return (
+    <Stage>
+      <div className="wv">
+        <div className="wv-kicker"><i />Live from the cabins<i /></div>
+        {side("A")}
+        {side("B")}
+        <img className="wv-mark" src="/brand/logo-icon.svg" alt="" />
+        <div className="wv-score">
+          <b>{s.scoreA}</b>
+          <span><small>{s.title}</small>Best of {s.bestOf}</span>
+          <b>{s.scoreB}</b>
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
+/**
+ * The frame round the joined wall cams (?wall=1, the Wall slot): one frame round the one picture, and each
+ * team's name low on its own side (the picture is big enough here). The join itself is soft (MockCam.tsx).
+ */
+function WallSeam() {
+  const { state } = useHubState();
+  const s = state.scoreboard;
+  return (
+    <Stage>
+      <div className="fr fr-wall">
+        <div className="fr-border" />
+        {(["tl", "tr", "bl", "br"] as const).map((k) => (
+          <img key={k} className={`fr-corner fr-${k}`} src={`/brand/corner-${({ tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" } as const)[k]}.svg`} alt="" />
+        ))}
+        {(["A", "B"] as const).map((t) => {
+          const name = t === "A" ? s.teamA : s.teamB;
+          return name ? (
+            <div key={t} className={`fr-wall-name ${t === "A" ? "is-a" : "is-b"}`} style={{ ["--c" as any]: t === "A" ? s.colorA : s.colorB }}>
+              <i /><FitText text={name} className="fr-wall-text" max={64} min={36} />
+            </div>
+          ) : null;
+        })}
       </div>
     </Stage>
   );

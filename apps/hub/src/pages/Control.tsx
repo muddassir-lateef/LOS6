@@ -17,7 +17,7 @@ import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
 import { displayName, isFullAdmin, supabase, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
-import { camerasByRoom, camInputName, CASTER_MIC_INPUT, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
+import { camerasByRoom, camInputName, CASTER_MIC_INPUT, effectiveCameras, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { useSeats } from "../lib/seats";
 import { CENTER_SECS, CENTER_SLOT, centerOf, useCenterCam } from "../lib/centerCam";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
@@ -873,7 +873,7 @@ const camLabel = (source: string) => source.replace(/^LOS6 Cam · /, "").replace
 function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }) {
   const { info } = obs;
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
-  const names = config.cameras.map(camInputName);
+  const names = effectiveCameras(config).map(camInputName);
   const [preview] = useObsPreview(); // camera pictures are OBS screenshots too: same switch
   usePoll(async () => {
     if (!preview) { setThumbs({}); return; }
@@ -902,8 +902,8 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
   };
   type Slot = (typeof info.slots)[number];
   // each slot's choices grouped by room (the camera list's rooms), your own sources last
-  const roomOf = new Map(config.cameras.map((c) => [camInputName(c), c.room ?? "Other"]));
-  const groups = camerasByRoom(config.cameras);
+  const roomOf = new Map(effectiveCameras(config).map((c) => [camInputName(c), c.room ?? "Other"]));
+  const groups = camerasByRoom(effectiveCameras(config));
   const chipsOf = (slot: Slot) => {
     const order = [...new Set([...groups.map((g) => g.room), "Other"])];
     const by = new Map<string, Slot["items"]>();
@@ -963,7 +963,7 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
       <div className="card-body stack">
         <div className="slots">{mainSlots.map(slotCard)}</div>
         {seatSlots.length > 0 && <>
-          <h3 className="cam-sub">Player cams <span className="muted xs">the Player Cams scene: the name under each seat's camera</span></h3>
+          <h3 className="cam-sub">Player cams <span className="muted xs">the Team A / Team B scenes: the name under each seat's camera</span></h3>
           <SeatNames hub={hub} />
           <details className="cam-seat-slots">
             <summary className="muted small">Which camera each seat shows</summary>
@@ -982,7 +982,7 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
                     <div className="cam-meta">
                       <span className={`dot ${img ? "ok" : img === null ? "bad" : ""}`} />
                       <span className="cam-name">{c.name}</span>
-                      <span className="cam-kind">{c.kind === "vdo" ? (c.quality === "light" ? "Webcam" : "VDO.Ninja") : "Test"}</span>
+                      <span className="cam-kind">{c.kind === "vdo" ? (c.quality === "light" ? "Webcam" : "VDO.Ninja") : c.kind === "join" ? "Joined" : "Sample"}</span>
                     </div>
                   </div>
                 );
@@ -1056,11 +1056,11 @@ function sceneSettings(scene: string, hub: Hub): { node: React.ReactNode; note?:
     case "Ending": return { node: null, note: "The end screen: nothing to set." };
     case "Trailer": return { node: null, note: "Plays the trailer video, with its own sound." };
     case "Versus": return { node: <>{ov("scoreboard")}<IntroCard hub={hub} /></>, note: "The two teams come from the scoreboard (the set on air sets them by itself)." };
-    case "Draft": return { node: <DraftsCard />, note: "Shows both drafts of the set on air." };
+    case "Draft": case "Draft · Bo5": return { node: <DraftsCard />, note: "Shows both drafts of the set on air." };
     case "Line-up": return { node: null, note: "From the game log: save the next game's map and civs (Live → Match → Record game) without a winner." };
     case "Map Pool": return { node: null, note: "The map pool: nothing to set." };
-    case "Game": case "Game + PiP": return { node: <>{ov("scoreboard", "lowerThird")}<ClockCard hub={hub} /></> };
-    case "Player Cams": case "Team A": case "Team B": case "Room Cam": case "Both Teams":
+    case "Game": return { node: <>{ov("scoreboard", "lowerThird")}<ClockCard hub={hub} /></> };
+    case "Team A · In game": case "Team B · In game": case "Team A · Room": case "Team B · Room": case "Full Camera": case "Wall View":
       return { node: ov("lowerThird"), note: "The cameras: Live → On air → Cameras." };
     case "Replay": return { node: null, note: "The replay player: the Replays panel (On air or Show flow)." };
     case "Casters": case "Casters + Teams": return { node: ov("casters", "lowerThird") };

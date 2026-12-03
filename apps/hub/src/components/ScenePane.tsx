@@ -16,7 +16,7 @@ import { goToScene, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import type { Obs } from "../lib/obs";
 import { COMMS_SCENES } from "../lib/setup";
-import { inputOverride, inputWanted, ROLE_LABEL, roleOf, ROLES, sceneAudio, type AudioRole } from "../lib/sceneProfiles";
+import { inputOverride, inputWanted, ROLE_LABEL, roleOf, ROLES, sceneAudio, sceneInfo, type AudioRole } from "../lib/sceneProfiles";
 import { SITE_URL } from "../lib/site";
 import "./scenePane.css";
 
@@ -44,7 +44,7 @@ export function ScenePane({ scene, obs, config, setConfig, canSetUp, settings, n
 
   const want = sceneAudio(config, scene);
   const auto = config.autoAudio !== false;
-  const inputs = on ? obs.info.audio.filter((a) => a.name.startsWith("LOS6 Comms") || a.name === "LOS6 Caster Mic" || a.name === "LOS6 Game Sound" || (!a.name.startsWith("LOS6") && AUDIO_KIND.test(a.kind))) : [];
+  const inputs = on ? obs.info.audio.filter((a) => a.name.startsWith("LOS6 Comms") || a.name === "LOS6 Caster Mic" || a.name === "LOS6 Game Sound" || a.name === "LOS6 Music" || (!a.name.startsWith("LOS6") && AUDIO_KIND.test(a.kind))) : [];
   const save = (next: HubConfig) => {
     setConfig(next);
     // the scene on air: its audio changes now
@@ -80,6 +80,7 @@ export function ScenePane({ scene, obs, config, setConfig, canSetUp, settings, n
         )}
         {err && <p className="error-text small" role="alert">{err}</p>}
 
+        <p className="small sp-pane-what">{sceneInfo(scene)}</p>
         <section className="sp-pane-sec">
           <h3>On screen</h3>
           {note && <p className="muted xs">{note}</p>}

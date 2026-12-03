@@ -1,5 +1,5 @@
 // Who sits at each player webcam (the seats A1–A3 in Cabin A, B1–B3 in Cabin B), for the name
-// under each camera in the Player Cams scene. Cabin A is the scoreboard's Team A (side a).
+// under each seat camera in the Team A / Team B scenes. Cabin A is the scoreboard's Team A (side a).
 //
 // By default from the game's line-up as the game log has it: flank, pocket, flank (3v3; 4v4 adds
 // a second pocket and only the first three seats show). Before the line-up is in, the team's

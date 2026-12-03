@@ -9,7 +9,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 // transparent for OBS and must never load into the dashboard. Overlays are
 // public (OBS browser sources can't log in); everything else needs Discord login.
 const App = lazy(() => retryImport(() => import("./App")).then((m) => ({ default: m.App })));
-const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder") =>
+const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder" | "WallViewOverlay" | "MusicOverlay") =>
   lazy(() => retryImport(() => import("./pages/overlays/Overlays")).then((m) => ({ default: m[name] })));
 const bc = (name: "LineupOverlay" | "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay" | "TeamsOverlay" | "FantasyOverlay" | "CoinsOverlay" | "ScoutingOverlay") =>
   lazy(() => retryImport(() => import("./pages/overlays/Broadcast")).then((m) => ({ default: m[name] })));
@@ -22,6 +22,8 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/backdrop": ov("BackdropOverlay"),
   "/overlay/comms": ov("CommsOverlay"),
   "/overlay/frame": ov("FrameOverlay"),
+  "/overlay/wallview": ov("WallViewOverlay"),
+  "/overlay/music": ov("MusicOverlay"),
   "/overlay/3d": lazy(() => retryImport(() => import("./pages/overlays/three/Preview3D")).then((m) => ({ default: m.Preview3D }))),
   "/overlay/replay": ov("ReplayOverlay"),
   "/overlay/stinger": ov("StingerOverlay"),
@@ -42,6 +44,8 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/prizes": lazy(() => retryImport(() => import("./pages/overlays/PrizesOverlay")).then((m) => ({ default: m.PrizesOverlay }))),
   "/tv": lazy(() => retryImport(() => import("./pages/overlays/Tv")).then((m) => ({ default: m.TvScreen }))),
   "/placeholder": ov("Placeholder"),
+  "/overlay/cam": lazy(() => retryImport(() => import("./pages/overlays/MockCam")).then((m) => ({ default: m.CamOverlay }))),
+  "/overlay/joincam": lazy(() => retryImport(() => import("./pages/overlays/MockCam")).then((m) => ({ default: m.JoinCamOverlay }))),
   "/guide": lazy(() => retryImport(() => import("./pages/InfoPages")).then((m) => ({ default: m.GuidePage }))),
   "/public": lazy(() => retryImport(() => import("./pages/Public")).then((m) => ({ default: m.PublicPage }))),
   "/food": lazy(() => retryImport(() => import("./pages/Public")).then((m) => ({ default: m.PublicPage }))),

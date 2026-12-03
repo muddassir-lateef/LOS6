@@ -1,0 +1,42 @@
+/* Camera pages for OBS (MockCam.tsx): a sample picture under the live feed, and two cameras joined into one */
+html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+.mc-root { position: fixed; inset: 0; overflow: hidden; background: #0e0c0a; }
+.mc-feed { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+
+.mc-scene { position: absolute; inset: 0; }
+.mc-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mc-grain { position: absolute; inset: -50%; pointer-events: none; opacity: .06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: mc-grain .6s steps(4) infinite; }
+.mc-tag { position: absolute; left: 2.2vw; top: 2vw; display: flex; align-items: center; gap: .6vw; padding: .45vw .9vw; border-radius: 99px;
+  background: rgba(0,0,0,.5); color: rgba(255,247,230,.85); font: 600 1.15vw/1 system-ui, sans-serif; letter-spacing: .02em; }
+.mc-tag i { width: .7vw; height: .7vw; border-radius: 50%; background: #f0d48f; animation: mc-blink 2s ease-in-out infinite; }
+
+/* gentle movement: people breathing and shifting, screens flickering with the game, neon humming */
+.mc-bob { animation: mc-bob 4.2s ease-in-out infinite; transform-box: fill-box; }
+.mc-sway { animation: mc-sway 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.mc-talk { animation: mc-talk 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.mc-cheer { animation: mc-cheer 5s ease-in-out infinite; transform-box: fill-box; }
+.mc-flick { animation: mc-flick 3.1s steps(6) infinite; }
+.mc-neon { animation: mc-neon 7s ease-in-out infinite; }
+.mc-unit { animation: mc-unit 6s ease-in-out infinite; transform-box: fill-box; }
+.is-still * { animation-play-state: paused !important; }
+@keyframes mc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2%); } }
+@keyframes mc-sway { 0%, 100% { transform: rotate(-.6deg); } 50% { transform: rotate(.8deg); } }
+@keyframes mc-talk { 0%, 100% { transform: rotate(0) translateY(0); } 30% { transform: rotate(1.4deg) translateY(-.6%); } 60% { transform: rotate(-.8deg); } }
+@keyframes mc-cheer { 0%, 70%, 100% { transform: translateY(0); } 78% { transform: translateY(-18%); } 86% { transform: translateY(-6%); } }
+@keyframes mc-flick { 0%, 100% { opacity: 1; } 30% { opacity: .82; } 55% { opacity: .95; } 80% { opacity: .74; } }
+@keyframes mc-neon { 0%, 100% { opacity: .95; } 48% { opacity: .75; } 50% { opacity: .55; } 52% { opacity: .85; } }
+@keyframes mc-unit { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, -18px); } }
+@keyframes mc-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); } }
+@keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* two cameras side by side (the wide wall cams, 3840 x 1080): each a whole camera page, a soft glow where they meet */
+.mc-half { position: absolute; top: 0; bottom: 0; width: 50vw; overflow: hidden; }
+.mc-half iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mc-left { left: 0; }
+.mc-right { left: 50vw; }
+.mc-seam { position: absolute; top: 0; bottom: 0; left: calc(50vw - var(--f) / 2); width: var(--f); pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--gc, rgba(240, 190, 110, .22)) 50%, transparent);
+  -webkit-backdrop-filter: blur(4px) saturate(1.15); backdrop-filter: blur(4px) saturate(1.15);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 50%, transparent); mask-image: linear-gradient(to right, transparent, #000 50%, transparent); }

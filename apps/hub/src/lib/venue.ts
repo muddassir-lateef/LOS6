@@ -90,7 +90,7 @@ export function sketchLayout(): Layout {
       { id: "cabinB", name: "Cabin B · Team B", x: 8.5, y: 3, w: 5.5, h: 3, color: "#d9dfe9", nameBottom: true },
       { id: "cast", name: "Casting room", x: 7.5, y: 12, w: 5, h: 7, color: "#e3dcec" },
       // behind the counter, next to the casting room: the team playing next warms up here, and the captains draft here
-      { id: "room3", name: "Room 3 · Warm-up & draft", x: 2, y: 12, w: 5.5, h: 5, color: "#e9e0cf" },
+      { id: "room3", name: "Room 3 · Warm-up", x: 2, y: 12, w: 5.5, h: 5, color: "#e9e0cf" },
     ],
     items: [
       // ---- lounge: crowd, TVs, interview spot
@@ -116,16 +116,22 @@ export function sketchLayout(): Layout {
       ...pcRow("B", 5, 9.35, 3.45, 0, (i) => (i < 4 ? "player" : "spare")),
       // a webcam on each player's monitor, facing them (the player-cam strip); only A2's and B2's mics are on: they carry the comms
       ...[1, 2, 3].flatMap((n) => [
-        it("camera", 9.35 + (n - 1) * 0.95, 2.82, { rot: 0, label: `Cam A${n}`, lo: [0, -0.55], cameraId: `a${n}`, notes: `Webcam on the A${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team A's voices (comms)." : " Mic off."}` }),
-        it("camera", 9.35 + (n - 1) * 0.95, 3.18, { rot: 180, label: `Cam B${n}`, lo: [0, 0.55], cameraId: `b${n}`, notes: `Webcam on the B${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team B's voices (comms)." : " Mic off."}` }),
+        it("camera", 9.35 + (n - 1) * 0.95, 2.82, { rot: 0, label: `Seat A${n}`, lo: [0, -0.55], cameraId: `a${n}`, notes: `Webcam on the A${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team A's voices (comms)." : " Mic off."}` }),
+        it("camera", 9.35 + (n - 1) * 0.95, 3.18, { rot: 180, label: `Seat B${n}`, lo: [0, 0.55], cameraId: `b${n}`, notes: `Webcam on the B${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team B's voices (comms)." : " Mic off."}` }),
       ]),
-      it("camera", 13.7, 2.78, { rot: 275, label: "Face-off cam", lo: [-0.35, -1.0], cameraId: "faceoff", notes: "Good camera, low and wide, at the end of the glass looking ALONG it: Team A side-on in front, Team B side-on through the glass. Angle it slightly off the glass and use a lens hood so it doesn't catch its own reflection." }),
-      it("camera", 11.7, 4.8, { rot: 0, label: "Roaming cam", lo: [1.0, 0.62], cameraId: "roaming", notes: "Good camera on a tripod. During matches: over the shoulder (screen, hands, neon wall). Swap cabins, or go to the interview spot, in breaks." }),
-      // ---- Room 3: warm-up for the team playing next, and the captains' draft
+      // the wall cams: one per cabin at the door end of the glass, looking along it at the same height and zoom;
+      // the Wall View scene joins them at the glass, as if one camera saw through it
+      ...(["A", "B"] as const).flatMap((t) => [
+        it("camera", 8.85, t === "A" ? 2.78 : 3.22, { rot: 90, label: `Wall cam ${t}`, lo: [-0.8, t === "A" ? -0.15 : 0.15], cameraId: `wall${t}`, notes: `Cabin ${t}'s wall cam: tight against the glass at the door end, looking ALONG the glass toward the far wall, chest height, level. Cabin ${t === "A" ? "B" : "A"}'s wall cam mirrors it on the other side (same height, same zoom, same distance from the glass): the Wall View scene puts ${t === "A" ? "this one's right half on the left of the screen" : "this one's left half on the right of the screen"}, so the glass sits on the edge of the picture next to the other cabin. Full quality, video only.` }),
+        // the back cams: the whole room from behind the players, for a quick interview
+        it("camera", 11.25, t === "A" ? 0.2 : 5.8, { rot: t === "A" ? 180 : 0, label: `Back cam ${t}`, lo: [1.0, 0], cameraId: `back${t}`, notes: `Cabin ${t}'s back cam: on the back wall behind the players at head height (about 1.8 m), wide, seeing all three players, their screens and anyone who walks in for an interview. Full quality, video only (the A2/B2 webcam carries the room's voices).` }),
+      ]),
+      it("camera", 7.05, 2.45, { rot: 0, label: "Roaming cam", lo: [-1.0, 0.3], cameraId: "roaming", notes: "Good camera on a tripod, facing the interview spot. Pick it up for walk-around clips in breaks." }),
+      // ---- Room 3: warm-up for the team playing next (the captains draft beforehand, each in their own cabin)
       it("door", 4.6, 12, { label: "Room 3 door" }),
       ...pcRow("W", 4, 2.9, 13.2, 180, () => "spare"),
-      it("zone", 4.75, 15.4, { w: 4.6, h: 2.2, label: "Warm-up & draft", notes: "The team playing next warms up on W1–W4. The captains draft here too (their phones or W1). The Room 3 cam is on the Break scene (the next team warming up) and in the corner of the Draft scene." }),
-      it("camera", 7.2, 16.6, { rot: 315, label: "Room 3 cam", cameraId: "room3", notes: "Good camera or webcam in the corner, seeing the warm-up PCs and whoever drafts. Full quality." }),
+      it("zone", 4.75, 15.4, { w: 4.6, h: 2.2, label: "Warm-up", notes: "The team playing next warms up on W1–W4. The Room 3 cam is on the Break scene (the next team warming up). The captains draft beforehand, each in their own cabin, not here." }),
+      it("camera", 7.2, 16.6, { rot: 315, label: "Room 3 cam", cameraId: "room3", notes: "Good camera or webcam in the corner, seeing the warm-up PCs. Full quality." }),
       // ---- casting room: casters sit with their backs to the neon wall
       it("door", 8.4, 12, { label: "Casting room door" }),
       ...pcRow("C", 5, 12.15, 13.5, 90, (i) => (["observer", "admin", "spare", "spare", "spare"] as PcRole[])[i], true),

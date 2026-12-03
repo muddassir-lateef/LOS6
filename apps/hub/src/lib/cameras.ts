@@ -5,8 +5,17 @@ import { PUBLIC_SITE, SITE_URL } from "./site";
 export type Camera = {
   id: string;
   name: string;
-  /** "test" renders a moving test pattern so layouts can be tried without real cameras. */
-  kind: "test" | "vdo";
+  /**
+   * "vdo": a VDO.Ninja feed (with this camera's sample picture under it until the feed arrives). "test": only
+   * the sample picture, so layouts can be tried without real cameras. "join": two of the other cameras joined
+   * into one picture (Wall View), see `join`.
+   */
+  kind: "test" | "vdo" | "join";
+  /**
+   * kind "join": the left and right cameras (ids), side by side at full size (3840 x 1080), and the soft glow over
+   * the join: how wide (% of the width, 0–15), its colour and how strong (0–1).
+   */
+  join?: { left: string; right: string; feather?: number; glowColor?: string; glowStrength?: number };
   streamId: string;
   color: string;
   /** Which room it's in (groups the cameras in Setup and On air). */
@@ -20,7 +29,7 @@ export type Camera = {
 };
 
 /** The rooms, in the order they're listed. */
-export const ROOMS = ["Cabin A", "Cabin B", "Room 3", "Casting room", "Lounge"] as const;
+export const ROOMS = ["Cabin A", "Cabin B", "Both cabins", "Room 3", "Casting room", "Lounge"] as const;
 /** Cameras grouped by room (the kit's order; cameras with no room last, as "Other"). */
 export function camerasByRoom(cams: Camera[]): { room: string; cams: Camera[] }[] {
   const rooms = [...ROOMS, ...new Set(cams.map((c) => c.room).filter((r): r is string => !!r && !(ROOMS as readonly string[]).includes(r)))];
@@ -75,6 +84,11 @@ export type HubConfig = {
    * "Caster mics" and follows the scenes (lib/sceneProfiles.ts).
    */
   casterMic?: { source: "pc" | "vdo"; streamId: string };
+  /**
+   * Music for the whole event (lib/music.ts): on unless switched off (the LOS6 trailer's music on a loop), its level
+   * (and its lower level under the game), and whether it goes quieter while the casters talk, and by how much.
+   */
+  music?: { on?: boolean; volumeDb?: number; gameVolumeDb?: number; duck?: boolean; duckAmount?: "light" | "medium" | "strong" };
   /** During a replay something stays on in the top-right corner (default on): the live game, */
   replayPip?: boolean;
   /** ...or, with "casters", the casters' camera (the Desk slot) instead. */
@@ -85,29 +99,37 @@ export const DEFAULT_CASTER_MIC = { source: "pc" as const, streamId: "los6_caste
 /** OBS input for the VDO.Ninja caster mic, and for the game's own sound (Application Audio Capture). */
 export const CASTER_MIC_INPUT = "LOS6 Caster Mic";
 export const GAME_SOUND_INPUT = "LOS6 Game Sound";
+/** The event's music (lib/music.ts). */
+export const MUSIC_INPUT = "LOS6 Music";
 
 const KEY = "los6.config";
 
 /**
- * The LOS6 kit: 11 cameras in 5 rooms. A webcam on each player's monitor (A1–A3, B1–B3, light
- * quality, only A2's and B2's mics on: they carry the comms), the face-off camera at the end of
- * the glass between the cabins, Room 3 (warm-up and the captains' draft), the casters, and in the
- * lounge the crowd Insta360 and the roaming camera. The OBS slots pick their camera by id
- * (lib/setup.ts SLOTS).
+ * The LOS6 kit: 14 cameras in 5 rooms. Each cabin has five: the wall cam (at the door end of the glass,
+ * looking along it: Wall View joins the two into one picture, as if one camera saw through the glass), a
+ * webcam on each player's monitor (A1–A3, B1–B3, light quality, only A2's and B2's mics on: they carry the
+ * comms) and the back cam (on the back wall at head height, behind the players: the whole room, for a quick
+ * interview). Then Room 3 (the next team's warm-up), the casters, and in the lounge the crowd
+ * Insta360 and the roaming camera. Names say the room first, so OBS lists them together ("LOS6 Cam ·
+ * Cabin A · Wall cam"). The OBS slots pick their camera by id (lib/setup.ts SLOTS); the floor plan shows
+ * where each one stands (lib/venue.ts).
  */
 const seatCam = (seat: Seat, color: string): Camera =>
-  ({ id: seat.toLowerCase(), name: `Seat ${seat}`, kind: "vdo", streamId: `los6_seat_${seat.toLowerCase()}`, color, room: seat[0] === "A" ? "Cabin A" : "Cabin B", seat, quality: "light", mic: seat.endsWith("2") });
+  ({ id: seat.toLowerCase(), name: `Cabin ${seat[0]} · Seat ${seat}`, kind: "vdo", streamId: `los6_seat_${seat.toLowerCase()}`, color, room: seat[0] === "A" ? "Cabin A" : "Cabin B", seat, quality: "light", mic: seat.endsWith("2") });
+const roomCam = (team: "A" | "B", what: "wall" | "back", color: string): Camera =>
+  ({ id: `${what}${team}`, name: `Cabin ${team} · ${what === "wall" ? "Wall cam" : "Back cam"}`, kind: "vdo", streamId: `los6_${what}_${team.toLowerCase()}`, color, room: `Cabin ${team}`, mic: false });
 export const LOS6_CAMERAS: Camera[] = [
-  seatCam("A1", "#1d4ed8"), seatCam("A2", "#2563eb"), seatCam("A3", "#60a5fa"),
-  { id: "faceoff", name: "Face-off cam", kind: "vdo", streamId: "los6_faceoff", color: "#0f766e", room: "Cabin A" },
-  seatCam("B1", "#b91c1c"), seatCam("B2", "#dc2626"), seatCam("B3", "#f87171"),
-  { id: "room3", name: "Room 3 cam", kind: "vdo", streamId: "los6_room3", color: "#b45309", room: "Room 3" },
-  { id: "casters", name: "Casters cam", kind: "vdo", streamId: "los6_casters", color: "#7c3aed", room: "Casting room" },
-  { id: "crowd", name: "Crowd Insta360", kind: "vdo", streamId: "los6_crowd", color: "#059669", room: "Lounge" },
-  { id: "roaming", name: "Roaming cam", kind: "vdo", streamId: "los6_roaming", color: "#be185d", room: "Lounge" },
+  roomCam("A", "wall", "#1e3a8a"), seatCam("A1", "#1d4ed8"), seatCam("A2", "#2563eb"), seatCam("A3", "#60a5fa"), roomCam("A", "back", "#93c5fd"),
+  roomCam("B", "wall", "#7f1d1d"), seatCam("B1", "#b91c1c"), seatCam("B2", "#dc2626"), seatCam("B3", "#f87171"), roomCam("B", "back", "#fca5a5"),
+  // the two wall cams as one picture, joined at the glass with a soft blend (Wall View; any slot can show it)
+  { id: "wall", name: "Both cabins · Wall cams joined", kind: "join", streamId: "", color: "#b8893a", room: "Both cabins", join: { left: "wallA", right: "wallB", feather: 3 } },
+  { id: "room3", name: "Room 3 · Warm-up cam", kind: "vdo", streamId: "los6_room3", color: "#b45309", room: "Room 3" },
+  { id: "casters", name: "Casting room · Casters cam", kind: "vdo", streamId: "los6_casters", color: "#7c3aed", room: "Casting room" },
+  { id: "crowd", name: "Lounge · Crowd Insta360", kind: "vdo", streamId: "los6_crowd", color: "#059669", room: "Lounge" },
+  { id: "roaming", name: "Lounge · Roaming cam", kind: "vdo", streamId: "los6_roaming", color: "#be185d", room: "Lounge" },
 ];
 
-const TEST_CAMERAS: Camera[] = LOS6_CAMERAS.map((c) => ({ ...c, kind: "test" }));
+const TEST_CAMERAS: Camera[] = LOS6_CAMERAS.map((c) => (c.kind === "join" ? c : { ...c, kind: "test" }));
 
 export const DEFAULT_COMMS: Comms[] = [
   // the middle seat's webcam: closest to all three voices (the other webcams send no sound)
@@ -243,11 +265,49 @@ function vdo(params: Record<string, string | true>) {
 
 const pw = (cfg: HubConfig): Record<string, string> => (cfg.vdoPassword ? { password: cfg.vdoPassword } : {});
 
-/** URL OBS loads for this camera. Video only: room audio comes in through the comms feeds. */
-export function viewUrl(c: Camera, cfg: HubConfig) {
-  if (c.kind === "test") {
-    return `${cfg.overlayBase}/placeholder?label=${encodeURIComponent(c.name)}&color=${encodeURIComponent(c.color)}`;
+/**
+ * The cameras OBS gets: the list, plus the joined wall camera when the list has none of its own but has the two
+ * cameras it would join (the wall cams; in the older 6-camera kit, Team A Main and Team B Main). So Wall View
+ * always shows both cabins as one picture, whatever list is loaded.
+ */
+export function effectiveCameras(cfg: HubConfig): Camera[] {
+  const cams = cfg.cameras;
+  if (cams.some((c) => c.kind === "join")) return cams;
+  const pick = (...ids: string[]) => ids.map((id) => cams.find((c) => c.id === id)).find(Boolean);
+  const l = pick("wallA", "aMain"), r = pick("wallB", "bMain");
+  if (!l || !r) return cams;
+  return [...cams, { id: "wall", name: "Both cabins · Wall cams joined", kind: "join", streamId: "", color: "#b8893a", room: "Both cabins", join: { left: l.id, right: r.id, feather: 3 } }];
+}
+
+/** Which sample picture a camera shows while it has no feed (pages/overlays/MockCam.tsx): from where the kit puts it. */
+export function mockOf(c: Camera) {
+  if (c.seat) return `seat${c.seat}`;
+  if (/^(wall|back)[AB]$/.test(c.id) || ["casters", "crowd", "roaming", "room3"].includes(c.id)) return c.id;
+  const n = c.name.toLowerCase();
+  return /cast/.test(n) ? "casters" : /crowd/.test(n) ? "crowd" : /roam|interview/.test(n) ? "roaming" : /room 3|warm/.test(n) ? "room3"
+    : /\bb\b.*(main|wall)|team b/.test(n) ? "wallB" : /team a|\ba\b.*(main|wall)/.test(n) ? "wallA" : "generic";
+}
+
+/**
+ * URL OBS loads for this camera: our camera page (pages/overlays/MockCam.tsx) with the VDO.Ninja feed on top
+ * of the camera's sample picture, so a camera that isn't sending yet still shows where it would be. A test
+ * camera is the sample picture alone; a joined one is its two cameras side by side. Video only: room audio
+ * comes in through the comms feeds.
+ */
+export function viewUrl(c: Camera, cfg: HubConfig, seen: string[] = []): string {
+  const page = (v?: string) =>
+    `${cfg.overlayBase}/overlay/cam?mock=${encodeURIComponent(mockOf(c))}&label=${encodeURIComponent(c.name)}${v ? `&v=${encodeURIComponent(v)}` : ""}`;
+  if (c.kind === "join") {
+    const j = c.join;
+    const side = (id?: string) => { const x = cfg.cameras.find((y) => y.id === id && y.kind !== "join" && !seen.includes(y.id)); return x ? `${viewUrl(x, cfg, [...seen, c.id])}&tag=0` : ""; }; // no "Sample view" tags inside the joined picture
+    return `${cfg.overlayBase}/overlay/joincam?l=${encodeURIComponent(side(j?.left))}&r=${encodeURIComponent(side(j?.right))}&f=${j?.feather ?? 3}&gc=${encodeURIComponent(j?.glowColor ?? "#f0be6e")}&gs=${j?.glowStrength ?? 0.22}`;
   }
+  if (c.kind === "test") return page();
+  return page(vdoView(c, cfg));
+}
+
+/** The plain VDO.Ninja view link of a camera (what the camera page shows on top). */
+export function vdoView(c: Camera, cfg: HubConfig) {
   return vdo({
     view: c.streamId,
     ...pw(cfg),

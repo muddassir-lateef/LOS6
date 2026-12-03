@@ -6,7 +6,7 @@
 
 import {
   ClipboardList, Clapperboard, Coffee, Coins as CoinsIcon, Columns2, Film, Flag, Gamepad2, Headphones, Headset, Hourglass, LayoutGrid, ListChecks, ListOrdered, ListVideo,
-  Map as MapIcon, Medal, Mic, MicOff, Music, PictureInPicture2, ScanFace, Radio, Settings2, Square, Swords, Timer, Trophy, Users as UsersIcon, Video, Volume2, VolumeX, Zap,
+  Map as MapIcon, Medal, Mic, MicOff, Music, Radio, Settings2, Square, Swords, Timer, Trophy, Users as UsersIcon, Video, Volume2, VolumeX, Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applySceneAudio, broadcastActions, sceneLabel, type ReplayControls } from "../lib/actions";
@@ -18,14 +18,15 @@ import type { useHubState } from "../lib/state";
 import { bindings, shortcutFor } from "../lib/shortcuts";
 import { HelpLink } from "../components/HelpDrawer";
 import { openScenePane } from "../components/ScenePane";
+import { SceneHelp } from "../components/SceneHelp";
 
 type Hub = ReturnType<typeof useHubState>;
 type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; playing: unknown; items: (NonNullable<ReplayControls["items"]>[number] & { starred: boolean })[] };
 
 const SCENE_ICON: Record<string, typeof Radio> = {
-  "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2, "Game + PiP": PictureInPicture2, "Player Cams": ScanFace,
-  "Team A": Headphones, "Team B": Headphones, "Room Cam": Video, "Both Teams": Columns2, Replay: Film, BRB: Coffee, Ending: Flag,
-  Versus: Swords, Draft: ListChecks, Break: Timer, Standings: ListOrdered, Fantasy: Medal, Coins: CoinsIcon, Scouting: ClipboardList, "Map Pool": MapIcon, Champions: Trophy,
+  "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2,
+  "Team A · In game": Headphones, "Team B · In game": Headphones, "Full Camera": Video, "Team A · Room": Video, "Team B · Room": Video, "Wall View": Columns2, Replay: Film, BRB: Coffee, Ending: Flag,
+  Versus: Swords, Draft: ListChecks, "Draft · Bo5": ListChecks, Break: Timer, Standings: ListOrdered, Fantasy: Medal, Coins: CoinsIcon, Scouting: ClipboardList, "Map Pool": MapIcon, Champions: Trophy,
 };
 const ROLE_ICON: Record<AudioRole, [typeof Mic, typeof Mic]> = { casters: [Mic, MicOff], game: [Volume2, VolumeX], music: [Music, Music] };
 const REPLAY_LENGTHS = [10, 20, 30];
@@ -127,6 +128,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
                       )}
                       <span className="scene-state">{isProg ? "On air" : " "}</span>
                     </button>
+                    {ours && <SceneHelp scene={label} />}
                     <button className="btn btn-ghost btn-icon btn-sm deck-edit" onClick={() => openScenePane(label)}
                       aria-label={`Settings for ${label}`} title={`${label}: what it shows, its audio and the mixer (without putting it on air)`}><Settings2 size={14} /></button>
                   </div>

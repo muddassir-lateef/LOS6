@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export const SLOT_PREFIX = "LOS6 [slot] ";
 /** Camera slot + decorative frame, grouped so they move and resize as one item. */
 export const FRAME_PREFIX = "LOS6 [frame] ";
+/** The rotating centre camera's fade layer (lib/centerCam.ts): the same cameras, faded in over the slot on a change. */
+export const CENTER_FADE_SCENE = "LOS6 [fade] Center";
+export const CENTER_FADE_FILTER = "LOS6 Fade";
 export const SCENE_PREFIX = "LOS6 · ";
 
 export type SlotItem = { id: number; source: string; enabled: boolean };
@@ -56,7 +59,8 @@ export function useObs() {
       .sort((a, b) => b.sceneIndex - a.sceneIndex)
       .map((s) => s.sceneName);
     set({
-      scenes: names.filter((n) => !n.startsWith(SLOT_PREFIX) && !n.startsWith(FRAME_PREFIX)),
+      // our building blocks (slots, frames, the fade layer) aren't scenes to put on air
+      scenes: names.filter((n) => !n.startsWith("LOS6 [")),
       program: r.currentProgramSceneName as string,
       preview: (r.currentPreviewSceneName as string) ?? null,
     });

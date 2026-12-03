@@ -86,7 +86,7 @@ export const GUIDE = {
 
 ## During a game
 - Saving the line-up started the game: clips belong to it, and **Who wins game N?** opens by itself for 60 s.
-- **Game** scene; **Player Cams** (every player's face), **Game + PiP**, **Team A/B** comms and **Room Cam** for moments.
+- **Game** scene; **Team A/B · In game** (that team's three faces, its back cam and its comms), **Wall View** and **Full Camera** for moments.
 - **R** instant replay, **H** save a clip. Watch the monitors after every switch.
 
 ## After a game
@@ -96,7 +96,7 @@ export const GUIDE = {
 ## After the match
 - **End series**, open the **MVP vote**, then the Standings scene on **What just changed** (Show flow offers it), then the table.
 - For the break, **Rotate views** (Graphics → Standings scene) plays the table, the Road, the results grid and more by itself.
-- **Room Cam** for the interviews (lower third with the name), winners first.
+- **Full Camera** for the interviews (lower third with the name), winners first.
 - **Show flow** always says what to press next, from Doors open to End of day; On air, Match and Graphics are the full controls.
 
 ## Look and cues
@@ -108,6 +108,14 @@ export const GUIDE = {
 ## Setting up
 - Join each lobby as a **spectator** (a player from either team hosts). With **CaptureAge**, open the live game in it; either way your screen is the **Game** feed.
 - Full screen, game UI tidy: the stats bar visible, chat hidden, no personal overlays (Discord, notifications) on this PC.
+- **CaptureAge offsets** (Settings → **Casting** tab), so the minimap and the score make room for the stream's cameras. Set these on the observer PC before the first game:
+
+  | Setting | Value |
+  |---|---|
+  | Overview top offset | 0 |
+  | Dashboard offset | 0, 0 |
+  | Score offset | 300, 0 |
+  | Minimap offset | 115, -464 |
 - Headphones on the **casters' audio**, not the game's own sound only: follow what they talk about.
 
 ## While the game runs

@@ -62,6 +62,12 @@ export type HubConfig = {
   sceneInputs?: Record<string, Record<string, boolean>>;
   /** Switching a scene also sets the mics (default on). */
   autoAudio?: boolean;
+  /** Per-scene volume: scene label → OBS input name → dB, set when the scene goes on air (missing: the fader is left alone). */
+  sceneVolumes?: Record<string, Record<string, number>>;
+  /** Per-scene fade: scene label → ms for sounds coming up and going down on a cut to it (missing/0: instant). */
+  sceneFades?: Record<string, number>;
+  /** Per-scene transition into it: stinger / fade / cut (missing: the stinger). The Replay scene always cuts. See lib/sceneProfiles.ts. */
+  sceneTransitions?: Record<string, "stinger" | "fade" | "cut">;
   /**
    * Where the caster mic comes from. "pc" (default): a mic plugged into the OBS PC (USB, or
    * XLR through an interface), added in OBS by hand. "vdo": a phone/laptop at the desk sends it

@@ -4,6 +4,7 @@ import {
   Medal,
   Settings2,
 } from "lucide-react";
+import { SoundGrid } from "../components/SoundGrid";
 import { useFlowTab } from "../lib/flowTab";
 import { PlayerCardBar } from "../components/PlayerCardBar";
 import { featureOn, toolOn } from "../lib/features";
@@ -609,10 +610,11 @@ function PagesNav({ admin }: { admin: boolean }) {
   );
 }
 
-type LivePart = "flow" | "air" | "match" | "graphics";
+type LivePart = "flow" | "air" | "sound" | "match" | "graphics";
 const LIVE_PARTS: { id: LivePart; label: string; icon: typeof Radio; hint: string }[] = [
   { id: "flow", label: "Show flow", icon: Route, hint: "The usual set, step by step: only what's needed now" },
   { id: "air", label: "On air", icon: Radio, hint: "Scenes, replays, cameras, sound" },
+  { id: "sound", label: "Sound", icon: SlidersHorizontal, hint: "Every scene's sound, levels, fades and transition in one grid" },
   { id: "match", label: "Match", icon: Clapperboard, hint: "Series, game log, drafts, polls" },
   { id: "graphics", label: "Graphics", icon: Palette, hint: "Scoreboard, lower third, countdown, TVs, standings" },
 ];
@@ -625,7 +627,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
   // the Show flow tab is off unless Settings turns it on (lib/flowTab.ts): then On air stands in for it
   const flowTab = useFlowTab();
   const [stored, setPartState] = useState<LivePart>(() => {
-    try { const v = localStorage.getItem("los6.livePart"); if (v === "flow" || v === "air" || v === "match" || v === "graphics") return v; } catch {}
+    try { const v = localStorage.getItem("los6.livePart"); if (v === "flow" || v === "air" || v === "sound" || v === "match" || v === "graphics") return v; } catch {}
     return "air";
   });
   const part: LivePart = stored === "flow" && !flowTab ? "air" : stored;
@@ -718,6 +720,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         {on && <Mixer obs={obs} />}
         {!on && <p className="muted small">Without OBS (e.g. on your phone) the <b>Match</b> and <b>Graphics</b> parts still work.</p>}
       </>}
+      {part === "sound" && <SoundGrid obs={obs} config={config} setConfig={setConfig} />}
       {part === "match" && <>
         <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
         <GameLog open={record} tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} />

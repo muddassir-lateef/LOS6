@@ -81,6 +81,17 @@ The bar at the top of Live reads the **Schedule** tab: **On time** or **12 min b
 ## Show flow
 **Live → Show flow** runs a set as one guided path (its tab is off by default: turn it on in **Settings → Show flow tab**; without it Live opens on **On air**): one big button for the usual next move, a few other choices, the scenes that fit, and the Replays panel on the right. The whole walk-through: [Running a set with Show flow](/help/show-flow).
 
+## Sound: every scene in one grid
+**Live → Sound** has one row per scene and one column per OBS audio input, so you can set every scene's sound without opening each one:
+- **Transition**: how the scene comes on air: **LOS6 Stinger** (the default), **Fade** or **Cut**. To and from **Replay** it's always a plain cut, whatever is set (replays need it).
+- **Fade**: how long its sounds take to come up and go down on a cut to it (none, 0.5 to 3 s).
+- **Caster mics / Game sound / Music**: each role live or off on that scene (the same as the scene's own settings).
+- **Each input**: a faint icon follows its role; click to make it **always live** or **always muted** on that scene (click again to go back). The box next to it is its **level** in dB on that scene (e.g. music at -8 on Starting Soon, -22 on Break); empty leaves the fader alone.
+- Column headers: the input's role, its live level, and **Every scene…** to set it everywhere at once. The **All…** menus set every scene's transition or fade.
+- Each row: ▶ puts it on air, **?** says exactly what would change if it went on air now, ↺ puts it back to the defaults. The scene on air is highlighted; a change to it applies at once.
+- **Worth a look** at the top warns about things like no caster mic on Casters, music under a game scene, or Desktop Audio set live (Discord on stream).
+Every change has Undo and is shared with every dashboard. Copilot can do it too ("music at -20 on Break", "fade 1 s on every scene", "cut into Standings").
+
 ## Show flow and Full controls
 Everything usual happens in **Live → Show flow**: from **Doors open** to **End of day**, one big button for what's next. **On air**, **Match** and **Graphics** are the **Full controls**, for special needs (a scene the flow doesn't offer, the mixer, fixing a result, a TV list); each has a **Show flow** button back.
 

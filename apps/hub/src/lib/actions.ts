@@ -20,7 +20,9 @@ import { tvControlAction } from "./tvScreens";
 import { isStandingsView, SCENE_NAME, sceneOfView, STANDINGS_VIEW_IDS, VIEW_KEYS, VIEW_SCENES, viewInfo, viewsOfScene, type StandingsView, type ViewScene } from "./standingsViews";
 import { clampTiming, describeTiming, fit, rangeText, TEXT, TIMING, untilFrom, type TimingKey } from "./limits";
 import { SCENE_PREFIX, type Obs } from "./obs";
-import { audioPlan, holdCasters, roleOf } from "./sceneProfiles";
+import { audioPlan, holdCasters, REPLAY_LABEL, roleOf, sceneFade, sceneTransition, sceneVolume } from "./sceneProfiles";
+import { fadeIn, fadeOut, ramp, stopRamp } from "./audioFade";
+import { cutTo, setTransitionKind } from "./replayPip";
 import type { useHubState } from "./state";
 
 type Hub = ReturnType<typeof useHubState>;
@@ -78,13 +80,43 @@ export const sceneName = (label: string) => (label.startsWith(SCENE_PREFIX) ? la
 export const sceneLabel = (s: string | null | undefined) => (s?.startsWith(SCENE_PREFIX) ? s.slice(SCENE_PREFIX.length) : s ?? "");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Mutes/unmutes the scene's audio roles. Unmutes happen before a cut, mutes after it. */
+/**
+ * A scene's sound (Live → Sound, the scene pane): mutes/unmutes by role and per input, sets the levels
+ * given for that scene, and fades over the scene's fade time. "before" (ahead of the cut): what comes up,
+ * and level changes on inputs already live. "after" (once the transition has covered the screen): what goes.
+ * Fades run on their own (the cut doesn't wait for them).
+ */
 export async function applySceneAudio(obs: Obs, config: HubConfig, label: string, when: "before" | "after" | "both" = "both") {
   if (config.autoAudio === false) return;
-  const { on, off } = audioPlan(config, sceneLabel(label), obs.info.audio);
+  const scene = sceneLabel(label);
+  const { on, off } = audioPlan(config, scene, obs.info.audio);
   const call = obs.obs.call.bind(obs.obs);
-  if (when !== "after") for (const n of on) await call("SetInputMute", { inputName: n, inputMuted: false }).catch(() => {});
-  if (when !== "before") for (const n of off) await call("SetInputMute", { inputName: n, inputMuted: true }).catch(() => {});
+  const fade = sceneFade(config, scene);
+  const level = (n: string) => obs.info.audio.find((a) => a.name === n)?.volumeDb ?? 0;
+  if (when !== "after") {
+    for (const n of on) {
+      const to = sceneVolume(config, scene, n) ?? level(n);
+      if (fade > 0) void fadeIn(obs, n, to, fade);
+      else {
+        stopRamp(n);
+        if (sceneVolume(config, scene, n) !== undefined) await call("SetInputVolume", { inputName: n, inputVolumeDb: to }).catch(() => {});
+        await call("SetInputMute", { inputName: n, inputMuted: false }).catch(() => {});
+      }
+    }
+    // inputs already live that this scene wants at another level
+    for (const a of obs.info.audio) {
+      const to = sceneVolume(config, scene, a.name);
+      if (to === undefined || a.muted || on.includes(a.name) || off.includes(a.name) || Math.abs(a.volumeDb - to) < 0.25) continue;
+      if (fade > 0) void ramp(obs, a.name, a.volumeDb, to, fade);
+      else { stopRamp(a.name); await call("SetInputVolume", { inputName: a.name, inputVolumeDb: to }).catch(() => {}); }
+    }
+  }
+  if (when !== "before") {
+    for (const n of off) {
+      if (fade > 0) void fadeOut(obs, n, level(n), fade);
+      else { stopRamp(n); await call("SetInputMute", { inputName: n, inputMuted: true }).catch(() => {}); }
+    }
+  }
 }
 
 /**
@@ -104,12 +136,24 @@ export async function setCastersMuted(obs: Obs, hub: Hub, config: HubConfig, on:
   return mics.length;
 }
 
-/** Cuts to a scene with its audio preset: voices come up before the cut, the rest drops after the transition. */
+/**
+ * Puts a scene on air with its sound and its transition (Live → Sound): voices come up before the cut, the
+ * rest drops once the transition has covered the screen. Into or out of the Replay scene it's always a plain
+ * cut (the replays' own way, lib/replayPip.ts cutTo); otherwise the scene's transition, the LOS6 Stinger
+ * unless set otherwise.
+ */
 export async function goToScene(obs: Obs, config: HubConfig, label: string) {
   await applySceneAudio(obs, config, label, "before");
   // Our scenes go by their short label ("Game"); the user's own OBS scenes by their full name.
-  await obs.obs.call("SetCurrentProgramScene", { sceneName: obs.info.scenes.includes(label) ? label : sceneName(label) });
-  await wait(700);
+  const target = obs.info.scenes.includes(label) ? label : sceneName(label);
+  const replay = sceneLabel(target) === REPLAY_LABEL || sceneLabel(obs.info.program) === REPLAY_LABEL;
+  const how = replay ? "cut" : sceneTransition(config, sceneLabel(target));
+  if (how === "cut") await cutTo(obs, target);
+  else {
+    await setTransitionKind(obs, how);
+    await obs.obs.call("SetCurrentProgramScene", { sceneName: target });
+  }
+  await wait(how === "cut" ? 150 : 700);
   await applySceneAudio(obs, config, label, "after");
 }
 

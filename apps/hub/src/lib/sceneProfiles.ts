@@ -55,6 +55,17 @@ export const DEFAULT_SCENE_AUDIO: Record<string, Record<AudioRole, boolean>> = {
 };
 const FALLBACK = A(true, false, false);
 
+/** How a scene comes on air (Live → Sound). Replays always cut in and out (lib/replayPip.ts cutTo). */
+export type SceneTransition = "stinger" | "fade" | "cut";
+export const TRANSITION_LABEL: Record<SceneTransition, string> = { stinger: "LOS6 Stinger", fade: "Fade", cut: "Cut" };
+export const REPLAY_LABEL = "Replay";
+export const sceneTransition = (cfg: HubConfig, scene: string): SceneTransition => (scene === REPLAY_LABEL ? "cut" : cfg.sceneTransitions?.[scene] ?? "stinger");
+/** ms a scene's sounds take to come up / go down (0 = at once) */
+export const sceneFade = (cfg: HubConfig, scene: string) => Math.max(0, Math.min(5000, cfg.sceneFades?.[scene] ?? 0));
+/** an input's level on a scene in dB, or undefined: leave its fader where it is */
+export const sceneVolume = (cfg: HubConfig, scene: string, input: string): number | undefined => cfg.sceneVolumes?.[scene]?.[input];
+export const FADES = [0, 500, 1000, 2000, 3000];
+
 /** What a scene wants live, defaults merged with the admins' changes. */
 export const sceneAudio = (cfg: HubConfig, scene: string): Record<AudioRole, boolean> => ({ ...(DEFAULT_SCENE_AUDIO[scene] ?? FALLBACK), ...cfg.sceneAudio?.[scene] });
 

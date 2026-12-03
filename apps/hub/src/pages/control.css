@@ -1443,3 +1443,42 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 
 /* Live → On air: the player card buttons, pinned under the parts bar while scrolling (components/PlayerCardBar.tsx) */
 .air-cards { position: sticky; top: 72px; z-index: 4; padding: 8px 12px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .6); }
+
+/* Live → Sound: every scene's sound in one grid (components/SoundGrid.tsx) */
+.sg .sp-pane-warn { color: var(--warn); }
+.sg-warn { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 4px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); font-size: 13px; }
+.sg-warn li { display: flex; gap: 6px; align-items: baseline; }
+.sg-warn svg { color: var(--warn); flex: none; transform: translateY(2px); }
+.sg-check { padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; }
+.sg-check ul { margin: 6px 0; padding-left: 18px; }
+.sg-wrap { overflow: auto; max-height: calc(100vh - 210px); border: 1px solid var(--line); border-radius: var(--r); overscroll-behavior: contain; }
+.sg-table { border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 100%; }
+.sg-table th, .sg-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
+.sg-table thead th { position: sticky; top: 0; z-index: 3; background: var(--surface); vertical-align: bottom; }
+.sg-table thead th > * { display: block; margin: 2px auto 0; }
+.sg-hl { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.sg-in .sg-hl { text-transform: none; letter-spacing: 0; color: var(--text); font-size: 12px; }
+.sg-in .sg-hl svg { vertical-align: -2px; }
+.sg-scene { position: sticky; left: 0; z-index: 2; background: var(--surface); text-align: left !important; min-width: 170px; }
+.sg-table thead .sg-scene { z-index: 4; }
+.sg-sname { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.sg-acts { display: inline-flex; gap: 2px; margin-left: 6px; opacity: .55; }
+.sg-table tr:hover .sg-acts { opacity: 1; }
+.sg-group th { position: static; text-align: left !important; background: var(--surface-2); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.sg-group th .muted { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+.sg-table tr.is-air > * { background: color-mix(in srgb, var(--live) 9%, var(--surface)); }
+.sg-sel, .sg-bulk { font-size: 12px; padding: 3px 6px; height: auto; min-height: 0; }
+.sg-bulk { max-width: 120px; }
+.sg-role-btn { all: unset; cursor: pointer; min-width: 40px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); color: var(--muted); }
+.sg-role-btn.is-on { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.sg-role-btn:focus-visible, .sg-state:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sg-cell { min-width: 92px; }
+.sg-state { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 28px; height: 24px; border-radius: 6px; border: 1px dashed var(--line); opacity: .55; vertical-align: middle; }
+.sg-state.is-live { color: var(--ok); }
+.sg-state.is-off { color: var(--live); }
+.sg-state.is-none { color: var(--muted); }
+.sg-cell.is-set .sg-state { opacity: 1; border-style: solid; border-color: currentColor; background: color-mix(in srgb, currentColor 12%, transparent); }
+.sg-db { width: 44px; margin-left: 4px; padding: 3px 4px; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); vertical-align: middle; }
+.sg-db:placeholder-shown { opacity: .5; }
+.sg-meter { width: 100%; max-width: 110px; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.sg-meter > span { display: block; height: 100%; background: var(--ok); transition: width .3s; }

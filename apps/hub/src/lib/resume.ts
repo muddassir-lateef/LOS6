@@ -9,7 +9,7 @@ import type { HubConfig } from "./cameras";
 import { applySceneAudio, sceneLabel } from "./actions";
 import type { Obs } from "./obs";
 import { SCENE_PREFIX } from "./obs";
-import { resetPip } from "./replayPip";
+import { cutTo, resetPip } from "./replayPip";
 import { REPLAY_SCENE } from "./setup";
 import { resetPlayers } from "./replayPlayers";
 import type { GameCiv, Side } from "./seriesGames";
@@ -60,7 +60,7 @@ export const REPLAY_ON_AIR = SCENE_PREFIX + REPLAY_SCENE;
 export async function finishPlayback(obs: Obs, config: HubConfig, back: string) {
   const call = obs.obs.call.bind(obs.obs);
   await applySceneAudio(obs, config, sceneLabel(back), "before").catch(() => {});
-  await call("SetCurrentProgramScene", { sceneName: back });
+  await cutTo(obs, back); // out of the Replay scene: a plain cut, like every replay
   await resetPip(obs).catch(() => {});
   await resetPlayers(obs).catch(() => {}); // both players stopped, the first back in place
   setTimeout(() => applySceneAudio(obs, config, sceneLabel(back), "after").catch(() => {}), 700);

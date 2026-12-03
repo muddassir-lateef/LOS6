@@ -276,10 +276,9 @@ export function useHighlights(obs: Obs, hub: Hub, auth: Auth, config: HubConfig,
     };
     setLooping(opts.loop ?? null);
     const slow = !!opts.slow;
-    // one clip (instant replay, Play on air): a plain cut in and back, never the stinger. From the game
+    // every replay (one clip, a reel, a loop): a plain cut in and back, never the stinger. From the game
     // with the corner on, the live game shrinking into the corner (and growing back) is the transition.
-    const single = list.length === 1 && !opts.loop;
-    const plain = () => single;
+    const plain = () => true;
     // the first clip actually put on screen (one that never shows a picture is skipped)
     let started = false;
     try {

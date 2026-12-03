@@ -97,7 +97,7 @@ export function ScenePane({ scene, obs, config, setConfig, canSetUp, settings, n
         <section className="sp-pane-sec">
           <h3>Audio on this scene</h3>
           {!auto && <p className="small sp-pane-warn">Mics follow scenes is off (Scenes card): this plan is saved, but nothing switches by itself until it's on again.</p>}
-          <p className="muted xs">What's live when {scene} goes on air. Saved for every dashboard at once, and used on every cut to it.</p>
+          <p className="muted xs">What's live when {scene} goes on air. Saved for every dashboard at once, and used on every cut to it. Levels, fades, the transition and every scene at once: <b>Live → Sound</b>.</p>
           <div className="sp-pane-roles">
             {ROLES.map((r) => (
               <button key={r} className={`btn btn-sm toggle ${want[r] ? "btn-on" : ""}`} aria-pressed={want[r]} disabled={!canSetUp} onClick={() => setRole(r, !want[r])}>

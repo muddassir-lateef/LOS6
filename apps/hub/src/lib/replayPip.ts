@@ -188,6 +188,37 @@ async function animate(obs: Obs, id: number, a: Box, b: Box, frames = 20) {
  * to Cut too, and both are restored only once OBS reports the new scene on air.
  * localStorage "los6.debugReplay" = "1" logs each step.
  */
+/**
+ * The main transition our scene switches want (set by setTransitionKind): a cut puts this back afterwards,
+ * not whatever it read, so a cut that started while another one still had Cut set can't leave OBS on Cut
+ * for every later switch (which is how the stinger used to go missing).
+ */
+let mainWanted: string | null = null;
+let cutsRunning = 0;
+let mainBeforeCuts: string | undefined;
+
+/** OBS's transition of a kind: the LOS6 Stinger (else any stinger), a fade, or a cut. Null if OBS has none. */
+async function transitionOf(obs: Obs, kind: "stinger" | "fade" | "cut") {
+  const list = await obs.obs.call("GetSceneTransitionList").catch(() => null);
+  const all = (list?.transitions ?? []) as { transitionName: string; transitionKind: string }[];
+  if (kind === "stinger") return all.find((t) => t.transitionName === "LOS6 Stinger")?.transitionName ?? all.find((t) => t.transitionKind === "obs_stinger_transition")?.transitionName ?? null;
+  return all.find((t) => t.transitionKind === (kind === "fade" ? "fade_transition" : "cut_transition"))?.transitionName ?? null;
+}
+
+/** Makes OBS's main transition the stinger / a fade / a cut (confirmed), for the next scene switch. False if OBS has none of that kind. */
+export async function setTransitionKind(obs: Obs, kind: "stinger" | "fade" | "cut") {
+  const name = await transitionOf(obs, kind);
+  if (!name) return false;
+  mainWanted = name;
+  if (cutsRunning > 0) mainBeforeCuts = name; // a replay cut is mid-way: it puts this one back when it's done
+  const call = obs.obs.call.bind(obs.obs);
+  const current = async () => ((await call("GetCurrentSceneTransition").catch(() => null)) as { transitionName?: string } | null)?.transitionName;
+  if ((await current()) === name) return true;
+  await call("SetCurrentSceneTransition", { transitionName: name }).catch(() => {});
+  for (let t = Date.now(); Date.now() - t < 700 && (await current()) !== name; ) await new Promise((r) => setTimeout(r, 25));
+  return true;
+}
+
 export async function cutTo(obs: Obs, sceneName: string) {
   const call = obs.obs.call.bind(obs.obs);
   const debug = (() => { try { return localStorage.getItem("los6.debugReplay") === "1"; } catch { return false; } })();
@@ -196,12 +227,17 @@ export async function cutTo(obs: Obs, sceneName: string) {
   const list = await call("GetSceneTransitionList").catch(() => null);
   const all = (list?.transitions ?? []) as { transitionName: string; transitionKind: string }[];
   const cut = all.find((t) => t.transitionKind === "cut_transition")?.transitionName ?? "Cut";
-  const was = list?.currentSceneTransitionName as string | undefined;
+  // what to put back afterwards: the transition our switches want, else what was set before the first of
+  // any cuts running at once (never the Cut that another cut set a moment ago)
+  const seen = list?.currentSceneTransitionName as string | undefined;
+  if (cutsRunning === 0) mainBeforeCuts = mainWanted ?? seen;
+  cutsRunning++;
+  const was = mainBeforeCuts;
   log("to", sceneName, "| main transition", was, "| cut =", cut, "| all:", all.map((t) => `${t.transitionName} (${t.transitionKind})`).join(", "));
 
   // 1) the main transition -> Cut, confirmed
   const current = async () => ((await call("GetCurrentSceneTransition").catch(() => null)) as { transitionName?: string } | null)?.transitionName;
-  const switchMain = was && was !== cut;
+  const switchMain = seen !== cut;
   if (switchMain) {
     await call("SetCurrentSceneTransition", { transitionName: cut }).catch((e) => log("couldn't set main", e));
     for (let t = Date.now(); Date.now() - t < 700 && (await current()) !== cut; ) await sleep(25);
@@ -225,9 +261,12 @@ export async function cutTo(obs: Obs, sceneName: string) {
   } finally {
     // 4) everything back
     if (overridden) await call("SetSceneSceneTransitionOverride", { sceneName, transitionName: prev!.transitionName ?? null, transitionDuration: prev!.transitionDuration ?? null } as any).catch(() => {});
-    if (switchMain) {
-      await call("SetCurrentSceneTransition", { transitionName: was! }).catch(() => {});
-      for (let t = Date.now(); Date.now() - t < 700 && (await current()) !== was; ) await sleep(25);
+    cutsRunning = Math.max(0, cutsRunning - 1);
+    // the last cut running puts the main transition back
+    const back = mainBeforeCuts;
+    if (cutsRunning === 0 && back && back !== cut) {
+      await call("SetCurrentSceneTransition", { transitionName: back }).catch(() => {});
+      for (let t = Date.now(); Date.now() - t < 700 && (await current()) !== back; ) await sleep(25);
       log("main back to", await current());
     }
   }

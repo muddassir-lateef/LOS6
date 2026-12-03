@@ -5,6 +5,7 @@
 // Center spot (On air → Cameras) stops the rotation and holds that one.
 
 import { useEffect, useRef } from "react";
+import { RequestBatchExecutionType } from "obs-websocket-js";
 import type { BroadcastAction } from "./actions";
 import { offerUndo } from "./undo";
 import { camInputName, type HubConfig } from "./cameras";
@@ -58,35 +59,52 @@ export function centerActions(hub: Hub, cameras: { id: string; name: string }[])
 }
 
 const FADE_MS = 900;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * A soft change of the centre camera: the next camera fades in over the one showing (on the fade layer, setup.ts),
- * then the slot below switches to it and the layer goes back to see-through, so nothing jumps. False when there's
- * no fade layer (scenes built before it): the caller cuts instead.
+ * then the slot below switches to it and the layer goes back to see-through, so nothing jumps. The whole fade is
+ * one batch that OBS runs on its own clock (its timed waits between the steps): a dashboard in a background tab,
+ * whose timers the browser slows to once a second, can't leave it half-way (two pictures blended). False when
+ * there's no fade layer (scenes built before it): the caller cuts instead.
  */
 export async function crossfade(o: Obs, slot: { scene: string; items: { id: number; enabled: boolean }[] }, itemId: number, source: string) {
   const call = o.obs.call.bind(o.obs);
   const layer = (await call("GetSceneItemList", { sceneName: CENTER_FADE_SCENE }).catch(() => null))?.sceneItems as { sceneItemId: number; sourceName: string; sceneItemEnabled: boolean }[] | undefined;
   const top = layer?.find((it) => it.sourceName === source);
   if (!layer || !top) return false;
-  const opacity = (v: number) => call("SetSourceFilterSettings", { sourceName: CENTER_FADE_SCENE, filterName: CENTER_FADE_FILTER, filterSettings: { opacity: v }, overlay: true });
-  try { await opacity(0); } catch { return false; } // no fade filter
-  // the next camera on the (still see-through) layer, alone
-  await call("SetSceneItemEnabled", { sceneName: CENTER_FADE_SCENE, sceneItemId: top.sceneItemId, sceneItemEnabled: true });
-  for (const it of layer) if (it.sceneItemId !== top.sceneItemId && it.sceneItemEnabled) await call("SetSceneItemEnabled", { sceneName: CENTER_FADE_SCENE, sceneItemId: it.sceneItemId, sceneItemEnabled: false });
-  // fade it in, easing in and out
-  const steps = Math.round(FADE_MS / 45);
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    await opacity(t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2).catch(() => {});
-    await sleep(FADE_MS / steps);
+  const f = await call("GetSourceFilter", { sourceName: CENTER_FADE_SCENE, filterName: CENTER_FADE_FILTER }).catch(() => null);
+  if (!f) return false; // no fade filter
+  // part-way up: another dashboard fading right now (it moves: leave it to that one), or left stuck by an older
+  // version (it doesn't move: clear it and go on)
+  const level = (x: unknown) => Number(((x as { filterSettings?: { opacity?: number } } | null)?.filterSettings?.opacity) ?? 0);
+  if (level(f) > 0.02) {
+    await new Promise((r) => setTimeout(r, FADE_MS + 300));
+    const again = await call("GetSourceFilter", { sourceName: CENTER_FADE_SCENE, filterName: CENTER_FADE_FILTER }).catch(() => null);
+    if (Math.abs(level(again) - level(f)) > 0.001) return true;
   }
-  // the slot below takes the same camera (no visible change), then the layer goes back to see-through
-  await call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: itemId, sceneItemEnabled: true });
-  for (const it of slot.items) if (it.id !== itemId && it.enabled) await call("SetSceneItemEnabled", { sceneName: slot.scene, sceneItemId: it.id, sceneItemEnabled: false });
-  await sleep(80);
-  await opacity(0).catch(() => {});
+  const opacity = (v: number) => ({ requestType: "SetSourceFilterSettings", requestData: { sourceName: CENTER_FADE_SCENE, filterName: CENTER_FADE_FILTER, filterSettings: { opacity: v }, overlay: true } });
+  const enable = (sceneName: string, sceneItemId: number, sceneItemEnabled: boolean) => ({ requestType: "SetSceneItemEnabled", requestData: { sceneName, sceneItemId, sceneItemEnabled } });
+  const wait = (ms: number) => ({ requestType: "Sleep", requestData: { sleepMillis: Math.round(ms) } });
+  const steps = Math.round(FADE_MS / 75); // each step also takes OBS a little time to apply: fewer, longer steps keep it near FADE_MS
+  const batch = [
+    opacity(0),
+    // the next camera on the (still see-through) layer, alone
+    enable(CENTER_FADE_SCENE, top.sceneItemId, true),
+    ...layer.filter((it) => it.sceneItemId !== top.sceneItemId && it.sceneItemEnabled).map((it) => enable(CENTER_FADE_SCENE, it.sceneItemId, false)),
+    // fade it in, easing in and out
+    ...Array.from({ length: steps }, (_, i) => { const t = (i + 1) / steps; return [opacity(t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), wait(FADE_MS / steps)]; }).flat(),
+    // the slot below takes the same camera (no visible change), then the layer goes back to see-through
+    enable(slot.scene, itemId, true),
+    ...slot.items.filter((it) => it.id !== itemId && it.enabled).map((it) => enable(slot.scene, it.id, false)),
+    wait(80),
+    opacity(0),
+  ];
+  try {
+    await o.obs.callBatch(batch as any, { executionType: RequestBatchExecutionType.SerialRealtime, haltOnFailure: false });
+  } catch {
+    await call("SetSourceFilterSettings", { sourceName: CENTER_FADE_SCENE, filterName: CENTER_FADE_FILTER, filterSettings: { opacity: 0 }, overlay: true }).catch(() => {});
+    return false;
+  }
   return true;
 }
 

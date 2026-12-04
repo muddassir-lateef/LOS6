@@ -45,6 +45,12 @@ export class RateLimited extends Error {
   }
 }
 let limitedUntil = 0;
+/**
+ * The server's sync (server/communitySync.ts) says who it is: aoe2companion refuses requests with no name
+ * (Node's default), and a plain name lets them see who's asking. Browsers send their own and can't change it.
+ */
+let clientHeaders: Record<string, string> = {};
+export const identifyAs = (userAgent: string) => { clientHeaders = { "User-Agent": userAgent }; };
 /** seconds until aoe2companion should take requests from here again (0 = fine) */
 export const limitedFor = () => Math.max(0, Math.round((limitedUntil - Date.now()) / 1000));
 
@@ -56,7 +62,7 @@ export const limitedFor = () => Math.max(0, Math.round((limitedUntil - Date.now(
 export async function getJson<T>(path: string, signal?: AbortSignal, retries = 6): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     if (limitedFor() > 0) throw new RateLimited(limitedFor());
-    const r = await fetch(AOE2C + path, { signal });
+    const r = await fetch(AOE2C + path, { signal, headers: clientHeaders });
     if (r.ok) {
       limitedUntil = 0;
       // nearly out of requests for this window: pause before the next one
@@ -83,12 +89,25 @@ const later = (a: string | null, b: string | null | undefined) => (!b ? a : !a |
 
 /** Every account with the Pakistani flag on any active leaderboard (about a dozen requests). */
 export async function fetchPkPlayers(onProgress?: (text: string) => void, signal?: AbortSignal): Promise<CommunityPlayer[]> {
-  const boards = (await getJson<{ leaderboardId: string; active?: boolean }[]>("/leaderboards", signal)).filter((b) => b.active !== false && !/console/.test(b.leaderboardId));
+  return (await fetchPkBoards({ onProgress, signal })).rows;
+}
+
+/**
+ * The same, with a time limit (the server's sync, server/communitySync.ts): past `deadline` (ms) it stops and
+ * returns what it has, `complete: false`. The 1v1 board comes first, so a short run still has those ratings.
+ */
+export async function fetchPkBoards(opts: { onProgress?: (text: string) => void; signal?: AbortSignal; deadline?: number; retries?: number } = {}) {
+  const { onProgress, signal, deadline = Infinity, retries } = opts;
+  const all = (await getJson<{ leaderboardId: string; active?: boolean }[]>("/leaderboards", signal, retries)).filter((b) => b.active !== false && !/console/.test(b.leaderboardId));
+  const order = BOARDS.map((b) => b.id);
+  const boards = [...all].sort((a, b) => (order.indexOf(a.leaderboardId) + 1 || 99) - (order.indexOf(b.leaderboardId) + 1 || 99));
   const found = new Map<number, CommunityPlayer>();
-  for (const b of boards) {
+  let complete = true;
+  boards: for (const b of boards) {
     for (let page = 1; page < 30; page++) {
+      if (Date.now() > deadline) { complete = false; break boards; }
       onProgress?.(`Reading ${b.leaderboardId.replace(/_/g, " ")}${page > 1 ? ` (page ${page})` : ""}… ${found.size} players so far`);
-      const d = await getJson<LbPage>(`/leaderboards/${b.leaderboardId}?country=pk&page=${page}`, signal);
+      const d = await getJson<LbPage>(`/leaderboards/${b.leaderboardId}?country=pk&page=${page}`, signal, retries);
       for (const p of d.players) {
         const row = found.get(p.profileId) ?? { profile_id: p.profileId, name: p.name, country: p.country ?? "pk", ratings: {}, games: 0, last_match: null };
         row.ratings[b.leaderboardId] = { r: p.rating, max: p.maxRating ?? null, games: p.games ?? null };
@@ -99,7 +118,7 @@ export async function fetchPkPlayers(onProgress?: (text: string) => void, signal
       if (!d.players.length || page * d.perPage >= (d.total ?? 0)) break;
     }
   }
-  return [...found.values()];
+  return { rows: [...found.values()], complete };
 }
 
 type ApiProfile = {
@@ -122,10 +141,11 @@ export async function fetchAccount(id: number, signal?: AbortSignal): Promise<Co
  * the account with the most games is the person's main one. Returns [{profile_id, person_id, avatar}] for
  * every account asked about (person_id = itself for a main account).
  */
-export async function fetchLinks(ids: number[], onProgress?: (text: string) => void, signal?: AbortSignal) {
+export async function fetchLinks(ids: number[], onProgress?: (text: string) => void, signal?: AbortSignal, deadline = Infinity) {
   const games = new Map<number, number>(), avatar = new Map<number, string | null>(), edges: [number, number][] = [];
   let i = 0;
   for (const id of ids) {
+    if (Date.now() > deadline) { ids = ids.slice(0, i); break; }   // out of time: the ones asked about so far
     onProgress?.(`Checking linked accounts ${++i} of ${ids.length}…`);
     try {
       const p = await getJson<ApiProfile>(`/profiles/${id}`, signal);

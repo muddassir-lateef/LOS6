@@ -33,6 +33,8 @@ function assistantApi(mode: string): Plugin {
       route("/api/assistant", "/server/assistant.ts", "handleAssistant");
       // QR sign-in (server/loginPass.ts): needs SUPABASE_SECRET_KEY, already in the root .env
       route("/api/login-pass", "/server/loginPass.ts", "handleLoginPass");
+      // aoepak.com/players "Sync everything" (server/communitySync.ts): same key
+      route("/api/community-sync", "/server/communitySync.ts", "handleCommunitySync");
     },
   };
 }

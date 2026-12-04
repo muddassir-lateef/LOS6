@@ -48,7 +48,7 @@
 .lb-count { margin-left: auto; font-size: 13px; color: var(--mute); }
 
 /* ---------- the table ---------- */
-.lb { --cols: 34px 56px minmax(0, 1fr) repeat(5, 76px) 110px; display: grid; gap: 3px; }
+.lb { --cols: 34px 56px minmax(0, 1fr) repeat(6, 76px) 110px; display: grid; gap: 3px; }
 .lb-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 10px; min-height: 60px; padding: 6px 18px 6px 10px; text-decoration: none; position: relative;
   background: linear-gradient(90deg, rgba(14, 44, 29, .75), rgba(7, 22, 14, .75)); border-left: 2px solid transparent; transition: background .15s, border-color .15s; }
 .lb-row:nth-child(even) { background: linear-gradient(90deg, rgba(12, 36, 24, .6), rgba(6, 18, 12, .6)); }
@@ -85,6 +85,11 @@
 .lb-r.is-board { font-size: 18px; font-weight: 900; color: var(--gold-hi); }
 .lb-r.none { color: rgba(166, 194, 178, .3); font-weight: 400; }
 .lb-r small { display: none; }
+/* 1v1 peak: the highest 1v1 ever, quieter than the ratings (gold when the list is sorted by it) */
+.lb-pk { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; color: var(--mute); }
+.lb-pk.none { color: rgba(166, 194, 178, .3); font-weight: 400; }
+.lb-pk.is-sort, .lb-hpk.is-sort { color: var(--gold-hi); }
+.lb-pk.is-sort { font-size: 16px; font-weight: 800; }
 .lb-last { text-align: right; font-size: 12px; color: var(--mute); }
 .lb-empty { margin: 0; padding: 22px; text-align: center; color: var(--dim); background: rgba(5, 17, 11, .5); border: 1px dashed rgba(116, 232, 168, .2); }
 .lb-sep { padding: 14px 10px 6px; font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
@@ -97,6 +102,9 @@
   /* rank, player, the chosen rating, last played */
   .lb { --cols: 28px 48px minmax(0, 1fr) 90px 100px; }
   .lb-row > .lb-r:not(.is-board), .lb-head > .lb-hr:not(.is-board) { display: none; }
+  /* no room for the peak column: on the 1v1 board it goes under the rating */
+  .lb-pk, .lb-hpk { display: none; }
+  .lb-r small.lb-pk-narrow { display: block; font-size: 10px; font-weight: 700; color: var(--mute); }
   .lb-row { padding-right: 12px; }
 }
 @media (max-width: 620px) {

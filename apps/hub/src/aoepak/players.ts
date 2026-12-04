@@ -24,7 +24,7 @@ const PAGE = 50;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 let people: Person[] = [];
 let live: Live = { matches: [], byId: new Map(), playing: 0, lastSeen: new Map(), checkedAt: 0 };
-let sortBy: "rating" | "recent" | "name" = "rating";
+let sortBy: "rating" | "peak" | "recent" | "name" = "rating";
 let board: Board = "all", query = "", only: "all" | "live" | "los6" = "all", shown = PAGE;
 let checking = true;
 /** why the last check of who is playing failed (shown above the games until a check works again) */
@@ -35,6 +35,8 @@ const rating = (p: Person, c: Board): number | null => {
   const col = COLS.find((x) => x.id === c)!;
   return Math.max(0, ...col.of.map((b) => p.ratings[b]?.r ?? 0)) || null;
 };
+/** the highest 1v1 rating ever, across the player's accounts (aoe2companion's peak; a sync never lowers it) */
+const peak1v1 = (p: Person): number | null => Math.max(0, ...p.accounts.map((a) => a.ratings?.rm_1v1?.max ?? a.ratings?.rm_1v1?.r ?? 0)) || null;
 /** the column a player's best rating is in (for "all") */
 const bestCol = (p: Person): Col | null => { let b: Col | null = null, v = 0; for (const c of COLS) { const r = rating(p, c.id) ?? 0; if (r > v) { v = r; b = c.id; } } return b; };
 const lit = (p: Person, c: Col) => (board === "all" ? bestCol(p) === c : board === c);
@@ -71,7 +73,9 @@ function renderTable() {
   const keep = (p: Person) => (!q || p.accounts.some((a) => a.name.toLowerCase().includes(q))) && (only !== "live" || !!gameOf(p)) && (only !== "los6" || p.los6);
   // rating order (rated first); last game played (whoever is in a game first); name
   const recent = (a: Person, b: Person) => Number(!!gameOf(b)) - Number(!!gameOf(a)) || (lastOf(b) ?? "").localeCompare(lastOf(a) ?? "");
+  const byPeak = (a: Person, b: Person) => (peak1v1(b) ?? 0) - (peak1v1(a) ?? 0) || a.main.name.localeCompare(b.main.name);
   const list = (sortBy === "rating" ? [...rated, ...unrated]
+    : sortBy === "peak" ? [...people].sort(byPeak)
     : [...people].sort(sortBy === "name" ? (a, b) => splitClan(a.main.name).name.localeCompare(splitClan(b.main.name).name, undefined, { sensitivity: "base" })
       : recent)).filter(keep);
   const count = $("lb-count"); if (count) count.textContent = `${list.length} player${list.length === 1 ? "" : "s"}`;
@@ -81,13 +85,14 @@ function renderTable() {
     if (more) more.hidden = true;
     return;
   }
-  const head = `<div class="lb-row lb-head${board === "all" ? " is-all" : ""}" role="row"><span class="lb-hn" title="Position in this list">#</span><span class="lb-hrank">Rank</span><span>Player</span>${COLS.map((c) => `<span class="lb-hr${c.id === board ? " is-board" : ""}">${esc("short" in c ? c.short : c.label)}</span>`).join("")}<span class="lb-hbest">Best</span><span class="lb-hl">Last game</span></div>`;
+  const head = `<div class="lb-row lb-head${board === "all" ? " is-all" : ""}" role="row"><span class="lb-hn" title="Position in this list">#</span><span class="lb-hrank">Rank</span><span>Player</span>${COLS.map((c) => `<span class="lb-hr${c.id === board ? " is-board" : ""}">${esc("short" in c ? c.short : c.label)}</span>${c.id === "rm_1v1" ? `<span class="lb-hpk${sortBy === "peak" ? " is-sort" : ""}" title="The highest 1v1 rating this player has ever had">1v1 peak</span>` : ""}`).join("")}<span class="lb-hbest">Best</span><span class="lb-hl">Last game</span></div>`;
   let sepDone = false;
   const rows = list.slice(0, shown).map((p, i) => {
     const r = rank.get(p);
     const sep = sortBy === "rating" && !r && !sepDone && rated.some(keep) ? ((sepDone = true), `<div class="lb-sep">${board === "all" ? "No rating yet" : `No ${esc(COLS.find((c) => c.id === board)!.label)} rating`}</div>`) : "";
     const { clan, name } = splitClan(p.main.name);
     const g = gameOf(p);
+    const pk = peak1v1(p);
     const sub = g
       ? `<small class="lb-now"><span class="live"></span>In a game · ${esc(g.mapName ?? "")}</small>`
       : `<small>${flag(p.main.country)}${clan ? ` [${esc(clan)}]` : ""}${p.accounts.length > 1 ? ` · ${p.accounts.length} accounts` : ""}</small>`;
@@ -95,7 +100,7 @@ function renderTable() {
       <span class="lb-n">${i + 1}</span>
       <span class="lb-rank${r && r <= 3 ? ` r${r}` : ""}">${r ?? "–"}</span>
       <span class="lb-player">${avatar(p)}<span class="lb-name"><b>${esc(name)}${p.los6 ? `<span class="lb-los6" title="Playing LOS6">LOS6</span>` : ""}</b>${sub}</span></span>
-      ${COLS.map((c) => { const v = rating(p, c.id); return `<span class="lb-r${lit(p, c.id) ? " is-board" : ""}${v ? "" : " none"}">${v ?? "–"}${board === "all" ? `<small>${esc("short" in c ? c.short : c.label)}</small>` : ""}</span>`; }).join("")}${board === "all" && !bestCol(p) ? `<span class="lb-r is-board none lb-only-narrow">–</span>` : ""}
+      ${COLS.map((c) => { const v = rating(p, c.id); return `<span class="lb-r${lit(p, c.id) ? " is-board" : ""}${v ? "" : " none"}">${v ?? "–"}${board === "all" ? `<small>${esc("short" in c ? c.short : c.label)}</small>` : ""}${c.id === "rm_1v1" && board === "rm_1v1" && pk ? `<small class="lb-pk-narrow">peak ${pk}</small>` : ""}</span>${c.id === "rm_1v1" ? `<span class="lb-pk${pk ? "" : " none"}${sortBy === "peak" ? " is-sort" : ""}"${pk && v && pk > v ? ` title="${pk - v} below their peak"` : ""}>${pk ?? "–"}</span>` : ""}`; }).join("")}${board === "all" && !bestCol(p) ? `<span class="lb-r is-board none lb-only-narrow">–</span>` : ""}
       <span class="lb-last">${g ? "now" : esc(ago(lastOf(p)))}</span>
     </a>`;
   }).join("");
@@ -313,39 +318,69 @@ function startWatch() {
 function syncLine(text?: string, kind: "" | "is-busy" | "is-bad" = "") {
   const el = $("lb-synced"); if (!el) return;
   el.className = `lb-synced ${kind}`;
-  el.textContent = text ?? (syncedAt ? `Ratings synced from aoe2companion ${ago(syncedAt)}.${admin ? " Refresh syncs everything again." : ""} Who is playing updates every minute.` : "");
+  el.textContent = text ?? (syncedAt ? `Ratings synced from aoe2companion ${ago(syncedAt)}. Sync everything gets the latest; who is playing updates every minute.` : "");
 }
 
 function setButton(running: boolean) {
   const b = $("lb-sync"); if (!b) return;
   b.classList.toggle("is-busy", running);
   const label = b.querySelector("span");
-  if (label) label.textContent = running ? (admin ? "Stop" : "Refreshing…") : admin ? "Sync everything" : "Refresh";
-  b.title = admin ? "Sync everything from aoe2companion: every Pakistani player, ratings, linked accounts (a minute or two), then reload" : "Load the latest list and check who is playing now";
+  if (label) label.textContent = running ? (busyLocal ? "Stop" : "Syncing…") : "Sync everything";
+  b.title = "Get the latest ratings from aoe2companion for every Pakistani player (up to a minute), then reload the list and check who is playing";
 }
 
-/** Refresh: (admins) the full sync from aoe2companion, then reload the list and check who is playing */
+/** the server's answer to "Sync everything" (server/communitySync.ts) */
+type SyncReply = { ok?: boolean; found?: number; new?: number; complete?: boolean; fresh?: boolean; synced_at?: string | null; running?: boolean; error?: string; setup?: boolean };
+/** true while an admin's own browser sync runs (that one can be stopped) */
+let busyLocal = false;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Sync everything, for anyone: the server gets the latest ratings from aoe2companion and saves them (at most
+ * once every 10 minutes; a press sooner just reloads), then the list reloads and who is playing is checked.
+ * If the server isn't set up yet, an admin's browser does the sync itself (as before).
+ */
 async function refreshAll() {
-  if (busy) { if (admin) busy.abort(); return; }
+  if (busy) { if (busyLocal) busy.abort(); return; }
   busy = new AbortController();
   setButton(true);
+  let note: string | undefined, bad = false;
   try {
-    if (admin) {
+    syncLine("Getting the latest ratings from aoe2companion… (up to a minute)", "is-busy");
+    let r: SyncReply;
+    try {
+      const res = await fetch("/api/community-sync", { method: "POST" });
+      r = (await res.json().catch(() => ({ error: `the server answered ${res.status}` }))) as SyncReply;
+    } catch { r = { error: "couldn't reach the server" }; }
+    if (r.running) {
+      // someone else pressed it a moment ago: wait for theirs to finish (up to about a minute)
+      syncLine("Someone else is syncing right now; waiting for it…", "is-busy");
+      const was = await lastSync();
+      for (let i = 0; i < 14 && (await lastSync()) === was; i++) await pause(5000);
+    } else if (r.fresh) {
+      note = `Ratings were synced ${ago(r.synced_at) || "a moment ago"}, so they're already up to date (a sync runs at most every 10 minutes).`;
+    } else if (r.ok) {
+      note = `Synced ${r.found} players${r.new ? ` (${r.new} new)` : ""}${r.complete === false ? "; aoe2companion was slow, so the rarer game types update on the next sync" : ""}.`;
+    } else if (admin && r.setup) {
+      // the server can't sync yet: an admin's browser does it
+      busyLocal = true; setButton(true);
       syncLine("Starting the sync…", "is-busy");
-      const r = await admin.syncCommunity({ onProgress: (t) => syncLine(t, "is-busy"), signal: busy.signal });
-      syncLine(`Synced: ${r.found} players with the Pakistani flag (${r.new} new). Loading…`, "is-busy");
+      const x = await admin.syncCommunity({ onProgress: (t) => syncLine(t, "is-busy"), signal: busy.signal });
+      note = `Synced: ${x.found} players with the Pakistani flag (${x.new} new).`;
+    } else {
+      note = `Couldn't sync: ${r.error ?? "unknown error"}. The list below is from the last sync.`; bad = true;
     }
     const [list, at] = await Promise.all([loadPeople(), lastSync()]);
     syncedAt = at;
     setPeople(list);
     startWatch();
-    syncLine();
+    syncLine(note && `${note} ${bad ? "" : `Who is playing updates every minute.`}`.trim(), bad ? "is-bad" : "");
   } catch (e) {
     syncLine((e as Error).name === "AbortError" ? "Stopped. What was synced is saved; Sync everything again to finish."
-      : e instanceof RateLimited ? `${e.message}${admin ? " What was synced before that is saved; Sync everything again then to finish." : ""}`
+      : e instanceof RateLimited ? `${e.message} What was synced before that is saved; Sync everything again then to finish.`
       : `Couldn't refresh: ${(e as Error).message}`, "is-bad");
-    if (admin) { try { setPeople(await loadPeople()); startWatch(); } catch { /* keep what's shown */ } }
-  } finally { busy = null; setButton(false); }
+    try { setPeople(await loadPeople()); startWatch(); } catch { /* keep what's shown */ }
+  } finally { busy = null; busyLocal = false; setButton(false); }
 }
 
 // ---------------------------------------------------------------- start
@@ -356,7 +391,7 @@ async function start() {
   setInterval(() => { renderChecked(); if (!busy) syncLine(); }, 30_000);   // "updated N min ago"
   setButton(false);
   lastSync().then((at) => { syncedAt = at; if (!busy) syncLine(); });
-  // signed in to the hub as an admin or crew? then Refresh is the full sync
+  // signed in to the hub as an admin or crew? then, if the server can't sync yet, their browser does it
   if (maybeSignedIn()) import("./adminSync").then(async (m) => { if (await m.canSync()) { admin = m; if (!busy) { setButton(false); syncLine(); } } }).catch(() => {});
 
   // a card opened by link (aoepak.com/players#<profile id>)

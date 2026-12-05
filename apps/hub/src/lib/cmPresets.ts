@@ -8,7 +8,7 @@
 // Civ draft (once per set): two bans each, then a civ for every player in every game, so no
 //   player repeats a civ in the set: players x games picks per team (3v3 Bo3: 9, 3v3 Bo5: 15,
 //   4v4 Bo3: 12), all in a snake: bans A B B A, picks A B B A A B B A ... Bans and picks are global,
-//   so a civ banned or taken by one team is gone for both: no mirror civs. (53 civs: the biggest,
+//   so a civ banned or taken by one team is gone for both: no mirror civs. (56 civs: the biggest,
 //   the Bo5 final, uses 4 + 30.)
 // Team A is aoe2cm's "host", team B its "guest". aoe2cm gives each turn 30 seconds,
 // then picks at random.
@@ -39,17 +39,18 @@ const SHOW_MAPS_PRESET = { bo3: "SPxZO", bo5: "qeRwT" };
 /** aoe2cm.net has no art for these: their picture comes from our site (public/brand/maps, deployed). */
 const NOT_ON_AOE2CM: Record<string, string> = { Menindee: `${PUBLIC_SITE}/brand/maps/menindee.webp` };
 
-/** Every civ aoe2cm counts as current (its "all active civs" set), alphabetical. */
+/** Every civ in the LOS6 civ draft (aoe2cm's "all active civs" plus Danes, Saxons, Varangians), alphabetical. */
 export const CIVS = [
   "Armenians", "Aztecs", "Bengalis", "Berbers", "Bohemians", "Britons", "Bulgarians", "Burgundians", "Burmese", "Byzantines",
-  "Celts", "Chinese", "Cumans", "Dravidians", "Ethiopians", "Franks", "Georgians", "Goths", "Gurjaras", "Hindustanis",
+  "Celts", "Chinese", "Cumans", "Danes", "Dravidians", "Ethiopians", "Franks", "Georgians", "Goths", "Gurjaras", "Hindustanis",
   "Huns", "Incas", "Italians", "Japanese", "Jurchens", "Khitans", "Khmer", "Koreans", "Lithuanians", "Magyars",
   "Malay", "Malians", "Mapuche", "Mayans", "Mongols", "Muisca", "Persians", "Poles", "Portuguese", "Romans",
-  "Saracens", "Shu", "Sicilians", "Slavs", "Spanish", "Tatars", "Teutons", "Tupi", "Turks", "Vietnamese",
-  "Vikings", "Wei", "Wu",
+  "Saracens", "Saxons", "Shu", "Sicilians", "Slavs", "Spanish", "Tatars", "Teutons", "Tupi", "Turks", "Varangians",
+  "Vietnamese", "Vikings", "Wei", "Wu",
 ];
-/** aoe2cm's code for "all active civs"; it always decodes to the current list. */
-const ALL_ACTIVE_CIVS = "e3e3fffffffefff";
+/** aoe2cm's code for the civ pool: its "all active civs" set plus Danes, Saxons and Varangians (the code The
+ *  League's later civ drafts used, December 2026). */
+const ALL_ACTIVE_CIVS = "7e3e3fffffffefff";
 
 /** aoe2cm's id for a map option ("Black Forest" → "black-forest"); civs use their name. */
 export const mapId = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "-");

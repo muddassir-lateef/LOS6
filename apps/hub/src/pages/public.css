@@ -351,3 +351,9 @@
 .mdv .mf b { color: #fbe7b2; }
 .mdv .mf small { font-size: 12px; color: rgba(246, 236, 216, .5); }
 .mdv-los6 .mdv-was { display: block; margin-bottom: 4px; }
+
+/* the organisers' tips in the map modal (components/MapTipsList.tsx) */
+.mdv .mt ul { padding-left: 18px; }
+.mdv .mt b { color: #fbe7b2; }
+.mdv .mt-pos b { color: var(--gold, #d4ac5a); }
+.mdv .mt-note { margin: 8px 0 0; font-size: 12px; font-style: italic; color: rgba(246, 236, 216, .55); }

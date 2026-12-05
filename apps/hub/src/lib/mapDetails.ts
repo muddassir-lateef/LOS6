@@ -11,6 +11,8 @@
 // Animal types change with the map's biome or season; the counts don't. "As many as fit": the script asks for more
 // groups than the map has room for, so the count depends on the spacing.
 
+import { MAP_TIPS, type Tip } from "./mapTips";
+
 export type Reach = "tc" | "close" | "out" | "far";
 /** Distance in words (the books and the public page show only these): next to your TC up to 9 tiles, close 10–17,
  *  further out 18–30, far away 31+. The tiles stay in the data as the script's numbers, for checking. */
@@ -29,7 +31,9 @@ export type MapDetail = {
   varies: string[];
   los6: { by: "The game" | "The League"; was: string; ours: string };
   callouts: Callout[];
-  tips: string[];
+  /** the organisers' tips (lib/mapTips.ts), and who plays where */
+  tips: Tip[];
+  positions?: string;
 };
 
 export const STD_START = "Town Center, 3 villagers, a scout; the lobby's starting resources";
@@ -268,7 +272,7 @@ export const MAP_DETAILS: MapDetail[] = [
       { label: "Sheep", piles: [p("3", "close", "8–13"), p("2 pairs", "out", "14–24")] },
       { label: "Emus", piles: [p("3 or 4", "out", "17–19")] },
       { label: "Boar", piles: [p("2", "close", "16+")] },
-      { label: "Team pond", text: "Shared by your team: a 2-tile stone pile and a few fish" },
+      { label: "Team pond", text: "Shared by your team: a 2-tile stone pile and usually just one fish" },
     ],
     neutral: [
       { label: "Middle pond", text: "A mud pond between the teams: 4 fish" },
@@ -353,5 +357,7 @@ export const MAP_DETAILS: MapDetail[] = [
     tips: [],
   },
 ];
+
+for (const m of MAP_DETAILS) { const t = MAP_TIPS[m.slug]; if (t) { m.tips = t.tips; m.positions = t.positions; } }
 
 export const mapDetail = (slug: string) => MAP_DETAILS.find((m) => m.slug === slug) ?? null;

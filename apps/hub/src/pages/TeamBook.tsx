@@ -13,17 +13,21 @@
 
 import { useEffect, useState } from "react";
 import { installPaper } from "../components/Paper";
-import { ADMIN_MAP, DRAFT_MAPS } from "../lib/cmPresets";
+import { ADMIN_MAP, DRAFT_MAPS, SHOW_DRAFT_MAPS } from "../lib/cmPresets";
 import { dayLong, EVENT } from "../lib/event";
 import { useFace } from "../lib/faces";
 import { mapDetail, STD_START } from "../lib/mapDetails";
 import { MapFacts } from "../components/MapFacts";
-import { KIND_LABEL, MAP_POOL } from "../lib/maps";
+import { MapTipsList } from "../components/MapTipsList";
+import { TIPS_INTRO } from "../lib/mapTips";
+import { INTEL_NOTE, TEAM_INTEL, type TeamIntel } from "../lib/teamIntel";
+import { findMap, KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import { MapCallouts } from "../components/MapCallouts";
 import QRCode from "qrcode";
 import { PUBLIC_SITE } from "../lib/site";
 import type { PublishedTeam } from "../lib/publishedTeams";
-import { lahoreTime, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { isShowMatch, lahoreTime, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { SHOW_BASE, useShowTeams } from "../lib/showTeams";
 import { teamLogo, TeamCrest, teamSlug } from "../lib/teamLogos";
 import "../styles/theme.css";
 import "./teambook.css";
@@ -53,14 +57,17 @@ export function TeamBookPage() {
   const [which, setWhich] = useState<string>(q.get("team") ?? "all");
   const series = useSeries();
   const teams = useTeamsOrPlaceholders();
+  const showTeams = useShowTeams();
   if (!series) return <div className="bk-loading">Loading…</div>;
-  const list = which === "all" ? teams.map((_, i) => i) : [Number(which)].filter((i) => teams[i]);
+  const list = which === "all" ? teams.map((_, i) => i) : which === "show" ? [SHOW_BASE, SHOW_BASE + 1] : [Number(which)].filter((i) => teamAt(teams, i));
   return (
     <div className="bk">
       <div className="bk-bar">
         <select value={which} onChange={(e) => setWhich(e.target.value)} aria-label="Which team">
           <option value="all">Every team ({teams.length} books)</option>
           {teams.map((t, i) => <option key={i} value={i}>{t.name}</option>)}
+          <option value="show">Show match: both teams</option>
+          {showTeams.map((t, i) => <option key={"s" + i} value={SHOW_BASE + i}>Show match: {t.name}</option>)}
         </select>
         <button onClick={() => print()}>Print</button>
         <span>A5. For one PDF per team: node scripts/print-teambooks.mjs</span>
@@ -70,16 +77,27 @@ export function TeamBookPage() {
   );
 }
 
+/** One team's book; team 100 or 101 is a show match team (lib/showTeams.ts): the show match's set and its own,
+ *  older map pool (lib/cmPresets.ts SHOW_DRAFT_MAPS), so a shorter book. */
 function Book({ team, teams, series }: { team: number; teams: T[]; series: Series[] }) {
-  const t = teams[team];
+  const show = team >= SHOW_BASE;
+  const t = teamAt(teams, team) ?? { name: "Show team", color: "#6b5a45", players: [] };
   const sideIn = (s: Series) => (sideTeam(s, "a", series, teams.length) === team ? "a" : sideTeam(s, "b", series, teams.length) === team ? "b" : null);
-  const sets = series.filter((s) => s.stage !== "show" && (sideIn(s) || s.stage === "final")).sort((a, b) => a.position - b.position);
+  const sets = (show ? series.filter((s) => isShowMatch(s)) : series.filter((s) => s.stage !== "show" && (sideIn(s) || s.stage === "final"))).sort((a, b) => a.position - b.position);
   const vs = (s: Series) => { const sd = sideIn(s); return sd ? teamAt(teams, sideTeam(s, sd === "a" ? "b" : "a", series, teams.length)) : null; };
+  const showMaps = [ADMIN_MAP, ...SHOW_DRAFT_MAPS];
   // pages in order (numbers after the cover), padded with notes to a multiple of 4 for a folded booklet
   const body: ((n: number) => React.ReactNode)[] = [
-    (n) => <Inside key="in" t={t} sets={sets} vs={vs} cabin={(x) => (sideIn(x) === "a" ? "A" : sideIn(x) === "b" ? "B" : "A/B")} n={n} />,
-    ...MAP_POOL.map((m) => (n: number) => <MapPage key={"m" + m.slug} t={t} slug={m.slug} n={n} />),
+    (n) => <Inside key="in" t={t} sets={sets} vs={vs} cabin={(x) => (sideIn(x) === "a" ? "A" : sideIn(x) === "b" ? "B" : "A/B")} n={n} show={show} />,
+    ...(show
+      ? Array.from({ length: Math.ceil(showMaps.length / 5) }, (_, k) => (n: number) => <ShowMapsPage key={"sm" + k} t={t} maps={showMaps.slice(k * 5, k * 5 + 5)} n={n} />)
+      : MAP_POOL.map((m) => (n: number) => <MapPage key={"m" + m.slug} t={t} slug={m.slug} n={n} />)),
   ];
+  // know your opponents: the other five teams, on one page
+  if (!show) {
+    const others = TEAM_INTEL.filter((x) => x.team !== t.name);
+    body.push((n) => <IntelPage key="intel" t={t} teams={others} n={n} />);
+  }
   for (const x of sets) {
     const opp = vs(x);
     const games = Array.from({ length: x.best_of }, (_, i) => i + 1);
@@ -90,10 +108,54 @@ function Book({ team, teams, series }: { team: number; teams: T[]; series: Serie
   for (let k = 0; k < notes; k++) body.push((n) => <NotesPage key={"n" + k} t={t} n={n} />);
   return (
     <>
-      <Cover t={t} />
+      <Cover t={t} show={show} />
       {body.map((f, i) => f(i + 2))}
-      <Back t={t} />
+      <Back t={t} show={show} />
     </>
+  );
+}
+
+/** Know your opponents: the organisers' read on the other five teams (lib/teamIntel.ts), on one page. */
+function IntelPage({ t, teams, n }: { t: T; teams: TeamIntel[]; n: number }) {
+  return (
+    <Page t={t} title="Know your opponents" n={n} cls="bk-intel">
+      {<p className="bk-intel-lead"><b>Exclusive intel.</b> How each team plays, who to target, and the maps to push for or avoid.</p>}
+      {teams.map((x) => (
+        <article key={x.team} className="bk-intel-t">
+          <header><TeamCrest name={x.team} className="bk-intel-crest" /><span><b>{x.team}</b><small>{x.players}</small></span></header>
+          <ul>{x.points.map((p) => <li key={p.b}><b>{p.b}</b> {p.t}</li>)}</ul>
+          {x.note && <p className="bk-intel-note">{x.note}</p>}
+        </article>
+      ))}
+      <p className="mt-note bk-intel-foot">{INTEL_NOTE}</p>
+    </Page>
+  );
+}
+
+/** The show match's map guide: five maps a page (its pool has no map pack pages): picture, kind, what it's like,
+ *  and two lines for the team's plan on it. */
+function ShowMapsPage({ t, maps, n }: { t: T; maps: string[]; n: number }) {
+  return (
+    <Page t={t} title="The map guide" n={n} cls="bk-showmaps">
+      {maps.map((name) => {
+        const m = findMap(name);
+        if (!m) return null;
+        return (
+          <article key={name} className="bk-map">
+            <div className="bk-map-top">
+              <img src={mapIcon(m.slug)} alt="" />
+              <div>
+                <span className={`bk-kind k-${m.kind}`}>{name === ADMIN_MAP ? "Game 1 · admin map" : KIND_LABEL[m.kind]}</span>
+                <h3>{name}</h3>
+                <p>{m.hook}</p>
+                <ul>{m.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+              </div>
+            </div>
+            <div className="bk-lines bk-fill" />
+          </article>
+        );
+      })}
+    </Page>
   );
 }
 
@@ -114,7 +176,7 @@ function Page({ t, title, n, children, cls }: { t: T; title: string; n: number; 
   );
 }
 
-function Cover({ t }: { t: T }) {
+function Cover({ t, show }: { t: T; show?: boolean }) {
   const badge = teamLogo(t.name, "badge") ?? teamLogo(t.name);
   return (
     <section className="bk-page bk-cover" style={{ ["--team" as string]: t.color }}>
@@ -123,20 +185,20 @@ function Cover({ t }: { t: T }) {
       <div className="bk-cover-top"><img src="/brand/logo-full-512.webp" alt="League of Shaheens VI" /></div>
       <div className="bk-cover-mid">
         {badge && <img className="bk-cover-badge" src={badge} alt="" />}
-        <span className="bk-cover-kick">Team book</span>
+        <span className="bk-cover-kick">{show ? "Show match · team book" : "Team book"}</span>
         <h1>{t.name}</h1>
         <div className="bk-cover-players">{t.players.map((p) => <span key={p.user_id}><Face p={p} size="17mm" /><b>{p.name}</b></span>)}</div>
       </div>
-      <div className="bk-cover-foot">Age of Empires II · 3v3 · Lahore · {EVENT.days.length ? `${new Date(EVENT.days[0] + "T12:00:00").getDate()}–${dayLong(EVENT.days[EVENT.days.length - 1]).replace(/^\w+ /, "")}` : ""}</div>
+      <div className="bk-cover-foot">Age of Empires II · {show ? "4v4 show match" : "3v3"} · Lahore · {EVENT.days.length ? `${new Date(EVENT.days[0] + "T12:00:00").getDate()}–${dayLong(EVENT.days[EVENT.days.length - 1]).replace(/^\w+ /, "")}` : ""}</div>
     </section>
   );
 }
 
-function Inside({ t, sets, vs, cabin, n }: { t: T; sets: Series[]; vs: (s: Series) => T | null; cabin: (s: Series) => string; n: number }) {
+function Inside({ t, sets, vs, cabin, n, show }: { t: T; sets: Series[]; vs: (s: Series) => T | null; cabin: (s: Series) => string; n: number; show?: boolean }) {
   return (
     <Page t={t} title="This book" n={n}>
       <div className="bk-owner"><span>This book belongs to</span><i /></div>
-      <h2 className="bk-h">Your sets</h2>
+      <h2 className="bk-h">{show ? "Your match" : "Your sets"}</h2>
       <div className="bk-sets">
         {sets.map((s) => {
           const o = vs(s);
@@ -153,7 +215,7 @@ function Inside({ t, sets, vs, cabin, n }: { t: T; sets: Series[]; vs: (s: Serie
       <h2 className="bk-h">How this book works</h2>
       <ol className="bk-howto">
         <li><b>The map guide</b>: what's on each map, and lines for your team's strategy on it. Fill it in as you practise.</li>
-        <li><b>A page per set</b>: before the draft, write what to look out for. Scan the QR codes for the map and civ drafts with their habits and civs left.</li>
+        <li><b>{show ? "The match page" : "A page per set"}</b>: before the draft, write what to look out for. Scan the QR codes for the map and civ drafts with their habits and civs left.</li>
         <li><b>The plan</b>: who plays which civ on each map, flank or pocket, and what you open with. Tell the crew your line-up.</li>
       </ol>
       <p className="bk-howto-tip">Short is fine ("Franks", "P", "scouts"). Write whatever helps: it's your book.</p>
@@ -175,12 +237,13 @@ function MapPage({ t, slug, n }: { t: T; slug: string; n: number }) {
       <div className="bk-mp-head">
         <span className={`bk-kind k-${pool.kind}`}>{admin ? "Game 1 · admin map" : KIND_LABEL[pool.kind]}</span>
         <h2>{m.name}</h2>
+        {admin && <p className="bk-mp-intro"><b>Exclusive intel.</b> {TIPS_INTRO}</p>}
         <p>{pool.hook}{m.start !== STD_START ? ` · Start: ${m.start.replace(STD_START + "; ", "standard, plus ")}` : ""}</p>
       </div>
       <MapCallouts m={m} className="bk-mp-pic" />
       <div className="bk-mp-cols"><MapFacts m={m} headClass="bk-mp-h" skip={["Trees"]} /></div>
       <p className="bk-mp-los6"><b>{m.los6.by}</b> {m.los6.was} <b className="bk-mp-ours">Ours</b> {m.los6.ours}</p>
-      {m.tips.length > 0 && <><h3 className="bk-mp-sub">Tips</h3><ul className="bk-mp-tips">{m.tips.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      {m.tips.length > 0 && <><h3 className="bk-mp-sub">Tips</h3><MapTipsList m={m} className="bk-mp-tips" /></>}
       <h3 className="bk-mp-sub">Our strategy here <small className="bk-h-sub">what you'll practise and play on this map</small></h3>
       <div className="bk-lines bk-fill" />
     </Page>
@@ -264,7 +327,7 @@ function NotesPage({ t, n }: { t: T; n: number }) {
   return <Page t={t} title="Notes" n={n} cls="bk-notes-page"><div className="bk-dots" /></Page>;
 }
 
-function Back({ t }: { t: T }) {
+function Back({ t, show }: { t: T; show?: boolean }) {
   return (
     <section className="bk-page bk-cover bk-back" style={{ ["--team" as string]: t.color }}>
       <div className="bk-cover-glow" />
@@ -272,7 +335,7 @@ function Back({ t }: { t: T }) {
       <div className="bk-back-mid">
         <img src="/brand/logo-full-512.webp" alt="" />
         <p>Play well, {t.name}.</p>
-        <small>League of Shaheens VI · {DRAFT_MAPS.length + 1} maps · 6 teams · one trophy</small>
+        <small>{show ? "League of Shaheens VI · the show match · 4v4" : `League of Shaheens VI · ${DRAFT_MAPS.length + 1} maps · 6 teams · one trophy`}</small>
       </div>
     </section>
   );

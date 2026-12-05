@@ -29,6 +29,7 @@ import { useSeriesDraftPair, useSeriesGames, type Side } from "../lib/seriesGame
 import { useHubState } from "../lib/state";
 import { page } from "../lib/site";
 import { TeamCrest, teamSlug } from "../lib/teamLogos";
+import { SHOW_BASE, useShowTeams } from "../lib/showTeams";
 import { civInfo, scouting, seriesSheet, type Scouting, type SeriesSheet } from "../lib/teamSheets";
 import { BrandStage, Stage } from "./overlays/Overlays";
 import "./overlays/overlays.css";
@@ -58,7 +59,10 @@ export function CabinScreen() {
   const allGames = useSeriesGames() ?? [];
   const s: Series | null = (wantCode ? series.find((x) => x.code.toUpperCase() === wantCode) : null) ?? cabinSetOf(series, state.show.cabinSet);
   // the team from the book's QR code: its side in this set (null if it isn't in it, e.g. a final it didn't make)
-  const bookTeam = wantTeam ? teams.findIndex((x) => teamSlug(x.name) === wantTeam) : -1;
+  const showTeams = useShowTeams();
+  const showAt = wantTeam ? showTeams.findIndex((x) => teamSlug(x.name) === wantTeam) : -1;
+  const bookTeam = !wantTeam ? -1 : showAt >= 0 ? SHOW_BASE + showAt : teams.findIndex((x) => teamSlug(x.name) === wantTeam);
+  const bookName = bookTeam >= SHOW_BASE ? showTeams[bookTeam - SHOW_BASE]?.name : teams[bookTeam]?.name;
   const bookSide: Side | null = !s || bookTeam < 0 ? null : sideTeam(s, "a", series, teams.length) === bookTeam ? "a" : sideTeam(s, "b", series, teams.length) === bookTeam ? "b" : null;
   const team: Team = wantTeam ? (bookSide === "b" ? "B" : "A") : q.get("team")?.toUpperCase() === "B" ? "B" : "A";
   const side: Side = team === "A" ? "a" : "b";
@@ -105,7 +109,7 @@ export function CabinScreen() {
         {msg?.text?.trim() && <div className="cb-msg" key={msg.at ?? 0}><span>From the admins</span>{msg.text}</div>}
 
         {!s ? <div className="cb-empty"><b>No set right now.</b><span>This screen fills in by itself when your next set starts.</span></div>
-          : wantTeam && !bookSide ? <div className="cb-empty"><b>{bookTeam < 0 ? "This link's team isn't in LOS6." : `${teams[bookTeam].name} isn't in ${s.code}${s.stage === "final" ? " (yet)" : ""}.`}</b><span>{s.stage === "final" ? "The Grand Final's teams are set when the group stage ends; scan again then." : "Check the set code on the page you scanned."}</span></div>
+          : wantTeam && !bookSide ? <div className="cb-empty"><b>{bookTeam < 0 ? "This link's team isn't in LOS6." : `${bookName} isn't in ${s.code}${s.stage === "final" ? " (yet)" : ""}.`}</b><span>{s.stage === "final" ? "The Grand Final's teams are set when the group stage ends; scan again then." : "Check the set code on the page you scanned."}</span></div>
           : action ? <ActionScreen team={team} side={side} s={s} sheet={sheet!} phase={phase} pair={pair} them={them} us={us} opp={opp} ours={ours} mode={state.show.cabinAction?.[team] ?? "auto"} flashSecs={state.show.cabinPickFlash ?? DEFAULT_PICK_FLASH} keyParam={q.get("key")} />
           : (
           <>

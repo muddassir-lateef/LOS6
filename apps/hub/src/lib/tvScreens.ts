@@ -70,6 +70,9 @@ export const TV_OVERLAYS: OverlayDef[] = [
   { id: "champions", label: "Champions", group: "Scenes", path: "/overlay/champions" },
   { id: "prizes", label: "Prizes", group: "Scenes", path: "/overlay/prizes" },
   { id: "backdrop", label: "Background video only", group: "Scenes", path: "/overlay/backdrop3d" },
+  // the cabins' own screens (pages/Cabin.tsx): only for TVs in the player area, never the crowd's
+  { id: "cabinA", label: "Cabin A screen (Team A's civs, maps, civ reference)", group: "Player area", path: "/cabin?team=A" },
+  { id: "cabinB", label: "Cabin B screen (Team B's civs, maps, civ reference)", group: "Player area", path: "/cabin?team=B" },
 ];
 export const overlayDef = (id: string) => TV_OVERLAYS.find((o) => o.id === id) ?? null;
 

@@ -43,6 +43,10 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/backdrop3d": bc("Backdrop3DOverlay"),
   "/overlay/prizes": lazy(() => retryImport(() => import("./pages/overlays/PrizesOverlay")).then((m) => ({ default: m.PrizesOverlay }))),
   "/tv": lazy(() => retryImport(() => import("./pages/overlays/Tv")).then((m) => ({ default: m.TvScreen }))),
+  // the screen in a team's cabin (?team=A or B): its drafted civs and maps, a civ reference, admin messages
+  "/cabin": lazy(() => retryImport(() => import("./pages/Cabin")).then((m) => ({ default: m.CabinScreen }))),
+  // printed team booklets (staff print them; public data only)
+  "/booklet": lazy(() => retryImport(() => import("./pages/Booklet")).then((m) => ({ default: m.BookletPage }))),
   "/placeholder": ov("Placeholder"),
   "/overlay/cam": lazy(() => retryImport(() => import("./pages/overlays/MockCam")).then((m) => ({ default: m.CamOverlay }))),
   "/overlay/joincam": lazy(() => retryImport(() => import("./pages/overlays/MockCam")).then((m) => ({ default: m.JoinCamOverlay }))),
@@ -88,7 +92,7 @@ if (BASE) {
 }
 const Page = PUBLIC[path] ?? (path === "/help" || path.startsWith("/help/") ? HelpPageRoute : App);
 // overlays and TV screens load a new deploy by themselves, when off air (lib/selfUpdate.ts)
-if (path.startsWith("/overlay/") || path === "/tv") selfUpdate();
+if (path.startsWith("/overlay/") || path === "/tv" || path === "/cabin") selfUpdate();
 
 // A file of the old deploy that's gone (Vite says so before a page's code runs): a fresh page has the new ones.
 addEventListener("vite:preloadError", (e) => {
@@ -97,7 +101,7 @@ addEventListener("vite:preloadError", (e) => {
 });
 
 // Overlays and TV screens never show an error on stream: they go blank and try again by themselves.
-const onAir = path.startsWith("/overlay/") || path === "/tv" || path === "/placeholder";
+const onAir = path.startsWith("/overlay/") || path === "/tv" || path === "/cabin" || path === "/placeholder";
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary mode={onAir ? "silent" : "page"} name={onAir ? path : undefined}>
     <Suspense fallback={null}>

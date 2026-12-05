@@ -1,0 +1,91 @@
+/* /booklet: A5 team booklets for print (pages/Booklet.tsx). Light parchment, ink-friendly, room to write. */
+@page { size: A5; margin: 0; }
+html:has(.tb), html:has(.tb) body { background: #5a4636; margin: 0; }
+.tb {
+  --ink: #2b1d12; --ink-2: #4b3727; --mute: #7a6552; --ox: #8e1b1b; --gold: #b8893a; --line: #d8c7a8;
+  font-family: var(--font-body); color: var(--ink); font-size: 8.5pt; line-height: 1.4;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  display: flex; flex-direction: column; align-items: center; gap: 8mm; padding: 64px 0 10mm;
+}
+.tb-loading { font-family: var(--font-body); color: #f6ecd8; text-align: center; padding: 40px; }
+.tb-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 16px; background: #2b1d12; color: #f6ecd8; font-size: 13px; }
+.tb-bar select { padding: 6px 8px; border-radius: 8px; }
+.tb-bar label { display: inline-flex; align-items: center; gap: 6px; }
+.tb-bar button { padding: 8px 16px; border: 0; border-radius: 9px; background: var(--ox); color: #fdf6e8; font-weight: 700; cursor: pointer; }
+.tb-bar span { color: #cdbb9c; font-size: 12px; }
+@media print {
+  html:has(.tb), html:has(.tb) body { background: none; }
+  .tb { display: block; padding: 0; gap: 0; }
+  .tb-bar { display: none; }
+}
+
+.tb-page {
+  position: relative; width: 148mm; height: 210mm; overflow: hidden; box-sizing: border-box;
+  padding: 11mm 10mm 12mm; display: flex; flex-direction: column;
+  background: #f8f2e6 var(--paper-light, none); background-size: 300px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .4); break-after: page; page-break-after: always;
+}
+@media print { .tb-page { box-shadow: none; } }
+.tb-page::after { content: ""; position: absolute; inset: 5mm; border: .35mm solid rgba(184, 137, 58, .7); pointer-events: none; }
+.tb-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-display); font-size: 6.5pt; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #8a6420; margin: -3mm 0 3mm; }
+.tb-head span:first-child { display: inline-flex; align-items: center; gap: 1.6mm; }
+.tb-head img { width: 4.5mm; height: 4.5mm; }
+.tb-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tb-foot { position: absolute; left: 0; right: 0; bottom: 6.5mm; text-align: center; font-family: var(--font-display); font-size: 7.5pt; color: var(--ox); }
+
+.tb-title { margin: 0; font-family: var(--font-display); font-size: 17pt; font-weight: 800; color: var(--ox); line-height: 1.1; }
+.tb-sub { margin: 1mm 0 2.5mm; font-size: 8pt; color: var(--ink-2); }
+.tb h3 { margin: 3.2mm 0 1.4mm; font-family: var(--font-display); font-size: 9.5pt; font-weight: 800; color: var(--ox); letter-spacing: .02em; }
+.tb h3 small { font-family: var(--font-body); font-size: 7pt; font-weight: 600; color: var(--mute); margin-left: 1.5mm; letter-spacing: 0; }
+.tb-lab { font-size: 6.5pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.tb-none { color: var(--mute); font-style: italic; }
+.tb-gap { margin: 2mm 0; }
+/* a line to write on (printed text sits on it when it's known) */
+.tb-fill { display: block; min-height: 5.5mm; border-bottom: .25mm solid var(--line); font-weight: 700; padding-top: .8mm; }
+.tb-fill.tb-inline { display: inline-block; min-width: 26mm; min-height: 4mm; padding: 0 1mm; vertical-align: bottom; font-family: var(--font-body); font-size: 7.5pt; color: var(--ink); }
+.tb-lines { flex: 1; min-height: 14mm; background: linear-gradient(to bottom, transparent calc(100% - .3mm), var(--line) calc(100% - .3mm)) 0 0 / 100% 6.5mm repeat; }
+
+/* cover */
+.tb-cover { padding-top: 14mm; }
+.tb-cover-top { display: flex; flex-direction: column; align-items: center; gap: 1mm; text-align: center; }
+.tb-cover-top img { width: 14mm; height: 14mm; }
+.tb-cover-top span { font-family: var(--font-display); font-size: 7.5pt; letter-spacing: .24em; text-transform: uppercase; color: #8a6420; }
+.tb-cover-top b { font-size: 7pt; letter-spacing: .3em; text-transform: uppercase; color: var(--mute); }
+.tb-cover h1 { margin: 5mm 0 1mm; text-align: center; font-family: var(--font-display); font-size: 26pt; font-weight: 800; line-height: 1.05; color: var(--ox); }
+.tb-cover h1::after { content: ""; display: block; width: 30mm; height: .6mm; margin: 2.5mm auto 0; background: var(--gold); }
+.tb-players { margin: 0 0 2mm; text-align: center; font-size: 9pt; font-weight: 600; color: var(--ink-2); }
+.tb-sets { width: 100%; border-collapse: collapse; font-size: 8pt; }
+.tb-sets td { padding: 1.4mm 1.5mm; border-bottom: .25mm solid var(--line); vertical-align: top; }
+.tb-sets td:first-child { width: 9mm; color: var(--ox); }
+.tb-sets td:last-child { white-space: nowrap; text-align: right; font-weight: 700; }
+.tb-sets small { display: block; font-size: 6.8pt; color: var(--mute); }
+.tb-rules { margin: 0; padding-left: 4mm; display: flex; flex-direction: column; gap: .8mm; font-size: 7.8pt; }
+.tb-private { margin: auto 0 4mm; padding-top: 2mm; border-top: .25mm solid var(--line); font-size: 7.5pt; font-weight: 700; color: var(--ox); text-align: center; }
+
+/* scouting */
+.tb-dl { margin: 0; display: grid; grid-template-columns: 21mm minmax(0, 1fr); gap: 1.4mm 2.5mm; font-size: 7.8pt; }
+.tb-dl dt { font-size: 6.3pt; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); padding-top: .5mm; }
+.tb-dl dd { margin: 0; display: flex; flex-direction: column; gap: .4mm; }
+.tb-tally { display: flex; flex-wrap: wrap; gap: .6mm 2.4mm; }
+.tb-tally b { color: var(--ox); }
+.tb-pl { width: 100%; border-collapse: collapse; margin-top: 2.5mm; font-size: 7.5pt; }
+.tb-pl th { text-align: left; font-size: 6.3pt; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); border-bottom: .3mm solid var(--line); padding: .8mm 1mm; }
+.tb-pl td { padding: 1mm; border-bottom: .2mm solid var(--line); }
+.tb-pl td:nth-child(3), .tb-pl td:nth-child(4), .tb-pl th:nth-child(3), .tb-pl th:nth-child(4) { text-align: center; width: 10mm; }
+
+/* a set: drafts, the line-up grid */
+.tb-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2mm 5mm; }
+.tb-civs { display: grid; grid-template-columns: 11mm minmax(0, 1fr); gap: 1.2mm 2mm; align-items: center; }
+.tb-boxes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1mm; }
+.tb-boxes.n9 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tb-boxes span { min-height: 6.2mm; border: .25mm solid var(--line); border-radius: 1mm; padding: .8mm 1mm; font-size: 7pt; font-weight: 700; line-height: 1.15; display: flex; align-items: center; background: rgba(255, 252, 244, .55); }
+.tb-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7.5pt; }
+.tb-grid th { font-size: 6.3pt; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); padding: .8mm .6mm; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-grid thead th:first-child { width: 6mm; }
+.tb-grid thead th:last-child { width: 12mm; text-align: center; }
+.tb-grid tbody th { color: var(--ox); font-size: 7.5pt; }
+.tb-grid td { height: 9.5mm; border: .25mm solid var(--line); padding: .6mm 1mm; vertical-align: top; font-weight: 700; background: rgba(255, 252, 244, .5); }
+.tb-grid td small { display: block; font-size: 6.3pt; font-weight: 600; color: var(--mute); text-transform: capitalize; }
+.tb-grid td.tb-res { text-align: center; vertical-align: middle; font-size: 10pt; color: var(--ox); }
+.tb-fp { display: block; text-align: right; font-size: 6pt; font-weight: 600; color: #b9a585; letter-spacing: .08em; }
+.tb-res .tb-fp { text-align: center; font-size: 6.5pt; }

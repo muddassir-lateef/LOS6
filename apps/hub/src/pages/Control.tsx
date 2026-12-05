@@ -59,6 +59,7 @@ import { shortcutFor } from "../lib/shortcuts";
 import { useSim } from "../lib/simulator";
 import { SimulatorBar } from "../components/SimulatorBar";
 import { VenueTvs } from "../components/VenueTvs";
+import { CabinScreens } from "../components/CabinScreens";
 import { useTvsOnline } from "../lib/tvPresence";
 import { screensOf } from "../lib/tvScreens";
 import { CommandPalette } from "../components/CommandPalette";
@@ -128,6 +129,7 @@ const PAGES: { href: string; label: string; icon: typeof Radio; group: "Screens"
   { href: "/fantasy", label: "Fantasy league", icon: Medal, group: "Public", hint: "My Team: everyone picks 3 players (open it in Graphics → Before the event)" },
   { href: "/handbook", label: "Handbook", icon: BookOpen, group: "Printouts", hint: "Schedule, teams, food and rules (Print, or the PDF from /help)" },
   { href: "/guides", label: "Show & Role Guides", icon: HardHat, group: "Printouts", hint: "One page per role" },
+  { href: "/booklet", label: "Team Booklets", icon: BookOpen, group: "Printouts", hint: "A5 booklet per team: their sets, scouting on each opponent, draft and line-up pages to fill in" },
   { href: "/daysheets", label: "Day Sheets", icon: ClipboardList, group: "Printouts", hint: "One page per day: who plays and casts, meals, checks" },
   { href: "/showmatch-guide", label: "Show Match guide", icon: Swords, group: "Printouts", hint: "The show match players' guide" },
   { href: "/prize-plan", label: "Prize plan", icon: Gift, group: "Printouts", hint: "The prizes and how they're given out", adminOnly: true },
@@ -725,7 +727,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
         <GameLog open={record} tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} />
       </>}
-      {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<VenueTvs hub={hub} />} />}
+      {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<><VenueTvs hub={hub} /><CabinScreens hub={hub} /></>} />}
     </div>
   );
 }

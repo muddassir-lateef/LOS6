@@ -411,7 +411,7 @@ Each scene has its own. Switch **Rotate views** on and tick the views to play in
   {
     slug: "venue-tvs", audience: "crew", title: "The venue TVs",
     summary: "Live → Graphics → Venue TVs: each TV set up on its own: its slides (TV panels, any stream scene, big text, QR codes), rotate / hold a page / mirror the stream, takeovers, saved lists.",
-    keywords: "tv tvs venue screen screens slides playlist rotate hold mirror takeover preset list ticker announcement qr text overlay scene permanent page",
+    keywords: "tv tvs venue screen screens slides playlist rotate hold mirror takeover preset list ticker announcement qr text overlay scene permanent page cabin cabins players area civ reference message ready up booklet",
     body: `
 **Live → Graphics → Venue TVs** has a tab per TV ("1. Main hall", "2. Players' area"; **+ TV** adds one). Each TV opens its own link full screen (F11): **{site}/tv?screen=1**, **{site}/tv?screen=2** (**Copy link** on its tab). Everything you change shows on that TV straight away.
 
@@ -425,6 +425,15 @@ Each scene has its own. Switch **Rotate views** on and tick the views to play in
 - **Stream scenes**: any overlay of the stream as a full page: every [Standings and Teams view](/help/standings-views) (Road, Results grid, Team profile, Records…) and Break, Draft, Versus, Line-up, Map Pool, Champions, Prizes, Starting Soon, BRB, Ending (with the moving background where the stream has it).
 - **Your own**: **Big text** (a title and a second line: "Food is served · Upstairs") or a **QR code** to any link (a vote, a form, a sponsor).
 - Order them with the arrows; the bin takes one off (Undo puts it back).
+
+## Cabin screens (the players' area)
+Each cabin's extra screen opens **{site}/cabin?team=A** (Cabin A) or **?team=B** (Cabin B), full screen; or pick **Cabin A screen** / **Cabin B screen** (Player area) as a TV's held slide. Cabin A always holds the set's Team A, so the screens follow the set on air by themselves (between sets: the next one). Each shows:
+- **Our civs** from the civ draft (filling in live while it runs), each crossed out once played with the game, the player, flank or pocket, and the result; **their civs** below; both teams' bans.
+- **The maps** in order (Arabia for game 1, then the drafted ones, whose pick), the result of each one played, and the next map lit up with what it's like.
+- **Civ reference**: one of their civs not played yet at a time (every 14 seconds): its bonuses, unique units and techs, team bonus, and what it **doesn't have** (no Bracer, no Paladin…), from the game's own data.
+- **A message from you**, big: Live → Graphics → **Cabin screens** (under Venue TVs): type one for a cabin, or a quick one for both ("Ready up: the lobby is open", "Pause approved", "Rehost in progress"…). **Clear** takes it off.
+
+Never the stream, the game or a line-up not played yet: a game's civs show only once its result is saved. Never put the stream, CaptureAge or a crowd camera on a screen the players can see.
 
 ## Victory takeover
 The moment a set is won (its winning result is saved), every TV jumps to a 30-second celebration: white flashes, light rays and shockwaves in the winning team's colour, the crest crashing in, **VICTORY** (**CHAMPIONS** after the Grand Final), the score, the players rising up with their photos, gold sparks, and what it means ("Into the Grand Final!", or the points, the place and the Grand Final chance). Then each TV carries on. Each TV does it by itself, so it works with no dashboard open. **Celebrate wins** (a TV's settings) switches it off for that TV; **Test the celebration** plays the last win on every TV. Try it with the [simulator](/help/simulator): every set it plays to the end sets it off.

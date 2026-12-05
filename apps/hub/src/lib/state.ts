@@ -80,6 +80,8 @@ export type Show = {
   scoutCycle: StandingsCycle;
   /** Who sits at a player webcam, set by hand for one series (lib/seats.ts); otherwise from the line-up. */
   seats?: { series: string | null; names: Partial<Record<string, string>> };
+  /** A message from the crew to one cabin's screen (/cabin?team=A): "Ready up", "Pause approved"… (pages/Cabin.tsx). */
+  cabinMsg?: Partial<Record<"A" | "B", Cue>>;
   /** The big camera in the game scenes: rotates between these cameras every `secs` (lib/centerCam.ts). */
   centerCam?: { on: boolean; secs: number; cams: string[] };
   trophyKey: number;

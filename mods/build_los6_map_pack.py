@@ -3,8 +3,8 @@
   From the game install (the official ladder versions):  Arabia, Arena, Black Forest, Hideout, Land Nomad
   From The League map pack (by Zetnus), with The League's 9-villager start switched off:
                                                          Frontline, Grand Bara, Menindee, Team Acropolis, Tres Leches
-  Previews: The League pack's minimap pictures (616 x 307); Hideout and Land Nomad (not in that pack) get the
-  game's own map icons.
+  Previews: The League pack's minimap pictures (616 x 307); Hideout and Land Nomad (not in that pack) get minimaps
+  in the same style drawn by promo/draw_minimaps.py (run it first).
 
 Each script gets a short LOS6 header (map, author, version note). Re-run after a game patch:
   python mods/build_los6_map_pack.py
@@ -15,8 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 GAME = Path(r"C:\Program Files (x86)\Steam\steamapps\common\AoE2DE\resources\_common\drs\gamedata_x2")
 ICONS = GAME.parent.parent / "wpfg" / "resources" / "mapicons"
-# maps not in The League pack: the game's own icon as the preview
-GAME_ICON = {"Hideout": "rm_hideout.png", "Land Nomad": "rm_land_nomad.PNG"}
+# maps not in The League pack: a minimap in the same style, drawn by promo/draw_minimaps.py
+DRAWN = ROOT / "promo" / "minimaps"
+GAME_ICON = {"Hideout": "hideout.png", "Land Nomad": "land-nomad.png"}
 LEAGUE = ROOT.parent / "514154_The League Map Pack" / "resources" / "_common" / "random-map-scripts"
 OUT = ROOT / "LOS6 Map Pack"
 RMS = OUT / "resources" / "_common" / "random-map-scripts"
@@ -96,7 +97,7 @@ def main():
         note = "official version from the game" if src == "game" else "from The League 2026 map pack (Zetnus), 9-villager start switched off"
         head = f"/* LOS6 Map Pack - {name} by {author} - {note} - League of Shaheens VI */\n"
         (RMS / f"LOS6 {name}.rms").write_text(head + text, encoding="utf-8", newline="\r\n")
-        shutil.copyfile(ICONS / GAME_ICON[name] if name in GAME_ICON else LEAGUE / f"TL {name}.png", RMS / f"LOS6 {name}.png")
+        shutil.copyfile(DRAWN / GAME_ICON[name] if name in GAME_ICON else LEAGUE / f"TL {name}.png", RMS / f"LOS6 {name}.png")
         print(f"  LOS6 {name}.rms  ({src}, {len(text):,} chars)")
     # the Mod Centre picture, rendered by promo/render.mjs (promo/promo.html)
     thumb = ROOT / "promo" / "thumbnail.png"

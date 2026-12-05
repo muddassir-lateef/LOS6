@@ -13,6 +13,7 @@ import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
 import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
+import { MapDetailView } from "../components/MapDetailView";
 import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series, teamAt } from "../lib/series";
 import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
 import { TeamCrest, teamLogo } from "../lib/teamLogos";
@@ -493,8 +494,10 @@ function MatchesTab({ series, teams }: { series: Series[]; teams: Teams }) {
 
 function MapsTab() {
   const admin = MAP_POOL[0];
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <>
+      {open && <MapDetailView slug={open} onClose={() => setOpen(null)} />}
       <Title kicker="Arabia is the admin pick · the rest are drafted on aoe2cm" title="The Map Pool" />
       <article className="pub-map-hero">
         <img className="pub-map-orn tl" src="/brand/ornament-top-left.svg" alt="" />
@@ -505,15 +508,16 @@ function MapsTab() {
           <h3>{admin.name}</h3>
           <p>{admin.hook}</p>
           <ul>{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+          <button className="pub-map-more" onClick={() => setOpen(admin.slug)}>Full details: resources, fish, relics</button>
         </div>
       </article>
       <p className="pub-maps-note"><Swords size={15} /> Before each series, captains ban and then pick from these {DRAFTED_WORD} on <a href="https://aoe2cm.net" target="_blank" rel="noreferrer">aoe2cm</a>.</p>
-      <div className="pub-maps-grid">{MAP_POOL.slice(1).map((m) => <MapCard key={m.slug} m={m} />)}</div>
+      <div className="pub-maps-grid">{MAP_POOL.slice(1).map((m) => <MapCard key={m.slug} m={m} onOpen={() => setOpen(m.slug)} />)}</div>
     </>
   );
 }
 
-function MapCard({ m }: { m: PoolMap }) {
+function MapCard({ m, onOpen }: { m: PoolMap; onOpen: () => void }) {
   return (
     <article className={`pub-map k-${m.kind}`}>
       <span className={`pub-map-kind k-${m.kind}`}>{KIND_LABEL[m.kind]}</span>
@@ -521,6 +525,7 @@ function MapCard({ m }: { m: PoolMap }) {
       <h3>{m.name}</h3>
       <p>{m.hook}</p>
       <ul>{m.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+      <button className="pub-map-more" onClick={onOpen}>Full details</button>
     </article>
   );
 }

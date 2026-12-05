@@ -318,3 +318,36 @@
   .pub-tl.has-my .pub-tl-row { grid-template-columns: 74px 30px minmax(0, 1fr); }
   .pub-tl.has-my .pub-tl-row::before { left: 88px; }
 }
+
+/* ---------- a map in full (components/MapDetailView.tsx) ---------- */
+.pub-map-more { margin-top: 10px; align-self: center; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(212, 172, 90, .45); background: rgba(212, 172, 90, .1); color: var(--gold-hi, #f0d48f); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pub-map-more:hover { background: rgba(212, 172, 90, .22); }
+.mdv-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: start center; overflow-y: auto; padding: 24px 12px; background: rgba(8, 5, 3, .78); backdrop-filter: blur(3px); }
+.mdv { position: relative; width: min(1000px, 100%); padding: 22px 24px 18px; border-radius: 18px; background: linear-gradient(180deg, #24150c, #150c07); border: 1px solid rgba(212, 172, 90, .35); box-shadow: 0 30px 80px rgba(0, 0, 0, .6); color: #f6ecd8; }
+.mdv-x { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(246, 236, 216, .1); color: inherit; cursor: pointer; }
+.mdv-head { text-align: center; }
+.mdv-head h2 { margin: 6px 0 2px; font-family: var(--font-display); font-size: clamp(26px, 4vw, 40px); color: #fbe7b2; }
+.mdv-head p { margin: 0; color: rgba(246, 236, 216, .75); }
+.mdv-pic { display: block; width: 100%; height: auto; margin: 14px 0 4px; }
+.mdv-start { margin: 8px 0 0; font-size: 15px; }
+.mdv-start b, .mdv-los6 b { color: var(--gold-hi, #f0d48f); }
+.mdv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 14px; }
+@media (max-width: 720px) { .mdv-cols { grid-template-columns: 1fr; } }
+.mdv h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--gold, #d4ac5a); }
+.mdv dl { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.mdv dl > div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; font-size: 14px; line-height: 1.35; }
+.mdv dt { font-weight: 800; color: #fbe7b2; }
+.mdv dd { margin: 0; color: rgba(246, 236, 216, .85); }
+.mdv ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.4; color: rgba(246, 236, 216, .85); }
+.mdv-los6 { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: rgba(212, 172, 90, .1); font-size: 14px; }
+.mdv-tips { margin-top: 14px; }
+.mdv-note { margin: 12px 0 0; font-size: 12px; color: rgba(246, 236, 216, .5); }
+
+/* map facts (components/MapFacts.tsx) in the map modal */
+.mdv .mf .mdv-h { grid-column: 1 / -1; margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--gold, #d4ac5a); }
+.mdv .mf .mdv-h small { margin-left: 8px; font-size: 11px; letter-spacing: .04em; text-transform: none; font-weight: 600; color: rgba(246, 236, 216, .5); }
+.mdv .mf-row { display: block; }
+.mdv .mf em { display: inline-block; min-width: 62px; font-style: normal; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--gold, #d4ac5a); }
+.mdv .mf b { color: #fbe7b2; }
+.mdv .mf small { font-size: 12px; color: rgba(246, 236, 216, .5); }
+.mdv-los6 .mdv-was { display: block; margin-bottom: 4px; }

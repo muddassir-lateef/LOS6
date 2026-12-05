@@ -3,7 +3,7 @@
 //   · cover: the team badge, its name, the players' photos, LOS6
 //   · inside cover: whose book it is, the team's sets (day, time, cabin), the rules at the station
 //   · the map guide: every map, its picture, what it's like and what it does with hunt (lib/intel.ts MAP_NOTES),
-//     with ticks for the team's own read (ban it / pick it / our map) and a few lines
+//     and a few lines
 //   · how to use it: three steps, one page
 //   · per set, in the order the set happens:
 //       1. Before the draft: maps we want / would ban; must-have, nice-to-have and avoid civs; our bans, theirs expected
@@ -18,7 +18,9 @@ import { installPaper } from "../components/Paper";
 import { ADMIN_MAP, DRAFT_MAPS } from "../lib/cmPresets";
 import { dayLong, EVENT } from "../lib/event";
 import { useFace } from "../lib/faces";
-import { mapNotes } from "../lib/intel";
+import { mapDetail } from "../lib/mapDetails";
+import { MapFacts } from "../components/MapFacts";
+import { MapCallouts } from "../components/MapCallouts";
 import { findMap, KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import type { PublishedTeam } from "../lib/publishedTeams";
 import { lahoreTime, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
@@ -78,7 +80,7 @@ function Book({ team, teams, series }: { team: number; teams: T[]; series: Serie
   const body: ((n: number) => React.ReactNode)[] = [
     (n) => <Inside key="in" t={t} sets={sets} vs={vs} cabin={(x) => (sideIn(x) === "a" ? "A" : sideIn(x) === "b" ? "B" : "A/B")} n={n} />,
     (n) => <HowTo key="how" t={t} n={n} />,
-    ...[0, 2, 4, 6, 8].map((k) => (n: number) => <MapPage key={"m" + k} t={t} maps={MAP_POOL.slice(k, k + 2)} n={n} first={k === 0} />),
+    ...MAP_POOL.map((m) => (n: number) => <MapPage key={"m" + m.slug} t={t} slug={m.slug} n={n} />),
   ];
   for (const x of sets) {
     const opp = vs(x);
@@ -107,7 +109,8 @@ function Face({ p, size }: { p: T["players"][number]; size: string }) {
 
 function Page({ t, title, n, children, cls }: { t: T; title: string; n: number; children: React.ReactNode; cls?: string }) {
   return (
-    <section className={`bk-page${cls ? ` ${cls}` : ""}`} style={{ ["--team" as string]: t.color }}>
+    <section className={`bk-page bk-v${n % 5}${cls ? ` ${cls}` : ""}`} style={{ ["--team" as string]: t.color, ["--pp" as string]: `${(n * 137) % 300}px ${(n * 71) % 300}px` }}>
+      <i className="bk-deco" aria-hidden />
       <header className="bk-head"><span><TeamCrest name={t.name} className="bk-head-crest" />{t.name}</span><span>{title}</span></header>
       <div className="bk-body">{children}</div>
       <footer className="bk-foot"><img src="/brand/logo-icon-96.webp" alt="" />{n}</footer>
@@ -160,27 +163,27 @@ function Inside({ t, sets, vs, cabin, n }: { t: T; sets: Series[]; vs: (s: Serie
 
 const Tick = ({ label }: { label: string }) => <span className="bk-tick"><i />{label}</span>;
 
-function MapPage({ t, maps, n, first }: { t: T; maps: typeof MAP_POOL; n: number; first: boolean }) {
+/** One map, a full page: the annotated picture, what's by your base and on the map, the LOS6 version, your read. */
+function MapPage({ t, slug, n }: { t: T; slug: string; n: number }) {
+  const m = mapDetail(slug), pool = MAP_POOL.find((x) => x.slug === slug);
+  if (!m || !pool) return null;
+  const admin = pool.name === ADMIN_MAP;
   return (
-    <Page t={t} title="The map guide" n={n}>
-      {first && <p className="bk-lead">Ten maps: Arabia opens every set, nine are drafted. Tick your read on each one before the event; it makes the map draft quick.</p>}
-      {maps.map((m) => (
-        <article key={m.slug} className="bk-map">
-          <div className="bk-map-top">
-            <img src={mapIcon(m.slug)} alt="" />
-            <div>
-              <span className={`bk-kind k-${m.kind}`}>{m.name === ADMIN_MAP ? "Game 1 · admin map" : KIND_LABEL[m.kind]}</span>
-              <h3>{m.name}</h3>
-              <p>{m.hook}</p>
-            </div>
-          </div>
-          <ul>{[...m.facts, ...mapNotes(m.name)].slice(0, 4).map((f) => <li key={f}>{f}</li>)}</ul>
-          {m.name !== ADMIN_MAP
-            ? <div className="bk-map-read"><Tick label="We'd ban it" /><Tick label="We'd pick it" /><Tick label="Our best map" /></div>
-            : <div className="bk-map-read"><Tick label="Ready for it" /><Tick label="Practise it" /></div>}
-          <div className="bk-lines l2" />
-        </article>
-      ))}
+    <Page t={t} title="The map guide" n={n} cls="bk-mappage">
+      <div className="bk-mp-head">
+        <span className={`bk-kind k-${pool.kind}`}>{admin ? "Game 1 · admin map" : KIND_LABEL[pool.kind]}</span>
+        <h2>{m.name}</h2>
+        <p>{pool.hook}</p>
+      </div>
+      <MapCallouts m={m} className="bk-mp-pic" />
+      <p className="bk-mp-start"><b>Start</b> {m.start}</p>
+      <div className="bk-mp-cols">
+        <MapFacts m={m} headClass="bk-mp-h" />
+      </div>
+      <p className="bk-mp-los6"><span className="bk-mp-was"><b>{m.los6.by}</b> {m.los6.was}</span><b>Ours</b> {m.los6.ours}</p>
+      {m.tips.length > 0 && <><h3 className="bk-mp-sub">Tips</h3><ul className="bk-mp-tips">{m.tips.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      <h3 className="bk-mp-sub">Our notes</h3>
+      <div className="bk-lines bk-fill" />
     </Page>
   );
 }

@@ -202,3 +202,46 @@ html:has(.bk), html:has(.bk) body { background: #4a3a2c; margin: 0; }
 
 /* ruled lines that fill what's left of a page or a game block */
 .bk-fill { flex: 1; min-height: 0; }
+
+/* ---------- a map, a full page ---------- */
+.bk-mp-head { text-align: center; }
+.bk-mp-head h2 { margin: .5mm 0 0; font-family: var(--font-display); font-size: 19pt; color: var(--ox); line-height: 1.05; }
+.bk-mp-head p { margin: .6mm 0 0; font-size: 7.8pt; color: var(--ink-2); }
+.bk-mp-pic { display: block; width: 100%; height: auto; margin: 1.5mm 0 1mm; }
+.bk-mp-start, .bk-mp-los6 { margin: 0 0 1.4mm; font-size: 7.2pt; color: var(--ink-2); }
+.bk-mp-start b, .bk-mp-los6 b { margin-right: 1.5mm; font-size: 6.2pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ox); }
+.bk-mp-los6 { padding: 1.4mm 2mm; border-radius: 1.5mm; background: color-mix(in srgb, var(--team, #8e1b1b) 9%, #fbf5e9); }
+.bk-mp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 1.6mm; }
+.bk-mp-cols dl { margin: 0; display: flex; flex-direction: column; gap: .7mm; }
+.bk-mp-cols dl > div { display: grid; grid-template-columns: 13mm 1fr; gap: 1.5mm; font-size: 6.8pt; line-height: 1.3; }
+.bk-mp-cols dl > div dt { font-weight: 800; color: var(--ink); }
+.bk-mp-cols dl > div dd { margin: 0; color: var(--ink-2); }
+.bk-mp-h { margin-bottom: .6mm; font-family: var(--font-display); font-size: 8.6pt; font-weight: 800; color: var(--ox); border-bottom: .3mm solid var(--line); padding-bottom: .6mm; }
+.bk-mp-sub { margin: 2mm 0 .8mm; font-family: var(--font-display); font-size: 8.6pt; color: var(--ox); }
+.bk-mp-tips { margin: 0; padding-left: 4mm; font-size: 7.2pt; color: var(--ink-2); }
+.bk-mappage .bk-lines.bk-fill { min-height: 12mm; }
+
+/* map facts (components/MapFacts.tsx): yours / nobody's */
+.bk-mappage .mf .bk-mp-h small { margin-left: 1.2mm; font-family: var(--font-body); font-size: 5.6pt; font-weight: 600; color: var(--ink-3, #8a7560); letter-spacing: 0; }
+.bk-mappage .mf .mf-row { display: block; }
+.bk-mappage .mf em { display: inline-block; min-width: 9mm; font-style: normal; font-size: 5.6pt; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ox); }
+.bk-mappage .mf b { color: var(--ink); }
+.bk-mappage .mf small { font-size: 5.8pt; color: var(--ink-3, #8a7560); }
+.bk-mp-los6 .bk-mp-was { display: block; margin-bottom: .5mm; }
+
+/* Each page a little different (Page: bk-v0..4 by page number): the paper texture shifted, and one faint ornament
+   in the team's colour kept to the margins and corners, so the writing space stays clean. */
+.bk-page { background-position: var(--pp, 0 0); }
+.bk-head, .bk-body { position: relative; z-index: 1; }
+.bk-foot { z-index: 1; }
+.bk-deco { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: var(--team, var(--ox)); opacity: .09;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.bk-v0 .bk-deco { opacity: .16;
+  -webkit-mask-image: url(/brand/corner-top-left.svg), url(/brand/corner-top-right.svg), url(/brand/corner-bottom-left.svg), url(/brand/corner-bottom-right.svg);
+  mask-image: url(/brand/corner-top-left.svg), url(/brand/corner-top-right.svg), url(/brand/corner-bottom-left.svg), url(/brand/corner-bottom-right.svg);
+  -webkit-mask-size: 15mm; mask-size: 15mm; -webkit-mask-position: 5.5mm 5.5mm, right 5.5mm top 5.5mm, left 5.5mm bottom 5.5mm, right 5.5mm bottom 5.5mm; mask-position: 5.5mm 5.5mm, right 5.5mm top 5.5mm, left 5.5mm bottom 5.5mm, right 5.5mm bottom 5.5mm; }
+.bk-v1 .bk-deco { -webkit-mask-image: url(/brand/falcon-flight.svg); mask-image: url(/brand/falcon-flight.svg); -webkit-mask-size: 62mm; mask-size: 62mm; -webkit-mask-position: right -12mm bottom -6mm; mask-position: right -12mm bottom -6mm; }
+.bk-v2 .bk-deco { opacity: .11; -webkit-mask-image: url(/brand/feather-2.svg), url(/brand/feather-4.svg); mask-image: url(/brand/feather-2.svg), url(/brand/feather-4.svg); -webkit-mask-size: auto 46mm, auto 34mm; mask-size: auto 46mm, auto 34mm; -webkit-mask-position: left -3mm bottom -4mm, left 8mm bottom -10mm; mask-position: left -3mm bottom -4mm, left 8mm bottom -10mm; }
+.bk-v3 .bk-deco { opacity: .07; background: radial-gradient(ellipse 70% 38% at 50% 0%, var(--team, var(--ox)), transparent 70%), radial-gradient(ellipse 60% 30% at 50% 100%, var(--team, var(--ox)), transparent 70%); }
+.bk-v4 .bk-deco { opacity: .14; -webkit-mask-image: url(/brand/flourish-ink-3.svg), url(/brand/flourish-ink-3.svg); mask-image: url(/brand/flourish-ink-3.svg), url(/brand/flourish-ink-3.svg); -webkit-mask-size: 52mm; mask-size: 52mm; -webkit-mask-position: center top 6.5mm, center bottom 9mm; mask-position: center top 6.5mm, center bottom 9mm; }
+.bk-cover .bk-deco, .bk-back .bk-deco { display: none; }

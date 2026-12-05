@@ -14,7 +14,7 @@
 // Env: FIREWORKS_API_KEY (server only), and the Supabase URL + publishable key
 // (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY, already set for the site).
 
-import { ADMIN_MAP, DRAFT_MAPS } from "../src/lib/cmPresets.js";
+import { ADMIN_MAP, DRAFT_MAPS, SHOW_DRAFT_MAPS } from "../src/lib/cmPresets.js";
 import { EVENT } from "../src/lib/event.js";
 import { MAP_POOL } from "../src/lib/maps.js";
 import { PRIZES } from "../src/lib/prizes.js";
@@ -49,7 +49,7 @@ function eventFacts() {
 - Dates: ${EVENT.days.join(", ")} (Thursday to Sunday). Day 1 from ${EVENT.firstDayStart}, other days from ${EVENT.dayStart}, play runs late (until ~2 am).
 - Venue: ${EVENT.venue.name}, ${EVENT.city}. Time zone: Pakistan (PKT, UTC+5).
 - Format: 6 teams of 3. Full round robin: 15 matches, each a Best of 3. Then a Best of 5 Grand Final between the top 2. Win 2–0 = 3 points, win 2–1 = 2, lose 1–2 = 1, lose 0–2 = 0.
-- Maps: ${ADMIN_MAP} is always game 1 (admin pick). The others are drafted once per match by the two captains on the hub (each bans 1 and picks 1; in the Grand Final each picks 2): ${DRAFT_MAPS.join(", ")}.
+- Maps: ${ADMIN_MAP} is always game 1 (admin pick). The others are drafted once per match by the two captains on the hub (each bans 1 and picks 1; in the Grand Final each picks 2): ${DRAFT_MAPS.join(", ")}. The 4v4 show match keeps the older pool: ${ADMIN_MAP} plus ${SHOW_DRAFT_MAPS.join(", ")}.
 - Civs: drafted once per match too. Each team bans 2, then picks in a snake order. No mirrors.
 - Map pool details:
 - ${maps}

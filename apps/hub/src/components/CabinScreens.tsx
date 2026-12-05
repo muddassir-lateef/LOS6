@@ -13,7 +13,7 @@ import { fit } from "../lib/limits";
 import { crowdTeamOrder, useScoutResults } from "../lib/scout";
 import { sideName, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import { useSeriesDrafts } from "../lib/seriesDrafts";
-import { useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
+import { clearGame, useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
 import { SITE_URL } from "../lib/site";
 import type { useHubState } from "../lib/state";
 import { seriesSheet } from "../lib/teamSheets";
@@ -85,7 +85,7 @@ export function CabinScreens({ hub }: { hub: Hub }) {
           <span className="tvs-sub"><MapIcon size={14} /> Map pick for game {pick.game}</span>
           <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             <b>{picker}</b><span className="muted small">picking ({Math.round((Date.now() - Date.parse(pick.since)) / 60000)} min). For them:</span>
-            {pick.options.map((m) => <button key={m} className="btn btn-sm" onClick={async () => { if (await ask(`Set game ${pick.game} of ${s.code} on ${m} for ${picker}?`)) crewMapPick(s.id, pick.game, m).then(() => setNote(`Game ${pick.game} on ${m}.`), (e) => setNote((e as Error).message)); }}>{m}</button>)}
+            {pick.options.map((m) => <button key={m} className="btn btn-sm" onClick={async () => { if (await ask(`Set game ${pick.game} of ${s.code} on ${m} for ${picker}?`)) crewMapPick(s.id, pick.game, m).then(() => { setNote(`Game ${pick.game} on ${m}.`); offerUndo(`${s.code} game ${pick.game} set on ${m}`, () => clearGame(s.id, pick.game)); }, (e) => setNote((e as Error).message)); }}>{m}</button>)}
           </span>
         </div>
       )}

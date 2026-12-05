@@ -20,6 +20,7 @@ import { InfoView } from "./InfoPages";
 import { FoodGuide, NextMealCard } from "./FoodGuide";
 import { usePublishedTeams } from "../lib/publishedTeams";
 import { TeamCrest } from "../lib/teamLogos";
+import { DRAFTED_WORD } from "../lib/maps";
 import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
 import { displayName, isStaff, type Auth } from "../lib/auth";
@@ -275,7 +276,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
       <nav className="sp-quick" aria-label="Event pages">
         <a className="card sp-info-link" href="#event/matches"><CalendarDays size={18} /><span><b>Schedule & results</b><span className="muted small">Every match and the table</span></span></a>
         <a className="card sp-info-link" href="#event/prizes"><Gift size={18} /><span><b>Prizes</b><span className="muted small">The gear up for grabs</span></span></a>
-        <a className="card sp-info-link" href="#event/maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus nine to draft</span></span></a>
+        <a className="card sp-info-link" href="#event/maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus {DRAFTED_WORD} to draft</span></span></a>
         <a className="card sp-info-link" href="/LOS6-Handbook.pdf" download><Download size={18} /><span><b>Handbook (print / PDF)</b><span className="muted small">Everything in one file</span></span></a>
       </nav>
       <TeamsSection me={me} />

@@ -11,6 +11,7 @@
 //   · notes pages only if needed to make the book a multiple of 4 pages (for folding), and a back cover
 // Little to fill in: lines to write on. Public data only (teams, schedule, maps).
 
+import { Compass, Crosshair, Crown, Flame, Gem, PawPrint, Shield, Swords, Waves } from "lucide-react";
 import { useEffect, useState } from "react";
 import { installPaper } from "../components/Paper";
 import { ADMIN_MAP, DRAFT_MAPS, SHOW_DRAFT_MAPS } from "../lib/cmPresets";
@@ -19,7 +20,7 @@ import { useFace } from "../lib/faces";
 import { mapDetail, STD_START } from "../lib/mapDetails";
 import { MapFacts } from "../components/MapFacts";
 import { MapTipsList } from "../components/MapTipsList";
-import { TIPS_INTRO } from "../lib/mapTips";
+import { TIP_TEASERS, TIPS_INTRO } from "../lib/mapTips";
 import { INTEL_NOTE, TEAM_INTEL, type TeamIntel } from "../lib/teamIntel";
 import { findMap, KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import { MapCallouts } from "../components/MapCallouts";
@@ -29,6 +30,7 @@ import type { PublishedTeam } from "../lib/publishedTeams";
 import { isShowMatch, lahoreTime, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { SHOW_BASE, useShowTeams } from "../lib/showTeams";
 import { teamLogo, TeamCrest, teamSlug } from "../lib/teamLogos";
+import { isStaff, useAuth } from "../lib/auth";
 import "../styles/theme.css";
 import "./teambook.css";
 
@@ -45,6 +47,9 @@ const RULES: [string, string][] = [
   ["30 s", "Draft: 30 seconds a turn, no redo"],
 ];
 
+/** A book's download copy on the site, made by scripts/print-teambooks.mjs (same name rule as its webName). */
+export const bookPdf = (team: string, show = false) => `/teambooks/${(show ? `LOS6 Show Match Book - ${team}` : `LOS6 Team Book - ${team}`).replace(/[^A-Za-z0-9]+/g, "-")}.pdf`;
+
 export function TeamBookPage() {
   installPaper();
   useEffect(() => {
@@ -58,7 +63,15 @@ export function TeamBookPage() {
   const series = useSeries();
   const teams = useTeamsOrPlaceholders();
   const showTeams = useShowTeams();
+  const auth = useAuth();
+  // the full books are printed only: staff (and the dev server, which prints them) see them; anyone sees the sample
+  const allowed = import.meta.env.DEV || isStaff(auth.profile);
   if (!series) return <div className="bk-loading">Loading…</div>;
+  if (q.get("sample") !== "1" && !allowed) return <div className="bk-loading">{auth.loading ? "Loading…" : <>The team books are printed only. <a href="?sample=1">See the sample</a>.</>}</div>;
+  if (q.get("sample") === "1") {
+    const i = teams.findIndex((x) => x.name === SAMPLE_OF);
+    return <div className="bk">{i >= 0 ? <Book team={i} teams={teams} series={series} sample /> : <div className="bk-loading">No {SAMPLE_OF} yet.</div>}</div>;
+  }
   const list = which === "all" ? teams.map((_, i) => i) : which === "show" ? [SHOW_BASE, SHOW_BASE + 1] : [Number(which)].filter((i) => teamAt(teams, i));
   return (
     <div className="bk">
@@ -70,7 +83,10 @@ export function TeamBookPage() {
           {showTeams.map((t, i) => <option key={"s" + i} value={SHOW_BASE + i}>Show match: {t.name}</option>)}
         </select>
         <button onClick={() => print()}>Print</button>
-        <span>A5. For one PDF per team: node scripts/print-teambooks.mjs</span>
+        {/* the download copies stay on this computer (git-ignored, never deployed): no soft copies go out */}
+        {import.meta.env.DEV && list.map((i) => { const tt = teamAt(teams, i); return tt ? <a key={i} className="bk-dl" href={bookPdf(tt.name, i >= SHOW_BASE)} download>Download PDF{list.length > 1 ? `: ${tt.name}` : ""}</a> : null; })}
+        <a className="bk-dl" href="/teambooks/LOS6-Team-Book-Sample.pdf" download>Sample PDF</a>
+        <span>A5. The PDFs are made by node scripts/print-teambooks.mjs</span>
       </div>
       {list.map((i) => <Book key={i} team={i} teams={teams} series={series} />)}
     </div>
@@ -79,7 +95,7 @@ export function TeamBookPage() {
 
 /** One team's book; team 100 or 101 is a show match team (lib/showTeams.ts): the show match's set and its own,
  *  older map pool (lib/cmPresets.ts SHOW_DRAFT_MAPS), so a shorter book. */
-function Book({ team, teams, series }: { team: number; teams: T[]; series: Series[] }) {
+function Book({ team, teams, series, sample }: { team: number; teams: T[]; series: Series[]; sample?: boolean }) {
   const show = team >= SHOW_BASE;
   const t = teamAt(teams, team) ?? { name: "Show team", color: "#6b5a45", players: [] };
   const sideIn = (s: Series) => (sideTeam(s, "a", series, teams.length) === team ? "a" : sideTeam(s, "b", series, teams.length) === team ? "b" : null);
@@ -91,43 +107,63 @@ function Book({ team, teams, series }: { team: number; teams: T[]; series: Serie
     (n) => <Inside key="in" t={t} sets={sets} vs={vs} cabin={(x) => (sideIn(x) === "a" ? "A" : sideIn(x) === "b" ? "B" : "A/B")} n={n} show={show} />,
     ...(show
       ? Array.from({ length: Math.ceil(showMaps.length / 5) }, (_, k) => (n: number) => <ShowMapsPage key={"sm" + k} t={t} maps={showMaps.slice(k * 5, k * 5 + 5)} n={n} />)
-      : MAP_POOL.map((m) => (n: number) => <MapPage key={"m" + m.slug} t={t} slug={m.slug} n={n} />)),
+      : MAP_POOL.map((m) => (n: number) => <MapPage key={"m" + m.slug} t={t} slug={m.slug} n={n} open={sample ? SAMPLE_OPEN[m.slug] ?? [] : undefined} />)),
   ];
-  // know your opponents: the other five teams, on one page
+  // know your opponents: all six teams on one page (theirs too, so they know what the others read about them)
   if (!show) {
-    const others = TEAM_INTEL.filter((x) => x.team !== t.name);
-    body.push((n) => <IntelPage key="intel" t={t} teams={others} n={n} />);
+    body.push((n) => <IntelPage key="intel" t={t} teams={TEAM_INTEL} n={n} open={sample ? SAMPLE_INTEL : undefined} />);
   }
   for (const x of sets) {
     const opp = vs(x);
     const games = Array.from({ length: x.best_of }, (_, i) => i + 1);
-    body.push((n) => <SetPage key={x.id} t={t} s={x} opp={opp} side={sideIn(x)} games={games} n={n} />);
+    body.push((n) => <SetPage key={x.id} t={t} ti={team} s={x} opp={opp} side={sideIn(x)} games={games} n={n} sample={sample} />);
   }
   let notes = 0;
   while ((body.length + notes + 2) % 4) notes++; // + cover and back
   for (let k = 0; k < notes; k++) body.push((n) => <NotesPage key={"n" + k} t={t} n={n} />);
   return (
     <>
-      <Cover t={t} show={show} />
+      <Cover t={t} show={show} sample={sample} />
       {body.map((f, i) => f(i + 2))}
       <Back t={t} show={show} />
     </>
   );
 }
 
-/** Know your opponents: the organisers' read on the other five teams (lib/teamIntel.ts), on one page. */
-function IntelPage({ t, teams, n }: { t: T; teams: TeamIntel[]; n: number }) {
+/** The sample book (/teambook?sample=1, shared before teams order a printed copy): one team's real book, the tips
+ *  and intel blurred and locked except a few critical teasers, the draft QR codes blurred. */
+const SAMPLE_OF = "Peshawar Huskarls";
+const SAMPLE_OPEN = TIP_TEASERS;
+/** The one intel line left open. */
+const SAMPLE_INTEL: [string, string] = ["Lahore Samurai", "How to beat them:"];
+
+/** Know your opponents: the organisers' read on all six teams (lib/teamIntel.ts), two columns on one page; the book's
+ *  own team is marked, so it knows what the others read about it. */
+function IntelPage({ t, teams, n, open }: { t: T; teams: TeamIntel[]; n: number; open?: [string, string] }) {
+  const locked = (team: string, b: string) => (open && !(open[0] === team && open[1] === b) ? " is-locked" : "");
   return (
     <Page t={t} title="Know your opponents" n={n} cls="bk-intel">
       {<p className="bk-intel-lead"><b>Exclusive intel.</b> How each team plays, who to target, and the maps to push for or avoid.</p>}
+      <div className="bk-intel-grid">
       {teams.map((x) => (
-        <article key={x.team} className="bk-intel-t">
-          <header><TeamCrest name={x.team} className="bk-intel-crest" /><span><b>{x.team}</b><small>{x.players}</small></span></header>
-          <ul>{x.points.map((p) => <li key={p.b}><b>{p.b}</b> {p.t}</li>)}</ul>
+        <article key={x.team} className={`bk-intel-t${x.team === t.name ? " is-you" : ""}`}>
+          <header>
+            <TeamCrest name={x.team} className="bk-intel-crest" />
+            <span><b>{x.team}</b><small>{x.players}</small></span>
+            {x.team === t.name ? <em className="bk-intel-you">You</em> : x.top && <em className="bk-intel-top"><Crown />Top</em>}
+          </header>
+          <div className={`bk-intel-chips${open ? " is-locked" : ""}`}>
+            <span className="c-target"><Crosshair /><small>Target</small>{x.target}</span>
+            <span className="c-strong"><Flame /><small>Strong on</small>{x.strong}</span>
+            <span className="c-push"><Swords /><small>Push for</small>{x.push}</span>
+          </div>
+          <ul>{x.points.filter((p) => p.b !== "Maps:").map((p) => <li key={p.b} className={locked(x.team, p.b)}><b>{p.b}</b> {p.t}</li>)}</ul>
           {x.note && <p className="bk-intel-note">{x.note}</p>}
+          {x.team === t.name && <p className="bk-intel-note">This is what every other team reads about you.</p>}
         </article>
       ))}
-      <p className="mt-note bk-intel-foot">{INTEL_NOTE}</p>
+      </div>
+      {open ? <p className="bk-lockbadge">🔒 Every team, unlocked in the printed copy</p> : <p className="mt-note bk-intel-foot">{INTEL_NOTE}</p>}
     </Page>
   );
 }
@@ -165,9 +201,17 @@ function Face({ p, size }: { p: T["players"][number]; size: string }) {
   return <span className="bk-face" style={{ width: size, height: size }}>{src ? <img src={src} alt="" /> : <b>{p.name.slice(0, 1)}</b>}</span>;
 }
 
+/** Ink that reads on the team's colour: dark on light colours (Peshawar's yellow), light on the rest. */
+const inkOn = (hex: string) => {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex ?? "");
+  if (!m) return "#fdf6e8";
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#2b1d12" : "#fdf6e8";
+};
+
 function Page({ t, title, n, children, cls }: { t: T; title: string; n: number; children: React.ReactNode; cls?: string }) {
   return (
-    <section className={`bk-page bk-v${n % 5}${cls ? ` ${cls}` : ""}`} style={{ ["--team" as string]: t.color, ["--pp" as string]: `${(n * 137) % 300}px ${(n * 71) % 300}px` }}>
+    <section className={`bk-page bk-v${n % 5}${cls ? ` ${cls}` : ""}`} style={{ ["--team" as string]: t.color, ["--team-ink" as string]: inkOn(t.color), ["--pp" as string]: `${(n * 137) % 300}px ${(n * 71) % 300}px` }}>
       <i className="bk-deco" aria-hidden />
       <header className="bk-head"><span><TeamCrest name={t.name} className="bk-head-crest" />{t.name}</span><span>{title}</span></header>
       <div className="bk-body">{children}</div>
@@ -176,7 +220,7 @@ function Page({ t, title, n, children, cls }: { t: T; title: string; n: number; 
   );
 }
 
-function Cover({ t, show }: { t: T; show?: boolean }) {
+function Cover({ t, show, sample }: { t: T; show?: boolean; sample?: boolean }) {
   const badge = teamLogo(t.name, "badge") ?? teamLogo(t.name);
   return (
     <section className="bk-page bk-cover" style={{ ["--team" as string]: t.color }}>
@@ -185,7 +229,7 @@ function Cover({ t, show }: { t: T; show?: boolean }) {
       <div className="bk-cover-top"><img src="/brand/logo-full-512.webp" alt="League of Shaheens VI" /></div>
       <div className="bk-cover-mid">
         {badge && <img className="bk-cover-badge" src={badge} alt="" />}
-        <span className="bk-cover-kick">{show ? "Show match · team book" : "Team book"}</span>
+        <span className="bk-cover-kick">{sample ? "Team book · sample" : show ? "Show match · team book" : "Team book"}</span>
         <h1>{t.name}</h1>
         <div className="bk-cover-players">{t.players.map((p) => <span key={p.user_id}><Face p={p} size="17mm" /><b>{p.name}</b></span>)}</div>
       </div>
@@ -228,7 +272,7 @@ function Inside({ t, sets, vs, cabin, n, show }: { t: T; sets: Series[]; vs: (s:
 
 /** One map, a page: the labelled picture, what kind of map, what's yours and what's nobody's, the LOS6 version, the
  *  organisers' tips, then lines for the team's own strategy on it. */
-function MapPage({ t, slug, n }: { t: T; slug: string; n: number }) {
+function MapPage({ t, slug, n, open }: { t: T; slug: string; n: number; open?: string[] }) {
   const m = mapDetail(slug), pool = MAP_POOL.find((x) => x.slug === slug);
   if (!m || !pool) return null;
   const admin = pool.name === ADMIN_MAP;
@@ -240,10 +284,19 @@ function MapPage({ t, slug, n }: { t: T; slug: string; n: number }) {
         {admin && <p className="bk-mp-intro"><b>Exclusive intel.</b> {TIPS_INTRO}</p>}
         <p>{pool.hook}{m.start !== STD_START ? ` · Start: ${m.start.replace(STD_START + "; ", "standard, plus ")}` : ""}</p>
       </div>
+      {m.glance && (
+        <div className="bk-glance">
+          <span><Compass /><small>Type</small><b>{admin ? "Open · admin" : KIND_LABEL[pool.kind]}</b></span>
+          <span><Shield /><small>Walls</small><b>{m.glance.walls}</b></span>
+          <span><Waves /><small>Water</small><b>{m.glance.water}</b></span>
+          <span><Gem /><small>Relics</small><b>{m.glance.relics}</b></span>
+          <span><PawPrint /><small>Hunt</small><b>{m.glance.hunt}</b></span>
+        </div>
+      )}
       <MapCallouts m={m} className="bk-mp-pic" />
       <div className="bk-mp-cols"><MapFacts m={m} headClass="bk-mp-h" skip={["Trees"]} /></div>
       <p className="bk-mp-los6"><b>{m.los6.by}</b> {m.los6.was} <b className="bk-mp-ours">Ours</b> {m.los6.ours}</p>
-      {m.tips.length > 0 && <><h3 className="bk-mp-sub">Tips</h3><MapTipsList m={m} className="bk-mp-tips" /></>}
+      {m.tips.length > 0 && <><h3 className="bk-mp-sub">Tips</h3><MapTipsList m={m} className="bk-mp-tips" open={open} /></>}
       <h3 className="bk-mp-sub">Our strategy here <small className="bk-h-sub">what you'll practise and play on this map</small></h3>
       <div className="bk-lines bk-fill" />
     </Page>
@@ -281,8 +334,10 @@ function useQr(url: string) {
 }
 
 /** A set's QR code: its map or civ draft with this team's competitive intelligence (pages/Cabin.tsx). */
-function DraftQr({ s, t, kind }: { s: Series; t: T; kind: "maps" | "civs" }) {
-  const qr = useQr(`${PUBLIC_SITE}/cabin?series=${s.code}&t=${teamSlug(t.name)}&draft=${kind}`);
+/** The address is final once printed: the set code and the team (its name and, if it's renamed later, its number),
+ *  never a draft id, so the page finds whatever official draft the set has when it's scanned. */
+function DraftQr({ s, t, ti, kind }: { s: Series; t: T; ti: number; kind: "maps" | "civs" }) {
+  const qr = useQr(`${PUBLIC_SITE}/cabin?series=${s.code}&t=${teamSlug(t.name)}&ti=${ti}&draft=${kind}`);
   return (
     <div className="bk-qr">
       {qr ? <img src={qr} alt="" /> : <i />}
@@ -292,7 +347,7 @@ function DraftQr({ s, t, kind }: { s: Series; t: T; kind: "maps" | "civs" }) {
 }
 
 /** A set on one page: what to look out for, the draft QR codes, the plan for each map, free lines. */
-function SetPage({ t, s, opp, side, games, n }: { t: T; s: Series; opp: T | null; side: "a" | "b" | null; games: number[]; n: number }) {
+function SetPage({ t, ti, s, opp, side, games, n, sample }: { t: T; ti: number; s: Series; opp: T | null; side: "a" | "b" | null; games: number[]; n: number; sample?: boolean }) {
   const players = t.players.length ? t.players : ([{ user_id: "1", name: "", avatar: null }, { user_id: "2", name: "", avatar: null }, { user_id: "3", name: "", avatar: null }] as T["players"]);
   return (
     <Page t={t} title={s.code} n={n} cls={`bk-setpage${s.best_of > 3 ? " is-bo5" : ""}`}>
@@ -301,7 +356,7 @@ function SetPage({ t, s, opp, side, games, n }: { t: T; s: Series; opp: T | null
       <Sub title="Before the draft" when="what to look out for" />
       <div className="bk-lines bk-l3" />
       <Sub title="The drafts" when="scan on your phone: live, with their habits" />
-      <div className="bk-qrs"><DraftQr s={s} t={t} kind="maps" /><DraftQr s={s} t={t} kind="civs" /></div>
+      <div className={`bk-qrs${sample ? " is-locked" : ""}`}><DraftQr s={s} t={t} ti={ti} kind="maps" /><DraftQr s={s} t={t} ti={ti} kind="civs" /></div>
       <Sub title="The plan" when="a civ for each player on each map · circle F (flank) or P (pocket)" />
       <table className="bk-plan">
         <thead>

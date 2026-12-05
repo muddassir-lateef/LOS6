@@ -43,7 +43,8 @@ export type MapRow = {
 };
 
 /** Every pool map for this set: its status now, the opponent's draft habits on it, both teams' record there. */
-export function mapIntel(sheet: SeriesSheet, maps: LiveDraft | null, opp: Scouting | null, ours: Scouting | null, games: SeriesGame[], series: Series[]): MapRow[] {
+/** pool: the set's drafted maps (the show match keeps its own: cmPresets draftMaps). */
+export function mapIntel(sheet: SeriesSheet, maps: LiveDraft | null, opp: Scouting | null, ours: Scouting | null, games: SeriesGame[], series: Series[], pool: string[] = DRAFT_MAPS): MapRow[] {
   const side = sheet.side;
   const rec = (sc: Scouting | null, m: string) => {
     const r = { w: 0, l: 0 };
@@ -51,7 +52,7 @@ export function mapIntel(sheet: SeriesSheet, maps: LiveDraft | null, opp: Scouti
     return r;
   };
   const doneIds = new Set(series.filter((s) => s.status !== "upcoming").map((s) => s.id));
-  return [ADMIN_MAP, ...DRAFT_MAPS].map((m) => {
+  return [ADMIN_MAP, ...pool].map((m) => {
     const admin = m === ADMIN_MAP;
     const picked = (maps?.entries ?? []).find((e) => (e.action === "pick" || e.action === "steal") && e.name === m);
     const ban = (maps?.entries ?? []).find((e) => (e.action === "ban" || e.action === "snipe") && e.name === m);
@@ -92,7 +93,7 @@ export type Meta = { sets: number; picks: { name: string; n: number }[]; bans: {
 
 /** The event so far: the most picked and banned civs, and the civs that win most. Optionally only games on one map. */
 export function meta(series: Series[], drafts: SeriesDraft[], games: SeriesGame[], onMap?: string | null): Meta {
-  const done = series.filter((s) => s.status !== "upcoming");
+  const done = series.filter((s) => s.status !== "upcoming" && s.stage !== "show"); // the show match isn't tournament history
   const count = (names: string[]) => { const m = new Map<string, number>(); for (const n of names) m.set(n, (m.get(n) ?? 0) + 1); return [...m].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n); };
   const civDrafts = done.map((s) => officialDone(drafts, s, "civs")).filter((d): d is LiveDraft => !!d?.done);
   const picks = count(civDrafts.flatMap((d) => [...draftPicks(d, "a"), ...draftPicks(d, "b")]));

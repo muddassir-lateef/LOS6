@@ -14,7 +14,7 @@ import QRCode from "qrcode";
 import { Check, ChevronLeft, Copy, Crown, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
-import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
+import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
@@ -132,7 +132,7 @@ function Lobby() {
 
   return (
     <>
-      <TopBar>{presetId(kind, sel?.s.best_of) && <a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of)}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a>}</TopBar>
+      <TopBar>{presetId(kind, sel?.s.best_of, teamSize(sel?.s)) && <a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of, teamSize(sel?.s))}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a>}</TopBar>
       <main className="cm-lobby">
         <section className="cm-hero">
           <p className="cm-kicker">Start a draft</p>
@@ -316,7 +316,7 @@ function demoState(): CmState | null {
   if (kind !== "civs" && kind !== "maps") return null;
   const bo = Number(q.get("bo")) || 3, size = Number(q.get("size")) || 3;
   const preset = { ...cmPreset(kind, bo, size), name: `LOS6 M1 · ${kind === "maps" ? "Map" : "Civ"} draft · demo` } as unknown as CmState["preset"];
-  const pool = kind === "maps" ? DRAFT_MAPS.map(mapId) : [...CIVS].sort((x, y) => ((x.length * 7 + x.charCodeAt(1)) % 13) - ((y.length * 7 + y.charCodeAt(1)) % 13));
+  const pool = kind === "maps" ? draftMaps(size).map(mapId) : [...CIVS].sort((x, y) => ((x.length * 7 + x.charCodeAt(1)) % 13) - ((y.length * 7 + y.charCodeAt(1)) % 13));
   const step = Math.min(preset.turns.length, Math.max(0, Number(q.get("step") ?? 5)));
   const events: CmEvent[] = preset.turns.slice(0, step).map((t, i) => ({ player: t.player, executingPlayer: t.player, actionType: t.action.toLowerCase(), chosenOptionId: pool[i], isRandomlyChosen: i === 7 }));
   return { nameHost: "Lahore Samurai", nameGuest: "Peshawar Huskarls", hostConnected: true, guestConnected: true, hostReady: true, guestReady: true, events, preset };

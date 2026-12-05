@@ -357,3 +357,8 @@
 .mdv .mt b { color: #fbe7b2; }
 .mdv .mt-pos b { color: var(--gold, #d4ac5a); }
 .mdv .mt-note { margin: 8px 0 0; font-size: 12px; font-style: italic; color: rgba(246, 236, 216, .55); }
+/* locked tips on the public map page: grey bars, the text stays in the printed book */
+.mdv .mt-bar { list-style: none; display: flex; flex-direction: column; gap: 5px; margin: 6px 0; }
+.mdv .mt-bar i { display: block; height: 9px; border-radius: 5px; background: rgba(246, 236, 216, .14); }
+.mdv .mt-bar i + i { width: 70%; }
+.mdv .bk-lockbadge { display: inline-block; margin: 10px 0 0; padding: 5px 12px; border-radius: 99px; background: #2b1d12; border: 1px solid rgba(227, 193, 122, .5); color: #f0d48f; font-size: 13px; font-weight: 800; }

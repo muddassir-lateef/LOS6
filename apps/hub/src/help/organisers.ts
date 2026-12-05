@@ -50,11 +50,11 @@ Someone who signed up before but can't sign in again (forgot which Discord, new 
 - Clicking a player opens their **card**: ratings with win rate, streak and rank in Pakistan, recent games, favourite civs, all their linked accounts, buttons to copy the name and to open aoe2companion. A card has its own link (aoepak.com/players#profile-id). Ctrl-click still goes straight to aoe2companion. Copilot can read the list, add by link, hide, show and remove.
 
 ## Team books
-**Control → Printouts → Team Books** (**{site}/teambook**): a 32-page A5 notebook for each team, to give them with a pen. A dark cover with the team's badge, name and players' photos; inside, whose book it is, their sets (day, time, cabin) and the rules; **How to use this book** (one page); a map guide (every map, what it's like, its hunt, ticks for "we'd ban it / pick it / our best map"). Then three pages for every set, in the order the set happens:
-1. **Before the draft**: circle Want or Ban on each map; must-have civs, nice-to-haves, civs to avoid, our bans and theirs expected.
-2. **After the draft**: what got drafted (maps and who picked them, both teams' civs, bans), then a grid: each player's civ on each map, flank or pocket, and what we expect them to play there.
-3. **After each game**: won or lost, the civs they played and their pocket, what it came down to (circle), one change for the next game.
-Dotted notes pages make it a multiple of 4 pages for folding. One PDF per team: start the dev server, then **node scripts/print-teambooks.mjs** (from apps/hub): the PDFs land in printouts/team-books.
+**Control → Printouts → Team Books** (**{site}/teambook**, staff only): a 20-page A5 book for each team, printed only (no soft copies; teams order one through Diabo). A cover with the team's badge, name and players' photos; inside, whose book it is, their sets (day, time, cabin), how the book works and the station rules. Then:
+- **The map guide**, a page per map: the labelled map, an at-a-glance strip, what's yours and what's nobody's, how the LOS6 version differs, the exclusive tips with positions, and lines for the team's own strategy.
+- **Know your opponents**, one page: all six teams (theirs marked "You"), who to target, what they're strong on, what to push for.
+- **A page per set**: what to look out for, QR codes to the set's map and civ drafts with live intel on the opponent ({site}/cabin?series=…&t=…&draft=…), and the plan (a civ for each player on each map, flank or pocket, what they open with).
+The show match's two teams get an 8-page book with their own map pool. **{site}/teambook?sample=1** is the shareable sample: Peshawar's book with the tips and intel blurred except a few teasers. To print: start the dev server, then **node scripts/print-teambooks.mjs** (from apps/hub): the PDFs land in printouts/team-books, small copies in public/teambooks (git-ignored except the sample). The posters: printouts/teambook-poster, **node render.mjs**.
 
 ## What each person should read
 Send the page for their role (each opens with "Start here"): [spectators](/help/start), [players](/help/players), [captains](/help/captains), [casting manager and casters](/help/casting), [crew](/help/crew-job). Or just **{site}/help**: it asks who you are.

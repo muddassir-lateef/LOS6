@@ -19,7 +19,7 @@ export const MAP_POOL: PoolMap[] = [
   { slug: "land-nomad", name: "Land Nomad", kind: "nomad", hook: "Three scattered villagers. Pick a spot, build a TC.", facts: ["No water, no berries", "Treaty until every TC is up (max 5 min)"] },
   { slug: "grand-bara", name: "Grand Bara", kind: "open", hook: "African savanna: bases in a ring around an open middle.", facts: ["Gold piles and relics in the middle", "Baobab forests round the outside", "Elephants and rhinos to hunt near home"] },
   { slug: "menindee", name: "Menindee", kind: "open", hook: "The outback: each team shares a forest, open plains around it.", facts: ["Forest along the top and bottom edges", "Six ponds out on the plains", "Emus to hunt"] },
-  { slug: "team-acropolis", name: "Team Acropolis", kind: "closed", hook: "Each team shares a raised hilltop. Hold the high ground.", facts: ["Bases up on the hill, the open map below", "Relics in the middle, away from the hilltops"] },
+  { slug: "team-acropolis", name: "Team Acropolis", kind: "open", hook: "Each team shares a raised hilltop. Hold the high ground.", facts: ["Bases up on the hill, the open map below", "Relics in the middle, away from the hilltops"] },
   { slug: "tres-leches", name: "Tres Leches", kind: "open", hook: "Three bands of land between two seas.", facts: ["Seas along the top and bottom, plus four lakes", "Water buffalo instead of sheep", "Seven relics"] },
 ];
 

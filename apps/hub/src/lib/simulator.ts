@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
-import { ADMIN_MAP, CIVS, cmPreset, DRAFT_MAPS, mapId } from "./cmPresets";
+import { ADMIN_MAP, CIVS, cmPreset, DRAFT_MAPS, draftMaps, mapId } from "./cmPresets";
 import type { DraftEntry, LiveDraft } from "./draft";
 import type { PublishedTeam } from "./publishedTeams";
 import { planAt, seriesOf, type PlanItem } from "./runOfShow";
@@ -141,7 +141,7 @@ export function simDraftTurns(kind: "maps" | "civs", host: string, guest: string
   const preset = cmPreset(kind, bestOf, size);
   const turns = preset.turns.map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
   const entries: DraftEntry[] = [...(from?.entries ?? [])];
-  const pool = kind === "maps" ? DRAFT_MAPS : CIVS;
+  const pool = kind === "maps" ? draftMaps(size) : CIVS;
   for (let i = entries.length; i < Math.min(upto, turns.length); i++) {
     const t = turns[i];
     const free = pool.filter((x) => !entries.some((e) => e.name === x));
@@ -196,7 +196,7 @@ export function simLineup(x: {
   teams?: Record<Side, string>;
 }): { map: string; civs: GameCiv[] } {
   const playedMaps = new Set(x.before.map((g) => g.map).filter(Boolean));
-  const map = x.n === 1 ? ADMIN_MAP : pick(x.maps.filter((m) => !playedMaps.has(m) && m !== ADMIN_MAP)) ?? pick(DRAFT_MAPS.filter((m) => !playedMaps.has(m))) ?? ADMIN_MAP;
+  const map = x.n === 1 ? ADMIN_MAP : pick(x.maps.filter((m) => !playedMaps.has(m) && m !== ADMIN_MAP)) ?? pick(draftMaps(x.size).filter((m) => !playedMaps.has(m))) ?? ADMIN_MAP;
   const prev = [...x.before].sort((a, b) => b.game - a.game).find((g) => g.civs.length);
   const out: GameCiv[] = [];
   const taken = new Set<string>();

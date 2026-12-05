@@ -5,7 +5,7 @@
 // and to Copilot (data.check).
 
 import { CIVS, civEmblem, civPortrait } from "./cmPresets";
-import { findMap, mapIcon, MAP_POOL } from "./maps";
+import { findMap, mapIcon, MAP_POOL, SHOW_ONLY_MAPS } from "./maps";
 import type { PublishedTeam } from "./publishedTeams";
 import type { Series } from "./series";
 import type { SeriesGame } from "./seriesGames";
@@ -54,7 +54,7 @@ export function checkData(d: { teams: PublishedTeam[] | null; series: Series[]; 
 export async function checkImages(teams: PublishedTeam[]): Promise<Issue[]> {
   const urls = [
     ...CIVS.flatMap((c) => [{ url: civEmblem(c), what: `${c} emblem` }, { url: civPortrait(c), what: `${c} portrait` }]),
-    ...MAP_POOL.map((m) => ({ url: mapIcon(m.slug), what: `${m.name} map picture` })),
+    ...[...MAP_POOL, ...SHOW_ONLY_MAPS].map((m) => ({ url: mapIcon(m.slug), what: `${m.name} map picture` })),
     ...teams.map((t) => ({ url: teamLogo(t.name) ?? "", what: `${t.name} crest` })).filter((x) => x.url),
   ];
   const load = (u: string) => new Promise<boolean>((res) => {

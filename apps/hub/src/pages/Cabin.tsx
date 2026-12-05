@@ -11,18 +11,18 @@
 // Never the stream, the game, or a line-up not played yet. Options: ?series=M4 a set by code.
 // ?screen=action is the cabin's other spare screen, the Action screen (ActionScreen below): the captain drafts there,
 // and after a game the team that lost picks the next map there (?key= from Live → Graphics → Cabin screens).
-// From the team books' QR codes (pages/TeamBook.tsx): ?series=M4&t=<team slug>&draft=maps|civs is the same
+// From the team books' QR codes (pages/TeamBook.tsx): ?series=M4&t=<team slug>&ti=<team number>&draft=maps|civs is the same
 // intelligence for that team in that set, whichever side it ends up on (the Grand Final's teams are known only
 // later), held on the map draft or the civ draft. Public, like the rest of this screen.
 
 import { useEffect, useMemo, useState } from "react";
 import { cabinMapPick, cabinSetOf, DEFAULT_PICK_FLASH } from "../lib/cabin";
-import { civEmblem } from "../lib/cmPresets";
+import { civEmblem, draftMaps } from "../lib/cmPresets";
 import { useFace } from "../lib/faces";
 import { civIntel, mapIntel, mapNotes, meta, PHASE_LABEL, phaseOf, pocketRead, type MapRow, type Phase } from "../lib/intel";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import type { PublishedTeam } from "../lib/publishedTeams";
-import { lahoreTime, nextSeries, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { lahoreTime, sideTeam, teamAt, teamSize, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { useSeriesClock } from "../lib/seriesClock";
 import { useSeriesDrafts } from "../lib/seriesDrafts";
 import { useSeriesDraftPair, useSeriesGames, type Side } from "../lib/seriesGames";
@@ -61,7 +61,10 @@ export function CabinScreen() {
   // the team from the book's QR code: its side in this set (null if it isn't in it, e.g. a final it didn't make)
   const showTeams = useShowTeams();
   const showAt = wantTeam ? showTeams.findIndex((x) => teamSlug(x.name) === wantTeam) : -1;
-  const bookTeam = !wantTeam ? -1 : showAt >= 0 ? SHOW_BASE + showAt : teams.findIndex((x) => teamSlug(x.name) === wantTeam);
+  const byName = !wantTeam ? -1 : showAt >= 0 ? SHOW_BASE + showAt : teams.findIndex((x) => teamSlug(x.name) === wantTeam);
+  // a team renamed after the books were printed: fall back to its number (?ti=)
+  const ti = Number(q.get("ti"));
+  const bookTeam = byName >= 0 || !q.has("ti") || !Number.isInteger(ti) ? byName : ti >= SHOW_BASE ? (showTeams[ti - SHOW_BASE] ? ti : -1) : teams[ti] ? ti : -1;
   const bookName = bookTeam >= SHOW_BASE ? showTeams[bookTeam - SHOW_BASE]?.name : teams[bookTeam]?.name;
   const bookSide: Side | null = !s || bookTeam < 0 ? null : sideTeam(s, "a", series, teams.length) === bookTeam ? "a" : sideTeam(s, "b", series, teams.length) === bookTeam ? "b" : null;
   const team: Team = wantTeam ? (bookSide === "b" ? "B" : "A") : q.get("team")?.toUpperCase() === "B" ? "B" : "A";
@@ -115,7 +118,7 @@ export function CabinScreen() {
           <>
             <div className="cb-body">
               <Opponent team={them} sc={opp} />
-              <Main phase={view} sheet={sheet!} opp={opp} ours={ours} pair={pair} series={series} drafts={drafts} games={allGames} them={them} />
+              <Main phase={view} sheet={sheet!} opp={opp} ours={ours} pair={pair} series={series} drafts={drafts} games={allGames} them={them} pool={draftMaps(teamSize(s))} />
             </div>
             <DraftStrip sheet={sheet!} pair={pair} side={side} />
           </>
@@ -163,7 +166,7 @@ function Opponent({ team, sc }: { team: T; sc: Scouting | null }) {
 
 // ---------------------------------------------------------------- by phase
 
-type MainProps = { phase: Phase; sheet: SeriesSheet; opp: Scouting | null; ours: Scouting | null; pair: ReturnType<typeof useSeriesDraftPair>; series: Series[]; drafts: ReturnType<typeof useSeriesDrafts> & object; games: ReturnType<typeof useSeriesGames> & object; them: T };
+type MainProps = { phase: Phase; sheet: SeriesSheet; opp: Scouting | null; ours: Scouting | null; pair: ReturnType<typeof useSeriesDraftPair>; series: Series[]; drafts: ReturnType<typeof useSeriesDrafts> & object; games: ReturnType<typeof useSeriesGames> & object; them: T; pool: string[] };
 
 function Main(p: MainProps) {
   if (p.phase === "civs") return <><CivDraft {...p} /><TheirPicks {...p} /></>;
@@ -174,8 +177,8 @@ function Main(p: MainProps) {
 
 const NOW_LABEL: Record<MapRow["now"], string> = { open: "Open", "banned-us": "We banned", "banned-them": "They banned", "picked-us": "Our pick", "picked-them": "Their pick", admin: "Game 1" };
 
-function Maps({ sheet, pair, opp, ours, games, series }: MainProps) {
-  const rows = mapIntel(sheet, pair.maps, opp, ours, games, series);
+function Maps({ sheet, pair, opp, ours, games, series, pool }: MainProps) {
+  const rows = mapIntel(sheet, pair.maps, opp, ours, games, series, pool);
   const order: MapRow["now"][] = ["admin", "open", "picked-us", "picked-them", "banned-us", "banned-them"];
   rows.sort((a, b) => order.indexOf(a.now) - order.indexOf(b.now));
   return (

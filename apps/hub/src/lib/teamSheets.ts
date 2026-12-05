@@ -81,7 +81,7 @@ const tallyOf = (names: string[]): Count[] => {
 };
 
 /**
- * A team's record so far, for the Team room's intel on an opponent: its sets, what it drafts and bans, what it plays
+ * A team's record so far, for the cabin screens' intel on an opponent: its sets, what it drafts and bans, what it plays
  * and wins with, and each player's civs and positions. sideOf(s) says which side the team was in each set.
  */
 export function scouting(team: number, series: Series[], drafts: SeriesDraft[], games: SeriesGame[], sideOf: (s: Series) => Side | null, leaveOut?: string | null) {

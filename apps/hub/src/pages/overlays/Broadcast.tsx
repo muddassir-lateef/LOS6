@@ -19,7 +19,7 @@ import { Crown } from "lucide-react";
 import { draftId, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
 import { mapPoolStat, useMapPoolStats, useStats, winRate, type MapPoolStat, type MapPoolStats, type Stats, minutes } from "../../lib/stats";
 import { played, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type PlayedCiv, type PlayedMap, type SeriesGame } from "../../lib/seriesGames";
-import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset } from "../../lib/cmPresets";
+import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, draftMaps } from "../../lib/cmPresets";
 import { currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries, useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow, teamAt, teamSize } from "../../lib/series";
 import { usePublishedTeams, type PublishedTeam } from "../../lib/publishedTeams";
 import { photoByName } from "../../lib/people";
@@ -982,8 +982,10 @@ export function MapPoolOverlay() {
       else if (e.action === "pick" || e.action === "steal") marks.set(m.slug, { action: "pick", team, color });
     }
   }
-  const admin = MAP_POOL[0];
-  const drafted = MAP_POOL.slice(1);
+  // the pool of the set on air: the show match keeps its own (cmPresets draftMaps)
+  const pool = [ADMIN_MAP, ...draftMaps(teamSize(live))].map((n) => findMap(n)).filter((m): m is PoolMap => !!m);
+  const admin = pool[0] ?? MAP_POOL[0];
+  const drafted = pool.slice(1);
   const card = (m: PoolMap, i: number) => {
     const mk = marks.get(m.slug);
     return (

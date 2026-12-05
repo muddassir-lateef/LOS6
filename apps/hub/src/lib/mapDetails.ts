@@ -34,6 +34,8 @@ export type MapDetail = {
   /** the organisers' tips (lib/mapTips.ts), and who plays where */
   tips: Tip[];
   positions?: string;
+  /** the "at a glance" strip on the map's page: walls, water, relics, hunt in a few words */
+  glance?: { walls: string; water: string; relics: string; hunt: string };
 };
 
 export const STD_START = "Town Center, 3 villagers, a scout; the lobby's starting resources";
@@ -343,7 +345,7 @@ export const MAP_DETAILS: MapDetail[] = [
       { label: "Edge strips", text: "6 gold piles of 4 on each; ibex on one, deer on the other; lone cows" },
       { label: "Desert", text: "Zebra pairs and lone goats, away from the bases" },
     ],
-    terrain: ["Desert in three bands: a forested strip each side, the mangrove strip down the middle", "Shallow seas top and bottom"],
+    terrain: ["Desert in three bands: a forested strip each side, the mangrove strip down the middle", "Seas top and bottom: shallow by the shore, deep water further out"],
     varies: ["Which team gets which side (50/50); the pocket sits in the middle, the flanks top and bottom"],
     los6: { by: "The League", was: `${LEAGUE_WAS}; 2 water buffalo, 1 goat at each of 2 spots further out, 4 lone trees`, ours: `${LEAGUE_OURS}; 3 water buffalo, 2 goats at each spot, 5 lone trees` },
     callouts: [
@@ -358,6 +360,20 @@ export const MAP_DETAILS: MapDetail[] = [
   },
 ];
 
-for (const m of MAP_DETAILS) { const t = MAP_TIPS[m.slug]; if (t) { m.tips = t.tips; m.positions = t.positions; } }
+
+/** the "at a glance" strip on each map's page */
+const GLANCE: Record<string, MapDetail["glance"]> = {
+  "arabia": { walls: "None", water: "None", relics: "8: 1 each, 2 mid", hunt: "Deer, always" },
+  "arena": { walls: "Stone walls", water: "None", relics: "8, in the open", hunt: "3–4 deer" },
+  "black-forest": { walls: "The forest", water: "Pond in half", relics: "12: 2 each", hunt: "Deer, always" },
+  "front-line": { walls: "None", water: "None", relics: "7", hunt: "6 deer" },
+  "hideout": { walls: "Palisade", water: "None", relics: "7", hunt: "Deer, inside" },
+  "land-nomad": { walls: "None", water: "None", relics: "8", hunt: "Deer, shared" },
+  "grand-bara": { walls: "None", water: "None", relics: "7, in the middle", hunt: "Zebra + elephant" },
+  "menindee": { walls: "None", water: "Ponds, fish", relics: "7", hunt: "Emus" },
+  "team-acropolis": { walls: "None", water: "Lake, no fish", relics: "Up to 7", hunt: "Ibex or deer" },
+  "tres-leches": { walls: "None", water: "Seas, fish", relics: "7, in the middle", hunt: "Ostrich + rhino" },
+};
+for (const m of MAP_DETAILS) { const t = MAP_TIPS[m.slug]; if (t) { m.tips = t.tips; m.positions = t.positions; } m.glance = GLANCE[m.slug]; }
 
 export const mapDetail = (slug: string) => MAP_DETAILS.find((m) => m.slug === slug) ?? null;

@@ -7,6 +7,13 @@ export type MapTips = { tips: Tip[]; positions?: string };
 
 /** Above the map guide: the tips matter most on the maps players don't know yet. */
 export const TIPS_INTRO = "Most of you know Arabia, Arena, Black Forest, Hideout and Land Nomad well, so their tips are short. The insight is in the new maps: Front Line, Grand Bara, Menindee, Team Acropolis and Tres Leches.";
+/** The tips readable outside the printed book (the sample book, the public map page): map slug -> tip leads. */
+export const TIP_TEASERS: Record<string, string[]> = {
+  arabia: ["Fast builds work here."],
+  "front-line": ["Forward spot:"],
+  "grand-bara": ["All the gold is in the middle."],
+  menindee: ["The Burgundian boom.", "Your team's pond has just one fish."],
+};
 /** Under every map's tips. */
 export const TIPS_NOTE = "General advice from Decade. Your team may know better options for this tournament.";
 
@@ -16,6 +23,8 @@ export const MAP_TIPS: Record<string, MapTips> = {
       { b: "Civs.", t: "For a steady economy, Franks, Mayans and Shu are among the best. Britons are top tier too if they're not banned." },
       { b: "Save your civs.", t: "In a 3v3 draft many civs get picked and banned: take civs for Arabia you won't need elsewhere, and keep specialists like Ethiopians and Vietnamese for the maps that need them." },
       { b: "Fast builds work here.", t: "There are always deer to push, so your best two players can try a quick 18-pop rush to finish someone early." },
+      { b: "Force a tower from their pocket:", t: "it kills his free boom later on." },
+      { b: "Magyars", t: "are a good civ here: Magyar scouts beat Frank scouts." },
     ],
     positions: "Best player in the pocket. Second-best goes aggressive on a flank. Third player goes fast and army-heavy on the other flank, e.g. Mayans on 3 archery ranges in Feudal: later to Castle Age, but the army overpowers better micro. If the aggression doesn't land, the pocket and second flank still do the damage, then help the third player.",
   },
@@ -66,6 +75,7 @@ export const MAP_TIPS: Record<string, MapTips> = {
       { b: "Wall in time.", t: "It's easy to wall behind an aggressive opening; miss it and the gaps are hard to close, with damage pouring in from the sides." },
       { b: "All the gold is in the middle.", t: "Get there on time, or it's very hard later. First there? Send archers onto their woodcutters, and even a villager to wall their woodlines. Lose the middle and you lose the relics too: a pocket left to boom can take all 7." },
       { b: "Hunt:", t: "1 lure animal (an elephant or rhino) and 2 deer herds, so push from the very start." },
+      { b: "An alternative: Saracens plus Hindustanis.", t: "Their bonus damage against buildings cuts through walls, and later they can go into the middle and kill everything there too." },
       { b: "Civs.", t: "Poles are one of the best: they hold the middle's gold in Castle Age, and that carries into Imperial (pocket them if your flanks can boom behind). Lithuanians reach the middle fast, where the relics are: take 4 and go Cavaliers; skip the Leitis, a Castle trap. Khmer get very fast Age-ups, Tatars their hill bonus on the many hills. Mayans and Portuguese are strong here. Japanese are good on a flank, with strong Yasama towers later." },
       { b: "Don't poke forward", t: "with a flank when everyone is walled and booming: you only lose archers. Chop towards your ally, not the front: it's safer gold." },
     ],
@@ -78,12 +88,13 @@ export const MAP_TIPS: Record<string, MapTips> = {
       { b: "Spanish:", t: "this map suits the Conquistador rush. Conquistadors and Burmese Arambai are also what threatens the Vietnamese–camel combo." },
       { b: "The cavalry player builds a second Town Center on gold", t: "straight away: their food economy explodes." },
       { b: "The forward player", t: "(by the lake with the deer) tower-rushes the enemy woodlines, then booms behind the army. Build your castle on the front, to defend the fish." },
+      { b: "Towers on their woodlines", t: "are a really good option: there are only so many woodlines on this map." },
       { b: "Your team's pond has just one fish.", t: "Don't send 3–4 fishing ships in Dark Age: go Feudal and dock, or send 1–2 and go up faster. More fish in the long shallow strips along the sides: send one player for them." },
     ],
   },
   "team-acropolis": {
     tips: [
-      { b: "Mapuche are the best civ here,", t: "thanks to their Bolas. If they're still free, take them or plan for them." },
+      { b: "Mapuche are the best civ here,", t: "thanks to their Bolas. If they're still free, take them or plan for them. The map needs mobile civs." },
       { b: "Aggressive Feudal play does a lot of damage here.", t: "Two ways to play it." },
       { b: "The slow push:", t: "build a team wall round your hilltop, then branch out later with Spearmen and support. You can't just boom on three Town Centers up top: go down the hill and build Town Centers there, and that only works if one teammate makes Castle Age army to slow down their Feudal aggression." },
       { b: "Hyper-aggressive:", t: "go archers and scouts and deny the other team everything; sooner or later they have to come down the hill for wood." },

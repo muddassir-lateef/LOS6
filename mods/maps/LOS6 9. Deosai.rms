@@ -1,0 +1,113 @@
+/* LOS6 9. Deosai - League of Shaheens VI playtest map */
+/* Sheosar Lake frozen in the middle (walk on the ice), relics and gold on its shore; thin air: every unit sees 3 tiles further. */
+/* Land only, standard 3-villager start, woodlines by every base. Lahore, December 2026. */
+
+<PLAYER_SETUP>
+direct_placement
+ai_info_map_type ARABIA 0 0
+if TEAM1_SIZE1 if TEAM2_SIZE1 #define V1 endif endif
+if TEAM1_SIZE2 if TEAM2_SIZE2 #define V2 endif endif
+if TEAM1_SIZE3 if TEAM2_SIZE3 #define V3 endif endif
+if TEAM1_SIZE4 if TEAM2_SIZE4 #define V4 endif endif
+
+/* high-altitude air: every unit sees 3 tiles further */
+effect_amount ADD_ATTRIBUTE VILLAGER_CLASS ATTR_LINE_OF_SIGHT 3
+effect_amount ADD_ATTRIBUTE INFANTRY_CLASS ATTR_LINE_OF_SIGHT 3
+effect_amount ADD_ATTRIBUTE ARCHERY_CLASS ATTR_LINE_OF_SIGHT 3
+effect_amount ADD_ATTRIBUTE CAVALRY_CLASS ATTR_LINE_OF_SIGHT 3
+<LAND_GENERATION>
+base_terrain GRASS3
+create_land { land_position 19 71 assign_to AT_TEAM 1 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 }
+create_land { land_position 13 50 assign_to AT_TEAM 1 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 }
+create_land { land_position 19 29 assign_to AT_TEAM 1 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 }
+create_land { land_position 81 29 assign_to AT_TEAM 2 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 }
+create_land { land_position 87 50 assign_to AT_TEAM 2 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 }
+create_land { land_position 81 71 assign_to AT_TEAM 2 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 18 79 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 16 78 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 14 77 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 28 70 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 28 72 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 13 66 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 14 65 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 7 56 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 6 54 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 5 52 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 21 54 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 19 56 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 10 43 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 12 42 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 11 31 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 11 29 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 12 26 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 23 37 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 21 38 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 21 21 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 23 22 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 82 21 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 84 22 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 86 23 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 72 30 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 72 28 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 87 34 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 86 35 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 93 44 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 94 46 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 95 48 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 79 46 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 81 44 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 90 57 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 88 58 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 89 69 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 89 71 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 88 74 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 77 63 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 79 62 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 79 79 zone 60 border_fuzziness 100 }
+create_land { terrain_type PINE_FOREST land_percent 0 base_size 3 land_position 77 78 zone 60 border_fuzziness 100 }
+/* the shore, and Sheosar Lake frozen on top of it */
+create_land { terrain_type GRASS_SNOW land_percent 0 base_size 15 land_position 50 50 zone 9 border_fuzziness 100 }
+create_land { terrain_type ICE land_percent 0 base_size 11 land_position 50 50 zone 8 border_fuzziness 100 }
+
+<ELEVATION_GENERATION>
+create_elevation 3 { base_terrain GRASS3 number_of_tiles 1600 number_of_clumps 20 set_scale_by_size spacing 2 }
+
+<TERRAIN_GENERATION>
+create_terrain PINE_FOREST { base_terrain GRASS3 land_percent 6 number_of_clumps 12 set_scale_by_groups set_avoid_player_start_areas 18 spacing_to_other_terrain_types 6 }
+create_terrain GRASS_FLOWERS_1 { base_terrain GRASS3 land_percent 12 number_of_clumps 30 set_scale_by_size spacing_to_other_terrain_types 1 }
+
+<OBJECTS_GENERATION>
+create_object TOWN_CENTER { set_place_for_every_player max_distance_to_players 0 actor_area 710 actor_area_radius 6 }
+create_object VILLAGER { set_place_for_every_player min_distance_to_players 4 set_circular_placement find_closest enable_tile_shuffling min_distance_group_placement 1 }
+if REGICIDE
+  create_object KING { set_place_for_every_player min_distance_to_players 6 set_circular_placement find_closest enable_tile_shuffling min_distance_group_placement 1 }
+  create_object VILLAGER { number_of_objects 7 set_place_for_every_player min_distance_to_players 7 set_circular_placement find_closest enable_tile_shuffling }
+  create_object CASTLE { set_place_for_every_player max_distance_to_players 11 set_circular_placement find_closest_to_map_center min_distance_group_placement 2 }
+endif
+create_object SCOUT { set_place_for_every_player min_distance_to_players 9 set_circular_placement find_closest enable_tile_shuffling min_distance_group_placement 1 }
+create_object GOLD { number_of_objects 7 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 12 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 actor_area 711 actor_area_radius 8 }
+create_object STONE { number_of_objects 5 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 16 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 actor_area 712 actor_area_radius 8 }
+create_object FORAGE { number_of_objects 6 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 12 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 2 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 actor_area 713 actor_area_radius 8 }
+create_object GOLD { number_of_objects 4 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 22 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 avoid_actor_area 714 actor_area 714 actor_area_radius 8 }
+create_object GOLD { number_of_objects 4 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 28 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 avoid_actor_area 714 actor_area 714 actor_area_radius 8 }
+create_object STONE { number_of_objects 4 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 22 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 avoid_actor_area 714 actor_area 715 actor_area_radius 8 }
+create_object SHEEP { number_of_objects 4 set_loose_grouping set_place_for_every_player min_distance_to_players 8 set_circular_placement find_closest enable_tile_shuffling avoid_forest_zone 1 }
+create_object SHEEP { number_of_objects 2 number_of_groups 2 set_loose_grouping set_place_for_every_player set_gaia_object_only min_distance_to_players 22 max_distance_to_players 30 temp_min_distance_group_placement 14 set_circular_placement enable_tile_shuffling require_path avoid_forest_zone 1 }
+create_object BOAR { number_of_objects 1 number_of_groups 2 temp_min_distance_group_placement 10 set_gaia_object_only set_place_for_every_player min_distance_to_players 18 set_circular_placement find_closest enable_tile_shuffling require_path avoid_forest_zone 4 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 }
+create_object DLC_IBEX { number_of_objects 4 set_loose_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 20 set_circular_placement find_closest enable_tile_shuffling require_path avoid_forest_zone 2 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 }
+create_object PINETREE { number_of_objects 4 set_gaia_object_only set_place_for_every_player min_distance_to_players 5 max_distance_to_players 9 set_circular_placement enable_tile_shuffling min_distance_group_placement 2 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 }
+create_object DLC_BEAR { number_of_objects 2 set_loose_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 30 max_distance_to_players 42 temp_min_distance_group_placement 20 avoid_forest_zone 2 }
+/* the lake: three relics out on the ice, gold on the shore */
+create_object RELIC { number_of_objects 1 number_of_groups 3 set_gaia_object_only terrain_to_place_on ICE temp_min_distance_group_placement 6 }
+create_object GOLD { number_of_objects 6 number_of_groups 3 group_placement_radius 1 set_tight_grouping set_gaia_object_only terrain_to_place_on GRASS_SNOW temp_min_distance_group_placement 10 }
+create_object RELIC { number_of_objects 1 number_of_groups 2 set_gaia_object_only min_distance_to_players 25 temp_min_distance_group_placement 20 avoid_forest_zone 2  }
+create_object GOLD { number_of_objects 4 number_of_groups 1 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 32 max_distance_to_players 40 temp_min_distance_group_placement 16 set_circular_placement enable_tile_shuffling avoid_forest_zone 3 }
+create_object STONE { number_of_objects 4 number_of_groups 1 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 32 max_distance_to_players 40 set_circular_placement enable_tile_shuffling avoid_forest_zone 3 }
+create_object DEER { number_of_objects 4 number_of_groups 1 set_loose_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 30 max_distance_to_players 38 set_circular_placement enable_tile_shuffling avoid_forest_zone 2 }
+create_object PINETREE { number_of_objects 1 number_of_groups 60 set_gaia_object_only min_distance_to_players 22 temp_min_distance_group_placement 4 set_scaling_to_map_size }
+create_object FLOWERS_1 { number_of_objects 1 number_of_groups 20 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object FLOWERS_2 { number_of_objects 1 number_of_groups 20 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object FLOWERS_3 { number_of_objects 1 number_of_groups 14 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object FLOWERS_4 { number_of_objects 1 number_of_groups 14 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object ROCK { number_of_objects 1 number_of_groups 14 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object HAWK { number_of_objects 4 set_scaling_to_map_size }

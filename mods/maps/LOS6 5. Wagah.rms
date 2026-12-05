@@ -1,0 +1,923 @@
+/* LOS6 5. Wagah - League of Shaheens VI: Front Line, at the Wagah border: a ceremonial road runs along the border between the teams, a relic at each end. (from the game's LOS6 Frontline) */
+/* LOS6 Map Pack - Frontline by Forgotten Empires - from The League 2026 map pack (Zetnus), 9-villager start switched off - League of Shaheens VI */
+
+/* 9 villager version for The League 2026 */
+/* modifed by Zetnus */
+/* LOS6: The League's 9-villager start switched off (standard 3-villager game) */
+start_random
+percent_chance 100 #define PH_SPRING #const WOODIES_B 20	#const SIDE_WOOD_A 18 #const SIDE_WOOD_B 113
+end_random
+
+
+
+#include_drs F_seasons.inc
+
+if 2_PLAYER_GAME	
+	#define AT_LEAST_2
+elseif 3_PLAYER_GAME	
+	#define AT_LEAST_2
+	#define AT_LEAST_3
+	if TEAM1_SIZE2 #define 2V1 endif
+elseif 4_PLAYER_GAME	
+	#define AT_LEAST_2
+	#define AT_LEAST_3
+	#define AT_LEAST_4
+	if TEAM1_SIZE2 if TEAM2_SIZE2 #define 2V2 endif endif
+elseif 5_PLAYER_GAME	
+	#define AT_LEAST_2
+	#define AT_LEAST_3
+	#define AT_LEAST_4
+	#define AT_LEAST_5
+	if TEAM1_SIZE3 if TEAM2_SIZE2 #define 3V2 endif elseif TEAM2_SIZE3 if TEAM1_SIZE2 #define 3V2 endif endif
+elseif 6_PLAYER_GAME	
+	#define AT_LEAST_2
+	#define AT_LEAST_3
+	#define AT_LEAST_4
+	#define AT_LEAST_5
+	#define AT_LEAST_6
+	if TEAM1_SIZE3 if TEAM2_SIZE3 #define 3V3 endif endif
+elseif 7_PLAYER_GAME	
+	#define AT_LEAST_2
+	#define AT_LEAST_3
+	#define AT_LEAST_4
+	#define AT_LEAST_5
+	#define AT_LEAST_6
+	#define AT_LEAST_7
+	if TEAM1_SIZE4 if TEAM2_SIZE3 #define 4V3 endif elseif TEAM2_SIZE4 if TEAM1_SIZE3 #define 4V3 endif endif
+elseif 8_PLAYER_GAME	
+	#define AT_LEAST_2
+	#define AT_LEAST_3
+	#define AT_LEAST_4
+	#define AT_LEAST_5
+	#define AT_LEAST_6
+	#define AT_LEAST_7
+	#define AT_LEAST_8
+	if TEAM1_SIZE4 if TEAM2_SIZE4 #define 4V4 endif endif
+endif	
+if TEAM_POSITIONS if 3V2 #define TP_LAYOUT elseif 3V3 #define TP_LAYOUT elseif 4V3 #define TP_LAYOUT elseif 4V4 #define TP_LAYOUT endif endif	
+start_random percent_chance 50 #define TEAM1_DIRECTION1 end_random	
+start_random percent_chance 50 #define TEAM2_DIRECTION1 end_random	
+
+
+/* 9 villager objects */
+#const 9V_SHEEP HERDABLE_A
+#const 9V_STRAGGLER STRAGGLER 
+#const 9V_FORAGE KERICEK
+#const LARGE_TEMP_REVEALER 1874
+
+/* 9 villager actor areas */
+#const AA_9V_HOUSE 9000
+#const AA_9V_STRAGGLER 9001
+#const AA_9V_VIL 9002
+
+<PLAYER_SETUP>
+direct_placement
+#const INVIS 94
+#const SAB 706
+
+effect_amount GAIA_UPGRADE_UNIT SAB INVIS 0
+effect_amount GAIA_ADD_ATTRIBUTE SAB ATTR_ATTACK 1124
+effect_amount GAIA_SET_ATTRIBUTE SAB ATTR_HITPOINTS 0
+effect_amount GAIA_SET_ATTRIBUTE SAB ATTR_BLAST_LEVEL 0
+effect_percent GAIA_SET_ATTRIBUTE SAB ATTR_BLAST_RADIUS 50
+effect_amount GAIA_SET_ATTRIBUTE SAB ATTR_MAX_RANGE 2
+effect_amount GAIA_SET_ATTRIBUTE SAB ATTR_DEAD_ID 623
+
+effect_amount GAIA_SET_ATTRIBUTE FARM ATTR_CREATION_TIME 0
+effect_amount GAIA_SET_ATTRIBUTE FARM ATTR_HITPOINTS 0
+
+/* adjust starting resources */
+if 9_VIL_START
+effect_amount MOD_RESOURCE AMOUNT_STARTING_WOOD ATTR_ADD -30
+effect_amount MOD_RESOURCE AMOUNT_STARTING_FOOD ATTR_ADD -90
+endif
+
+effect_amount GAIA_SET_ATTRIBUTE BAMBOO_TREE ATTR_STORAGE_VALUE 50
+effect_amount GAIA_SET_ATTRIBUTE LUSH_BAMBOO_TREE ATTR_STORAGE_VALUE 50
+
+<LAND_GENERATION>
+base_terrain DIRT2
+/* Generated with MadLands v5: I: 1 R: 30 XO: 0 YO: 0 OA: 0 XS: 1 YS: 1 A: 0 F: 0 SF: 0 */
+create_land { land_position 1 1 terrain_type ICE land_percent 0 }
+create_land { land_position 1 2 terrain_type ICE land_percent 0 }
+create_land { land_position 1 3 terrain_type ICE land_percent 0 }
+create_land { land_position 1 4 terrain_type ICE land_percent 0 }
+create_land { land_position 1 5 terrain_type ICE land_percent 0 }
+create_land { land_position 1 6 terrain_type ICE land_percent 0 }
+create_land { land_position 1 7 terrain_type ICE land_percent 0 }
+create_land { land_position 1 8 terrain_type ICE land_percent 0 }
+create_land { land_position 1 9 terrain_type ICE land_percent 0 }
+create_land { land_position 1 10 terrain_type ICE land_percent 0 }
+create_land { land_position 1 11 terrain_type ICE land_percent 0 }
+create_land { land_position 1 12 terrain_type ICE land_percent 0 }
+create_land { land_position 1 13 terrain_type ICE land_percent 0 }
+create_land { land_position 1 14 terrain_type ICE land_percent 0 }
+create_land { land_position 1 15 terrain_type ICE land_percent 0 }
+create_land { land_position 1 16 terrain_type ICE land_percent 0 }
+create_land { land_position 1 17 terrain_type ICE land_percent 0 }
+create_land { land_position 1 18 terrain_type ICE land_percent 0 }
+create_land { land_position 1 19 terrain_type ICE land_percent 0 }
+create_land { land_position 1 20 terrain_type ICE land_percent 0 }
+create_land { land_position 1 21 terrain_type ICE land_percent 0 }
+create_land { land_position 1 22 terrain_type ICE land_percent 0 }
+create_land { land_position 1 23 terrain_type ICE land_percent 0 }
+create_land { land_position 1 24 terrain_type ICE land_percent 0 }
+create_land { land_position 1 25 terrain_type ICE land_percent 0 }
+create_land { land_position 1 26 terrain_type ICE land_percent 0 }
+create_land { land_position 1 27 terrain_type ICE land_percent 0 }
+create_land { land_position 1 28 terrain_type ICE land_percent 0 }
+create_land { land_position 1 29 terrain_type ICE land_percent 0 }
+create_land { land_position 1 30 terrain_type ICE land_percent 0 }
+create_land { land_position 1 31 terrain_type ICE land_percent 0 }
+create_land { land_position 1 32 terrain_type ICE land_percent 0 }
+create_land { land_position 1 33 terrain_type ICE land_percent 0 }
+create_land { land_position 1 34 terrain_type ICE land_percent 0 }
+create_land { land_position 1 35 terrain_type ICE land_percent 0 }
+create_land { land_position 1 36 terrain_type ICE land_percent 0 }
+create_land { land_position 1 37 terrain_type ICE land_percent 0 }
+create_land { land_position 1 38 terrain_type ICE land_percent 0 }
+create_land { land_position 1 39 terrain_type ICE land_percent 0 }
+create_land { land_position 1 40 terrain_type ICE land_percent 0 land_id 1 }
+create_land { land_position 1 41 terrain_type ICE land_percent 0 }
+create_land { land_position 1 42 terrain_type ICE land_percent 0 }
+create_land { land_position 1 43 terrain_type ICE land_percent 0 }
+create_land { land_position 1 44 terrain_type ICE land_percent 0 }
+create_land { land_position 1 45 terrain_type ICE land_percent 0 }
+create_land { land_position 1 46 terrain_type ICE land_percent 0 }
+create_land { land_position 1 47 terrain_type ICE land_percent 0 }
+create_land { land_position 1 48 terrain_type ICE land_percent 0 }
+create_land { land_position 1 49 terrain_type ICE land_percent 0 }
+create_land { land_position 1 50 terrain_type ICE land_percent 0 }
+create_land { land_position 1 51 terrain_type ICE land_percent 0 }
+create_land { land_position 1 52 terrain_type ICE land_percent 0 }
+create_land { land_position 1 53 terrain_type ICE land_percent 0 }
+create_land { land_position 1 54 terrain_type ICE land_percent 0 }
+create_land { land_position 1 55 terrain_type ICE land_percent 0 }
+create_land { land_position 1 56 terrain_type ICE land_percent 0 }
+create_land { land_position 1 57 terrain_type ICE land_percent 0 }
+create_land { land_position 1 58 terrain_type ICE land_percent 0 }
+create_land { land_position 1 59 terrain_type ICE land_percent 0 }
+create_land { land_position 1 60 terrain_type ICE land_percent 0 }
+create_land { land_position 1 61 terrain_type ICE land_percent 0 }
+create_land { land_position 1 62 terrain_type ICE land_percent 0 }
+create_land { land_position 1 63 terrain_type ICE land_percent 0 }
+create_land { land_position 1 64 terrain_type ICE land_percent 0 }
+create_land { land_position 1 65 terrain_type ICE land_percent 0 }
+create_land { land_position 1 66 terrain_type ICE land_percent 0 }
+create_land { land_position 1 67 terrain_type ICE land_percent 0 }
+create_land { land_position 1 68 terrain_type ICE land_percent 0 }
+create_land { land_position 1 69 terrain_type ICE land_percent 0 }
+create_land { land_position 1 70 terrain_type ICE land_percent 0 }
+create_land { land_position 1 71 terrain_type ICE land_percent 0 }
+create_land { land_position 1 72 terrain_type ICE land_percent 0 }
+create_land { land_position 1 73 terrain_type ICE land_percent 0 }
+create_land { land_position 1 74 terrain_type ICE land_percent 0 }
+create_land { land_position 1 75 terrain_type ICE land_percent 0 }
+create_land { land_position 1 76 terrain_type ICE land_percent 0 }
+create_land { land_position 1 77 terrain_type ICE land_percent 0 }
+create_land { land_position 1 78 terrain_type ICE land_percent 0 }
+create_land { land_position 1 79 terrain_type ICE land_percent 0 }
+create_land { land_position 1 80 terrain_type ICE land_percent 0 }
+create_land { land_position 1 81 terrain_type ICE land_percent 0 }
+create_land { land_position 1 82 terrain_type ICE land_percent 0 }
+create_land { land_position 1 83 terrain_type ICE land_percent 0 }
+create_land { land_position 1 84 terrain_type ICE land_percent 0 }
+create_land { land_position 1 85 terrain_type ICE land_percent 0 land_id 1 }
+create_land { land_position 1 86 terrain_type ICE land_percent 0 }
+create_land { land_position 1 87 terrain_type ICE land_percent 0 }
+create_land { land_position 1 88 terrain_type ICE land_percent 0 }
+create_land { land_position 1 89 terrain_type ICE land_percent 0 }
+create_land { land_position 1 90 terrain_type ICE land_percent 0 }
+create_land { land_position 1 91 terrain_type ICE land_percent 0 }
+create_land { land_position 1 92 terrain_type ICE land_percent 0 }
+create_land { land_position 1 93 terrain_type ICE land_percent 0 }
+create_land { land_position 1 94 terrain_type ICE land_percent 0 }
+create_land { land_position 1 95 terrain_type ICE land_percent 0 }
+create_land { land_position 1 96 terrain_type ICE land_percent 0 }
+create_land { land_position 1 97 terrain_type ICE land_percent 0 }
+create_land { land_position 1 98 terrain_type ICE land_percent 0 }
+create_land { land_position 1 99 terrain_type ICE land_percent 0 }
+
+/* Generated with MadLands v5: I: 1 R: 30 XO: 0 YO: 0 OA: 180 XS: 1 YS: 1 A: 0 F: 0 SF: 0 */
+create_land { land_position 99 99 terrain_type ICE land_percent 0 }
+create_land { land_position 99 98 terrain_type ICE land_percent 0 }
+create_land { land_position 99 97 terrain_type ICE land_percent 0 }
+create_land { land_position 99 96 terrain_type ICE land_percent 0 }
+create_land { land_position 99 95 terrain_type ICE land_percent 0 }
+create_land { land_position 99 94 terrain_type ICE land_percent 0 }
+create_land { land_position 99 93 terrain_type ICE land_percent 0 }
+create_land { land_position 99 92 terrain_type ICE land_percent 0 }
+create_land { land_position 99 91 terrain_type ICE land_percent 0 }
+create_land { land_position 99 90 terrain_type ICE land_percent 0 }
+create_land { land_position 99 89 terrain_type ICE land_percent 0 }
+create_land { land_position 99 88 terrain_type ICE land_percent 0 }
+create_land { land_position 99 87 terrain_type ICE land_percent 0 }
+create_land { land_position 99 86 terrain_type ICE land_percent 0 }
+create_land { land_position 99 85 terrain_type ICE land_percent 0 }
+create_land { land_position 99 84 terrain_type ICE land_percent 0 }
+create_land { land_position 99 83 terrain_type ICE land_percent 0 }
+create_land { land_position 99 82 terrain_type ICE land_percent 0 }
+create_land { land_position 99 81 terrain_type ICE land_percent 0 }
+create_land { land_position 99 80 terrain_type ICE land_percent 0 }
+create_land { land_position 99 79 terrain_type ICE land_percent 0 }
+create_land { land_position 99 78 terrain_type ICE land_percent 0 }
+create_land { land_position 99 77 terrain_type ICE land_percent 0 }
+create_land { land_position 99 76 terrain_type ICE land_percent 0 }
+create_land { land_position 99 75 terrain_type ICE land_percent 0 }
+create_land { land_position 99 74 terrain_type ICE land_percent 0 }
+create_land { land_position 99 73 terrain_type ICE land_percent 0 }
+create_land { land_position 99 72 terrain_type ICE land_percent 0 }
+create_land { land_position 99 71 terrain_type ICE land_percent 0 }
+create_land { land_position 99 70 terrain_type ICE land_percent 0 }
+create_land { land_position 99 69 terrain_type ICE land_percent 0 }
+create_land { land_position 99 68 terrain_type ICE land_percent 0 }
+create_land { land_position 99 67 terrain_type ICE land_percent 0 }
+create_land { land_position 99 66 terrain_type ICE land_percent 0 }
+create_land { land_position 99 65 terrain_type ICE land_percent 0 }
+create_land { land_position 99 64 terrain_type ICE land_percent 0 }
+create_land { land_position 99 63 terrain_type ICE land_percent 0 }
+create_land { land_position 99 62 terrain_type ICE land_percent 0 }
+create_land { land_position 99 61 terrain_type ICE land_percent 0 }
+create_land { land_position 99 60 terrain_type ICE land_percent 0 land_id 1 }
+create_land { land_position 99 59 terrain_type ICE land_percent 0 }
+create_land { land_position 99 58 terrain_type ICE land_percent 0 }
+create_land { land_position 99 57 terrain_type ICE land_percent 0 }
+create_land { land_position 99 56 terrain_type ICE land_percent 0 }
+create_land { land_position 99 55 terrain_type ICE land_percent 0 }
+create_land { land_position 99 54 terrain_type ICE land_percent 0 }
+create_land { land_position 99 53 terrain_type ICE land_percent 0 }
+create_land { land_position 99 52 terrain_type ICE land_percent 0 }
+create_land { land_position 99 51 terrain_type ICE land_percent 0 }
+create_land { land_position 99 50 terrain_type ICE land_percent 0 }
+create_land { land_position 99 49 terrain_type ICE land_percent 0 }
+create_land { land_position 99 48 terrain_type ICE land_percent 0 }
+create_land { land_position 99 47 terrain_type ICE land_percent 0 }
+create_land { land_position 99 46 terrain_type ICE land_percent 0 }
+create_land { land_position 99 45 terrain_type ICE land_percent 0 }
+create_land { land_position 99 44 terrain_type ICE land_percent 0 }
+create_land { land_position 99 43 terrain_type ICE land_percent 0 }
+create_land { land_position 99 42 terrain_type ICE land_percent 0 }
+create_land { land_position 99 41 terrain_type ICE land_percent 0 }
+create_land { land_position 99 40 terrain_type ICE land_percent 0 }
+create_land { land_position 99 39 terrain_type ICE land_percent 0 }
+create_land { land_position 99 38 terrain_type ICE land_percent 0 }
+create_land { land_position 99 37 terrain_type ICE land_percent 0 }
+create_land { land_position 99 36 terrain_type ICE land_percent 0 }
+create_land { land_position 99 35 terrain_type ICE land_percent 0 }
+create_land { land_position 99 34 terrain_type ICE land_percent 0 }
+create_land { land_position 99 33 terrain_type ICE land_percent 0 }
+create_land { land_position 99 32 terrain_type ICE land_percent 0 }
+create_land { land_position 99 31 terrain_type ICE land_percent 0 }
+create_land { land_position 99 30 terrain_type ICE land_percent 0 }
+create_land { land_position 99 29 terrain_type ICE land_percent 0 }
+create_land { land_position 99 28 terrain_type ICE land_percent 0 }
+create_land { land_position 99 27 terrain_type ICE land_percent 0 }
+create_land { land_position 99 26 terrain_type ICE land_percent 0 }
+create_land { land_position 99 25 terrain_type ICE land_percent 0 }
+create_land { land_position 99 24 terrain_type ICE land_percent 0 }
+create_land { land_position 99 23 terrain_type ICE land_percent 0 }
+create_land { land_position 99 22 terrain_type ICE land_percent 0 }
+create_land { land_position 99 21 terrain_type ICE land_percent 0 }
+create_land { land_position 99 20 terrain_type ICE land_percent 0 }
+create_land { land_position 99 19 terrain_type ICE land_percent 0 }
+create_land { land_position 99 18 terrain_type ICE land_percent 0 }
+create_land { land_position 99 17 terrain_type ICE land_percent 0 }
+create_land { land_position 99 16 terrain_type ICE land_percent 0 }
+create_land { land_position 99 15 terrain_type ICE land_percent 0 land_id 1 }
+create_land { land_position 99 14 terrain_type ICE land_percent 0 }
+create_land { land_position 99 13 terrain_type ICE land_percent 0 }
+create_land { land_position 99 12 terrain_type ICE land_percent 0 }
+create_land { land_position 99 11 terrain_type ICE land_percent 0 }
+create_land { land_position 99 10 terrain_type ICE land_percent 0 }
+create_land { land_position 99 9 terrain_type ICE land_percent 0 }
+create_land { land_position 99 8 terrain_type ICE land_percent 0 }
+create_land { land_position 99 7 terrain_type ICE land_percent 0 }
+create_land { land_position 99 6 terrain_type ICE land_percent 0 }
+create_land { land_position 99 5 terrain_type ICE land_percent 0 }
+create_land { land_position 99 4 terrain_type ICE land_percent 0 }
+create_land { land_position 99 3 terrain_type ICE land_percent 0 }
+create_land { land_position 99 2 terrain_type ICE land_percent 0 }
+create_land { land_position 99 1 terrain_type ICE land_percent 0 }
+
+start_random	
+	percent_chance 50 #define CONFIG1
+	percent_chance 50 #define CONFIG2
+end_random	
+
+if 2_PLAYER_GAME
+	create_land { land_position 50 30 assign_to AT_TEAM -10 0 0 terrain_type GRASS2 land_percent 0 }
+	create_land { land_position 50 70 assign_to AT_TEAM -10 0 0 terrain_type GRASS2 land_percent 0 }
+elseif 4_PLAYER_GAME
+	/* MadLands LR: P 4 I: 142.5 N: 2 A: 180 +/- 0 */	
+	/* Generated with MadLands v5: I: 22.5 R: 30 XO: 0 YO: 0 OA: 0 XS: 1 YS: 1 A: 0 F: 0 SF: 0 */	
+	if CONFIG1	
+		create_land { land_position 47 15 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 3 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 37 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 1 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 63 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 2 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 85 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 4 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+	elseif CONFIG2	
+		create_land { land_position 53 85 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 3 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 63 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 1 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 37 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 2 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 15 if 2V2 if TEAM_POSITIONS assign_to AT_COLOR 4 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+	endif	
+elseif 6_PLAYER_GAME
+	/* MadLands LR: P 6 I: 142.5 N: 2 A: 180 +/- 0 */	
+	/* Generated with MadLands v5: I: 22.5 R: 30 XO: 0 YO: 0 OA: 0 XS: 1 YS: 1 A: 0 F: 0 SF: 0 */	
+	if CONFIG1	
+		create_land { land_position 47 10 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 5 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 25 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 3 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 40 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 1 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 60 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 2 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 75 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 4 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 90 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 6 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+	elseif CONFIG2	
+		create_land { land_position 53 90 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 5 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 75 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 3 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 60 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 1 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 40 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 2 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 25 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 4 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 10 if 3V3 if TEAM_POSITIONS assign_to AT_COLOR 6 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+	endif	
+elseif 8_PLAYER_GAME
+	/* MadLands LR:  P 8 I: 142.5 N: 2 A: 180 +/- 0 */	
+	/* Generated with MadLands v5: I: 22.5 R: 30 XO: 0 YO: 0 OA: 0 XS: 1 YS: 1 A: 0 F: 0 SF: 0 */	
+	if CONFIG1	
+		create_land { land_position 47 6  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 7 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 19  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 5 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 31  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 3 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 44  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 1 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 57  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 2 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 69  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 4 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 82  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 6 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 94  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 8 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+	elseif CONFIG2	
+		create_land { land_position 53 94  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 7 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 82  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 5 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 69  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 3 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 53 57  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 1 0 0 else assign_to AT_TEAM 1 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 44  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 2 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 31  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 4 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 19  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 6 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+		create_land { land_position 47 6  if 4V4 if TEAM_POSITIONS assign_to AT_COLOR 8 0 0 else assign_to AT_TEAM 2 0 0 endif else assign_to AT_TEAM -10 0 0 endif terrain_type GRASS2 land_percent 0 }
+	endif	
+endif
+
+/* LOS6 */
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 4 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 6 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 8 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 10 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 12 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 14 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 16 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 18 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 20 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 22 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 24 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 26 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 28 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 30 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 32 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 34 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 36 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 38 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 40 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 42 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 44 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 46 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 48 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 50 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 52 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 54 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 56 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 58 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 60 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 62 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 64 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 66 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 68 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 70 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 72 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 74 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 76 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 78 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 80 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 82 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 84 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 86 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 88 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 90 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 92 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 94 50 zone 77 border_fuzziness 100 }
+create_land { terrain_type ROAD land_percent 0 base_size 1 land_position 96 50 zone 77 border_fuzziness 100 }
+
+<TERRAIN_GENERATION>
+create_terrain GRASS2
+{
+	base_terrain DIRT2
+	land_percent 100
+	number_of_clumps 10000
+	set_scale_by_groups
+	if TINY_MAP
+		spacing_to_other_terrain_types 19
+	elseif SMALL_MAP
+		spacing_to_other_terrain_types 24
+	elseif MEDIUM_MAP
+		spacing_to_other_terrain_types 29
+	elseif LARGE_MAP
+		spacing_to_other_terrain_types 36
+	elseif HUGE_MAP
+		spacing_to_other_terrain_types 40
+	elseif GIGANTIC_MAP
+		spacing_to_other_terrain_types 44
+	endif
+}
+
+create_terrain DIRT2
+{
+	base_terrain ICE
+	land_percent 100
+	number_of_clumps 10000
+	set_scale_by_groups
+}
+
+create_terrain LAYER_A
+{
+ base_terrain GRASS2
+ land_percent 100
+ number_of_clumps 1000
+}
+
+create_terrain LAYER_A
+{
+ base_terrain GRASS2
+ land_percent 100
+ number_of_clumps 1000
+}
+
+create_terrain SIDE_WOOD_A
+{
+ base_terrain DIRT2
+ land_percent 100
+ number_of_clumps 1000
+}
+
+create_terrain SIDE_WOOD_A
+{
+ base_terrain DIRT2
+ land_percent 100
+ number_of_clumps 1000
+}
+create_terrain DESERT
+{
+ base_terrain LAYER_A
+ land_percent 100
+ set_avoid_player_start_areas 35
+}
+create_terrain DESERT
+{
+ base_terrain LAYER_A
+ land_percent 100
+ set_avoid_player_start_areas 35
+}
+create_terrain DESERT
+{
+ base_terrain LAYER_A
+ land_percent 100
+ set_avoid_player_start_areas 35
+}
+create_terrain DESERT
+{
+ base_terrain LAYER_A
+ land_percent 100
+ set_avoid_player_start_areas 35
+}
+
+create_terrain WOODIES_B
+{
+ base_terrain LAYER_A
+ spacing_to_other_terrain_types 5
+ land_percent rnd(2,2)
+ number_of_clumps rnd(28,30)
+set_avoid_player_start_areas 12
+}
+create_terrain LAYER_A
+{
+ base_terrain DESERT
+ land_percent 100
+}
+create_terrain LAYER_A
+{
+ base_terrain DESERT
+ land_percent 100
+}
+create_terrain LAYER_A
+{
+ base_terrain DESERT
+ land_percent 100
+}
+create_terrain LAYER_A
+{
+ base_terrain DESERT
+ land_percent 100
+}
+create_terrain WOODIES_B
+{
+ base_terrain LAYER_A
+ spacing_to_other_terrain_types 5
+ land_percent 3
+ number_of_clumps 30
+set_avoid_player_start_areas 20
+}
+
+create_terrain SIDE_WOOD_B
+{
+ base_terrain SIDE_WOOD_A
+ spacing_to_other_terrain_types 0
+ land_percent 20
+ number_of_clumps 150
+set_avoid_player_start_areas
+}
+
+ create_terrain LAYER_A
+{
+ base_terrain LAYER_B
+ number_of_clumps 1000
+ land_percent 100
+}
+
+ create_terrain LAYER_B
+{
+ base_terrain LAYER_A
+ number_of_clumps 36
+ spacing_to_other_terrain_types 0
+ land_percent rnd(14,28)
+ set_scale_by_size
+}
+
+ create_terrain ROAD
+{
+ base_terrain LAYER_B
+ number_of_clumps 1000
+ spacing_to_other_terrain_types 2
+ land_percent 100
+}
+ create_terrain LAYER_A
+{
+ base_terrain LAYER_B
+ number_of_clumps 1000
+ land_percent 100
+terrain_mask 2
+}
+ create_terrain LAYER_A
+{
+ base_terrain LAYER_B
+ number_of_clumps 1000
+ land_percent 100
+terrain_mask 2
+}
+ create_terrain LAYER_B
+{
+ base_terrain ROAD
+ number_of_clumps 1000
+ land_percent 100
+}
+ create_terrain LAYER_B
+{
+ base_terrain ROAD
+ number_of_clumps 1000
+ land_percent 100
+}
+
+ create_terrain LAYER_C
+{
+ base_terrain LAYER_A
+ number_of_clumps 24
+ spacing_to_other_terrain_types 0
+ land_percent rnd(2,6)
+ set_scale_by_size
+terrain_mask 1
+}
+
+<OBJECTS_GENERATION>
+
+/*
+
+#const ON_GRID 1291
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 0 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 1 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 2 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 3 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 4 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 5 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 6 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 7 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 8 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 9 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 10 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 11 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 12 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 13 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 14 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 15 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 16 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 17 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 18 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 19 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 20 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 21 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 22 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 23 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 24 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 25 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 26 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 27 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 28 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 29 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 30 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 31 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 32 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 33 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 34 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 35 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 36 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 37 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 38 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 39 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 40 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 41 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 42 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 43 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 44 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 45 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 46 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 47 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 48 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 49 }
+create_object ON_GRID { place_on_specific_land_id 1 find_closest second_object FARM terrain_to_place_on WOODIES actor_area 1 actor_area_radius 1 min_distance_to_players 50 }
+create_object ON_GRID
+{
+	number_of_objects 9999
+	set_scaling_to_map_size
+	actor_area_to_place_in 1
+	terrain_to_place_on WOODIES
+	second_object SAB
+}
+
+*/
+
+/* player objects */
+if 9_VIL_START
+create_object TOWN_CENTER {
+	set_place_for_every_player
+	max_distance_to_players 0
+}
+
+create_object LARGE_TEMP_REVEALER {
+	set_place_for_every_player
+	max_distance_to_players 0
+}
+
+create_object 9V_SHEEP {
+	set_place_for_every_player
+	max_distance_to_players 1
+	find_closest
+}
+
+create_object VILLAGER {
+	set_place_for_every_player
+	find_closest
+}
+create_object VILLAGER {
+	set_place_for_every_player
+	find_closest
+}
+
+create_object HOUSE {
+	number_of_objects 2
+	set_place_for_every_player
+	min_distance_to_players 8
+	find_closest enable_tile_shuffling
+	set_circular_placement
+	min_distance_group_placement 3
+	temp_min_distance_group_placement 8
+	actor_area AA_9V_HOUSE
+	actor_area_radius 4
+}
+
+create_object 9V_STRAGGLER {
+	number_of_objects 1
+	set_gaia_object_only
+	set_place_for_every_player
+	min_distance_to_players 7
+	find_closest enable_tile_shuffling
+	set_circular_placement
+	min_distance_group_placement 1
+	actor_area AA_9V_STRAGGLER
+	actor_area_radius 2
+	avoid_actor_area AA_9V_HOUSE
+}
+create_object VILLAGER {
+	set_place_for_every_player
+	actor_area_to_place_in AA_9V_STRAGGLER
+	find_closest
+	force_placement
+	min_distance_to_players 5
+	actor_area AA_9V_VIL
+	actor_area_radius 3
+}
+
+if REGICIDE
+	create_object KING {
+		set_place_for_every_player
+		min_distance_to_players 6
+		set_circular_placement
+		find_closest enable_tile_shuffling
+		min_distance_group_placement 1
+	}
+	create_object VILLAGER {
+		number_of_objects 7
+		set_place_for_every_player
+		min_distance_to_players 7
+		set_circular_placement
+		find_closest enable_tile_shuffling
+	}
+	create_object CASTLE {
+		set_place_for_every_player
+		max_distance_to_players 11
+		set_circular_placement
+		find_closest_to_map_center 
+		min_distance_group_placement 2
+	}
+endif
+
+create_object SCOUT {
+	set_place_for_every_player
+	min_distance_to_players 9
+	set_circular_placement
+	find_closest enable_tile_shuffling
+	min_distance_group_placement 1
+}
+
+create_object 9V_STRAGGLER {
+	number_of_objects 2
+	set_gaia_object_only
+	set_place_for_every_player
+	min_distance_to_players 5
+	find_closest enable_tile_shuffling
+	set_circular_placement
+	min_distance_group_placement 1
+	avoid_actor_area AA_9V_VIL
+}
+create_object 9V_STRAGGLER {
+	if 9_VIL_START	number_of_objects 2
+	else	number_of_objects 3
+	endif
+	set_gaia_object_only
+	set_place_for_every_player
+	min_distance_to_players 6
+	find_closest enable_tile_shuffling
+	set_circular_placement
+	min_distance_group_placement 1
+	avoid_actor_area AA_9V_VIL
+}
+
+create_object 9V_FORAGE {
+	number_of_objects 6
+	group_placement_radius 2
+	set_tight_grouping
+	set_gaia_object_only
+	set_place_for_every_player
+	min_distance_to_players 11
+	set_circular_placement
+	find_closest enable_tile_shuffling
+	min_distance_group_placement 3
+	avoid_forest_zone 2
+	avoid_actor_area AA_9V_VIL
+	avoid_actor_area AA_9V_HOUSE
+}
+
+create_object 9V_SHEEP {
+	if 9_VIL_START	number_of_objects 3
+	else	number_of_objects 4
+	endif
+	min_distance_to_players 7
+	set_loose_grouping
+	set_place_for_every_player
+	find_closest enable_tile_shuffling
+	set_circular_placement
+	avoid_forest_zone 1
+	avoid_actor_area AA_9V_VIL
+}
+
+create_object BOAR {
+	number_of_groups 2
+	temp_min_distance_group_placement 8
+	set_gaia_object_only
+	set_place_for_every_player
+	avoid_forest_zone 2
+	min_distance_to_players 15
+	find_closest enable_tile_shuffling
+	set_circular_placement
+	require_path
+	min_distance_group_placement 1
+}
+
+/* far sheep */
+create_object 9V_SHEEP {
+	if 9_VIL_START	number_of_objects 1
+	else number_of_objects 2
+	endif
+	number_of_groups 2
+	set_loose_grouping
+	temp_min_distance_group_placement 18
+	set_place_for_every_player
+	set_gaia_object_only
+	min_distance_to_players rnd(15,23)
+	find_closest enable_tile_shuffling
+	set_circular_placement
+	require_path
+	avoid_forest_zone 1
+}
+
+else
+
+#define GNR_NORMALTC
+#define GNR_STARTVILLS
+#define GNR_CLASSICSCOUT
+
+#define GNR_REGICIDE_SPECIALTOWER /* only tower + king */
+
+#define GNR_GIVEHERD_A
+#define GNR_GIVEHERD_B
+
+#define GNR_HERD4CLASSIC_A
+#define GNR_HERD22CLASSIC_B
+
+#define GNR_GIVELURES
+#define GNR_CLASSICLURES
+
+#define GNR_HOMESTRAGGLE
+
+#define GNR_6KER
+
+endif
+
+#define GNR_RESCLOSE
+
+#define GNR_GIVEHUNT
+#define GNR_HUNT6MODERN
+
+#define GNR_STARTINGGOLD
+#define GNR_STARTINGSTONE
+#define GNR_STARTGOLD44M
+#define GNR_STARTSTONE33M
+
+#define GNR_STARTGS_0WBLOCK
+
+#define GNR_FARGMODERN_GIVE
+#define GNR_FARSMODERN_GIVE
+
+#define GNR_FARG_GENEROUS
+#define GNR_FARS_GENEROUS
+
+#define GNR_FARG_AVOID20PL
+#define GNR_FARS_AVOID20PL
+
+#define GNR_GIVERELICS
+#define GNR_RELICMODERN_MEDIUM
+
+
+
+#define GNR_STANDARDFISH
+#define GNR_ABIRDS_ONLY
+
+#include_drs GeneratingObjects.inc
+
+create_object RED_FOX {
+	set_place_for_every_player
+	set_gaia_object_only
+	number_of_objects 3
+	number_of_groups 2
+	temp_min_distance_group_placement 24
+	min_distance_to_players 30
+	find_closest enable_tile_shuffling
+	set_circular_placement
+}
+
+/* LOS6 */
+create_object RELIC { number_of_objects 1 number_of_groups 2 set_gaia_object_only terrain_to_place_on ROAD temp_min_distance_group_placement 60 }
+
+<ELEVATION_GENERATION>
+
+create_elevation 3
+{
+ base_terrain LAYER_A
+ number_of_clumps 		14
+ number_of_tiles 		2000
+ set_scale_by_groups
+ set_scale_by_size 
+}
+
+

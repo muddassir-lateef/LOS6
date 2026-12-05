@@ -1,0 +1,166 @@
+/* LOS6 6. Hunza - League of Shaheens VI playtest map */
+/* Storm Baltit Fort: a stone-walled fort on the central hill (gates facing each team) holding all five relics and three big gold piles. */
+/* Land only, standard 3-villager start, woodlines by every base. Lahore, December 2026. */
+
+<PLAYER_SETUP>
+direct_placement
+ai_info_map_type ARABIA 0 0
+if TEAM1_SIZE1 if TEAM2_SIZE1 #define V1 endif endif
+if TEAM1_SIZE2 if TEAM2_SIZE2 #define V2 endif endif
+if TEAM1_SIZE3 if TEAM2_SIZE3 #define V3 endif endif
+if TEAM1_SIZE4 if TEAM2_SIZE4 #define V4 endif endif
+
+<LAND_GENERATION>
+base_terrain DIRT2
+create_land { land_position 19 68 assign_to AT_TEAM 1 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 base_elevation 2 }
+create_land { land_position 14 50 assign_to AT_TEAM 1 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 base_elevation 2 }
+create_land { land_position 19 32 assign_to AT_TEAM 1 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 base_elevation 2 }
+create_land { land_position 81 32 assign_to AT_TEAM 2 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 base_elevation 2 }
+create_land { land_position 86 50 assign_to AT_TEAM 2 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 base_elevation 2 }
+create_land { land_position 81 68 assign_to AT_TEAM 2 0 0 terrain_type GRASS land_percent 4 base_size 10 border_fuzziness 20 other_zone_avoidance_distance 2 clumping_factor 15 base_elevation 2 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 17 76 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 15 75 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 13 74 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 27 68 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 27 70 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 12 63 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 14 61 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 8 56 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 7 54 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 6 52 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 22 54 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 20 56 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 11 43 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 13 42 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 11 34 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 11 32 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 11 30 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 24 39 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 21 40 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 20 24 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 22 25 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 83 24 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 85 25 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 87 26 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 73 32 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 73 30 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 88 37 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 86 39 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 92 44 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 93 46 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 94 48 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 78 46 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 80 44 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 89 57 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 87 58 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 89 66 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 89 68 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 89 70 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 76 61 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 79 60 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 80 76 zone 60 border_fuzziness 100 }
+create_land { terrain_type BIRCH_FOREST land_percent 0 base_size 3 land_position 78 75 zone 60 border_fuzziness 100 }
+/* Baltit Fort: its wall line (two gateways, east and west, one facing each team) round the courtyard on the hill */
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 61 52 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 60 53 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 60 54 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 60 55 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 59 56 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 58 57 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 58 58 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 57 59 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 56 59 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 55 60 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 54 60 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 53 61 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 52 61 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 51 61 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 49 61 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 48 61 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 47 61 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 46 60 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 45 60 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 44 59 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 43 59 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 42 58 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 42 57 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 41 56 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 40 55 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 40 54 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 40 53 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 39 52 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 39 48 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 40 47 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 40 46 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 40 45 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 41 44 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 42 43 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 42 42 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 43 41 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 44 41 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 45 40 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 46 40 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 47 39 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 48 39 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 49 39 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 51 39 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 52 39 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 53 39 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 54 40 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 55 40 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 56 41 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 57 41 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 58 42 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 58 43 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 59 44 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 60 45 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 60 46 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 60 47 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DLC_ROADGRAVEL land_percent 0 base_size 0 land_position 61 48 zone 7 border_fuzziness 100 base_elevation 5 }
+create_land { terrain_type DIRT3 land_percent 2 base_size 9 land_position 50 50 border_fuzziness 5 clumping_factor 30 base_elevation 5 zone 9 other_zone_avoidance_distance 1 }
+
+<ELEVATION_GENERATION>
+create_elevation 3 { base_terrain DIRT2 number_of_tiles 1600 number_of_clumps 18 set_scale_by_size spacing 2 }
+
+<TERRAIN_GENERATION>
+create_terrain PINE_FOREST { base_terrain DIRT2 land_percent 8 number_of_clumps 12 set_scale_by_groups set_avoid_player_start_areas 18 spacing_to_other_terrain_types 6 }
+create_terrain SNOW_FOREST { base_terrain PINE_FOREST land_percent 3 number_of_clumps 6 set_scale_by_size spacing_to_other_terrain_types 2 }
+
+<OBJECTS_GENERATION>
+/* the fort's walls go up first */
+create_object WALL { number_of_objects 9999 set_gaia_object_only terrain_to_place_on DLC_ROADGRAVEL actor_area 6731 actor_area_radius 3 }
+create_object TOWN_CENTER { set_place_for_every_player max_distance_to_players 0 actor_area 710 actor_area_radius 6 }
+create_object VILLAGER { set_place_for_every_player min_distance_to_players 4 set_circular_placement find_closest enable_tile_shuffling min_distance_group_placement 1 }
+if REGICIDE
+  create_object KING { set_place_for_every_player min_distance_to_players 6 set_circular_placement find_closest enable_tile_shuffling min_distance_group_placement 1 }
+  create_object VILLAGER { number_of_objects 7 set_place_for_every_player min_distance_to_players 7 set_circular_placement find_closest enable_tile_shuffling }
+  create_object CASTLE { set_place_for_every_player max_distance_to_players 11 set_circular_placement find_closest_to_map_center min_distance_group_placement 2 }
+endif
+create_object SCOUT { set_place_for_every_player min_distance_to_players 9 set_circular_placement find_closest enable_tile_shuffling min_distance_group_placement 1 }
+create_object GOLD { number_of_objects 7 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 12 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 actor_area 711 actor_area_radius 8 }
+create_object STONE { number_of_objects 5 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 16 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 actor_area 712 actor_area_radius 8 }
+create_object FORAGE { number_of_objects 6 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 12 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 2 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 actor_area 713 actor_area_radius 8 }
+create_object GOLD { number_of_objects 4 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 22 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 avoid_actor_area 714 actor_area 714 actor_area_radius 8 }
+create_object GOLD { number_of_objects 4 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 28 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 avoid_actor_area 714 actor_area 714 actor_area_radius 8 }
+create_object STONE { number_of_objects 4 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 22 set_circular_placement find_closest enable_tile_shuffling require_path min_distance_group_placement 2 avoid_forest_zone 3 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 avoid_actor_area 714 actor_area 715 actor_area_radius 8 }
+create_object SHEEP { number_of_objects 4 set_loose_grouping set_place_for_every_player min_distance_to_players 8 set_circular_placement find_closest enable_tile_shuffling avoid_forest_zone 1 }
+create_object SHEEP { number_of_objects 2 number_of_groups 2 set_loose_grouping set_place_for_every_player set_gaia_object_only min_distance_to_players 22 max_distance_to_players 30 temp_min_distance_group_placement 14 set_circular_placement enable_tile_shuffling require_path avoid_forest_zone 1 }
+create_object BOAR { number_of_objects 1 number_of_groups 2 temp_min_distance_group_placement 10 set_gaia_object_only set_place_for_every_player min_distance_to_players 18 set_circular_placement find_closest enable_tile_shuffling require_path avoid_forest_zone 4 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 }
+create_object DLC_IBEX { number_of_objects 4 set_loose_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 20 set_circular_placement find_closest enable_tile_shuffling require_path avoid_forest_zone 2 avoid_actor_area 710 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 }
+create_object OAKTREE { number_of_objects 4 set_gaia_object_only set_place_for_every_player min_distance_to_players 5 max_distance_to_players 9 set_circular_placement enable_tile_shuffling min_distance_group_placement 2 avoid_actor_area 711 avoid_actor_area 712 avoid_actor_area 713 }
+create_object DLC_SNOWLEOPARD { number_of_objects 2 set_loose_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 30 max_distance_to_players 42 temp_min_distance_group_placement 20 avoid_forest_zone 2 }
+create_object FORAGE { number_of_objects 4 group_placement_radius 2 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 13 max_distance_to_players 17 set_circular_placement find_closest enable_tile_shuffling min_distance_group_placement 4 avoid_forest_zone 2 }
+/* inside the fort: all five relics, three big gold piles, stone (kept clear of the walls) */
+create_object RELIC { number_of_objects 1 number_of_groups 5 set_gaia_object_only terrain_to_place_on DIRT3 temp_min_distance_group_placement 4 avoid_actor_area 6731 }
+create_object GOLD { number_of_objects 8 number_of_groups 3 group_placement_radius 2 set_tight_grouping set_gaia_object_only terrain_to_place_on DIRT3 temp_min_distance_group_placement 6 avoid_actor_area 6731 }
+create_object STONE { number_of_objects 6 group_placement_radius 2 set_tight_grouping set_gaia_object_only terrain_to_place_on DIRT3 avoid_actor_area 6731 }
+create_object GOLD { number_of_objects 4 number_of_groups 1 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 32 max_distance_to_players 40 temp_min_distance_group_placement 16 set_circular_placement enable_tile_shuffling avoid_forest_zone 3 }
+create_object STONE { number_of_objects 4 number_of_groups 1 group_placement_radius 1 set_tight_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 32 max_distance_to_players 40 set_circular_placement enable_tile_shuffling avoid_forest_zone 3 }
+create_object DLC_IBEX { number_of_objects 4 number_of_groups 1 set_loose_grouping set_gaia_object_only set_place_for_every_player min_distance_to_players 30 max_distance_to_players 38 set_circular_placement enable_tile_shuffling avoid_forest_zone 2 }
+create_object PINETREE { number_of_objects 1 number_of_groups 60 set_gaia_object_only min_distance_to_players 22 temp_min_distance_group_placement 4 set_scaling_to_map_size }
+create_object ROCK { number_of_objects 1 number_of_groups 20 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object ROCK { number_of_objects 1 number_of_groups 20 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object PLANT { number_of_objects 1 number_of_groups 14 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object STUMP { number_of_objects 1 number_of_groups 14 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object FLOWERS_3 { number_of_objects 1 number_of_groups 14 set_gaia_object_only min_distance_to_players 10 temp_min_distance_group_placement 5 set_scaling_to_map_size }
+create_object HAWK { number_of_objects 4 set_scaling_to_map_size }

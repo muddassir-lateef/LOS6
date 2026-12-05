@@ -14,7 +14,7 @@ import QRCode from "qrcode";
 import { Check, ChevronLeft, Copy, Crown, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
-import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, mapId, presetId, type CmKind } from "../lib/cmPresets";
+import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
@@ -278,10 +278,18 @@ function Share({ d, onBack }: { d: SeriesDraft; onBack: () => void }) {
 // Civs show as round medallions: aoe2cm's unique-unit portrait with the civ's emblem.
 
 type Opt = { id: string; name: string; img: string; badge?: string; sub?: string };
-const MAP_OPTS: Opt[] = DRAFT_MAPS.map((n) => { const m = findMap(n)!; return { id: mapId(n), name: n, img: mapIcon(m.slug), sub: KIND_LABEL[m.kind] }; });
+const mapOpt = (n: string): Opt => { const m = findMap(n); return { id: mapId(n), name: n, img: m ? mapIcon(m.slug) : "", sub: m ? KIND_LABEL[m.kind] : "" }; };
+const MAP_OPTS: Opt[] = DRAFT_MAPS.map(mapOpt);
+/** Every map either pool uses (the show match keeps the older one), so any draft's choices can be shown. */
+const ALL_MAP_OPTS: Opt[] = [...new Set([...DRAFT_MAPS, ...SHOW_DRAFT_MAPS])].map(mapOpt);
+/** The maps in this draft's own pool (the tournament's or the show match's). */
+const poolOpts = (state: CmState): Opt[] => {
+  const ids = (state.preset.pools?.[0]?.draftOptions as { id: string }[] | undefined)?.map((o) => o.id);
+  return ids?.length ? ALL_MAP_OPTS.filter((o) => ids.includes(o.id)) : MAP_OPTS;
+};
 const CIV_OPTS: Opt[] = CIVS.map((c) => ({ id: c, name: c, img: civPortrait(c), badge: civEmblem(c) }));
 const optOf = (isMaps: boolean, id: string): Opt =>
-  (isMaps ? MAP_OPTS : CIV_OPTS).find((o) => o.id === id) ?? { id, name: id, img: isMaps ? "" : civPortrait(id), badge: isMaps ? undefined : civEmblem(id) };
+  (isMaps ? ALL_MAP_OPTS : CIV_OPTS).find((o) => o.id === id) ?? { id, name: id, img: isMaps ? "" : civPortrait(id), badge: isMaps ? undefined : civEmblem(id) };
 
 /** "Karachi Kings" → "Karachi Kings'", "Lahore" → "Lahore's". */
 const poss = (n: string) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
@@ -419,7 +427,7 @@ function Room({ id, want }: { id: string; want: Role }) {
               <b>{ADMIN_MAP}</b><em><Lock size={11} /> Game 1 · admin</em>
             </div>
           )}
-          {(isMaps ? MAP_OPTS : CIV_OPTS).map((o) => {
+          {(isMaps ? poolOpts(state) : CIV_OPTS).map((o) => {
             const t = taken.get(o.id);
             return (
               <button key={o.id} className={`dr-opt ${t ? `${verb(t.actionType)} ${sideOf(t.player)}` : ""} ${sending === o.id ? "sending" : ""}`}
@@ -443,7 +451,7 @@ function Room({ id, want }: { id: string; want: Role }) {
           <button className="cm-chip" aria-expanded={showPool} onClick={() => setShowPool(!showPool)}>{showPool ? "Hide" : "Show"} what's still available</button>
           {showPool && (
             <div className="dr-mini">
-              {(isMaps ? MAP_OPTS : CIV_OPTS).filter((o) => !taken.has(o.id)).map((o) => <Medal key={o.id} o={o} isMaps={isMaps} />)}
+              {(isMaps ? poolOpts(state) : CIV_OPTS).filter((o) => !taken.has(o.id)).map((o) => <Medal key={o.id} o={o} isMaps={isMaps} />)}
             </div>
           )}
         </div>

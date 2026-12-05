@@ -32,7 +32,7 @@ export type MapDetail = {
   tips: string[];
 };
 
-const STD_START = "Town Center, 3 villagers, a scout; the lobby's starting resources";
+export const STD_START = "Town Center, 3 villagers, a scout; the lobby's starting resources";
 const pic = (slug: string) => `/brand/maps/detail/${slug}.webp`;
 const p = (n: string, at: Reach, tiles?: string, more: Partial<Pile> = {}): Pile => ({ n, at, tiles, ...more });
 const main = (n: string, at: Reach, tiles?: string, note?: string) => p(n, at, tiles, { role: "main", note });

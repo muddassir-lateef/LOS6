@@ -1,7 +1,8 @@
 // The LOS6 Captains Mode presets, in aoe2cm.net's own preset format. Its only import is lib/site.ts (itself
 // import-free and browser-free), so a one-off Node script can still save them to aoe2cm.net.
 //
-// Map draft (once per set): Arabia is the admin map (game 1) and isn't drafted; nine maps to ban and pick from.
+// Map draft (once per set): Arabia is the admin map (game 1) and isn't drafted; nine maps to ban and pick from
+// (the show match: its own eight, the pool from before December 2026).
 //   Bo3: A bans, B bans, B picks, A picks (snake). Three maps in total.
 //   Bo5 (Grand Final): A bans, B bans, B picks, A picks, A picks, B picks. Five maps.
 // Civ draft (once per set): two bans each, then a civ for every player in every game, so no
@@ -17,11 +18,11 @@ import { PUBLIC_SITE } from "./site";
 export type CmKind = "maps" | "civs";
 
 /** Saved on aoe2cm.net (POST /api/preset/new), so the drafts are grouped under them there. */
-export const PRESET_IDS: Record<CmKind, string> = { maps: "SPxZO", civs: "PSqdq" };
+export const PRESET_IDS: Record<CmKind, string> = { maps: "vgidF", civs: "PSqdq" };
 /** The Bo5 (Grand Final) map draft. */
-export const MAPS_BO5_PRESET_ID = "qeRwT";
+export const MAPS_BO5_PRESET_ID = "NkKDF";
 /** The saved preset a draft belongs to on aoe2cm ("" for the civ drafts: their size varies by set). */
-export const presetId = (kind: CmKind, bestOf = 3, _size = 3) => (kind === "maps" ? (bestOf >= 5 ? MAPS_BO5_PRESET_ID : PRESET_IDS.maps) : "");
+export const presetId = (kind: CmKind, bestOf = 3, size = 3) => (kind !== "maps" ? "" : size >= 4 ? (bestOf >= 5 ? SHOW_MAPS_PRESET.bo5 : SHOW_MAPS_PRESET.bo3) : bestOf >= 5 ? MAPS_BO5_PRESET_ID : PRESET_IDS.maps);
 /** Civ picks per team: one civ for each player in each game. */
 export const civPicks = (bestOf = 3, size = 3) => size * bestOf;
 
@@ -29,6 +30,12 @@ export const civPicks = (bestOf = 3, size = 3) => size * bestOf;
 export const ADMIN_MAP = "Arabia";
 /** The nine drafted maps (the LOS6 Map Pack, December 2026; lib/maps.ts has their pictures and facts). */
 export const DRAFT_MAPS = ["Arena", "Black Forest", "Front Line", "Hideout", "Land Nomad", "Grand Bara", "Menindee", "Team Acropolis", "Tres Leches"];
+/** The show match (4v4) keeps the pool from before December 2026, with Arabia as its admin map too. */
+export const SHOW_DRAFT_MAPS = ["Hideout", "Arena", "Black Forest", "Chaos Pit", "African Clearing", "Land Nomad", "Lombardia", "Front Line"];
+/** The maps drafted in a series: the show match's (4 players a team) or the tournament's. */
+export const draftMaps = (size = 3) => (size >= 4 ? SHOW_DRAFT_MAPS : DRAFT_MAPS);
+/** The show match's saved map-draft presets on aoe2cm.net (made for that pool, before December 2026). */
+const SHOW_MAPS_PRESET = { bo3: "SPxZO", bo5: "qeRwT" };
 /** aoe2cm.net has no art for these: their picture comes from our site (public/brand/maps, deployed). */
 const NOT_ON_AOE2CM: Record<string, string> = { Menindee: `${PUBLIC_SITE}/brand/maps/menindee.webp` };
 
@@ -67,8 +74,8 @@ export function cmPreset(kind: CmKind, bestOf = 3, size = 3) {
   if (kind === "maps") {
     const bo5 = bestOf >= 5;
     return {
-      name: `LOS6 · Map draft (Bo${bo5 ? 5 : 3}, Arabia admin)`, presetId: id,
-      pools: [{ id: "default", name: "Default", draftOptions: DRAFT_MAPS.map(mapOption) }],
+      name: `LOS6 · ${size >= 4 ? "Show match map draft" : "Map draft"} (Bo${bo5 ? 5 : 3}, Arabia admin)`, presetId: id,
+      pools: [{ id: "default", name: "Default", draftOptions: draftMaps(size).map(mapOption) }],
       turns: [
         turn("HOST", "BAN", 1), turn("GUEST", "BAN", 2), turn("GUEST", "PICK", 3), turn("HOST", "PICK", 4),
         ...(bo5 ? [turn("HOST", "PICK", 5), turn("GUEST", "PICK", 6)] : []),

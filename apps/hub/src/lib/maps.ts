@@ -23,9 +23,19 @@ export const MAP_POOL: PoolMap[] = [
   { slug: "tres-leches", name: "Tres Leches", kind: "open", hook: "Three bands of land between two seas.", facts: ["Seas along the top and bottom, plus four lakes", "Water buffalo instead of sheep", "Seven relics"] },
 ];
 
+/** The show match keeps the map pool from before December 2026 (lib/cmPresets.ts SHOW_DRAFT_MAPS): these three
+ *  are in it but not in the tournament's. */
+export const SHOW_ONLY_MAPS: PoolMap[] = [
+  { slug: "chaos-pit", name: "Chaos Pit", kind: "closed", hook: "Trapped in a ring of trees. All the gold is outside.", facts: ["About 8 minutes to chop your way out", "Pagodas with berries and chickens inside"] },
+  { slug: "african-clearing", name: "African Clearing", kind: "nomad", hook: "Nomad savanna: no berries, ponds full of fish.", facts: ["No Town Center at the start", "Shore fish make very fast Castle Age"] },
+  { slug: "lombardia", name: "Lombardia", kind: "open", hook: "Snowy hills; allies start side by side.", facts: ["8 cows instead of sheep", "Thin woodlines: walls don't hold"] },
+];
+/** Every map either pool uses, for looking one up by name. */
+const ALL_MAPS = [...MAP_POOL, ...SHOW_ONLY_MAPS];
+
 export const mapIcon = (slug: string) => `/brand/maps/${slug}.webp`;
 /** How many maps are drafted (all but the admin pick), in words: "nine". */
 export const DRAFTED_WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][MAP_POOL.length - 1] ?? String(MAP_POOL.length - 1);
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
 /** Our pool map for a name from aoe2cm ("Black Forest", "FrontLine", "black_forest"...). */
-export const findMap = (name: string | null | undefined) => (name ? MAP_POOL.find((m) => norm(m.name) === norm(name) || norm(m.slug) === norm(name)) : undefined);
+export const findMap = (name: string | null | undefined) => (name ? ALL_MAPS.find((m) => norm(m.name) === norm(name) || norm(m.slug) === norm(name)) : undefined);

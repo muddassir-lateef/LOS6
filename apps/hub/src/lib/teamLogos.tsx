@@ -16,3 +16,6 @@ export function TeamCrest({ name, kind = "emblem", className, size }: { name: st
   const src = teamLogo(name, kind);
   return src ? <img className={className} src={src} alt="" style={size ? { height: size, width: "auto" } : undefined} /> : null;
 }
+
+/** A team's name for links ("Multan Mamelukes" → "multan-mamelukes"): the team books' QR codes use it. */
+export const teamSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

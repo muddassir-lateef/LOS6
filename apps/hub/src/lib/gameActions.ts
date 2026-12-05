@@ -7,7 +7,7 @@
 import { vodChapters } from "./chapters";
 import type { BroadcastAction } from "./actions";
 import { ADMIN_MAP, CIVS } from "./cmPresets";
-import { MAP_POOL } from "./maps";
+import { MAP_POOL, SHOW_ONLY_MAPS } from "./maps";
 import type { PublishedTeam } from "./publishedTeams";
 import { sideName, sideTeam, type Series, teamAt, teamSize } from "./series";
 import { clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, type GameCiv, type Position, type SeriesGame, type Side } from "./seriesGames";
@@ -25,9 +25,11 @@ function findCiv(raw: string) {
   const q = norm(raw);
   return CIVS.find((c) => norm(c) === q) ?? CIVS.find((c) => norm(c).startsWith(q) && q.length >= 3) ?? null;
 }
+/** Both pools: the tournament's and the show match's older one. */
+const ANY_MAP = [...MAP_POOL, ...SHOW_ONLY_MAPS];
 function findMapName(raw: string) {
   const q = norm(raw);
-  return MAP_POOL.find((m) => norm(m.name) === q || norm(m.slug) === q)?.name ?? MAP_POOL.find((m) => norm(m.name).startsWith(q) && q.length >= 3)?.name ?? null;
+  return ANY_MAP.find((m) => norm(m.name) === q || norm(m.slug) === q)?.name ?? ANY_MAP.find((m) => norm(m.name).startsWith(q) && q.length >= 3)?.name ?? null;
 }
 
 /** "Franks (Ali, pocket), Britons, Mongols (flank)" → civs with optional player and position. */
@@ -75,7 +77,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     let map = prev?.map ?? (n === 1 ? ADMIN_MAP : null);
     if (a.map !== undefined && a.map !== "") {
       map = findMapName(String(a.map));
-      if (!map) throw new Error(`“${a.map}” isn’t a map in the pool: ${MAP_POOL.map((m) => m.name).join(", ")}.`);
+      if (!map) throw new Error(`“${a.map}” isn’t a map in the pool: ${ANY_MAP.map((m) => m.name).join(", ")}.`);
     }
     let winner: Side | null = prev?.winner ?? null;
     if (a.winner !== undefined && a.winner !== "") {

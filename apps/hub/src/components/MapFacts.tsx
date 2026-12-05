@@ -27,16 +27,17 @@ function Line({ r }: { r: Res }) {
   );
 }
 
-export function MapFacts({ m, headClass }: { m: MapDetail; headClass?: string }) {
+/** skip: rows to leave out (the books drop the lone trees). */
+export function MapFacts({ m, headClass, skip = [] }: { m: MapDetail; headClass?: string; skip?: string[] }) {
   return (
     <>
       <dl className="mf">
         <dt className={headClass}>Yours <small>every player gets this</small></dt>
-        {m.yours.map((r) => <Line key={r.label} r={r} />)}
+        {m.yours.filter((r) => !skip.includes(r.label)).map((r) => <Line key={r.label} r={r} />)}
       </dl>
       <dl className="mf">
         <dt className={headClass}>Nobody's <small>neutral, across the map</small></dt>
-        {m.neutral.map((r) => <Line key={r.label} r={r} />)}
+        {m.neutral.filter((r) => !skip.includes(r.label)).map((r) => <Line key={r.label} r={r} />)}
       </dl>
     </>
   );

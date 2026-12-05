@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { createDraft } from "./cm";
-import { CIVS, cmPreset, DRAFT_MAPS, mapId, type CmKind } from "./cmPresets";
+import { CIVS, cmPreset, draftMaps, mapId, type CmKind } from "./cmPresets";
 import { parse, type DraftEntry, type LiveDraft } from "./draft";
 
 export type SeriesDraft = {
@@ -88,7 +88,7 @@ export async function redraft(old: SeriesDraft, s: Omit<Start, "practice">): Pro
 /** A finished draft with random bans and picks, following the real preset's turn order. */
 export function randomDraft(kind: CmKind, host: string, guest: string, code: string, bestOf = 3, size = 3): LiveDraft {
   const preset = cmPreset(kind, bestOf, size);
-  const pool = [...(kind === "maps" ? DRAFT_MAPS : CIVS)];
+  const pool = [...(kind === "maps" ? draftMaps(size) : CIVS)];
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const turns = preset.turns.map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
   const entries: DraftEntry[] = turns.map((t, i) => ({

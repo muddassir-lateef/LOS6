@@ -10,9 +10,8 @@ import { ask } from "../lib/confirm";
 import { Coins, Crown, Eraser, Lock, Play, Save, ScrollText, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { dropRecordDraft, readRecordDraft, saveRecordDraft } from "../lib/resume";
-import { ADMIN_MAP, CIVS } from "../lib/cmPresets";
+import { ADMIN_MAP, CIVS, draftMaps } from "../lib/cmPresets";
 import { coinFmt, pot } from "../lib/coins";
-import { MAP_POOL } from "../lib/maps";
 import { sideName, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series, teamAt, teamSize } from "../lib/series";
 import {
   clearGame, gameProblems, payoutFor, saveGame, settlePoll, tally, useSeriesDraftPair, useSeriesGames,
@@ -257,7 +256,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
             <option value="">Pick the map…</option>
             <option value={ADMIN_MAP}>{ADMIN_MAP} (admin pick)</option>
             {drafted.length > 0 && <optgroup label="Drafted for this series">{drafted.map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>}
-            <optgroup label="All maps">{MAP_POOL.filter((m) => m.name !== ADMIN_MAP && !drafted.includes(m.name)).map((m) => <option key={m.slug} value={m.name}>{m.name}</option>)}</optgroup>
+            <optgroup label="All maps">{draftMaps(teamSize(s)).filter((m) => !drafted.includes(m)).map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>
           </select>
         </label>
         <div className="field">Who won

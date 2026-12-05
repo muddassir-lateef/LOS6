@@ -11,6 +11,9 @@
 // Never the stream, the game, or a line-up not played yet. Options: ?series=M4 a set by code.
 // ?screen=action is the cabin's other spare screen, the Action screen (ActionScreen below): the captain drafts there,
 // and after a game the team that lost picks the next map there (?key= from Live → Graphics → Cabin screens).
+// From the team books' QR codes (pages/TeamBook.tsx): ?series=M4&t=<team slug>&draft=maps|civs is the same
+// intelligence for that team in that set, whichever side it ends up on (the Grand Final's teams are known only
+// later), held on the map draft or the civ draft. Public, like the rest of this screen.
 
 import { useEffect, useMemo, useState } from "react";
 import { cabinMapPick, cabinSetOf, DEFAULT_PICK_FLASH } from "../lib/cabin";
@@ -25,7 +28,7 @@ import { useSeriesDrafts } from "../lib/seriesDrafts";
 import { useSeriesDraftPair, useSeriesGames, type Side } from "../lib/seriesGames";
 import { useHubState } from "../lib/state";
 import { page } from "../lib/site";
-import { TeamCrest } from "../lib/teamLogos";
+import { TeamCrest, teamSlug } from "../lib/teamLogos";
 import { civInfo, scouting, seriesSheet, type Scouting, type SeriesSheet } from "../lib/teamSheets";
 import { BrandStage, Stage } from "./overlays/Overlays";
 import "./overlays/overlays.css";
@@ -45,9 +48,8 @@ const typeOf = (civ: string) => civInfo(civ)?.type.replace(/ civilization$/i, ""
 
 export function CabinScreen() {
   const q = new URLSearchParams(location.search);
-  const team: Team = q.get("team")?.toUpperCase() === "B" ? "B" : "A";
-  const side: Side = team === "A" ? "a" : "b";
   const wantCode = q.get("series")?.toUpperCase() ?? null;
+  const wantTeam = q.get("t"), draftView = q.get("draft") === "maps" ? "maps" : q.get("draft") === "civs" ? "civs" : null;
 
   const { state } = useHubState();
   const series = useSeries() ?? [];
@@ -55,7 +57,12 @@ export function CabinScreen() {
   const drafts = useSeriesDrafts() ?? [];
   const allGames = useSeriesGames() ?? [];
   const s: Series | null = (wantCode ? series.find((x) => x.code.toUpperCase() === wantCode) : null) ?? cabinSetOf(series, state.show.cabinSet);
-  const action = q.get("screen") === "action";
+  // the team from the book's QR code: its side in this set (null if it isn't in it, e.g. a final it didn't make)
+  const bookTeam = wantTeam ? teams.findIndex((x) => teamSlug(x.name) === wantTeam) : -1;
+  const bookSide: Side | null = !s || bookTeam < 0 ? null : sideTeam(s, "a", series, teams.length) === bookTeam ? "a" : sideTeam(s, "b", series, teams.length) === bookTeam ? "b" : null;
+  const team: Team = wantTeam ? (bookSide === "b" ? "B" : "A") : q.get("team")?.toUpperCase() === "B" ? "B" : "A";
+  const side: Side = team === "A" ? "a" : "b";
+  const action = !wantTeam && q.get("screen") === "action";
   const pair = useSeriesDraftPair(s?.id ?? null);
   const clock = useSeriesClock(s?.id ?? null);
   const now = useClock();
@@ -71,6 +78,7 @@ export function CabinScreen() {
   const sheet = s ? seriesSheet(s, side, pair.maps, pair.civs, allGames) : null;
   const gameOn = !!s && (clock ?? []).some((r) => r.series_id === s.id && r.game > 0 && !r.ended_at);
   const phase = phaseOf(sheet, gameOn);
+  const view: Phase = draftView === "maps" ? "maps" : draftView === "civs" ? "civs" : phase;
   const msg = state.show.cabinMsg?.[team];
 
   return (
@@ -79,7 +87,7 @@ export function CabinScreen() {
       <div className="cb">
         <header className="cb-head">
           <div className="cb-who">
-            <span className="cb-kicker">Cabin {team} · {action ? "your screen" : "competitive intelligence"}</span>
+            <span className="cb-kicker">{wantTeam ? `${draftView === "civs" ? "Civ draft" : draftView === "maps" ? "Map draft" : "Your set"} · competitive intelligence` : `Cabin ${team} · ${action ? "your screen" : "competitive intelligence"}`}</span>
             <div className="cb-team"><TeamCrest name={us.name} className="cb-crest" /><b>{us.name}</b></div>
           </div>
           {s && sheet && (
@@ -97,12 +105,13 @@ export function CabinScreen() {
         {msg?.text?.trim() && <div className="cb-msg" key={msg.at ?? 0}><span>From the admins</span>{msg.text}</div>}
 
         {!s ? <div className="cb-empty"><b>No set right now.</b><span>This screen fills in by itself when your next set starts.</span></div>
+          : wantTeam && !bookSide ? <div className="cb-empty"><b>{bookTeam < 0 ? "This link's team isn't in LOS6." : `${teams[bookTeam].name} isn't in ${s.code}${s.stage === "final" ? " (yet)" : ""}.`}</b><span>{s.stage === "final" ? "The Grand Final's teams are set when the group stage ends; scan again then." : "Check the set code on the page you scanned."}</span></div>
           : action ? <ActionScreen team={team} side={side} s={s} sheet={sheet!} phase={phase} pair={pair} them={them} us={us} opp={opp} ours={ours} mode={state.show.cabinAction?.[team] ?? "auto"} flashSecs={state.show.cabinPickFlash ?? DEFAULT_PICK_FLASH} keyParam={q.get("key")} />
           : (
           <>
             <div className="cb-body">
               <Opponent team={them} sc={opp} />
-              <Main phase={phase} sheet={sheet!} opp={opp} ours={ours} pair={pair} series={series} drafts={drafts} games={allGames} them={them} />
+              <Main phase={view} sheet={sheet!} opp={opp} ours={ours} pair={pair} series={series} drafts={drafts} games={allGames} them={them} />
             </div>
             <DraftStrip sheet={sheet!} pair={pair} side={side} />
           </>

@@ -245,3 +245,57 @@ html:has(.bk), html:has(.bk) body { background: #4a3a2c; margin: 0; }
 .bk-v3 .bk-deco { opacity: .07; background: radial-gradient(ellipse 70% 38% at 50% 0%, var(--team, var(--ox)), transparent 70%), radial-gradient(ellipse 60% 30% at 50% 100%, var(--team, var(--ox)), transparent 70%); }
 .bk-v4 .bk-deco { opacity: .14; -webkit-mask-image: url(/brand/flourish-ink-3.svg), url(/brand/flourish-ink-3.svg); mask-image: url(/brand/flourish-ink-3.svg), url(/brand/flourish-ink-3.svg); -webkit-mask-size: 52mm; mask-size: 52mm; -webkit-mask-position: center top 6.5mm, center bottom 9mm; mask-position: center top 6.5mm, center bottom 9mm; }
 .bk-cover .bk-deco, .bk-back .bk-deco { display: none; }
+
+/* ---------- compact book (fewer pages): two maps a page, two pages a set ---------- */
+.bk-howto { margin: 0; padding-left: 4.5mm; display: flex; flex-direction: column; gap: 1mm; font-size: 7.2pt; color: var(--ink-2); }
+.bk-howto b { color: var(--ink); }
+.bk-howto-tip { margin: 1.2mm 0 0; font-size: 6.8pt; color: var(--mute); }
+.bk-mappage .bk-body { gap: 0; }
+.bk-mp { flex: 1; display: flex; flex-direction: column; gap: 1.2mm; padding: 1.5mm 0 2mm; min-height: 0; }
+.bk-mp + .bk-mp { border-top: .3mm dashed var(--line); padding-top: 2.5mm; }
+.bk-mp-top { display: grid; grid-template-columns: 50mm 1fr; gap: 3mm; align-items: center; }
+.bk-mp-top img { width: 50mm; height: auto; filter: drop-shadow(0 1mm 2mm rgba(60, 30, 10, .3)); }
+.bk-mappage .bk-mp-head { text-align: left; }
+.bk-mappage .bk-mp-head h2 { font-size: 15pt; }
+.bk-mappage .bk-mp-head p { margin: .4mm 0 0; font-size: 7pt; }
+.bk-mappage .bk-mp-start, .bk-mappage .bk-mp-los6 { margin: 1mm 0 0; font-size: 6.5pt; }
+.bk-mappage .bk-mp-los6 { padding: 1mm 1.6mm; }
+.bk-mappage .bk-mp-cols { margin: 0; gap: 3.5mm; }
+.bk-mappage .bk-mp-cols dl > div { font-size: 6.4pt; line-height: 1.25; grid-template-columns: 12mm 1fr; }
+.bk-mappage .bk-mp-h { font-size: 8pt; }
+.bk-order { margin: 1.2mm 0 0; text-align: center; font-size: 6.8pt; font-weight: 700; color: var(--ox); }
+.bk-hs { margin: 3mm 0 1.4mm; }
+.bk-hn { display: inline-grid; place-items: center; width: 5.5mm; height: 5.5mm; border-radius: 50%; background: var(--team, var(--ox)); color: #fdf6e8; font-size: 8pt; flex: none; }
+.bk-vs { padding: 1.6mm 3mm; }
+.bk-vs-crest { width: 9mm; }
+.bk-mapgrid > div { flex-direction: row; justify-content: space-between; padding: 1.2mm 1.6mm; }
+.bk-civplan { margin-top: 1.8mm; }
+.bk-plan-civ { height: 5mm; }
+.bk-after { display: flex; flex-direction: column; }
+.bk-after-g { display: grid; grid-template-columns: 7mm auto 1fr; grid-template-areas: "g wl c" "g wl n"; align-items: center; gap: 1.2mm 3mm; padding: 2mm 0; border-bottom: .3mm dashed var(--line); }
+.bk-after-g > b { grid-area: g; font-family: var(--font-display); font-size: 10pt; color: var(--ox); }
+.bk-after-g .bk-wl { grid-area: wl; }
+.bk-after-c { grid-area: c; display: grid; grid-template-columns: 22mm 1fr; align-items: center; gap: 2mm; }
+.bk-after-n { grid-area: n; display: grid; grid-template-columns: 22mm 1fr; align-items: end; gap: 2mm; }
+.bk-after-n i { height: 5.5mm; border-bottom: .3mm solid var(--ink-2); }
+.is-bo5 .bk-after-g { padding: 1.2mm 0; }
+
+/* ---------- map page (one a page) and set page (one a set) ---------- */
+.bk-mappage .bk-mp-head { text-align: center; }
+.bk-mappage .bk-mp-head h2 { font-size: 17pt; }
+.bk-mappage .bk-mp-pic { margin: 1mm 0 .5mm; }
+.bk-mappage .bk-mp-cols { margin: 0 0 1.2mm; }
+.bk-mappage .bk-mp-los6 { margin: 0 0 1mm; }
+.bk-mp-ours { margin-left: 2.5mm; }
+.bk-mp-sub small { margin-left: 1.5mm; }
+.bk-l3 { height: 18.6mm; }
+.bk-qrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.bk-qr { display: grid; grid-template-columns: 21mm 1fr; align-items: center; gap: 2.5mm; padding: 2mm; border-radius: 2mm; border: .3mm solid var(--line); background: rgba(255, 252, 244, .6); }
+.bk-qr img, .bk-qr > i { width: 21mm; height: 21mm; }
+.bk-qr b { display: block; font-family: var(--font-display); font-size: 9.5pt; color: var(--ox); }
+.bk-qr small { display: block; font-size: 6.4pt; color: var(--ink-2); line-height: 1.3; }
+.bk-setpage .bk-plan-civ { height: 5mm; }
+.bk-setpage.is-bo5 .bk-plan-civ { height: 4mm; margin-bottom: .6mm; }
+.bk-setpage.is-bo5 .bk-l3 { height: 12.4mm; }
+.bk-setpage.is-bo5 .bk-qr img, .bk-setpage.is-bo5 .bk-qr > i { width: 18mm; height: 18mm; }
+.bk-setpage.is-bo5 .bk-qr { grid-template-columns: 18mm 1fr; }

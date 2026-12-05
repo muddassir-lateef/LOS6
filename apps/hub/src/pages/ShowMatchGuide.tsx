@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { installPaper } from "../components/Paper";
 import { castersOf, useSeriesCasters } from "../lib/casting";
-import { ADMIN_MAP, civPicks, DRAFT_MAPS } from "../lib/cmPresets";
+import { ADMIN_MAP, civPicks, SHOW_DRAFT_MAPS } from "../lib/cmPresets";
 import { EVENT } from "../lib/event";
 import { supabase } from "../lib/auth";
 import { findMap, mapIcon } from "../lib/maps";
@@ -136,7 +136,7 @@ export function ShowMatchGuidePage() {
               <li>Map draft: <b>Team A bans, Team B bans, Team B picks, Team A picks</b>. The two picked maps are games 2 and 3.</li>
             </ul>
             <div className="sg-maps">
-              {[ADMIN_MAP, ...DRAFT_MAPS].map((m) => { const f = findMap(m); return <span key={m} className={m === ADMIN_MAP ? "is-admin" : undefined}>{f && <img src={mapIcon(f.slug)} alt="" />}{m}</span>; })}
+              {[ADMIN_MAP, ...SHOW_DRAFT_MAPS].map((m) => { const f = findMap(m); return <span key={m} className={m === ADMIN_MAP ? "is-admin" : undefined}>{f && <img src={mapIcon(f.slug)} alt="" />}{m}</span>; })}
             </div>
           </div>
           <div>

@@ -39,3 +39,6 @@ mods/promo/*.log
 
 # the playtest maps mod as built (mods/maps -> python mods/build_los6_map_pack.py)
 mods/LOS6 Playtest Maps/
+
+# printed team books and other local printouts (apps/hub/scripts/print-teambooks.mjs)
+printouts/

@@ -60,6 +60,7 @@ import { useSim } from "../lib/simulator";
 import { SimulatorBar } from "../components/SimulatorBar";
 import { VenueTvs } from "../components/VenueTvs";
 import { CabinScreens } from "../components/CabinScreens";
+import { SeededFinal } from "../components/SeededFinal";
 import { useTvsOnline } from "../lib/tvPresence";
 import { screensOf } from "../lib/tvScreens";
 import { CommandPalette } from "../components/CommandPalette";
@@ -117,6 +118,8 @@ const PAGES: { href: string; label: string; icon: typeof Radio; group: "Screens"
   { href: "/overlays", label: "Overlay gallery", icon: Palette, group: "Screens", hint: "Every overlay and scene with its link, to preview or copy into OBS" },
   { href: "/tv?screen=1", label: "Venue TV 1", icon: Tv, group: "Screens", hint: "The first venue TV's page (full screen, F11)" },
   { href: "/tv?screen=2", label: "Venue TV 2", icon: Tv, group: "Screens", hint: "The second venue TV's page (full screen, F11)" },
+  { href: "/cabin?team=A", label: "Cabin A screen", icon: Monitor, group: "Screens", hint: "Competitive intelligence for the team in Cabin A (the set's Team A), on the cabin's extra screen (full screen, F11)" },
+  { href: "/cabin?team=B", label: "Cabin B screen", icon: Monitor, group: "Screens", hint: "Competitive intelligence for the team in Cabin B (the set's Team B), on the cabin's extra screen (full screen, F11)" },
   { href: "/casters", label: "Casters' tablet", icon: Mic, group: "Screens", hint: "The desk's tablet: on air, talking points, rosters (no sign-in)" },
   { href: "/remote", label: "Phone remote", icon: Radio, group: "Screens", hint: "Instant replay, clips and mute from a phone" },
   { href: "/public", label: "Home (public site)", icon: Eye, group: "Public", hint: "Live score, schedule, standings, teams, for anyone" },
@@ -126,10 +129,10 @@ const PAGES: { href: string; label: string; icon: typeof Radio; group: "Screens"
   { href: "/posters", label: "Posters", icon: ImageIcon, group: "Public", hint: "Match, team and result posters to post and print" },
   { href: "/scout", label: "Scouting form", icon: ClipboardList, group: "Public", hint: "The crowd scouting form (open or lock it in Graphics → Before the event)" },
   { href: "/scouting", label: "Crowd scouting", icon: BarChart3, group: "Public", hint: "What the crowd thinks: the scouting report's totals, for anyone" },
-  { href: "/team-room", label: "Team rooms", icon: Swords, group: "Public", hint: "Each team's own room: next match, intel on opponents (?team=0 to 5 to check one; their private notes stay private)" },
   { href: "/fantasy", label: "Fantasy league", icon: Medal, group: "Public", hint: "My Team: everyone picks 3 players (open it in Graphics → Before the event)" },
   { href: "/handbook", label: "Handbook", icon: BookOpen, group: "Printouts", hint: "Schedule, teams, food and rules (Print, or the PDF from /help)" },
   { href: "/guides", label: "Show & Role Guides", icon: HardHat, group: "Printouts", hint: "One page per role" },
+  { href: "/teambook", label: "Team Books", icon: BookOpen, group: "Printouts", hint: "A5 notebook per team: cover, map guide, a draft plan and game plan for every set, notes" },
   { href: "/daysheets", label: "Day Sheets", icon: ClipboardList, group: "Printouts", hint: "One page per day: who plays and casts, meals, checks" },
   { href: "/showmatch-guide", label: "Show Match guide", icon: Swords, group: "Printouts", hint: "The show match players' guide" },
   { href: "/prize-plan", label: "Prize plan", icon: Gift, group: "Printouts", hint: "The prizes and how they're given out", adminOnly: true },
@@ -395,6 +398,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       <ErrorBoundary mode="silent" name="Command palette"><CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
         tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} /></ErrorBoundary>
       <ErrorBoundary mode="silent" name="Shortcuts"><ShortcutSheet /></ErrorBoundary>
+      {hub.canEdit && <ErrorBoundary mode="silent" name="Seeded final"><SeededFinal /></ErrorBoundary>}
       <ErrorBoundary mode="silent" name="Help"><HelpDrawer /></ErrorBoundary>
       <ErrorBoundary mode="silent" name="Tour"><Tour uid={auth.profile?.id ?? null} go={(part) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part } })), 0); }} /></ErrorBoundary>
       <ErrorBoundary mode="silent" name="Settings"><SettingsSheet open={settings} onClose={() => setSettings(false)} hub={hub} config={config} setConfig={setConfig}
@@ -687,14 +691,16 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         <StatusChips obs={obs} hub={hub} />
         {programLabel && <button className="live-part live-scene-set" aria-pressed={pane === programLabel} onClick={() => (pane === programLabel ? setPane(null) : openScenePane(programLabel))}
           title="The scene on air: its settings, audio and the mixer, in a panel on the right"><Settings2 size={16} /> <span>{programLabel}: settings</span></button>}
-        <button className={`live-part live-sim${simOn ? " is-on" : ""}`} aria-pressed={simOn || simOpen} onClick={() => setSimOpen(!simOpen)} title="Rehearse sets on the real system, then put the event back">
-          <FlaskConical size={16} /> <span>{simOn ? "Simulation on" : "Simulator"}</span>
-        </button>
+        {(simOn || featureOn(hub.state, "simulator")) && (
+          <button className={`live-part live-sim${simOn ? " is-on" : ""}`} aria-pressed={simOn || simOpen} onClick={() => setSimOpen(!simOpen)} title="Rehearse sets on the real system, then put the event back (Settings → Features → Simulator button hides this)">
+            <FlaskConical size={16} /> <span>{simOn ? "Simulation on" : "Simulator"}</span>
+          </button>
+        )}
       </nav>
       {pane && (() => { const ss = sceneSettings(pane, hub); return (
         <ScenePane scene={pane} obs={obs} config={config} setConfig={setConfig} canSetUp settings={ss.node} note={ss.note} mixer={<Mixer obs={obs} compact />} onClose={() => setPane(null)} />
       ); })()}
-      {(simOn || simOpen) && <SimulatorBar hub={hub} me={me ?? null} admin={admin} onClose={simOn ? undefined : () => setSimOpen(false)} />}
+      {(simOn || (simOpen && featureOn(hub.state, "simulator"))) && <SimulatorBar hub={hub} me={me ?? null} admin={admin} onClose={simOn ? undefined : () => setSimOpen(false)} />}
       <RunOfShow />
       {flowTab && part !== "flow" && <p className="muted small live-back">Full controls, for special needs. The usual steps are in <button className="btn btn-sm btn-ghost" onClick={() => setPart("flow")}><Route size={14} /> Show flow</button></p>}
       {part === "flow" && (

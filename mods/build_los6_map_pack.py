@@ -47,6 +47,38 @@ def standard(text: str, name: str) -> str:
         raise SystemExit(f"{name}: still has League-only rules: {live[:3]}")
     return text
 
+# ---------------------------------------------------------------- LOS6's own changes
+
+NL = r"\s*\n\s*"
+GAME_HUNT_ROLL = re.compile(r"start_random" + NL + r"percent_chance\s+50\s+#define\s+GAME_HUNTABLE" + NL + r"percent_chance\s+50\s+#define\s+GAME_CHICKEN" + NL + r"end_random")
+
+def no_small_hunt(text: str, name: str) -> str:
+    """Arabia, Black Forest: never small hunt (wild chickens, hares, pheasants: they can't be pushed). The game's script
+    rolls 50/50 between regular hunt and small hunt; LOS6 always takes regular hunt."""
+    new, n = GAME_HUNT_ROLL.subn(lambda _m: "/* LOS6: always regular hunt, never small hunt (the game's script rolls 50/50) */\n#define GAME_HUNTABLE", text)
+    if n != 1:
+        raise SystemExit(f"{name}: expected one 50/50 hunt roll (GAME_HUNTABLE / GAME_CHICKEN), found {n}")
+    return new
+
+HIDEOUT_HUNT_ROLL = re.compile(r"(elseif GNR_HUNTDIST_HIDEOUT)" + NL + r"start_random" + NL + r"percent_chance 50" + NL
+                               + r"min_distance_to_players\s+10" + NL + r"max_distance_to_players\s+14" + NL + r"percent_chance 50" + NL
+                               + r"min_distance_to_players\s+24" + NL + r"max_distance_to_players\s+40" + NL + r"find_closest" + NL + r"end_random")
+
+def hideout_hunt_inside(text: str) -> str:
+    """Hideout: the hunt always inside the walls. Its objects come from the game's GeneratingObjects.inc, which puts the
+    hunt 50/50 at 10-14 tiles (inside the palisade) or 24-40 (outside). The include is copied into the script in
+    place (same objects, same order) with that roll fixed to 10-14."""
+    inc = (GAME / "GeneratingObjects.inc").read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+    inc, n = HIDEOUT_HUNT_ROLL.subn(lambda m: m.group(1) + "\n/* LOS6: always inside the walls (the game rolls 50/50: 10-14 or 24-40 tiles) */\n   min_distance_to_players    10\n   max_distance_to_players    14\n", inc)
+    if n != 1:
+        raise SystemExit(f"Hideout: GeneratingObjects.inc's hunt roll has changed (found {n}): check it by hand")
+    line = re.compile(r"^[ \t]*#include_drs\s+GeneratingObjects\.inc[ \t]*$", re.M)
+    if len(line.findall(text)) != 1:
+        raise SystemExit("Hideout: expected one '#include_drs GeneratingObjects.inc'")
+    return line.sub(lambda _m: "/* ---- LOS6: the game's GeneratingObjects.inc, copied in, the hunt always inside the walls ---- */\n" + inc + "\n/* ---- end of GeneratingObjects.inc ---- */", text)
+
+LOS6_CHANGES = {"Arabia": no_small_hunt, "Black Forest": no_small_hunt, "Hideout": lambda t, _n: hideout_hunt_inside(t)}
+
 def strip_comments(text: str) -> str:
     return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
 
@@ -59,6 +91,8 @@ def main():
         text = path.read_text(encoding="utf-8", errors="replace")
         if src == "league":
             text = standard(text, name)
+        if name in LOS6_CHANGES:
+            text = LOS6_CHANGES[name](text, name)
         note = "official version from the game" if src == "game" else "from The League 2026 map pack (Zetnus), 9-villager start switched off"
         head = f"/* LOS6 Map Pack - {name} by {author} - {note} - League of Shaheens VI */\n"
         (RMS / f"LOS6 {name}.rms").write_text(head + text, encoding="utf-8", newline="\r\n")

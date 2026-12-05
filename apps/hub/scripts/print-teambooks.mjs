@@ -1,0 +1,44 @@
+// Prints /teambook to one A5 PDF per team: printouts/team-books/LOS6 Team Book - <team>.pdf (at the repo root,
+// git-ignored). Start the dev server first (npm run dev), then: node scripts/print-teambooks.mjs [base-url]
+// Uses Chrome (or set BROWSER to another Chromium). Re-print after the teams, photos or schedule change.
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const BASE = process.argv[2] ?? "http://localhost:5173";
+const OUT = join(HERE, "..", "..", "..", "printouts", "team-books");
+const BROWSER = process.env.BROWSER ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const env = Object.fromEntries(readFileSync(join(HERE, "..", ".env.local"), "utf8").split(/\r?\n/).filter((l) => /^\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+const pub = await (await fetch(`${env.VITE_SUPABASE_URL}/rest/v1/published_teams?select=data&id=eq.1`, { headers: { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY } })).json();
+const teams = pub[0]?.data?.teams ?? [];
+if (!teams.length) throw new Error("No published teams yet.");
+mkdirSync(OUT, { recursive: true });
+
+const PORT = 9481, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const chrome = spawn(BROWSER, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "tb-"))}`, "about:blank"], { stdio: "ignore" });
+for (let i = 0; i < 40; i++) { try { await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break; } catch { await sleep(250); } }
+const t = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" })).json();
+const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let id = 0; const pending = new Map();
+ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
+const send = (method, params = {}) => new Promise((r) => { const my = ++id; pending.set(my, r); ws.send(JSON.stringify({ id: my, method, params })); });
+const ev = async (e) => (await send("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true })).result?.result?.value;
+
+try {
+  for (let i = 0; i < teams.length; i++) {
+    await send("Page.navigate", { url: `${BASE}/teambook?team=${i}` });
+    // wait for the book and every picture (crests, photos, maps)
+    for (let k = 0; k < 60; k++) { await sleep(500); if (await ev(`!!document.querySelector('.bk-page') && [...document.images].every(im => im.complete)`)) break; }
+    await sleep(800);
+    const pages = await ev(`document.querySelectorAll('.bk-page').length`);
+    const pdf = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
+    if (!pdf.result) throw new Error(JSON.stringify(pdf.error));
+    const file = join(OUT, `LOS6 Team Book - ${teams[i].name.replace(/[\\/:*?"<>|]/g, "")}.pdf`);
+    writeFileSync(file, Buffer.from(pdf.result.data, "base64"));
+    console.log(`${teams[i].name}: ${pages} pages -> ${file}`);
+  }
+} finally { chrome.kill(); }
+process.exit(0);

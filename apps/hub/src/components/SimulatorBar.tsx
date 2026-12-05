@@ -25,6 +25,7 @@ export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me
   const plan = usePlan();
   const [o, setO] = useState<SimOptions>(load);
   const [busy, setBusy] = useState<string | null>(null);
+  const [nSets, setNSets] = useState(5);
   const [log, setLog] = useState<string[]>([]);
   const on = !!sim?.started_at;
   const set = (p: Partial<SimOptions>) => { const n = { ...o, ...p }; setO(n); resetPlans(); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} };
@@ -77,7 +78,12 @@ export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me
           <SkipForward size={18} /> {busy === "next" ? "Working…" : "Next"}
         </button>
         <button className="btn" disabled={!!busy} onClick={() => run("set", () => simPlay(world, o, 1, say))} title="Every step until the set on air is finished"><Play size={15} /> Play out this set</button>
-        <button className="btn" disabled={!!busy} onClick={() => run("sets", () => simPlay(world, o, 3, say))} title="Three whole sets, one after another (for the Road to the Grand Final)"><FastForward size={15} /> Play 3 sets</button>
+        <span className="row" style={{ gap: 6 }}>
+          <select className="select select-sm" aria-label="How many sets" value={nSets} onChange={(e) => setNSets(Number(e.target.value))}>
+            {[2, 3, 4, 5, 6, 8, 10, 12, 15, 99].map((k) => <option key={k} value={k}>{k === 99 ? "every set left" : `${k} sets`}</option>)}
+          </select>
+          <button className="btn" disabled={!!busy} onClick={() => run("sets", () => simPlay(world, o, nSets, say))} title="Whole sets one after another: drafts (each team by its style), line-ups, games and results, so the cabin screens' intelligence has a history to work from"><FastForward size={15} /> Play them</button>
+        </span>
         <span className="muted small">{focus ? `${focus.status === "live" ? "On air" : "Next"}: ${focus.code} · ${nm.a} vs ${nm.b} · ${focus.score_a}–${focus.score_b}` : "No sets left"}{busy && busy !== "next" ? ` · ${busy === "start" || busy === "end" ? "" : "playing…"}` : ""}</span>
       </div>
 

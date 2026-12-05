@@ -1,5 +1,5 @@
 // What a team needs in front of it in the player area: the cabin screens (/cabin?team=A, pages/Cabin.tsx) and
-// each team's Team room (/team-room, pages/TeamRoom.tsx). Only what's public by then: the finished (or running)
+// the competitive intelligence (lib/intel.ts) and the team books (pages/TeamBook.tsx). Only what's public by then: the finished (or running)
 // drafts, games with a result, and the scouting from past sets. A line-up saved for a game not played yet is
 // never shown (it'd tell the other cabin who plays what).
 //
@@ -40,10 +40,19 @@ export function seriesSheet(s: Series, side: Side, maps: LiveDraft | null, civs:
   const need = Math.floor(s.best_of / 2) + 1;
   const over = score.a >= need || score.b >= need;
   const nextGame = over ? null : Math.min(s.best_of, done.length + 1);
-  const nextMap = nextGame ? mine.find((g) => g.game === nextGame)?.map ?? (nextGame === 1 ? ADMIN_MAP : null) : null;
   // the maps: Arabia (game 1, the admin's), then the drafted ones in pick order, each marked with its game once played
   const mapPicks = (maps?.entries ?? []).filter((e) => e.action === "pick" || e.action === "steal");
   const playedMap = (name: string) => p.map(name)[0] ?? null;
+  // after each game the team that lost picks the next map from the drafted ones left (migration 0093); the last one
+  // left needs no pick
+  const setMaps = new Set(mine.map((g) => (g.map ?? "").toLowerCase()).filter(Boolean));
+  const left = mapPicks.map((e) => e.name).filter((m) => !setMaps.has(m.toLowerCase()));
+  const nextRow = nextGame ? mine.find((g) => g.game === nextGame) : undefined;
+  const nextMap = nextGame ? nextRow?.map ?? (nextGame === 1 ? ADMIN_MAP : left.length === 1 ? left[0] : null) : null;
+  const prev = nextGame && nextGame > 1 ? done.find((g) => g.game === nextGame - 1) : undefined;
+  const pick = nextGame && nextGame > 1 && prev && !nextRow?.map && left.length > 1
+    ? { game: nextGame, side: (prev.winner === "a" ? "b" : "a") as Side, since: prev.updated_at, options: left }
+    : null;
   const mapList: SheetMap[] = [
     { game: 1, map: ADMIN_MAP, by: "admin", winner: playedMap(ADMIN_MAP)?.winner ?? null },
     ...mapPicks.map((e) => ({ game: playedMap(e.name)?.game ?? null, map: e.name, by: hostSide(e), winner: playedMap(e.name)?.winner ?? null })),
@@ -56,7 +65,7 @@ export function seriesSheet(s: Series, side: Side, maps: LiveDraft | null, civs:
     bans: { ours: bans(civs, side), theirs: bans(civs, other(side)) },
     mapBans: { ours: bans(maps, side), theirs: bans(maps, other(side)) },
     maps: mapList,
-    score, over, nextGame, nextMap,
+    score, over, nextGame, nextMap, pick,
     civDraft: civs ? (civs.done ? "done" : "running") : "none",
     mapDraft: maps ? (maps.done ? "done" : "running") : "none",
     games: done.sort((x, y) => x.game - y.game).map((g) => ({ game: g.game, map: g.map, won: g.winner === side })),
@@ -75,8 +84,8 @@ const tallyOf = (names: string[]): Count[] => {
  * A team's record so far, for the Team room's intel on an opponent: its sets, what it drafts and bans, what it plays
  * and wins with, and each player's civs and positions. sideOf(s) says which side the team was in each set.
  */
-export function scouting(team: number, series: Series[], drafts: SeriesDraft[], games: SeriesGame[], sideOf: (s: Series) => Side | null) {
-  const sets = series.filter((s) => sideOf(s) && s.status !== "upcoming");
+export function scouting(team: number, series: Series[], drafts: SeriesDraft[], games: SeriesGame[], sideOf: (s: Series) => Side | null, leaveOut?: string | null) {
+  const sets = series.filter((s) => sideOf(s) && s.status !== "upcoming" && s.id !== leaveOut);
   const official = (s: Series, kind: "maps" | "civs") =>
     (drafts.find((d) => d.series_id === s.id && d.kind === kind && !d.practice && !d.voided_at)?.result ?? null) as LiveDraft | null;
   const picks: string[] = [], bans: string[] = [], mapPicks: string[] = [], mapBans: string[] = [];

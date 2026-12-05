@@ -1,28 +1,38 @@
-// /cabin?team=A (or B): the extra screen in a team's cabin. Cabin A always holds the set's Team A (aoe2cm's host),
-// Cabin B its Team B, so the screen follows the set on air (else the next one) by itself:
-//   · our civs from the civ draft (live while it runs), each marked once it's been played (game, player,
-//     flank / pocket, won or lost), theirs below, and both teams' bans
-//   · the maps in order: Arabia (game 1), then the drafted ones, who picked each, played ones with the result;
-//     the next game's map lit up
-//   · a civ reference that turns through our civs not played yet: bonuses, unique units and techs, team
-//     bonus, and what the civ doesn't have (lib/civRef.json, from the game's data)
-//   · a message from the crew to this cabin (Live → Graphics → Venue TVs → Cabin screens): "Ready up"…
-// Never the stream, the game or a line-up not played yet: nothing here helps a team look at the other's game.
-// Options: ?series=M4 a set by code · ?ref=0 no civ reference · ?secs=12 seconds per civ in the reference
+// /cabin?team=A (or B): competitive intelligence on the extra screen in a team's cabin. Cabin A always holds the
+// set's Team A (aoe2cm's host), Cabin B its Team B, so it follows the set on air (else the next one) by itself.
+// Everything comes from what's public (finished drafts, the game log) and changes with the set (lib/intel.ts):
+//   · always, on the left: the opponent: their record, each player's civs and how often they play pocket or flank
+//   · before and during the map draft: every map, banned / picked now, the opponent's habits on it, both records
+//   · during the civ draft: the opponent's favourite civs (still free or gone), what they usually ban, what their
+//     picks so far lack
+//   · before a game and during it: the opponent's civs left (with who played them), their pocket player, and the
+//     next map: its hunt and variations, both teams' record on it, the civs that win there
+//   · a message from the crew to this cabin (Live → Graphics → Cabin screens)
+// Never the stream, the game, or a line-up not played yet. Options: ?series=M4 a set by code.
+// ?screen=action is the cabin's other spare screen, the Action screen (ActionScreen below): the captain drafts there,
+// and after a game the team that lost picks the next map there (?key= from Live → Graphics → Cabin screens).
 
 import { useEffect, useMemo, useState } from "react";
+import { cabinMapPick, cabinSetOf, DEFAULT_PICK_FLASH } from "../lib/cabin";
 import { civEmblem } from "../lib/cmPresets";
+import { useFace } from "../lib/faces";
+import { civIntel, mapIntel, mapNotes, meta, PHASE_LABEL, phaseOf, pocketRead, type MapRow, type Phase } from "../lib/intel";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
-import { nextSeries, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, lahoreTime, type Series } from "../lib/series";
-import { useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
+import type { PublishedTeam } from "../lib/publishedTeams";
+import { lahoreTime, nextSeries, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { useSeriesClock } from "../lib/seriesClock";
+import { useSeriesDrafts } from "../lib/seriesDrafts";
+import { useSeriesDraftPair, useSeriesGames, type Side } from "../lib/seriesGames";
 import { useHubState } from "../lib/state";
+import { page } from "../lib/site";
 import { TeamCrest } from "../lib/teamLogos";
-import { civInfo, seriesSheet, type SeriesSheet, type SheetCiv } from "../lib/teamSheets";
+import { civInfo, scouting, seriesSheet, type Scouting, type SeriesSheet } from "../lib/teamSheets";
 import { BrandStage, Stage } from "./overlays/Overlays";
 import "./overlays/overlays.css";
 import "./cabin.css";
 
 type Team = "A" | "B";
+type T = PublishedTeam;
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -30,40 +40,49 @@ function useClock() {
   return now;
 }
 const lahoreNow = (d: Date) => d.toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" });
+const rec = (r: { w: number; l: number }) => (r.w + r.l ? `${r.w}–${r.l}` : "–");
+const typeOf = (civ: string) => civInfo(civ)?.type.replace(/ civilization$/i, "") ?? "";
 
 export function CabinScreen() {
   const q = new URLSearchParams(location.search);
   const team: Team = q.get("team")?.toUpperCase() === "B" ? "B" : "A";
-  const side = team === "A" ? "a" : "b";
+  const side: Side = team === "A" ? "a" : "b";
   const wantCode = q.get("series")?.toUpperCase() ?? null;
-  const showRef = q.get("ref") !== "0";
-  const refSecs = Math.max(6, Math.min(60, Number(q.get("secs")) || 14));
 
   const { state } = useHubState();
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
-  const s: Series | null = (wantCode ? series.find((x) => x.code.toUpperCase() === wantCode) : null)
-    ?? series.find((x) => x.status === "live") ?? nextSeries(series) ?? null;
+  const drafts = useSeriesDrafts() ?? [];
+  const allGames = useSeriesGames() ?? [];
+  const s: Series | null = (wantCode ? series.find((x) => x.code.toUpperCase() === wantCode) : null) ?? cabinSetOf(series, state.show.cabinSet);
+  const action = q.get("screen") === "action";
   const pair = useSeriesDraftPair(s?.id ?? null);
-  const games = useSeriesGames(s?.id ?? null) ?? [];
+  const clock = useSeriesClock(s?.id ?? null);
   const now = useClock();
-  useEffect(() => { document.title = `LOS6 · Cabin ${team}`; }, [team]);
+  useEffect(() => { document.title = `LOS6 · Cabin ${team} · ${action ? "action" : "intelligence"}`; }, [team, action]);
 
-  const nameOf = (x: Series, sd: "a" | "b") => teamAt(teams, sideTeam(x, sd, series, teams.length)) ?? { name: (sd === "a" ? x.seed_a : x.seed_b) ?? "To be decided", color: "#6b5a45", players: [] };
-  const sheet = s ? seriesSheet(s, side, pair.maps, pair.civs, games) : null;
-  const us = s ? nameOf(s, side) : null, them = s ? nameOf(s, side === "a" ? "b" : "a") : null;
+  const idx = (x: Series, sd: Side) => sideTeam(x, sd, series, teams.length);
+  const nameOf = (i: number | null): T => teamAt(teams, i) ?? { name: "To be decided", color: "#6b5a45", players: [] };
+  const usI = s ? idx(s, side) : null, themI = s ? idx(s, side === "a" ? "b" : "a") : null;
+  const us = nameOf(usI), them = nameOf(themI);
+  const sideIn = (who: number | null) => (x: Series): Side | null => (who === null ? null : idx(x, "a") === who ? "a" : idx(x, "b") === who ? "b" : null);
+  const opp = useMemo(() => (themI === null ? null : scouting(themI, series, drafts, allGames, sideIn(themI), s?.id)), [themI, series, drafts, allGames, s?.id]);
+  const ours = useMemo(() => (usI === null ? null : scouting(usI, series, drafts, allGames, sideIn(usI), s?.id)), [usI, series, drafts, allGames, s?.id]);
+  const sheet = s ? seriesSheet(s, side, pair.maps, pair.civs, allGames) : null;
+  const gameOn = !!s && (clock ?? []).some((r) => r.series_id === s.id && r.game > 0 && !r.ended_at);
+  const phase = phaseOf(sheet, gameOn);
   const msg = state.show.cabinMsg?.[team];
 
   return (
     <Stage solid>
       <BrandStage corners={false} />
       <div className="cb">
-        <header className="cb-head" style={{ ["--us" as string]: us?.color ?? "#b8893a" }}>
+        <header className="cb-head">
           <div className="cb-who">
-            <span className="cb-kicker">Cabin {team}</span>
-            {us && <div className="cb-team"><TeamCrest name={us.name} className="cb-crest" /><b>{us.name}</b></div>}
+            <span className="cb-kicker">Cabin {team} · {action ? "your screen" : "competitive intelligence"}</span>
+            <div className="cb-team"><TeamCrest name={us.name} className="cb-crest" /><b>{us.name}</b></div>
           </div>
-          {s && sheet && them && (
+          {s && sheet && (
             <div className="cb-set">
               <span className="cb-kicker">{s.label} · best of {s.best_of}{s.status === "upcoming" && s.starts_at ? ` · ${lahoreTime(s.starts_at)}` : ""}</span>
               <div className="cb-score"><b>{sheet.score[side]}</b><i>–</i><b>{sheet.score[side === "a" ? "b" : "a"]}</b><span>vs {them.name}</span></div>
@@ -71,123 +90,364 @@ export function CabinScreen() {
           )}
           <div className="cb-clock">
             <b>{lahoreNow(now)}</b>
-            {sheet?.nextGame && <span>Game {sheet.nextGame}{sheet.nextMap ? ` · ${sheet.nextMap}` : ""}</span>}
-            {sheet?.over && <span>Set over</span>}
+            <span className={`cb-phase p-${phase}`}>{PHASE_LABEL[phase]}{sheet?.pick ? ` · game ${sheet.pick.game} · ${sheet.pick.side === side ? "you pick" : "they pick"}` : sheet?.nextGame && (phase === "pregame" || phase === "game") ? ` · game ${sheet.nextGame}${sheet.nextMap ? ` on ${sheet.nextMap}` : ""}` : ""}</span>
           </div>
         </header>
 
         {msg?.text?.trim() && <div className="cb-msg" key={msg.at ?? 0}><span>From the admins</span>{msg.text}</div>}
 
-        {!s && <div className="cb-empty"><b>No set right now.</b><span>This screen fills in by itself when your next set starts.</span></div>}
-        {s && sheet && (
-          <div className={`cb-body${showRef ? "" : " no-ref"}`}>
-            <Civs sheet={sheet} />
-            <Maps sheet={sheet} />
-            {showRef && <Reference civs={sheet.ours} secs={refSecs} />}
-          </div>
+        {!s ? <div className="cb-empty"><b>No set right now.</b><span>This screen fills in by itself when your next set starts.</span></div>
+          : action ? <ActionScreen team={team} side={side} s={s} sheet={sheet!} phase={phase} pair={pair} them={them} us={us} opp={opp} ours={ours} mode={state.show.cabinAction?.[team] ?? "auto"} flashSecs={state.show.cabinPickFlash ?? DEFAULT_PICK_FLASH} keyParam={q.get("key")} />
+          : (
+          <>
+            <div className="cb-body">
+              <Opponent team={them} sc={opp} />
+              <Main phase={phase} sheet={sheet!} opp={opp} ours={ours} pair={pair} series={series} drafts={drafts} games={allGames} them={them} />
+            </div>
+            <DraftStrip sheet={sheet!} pair={pair} side={side} />
+          </>
         )}
       </div>
     </Stage>
   );
 }
 
-function CivTile({ c, small }: { c: SheetCiv; small?: boolean }) {
+// ---------------------------------------------------------------- the opponent (always)
+
+function Face({ p, size = 52 }: { p: T["players"][number]; size?: number }) {
+  const face = useFace({ id: p.user_id, url: p.avatar, name: p.name });
+  const src = p.photo ?? face ?? p.avatar;
+  return <span className="cb-face" style={{ width: size, height: size }}>{src ? <img src={src} alt="" /> : <b>{p.name.slice(0, 1)}</b>}</span>;
+}
+
+function Opponent({ team, sc }: { team: T; sc: Scouting | null }) {
+  const sets = sc?.sets ?? [];
+  const w = sets.filter((x) => x.won).length, l = sets.filter((x) => x.won === false).length;
+  const gw = sets.reduce((n, x) => n + x.maps.filter((m) => m.won).length, 0), gl = sets.reduce((n, x) => n + x.maps.filter((m) => !m.won).length, 0);
+  const { pocket } = pocketRead(sc);
   return (
-    <div className={`cb-civ${c.game ? " is-played" : ""}${small ? " sm" : ""}`}>
-      <img src={civEmblem(c.civ)} alt="" />
-      <span className="cb-civ-name">{c.civ}</span>
-      {c.game && (
-        <span className={`cb-civ-used${c.won === true ? " won" : c.won === false ? " lost" : ""}`}>
-          G{c.game}{c.player ? ` · ${c.player}` : ""}{c.position ? ` · ${c.position}` : ""}{c.won === true ? " · W" : c.won === false ? " · L" : ""}
-        </span>
-      )}
+    <section className="cb-opp">
+      <h2 className="cb-h">Their team</h2>
+      <div className="cb-opp-head"><TeamCrest name={team.name} className="cb-opp-crest" /><div><b>{team.name}</b><span>{sets.length ? `${w}–${l} in sets · ${gw}–${gl} in games` : "No sets played yet"}</span></div></div>
+      <div className="cb-opp-players">
+        {team.players.map((p) => {
+          const st = sc?.players.find((x) => x.name.toLowerCase() === p.name.toLowerCase());
+          const isPocket = pocket && st && pocket.name === st.name;
+          return (
+            <div key={p.user_id} className={`cb-opp-p${isPocket ? " is-pocket" : ""}`}>
+              <Face p={p} />
+              <span className="cb-opp-n"><b>{p.name}</b><small>{st ? `${st.pocket} pocket · ${st.flank} flank · won ${st.civs.filter((c) => c.won).length}/${st.civs.length}` : "no games yet"}</small></span>
+              <span className="cb-opp-civs">{st?.top.slice(0, 3).map((c) => <img key={c.name} src={civEmblem(c.name)} alt={c.name} title={c.name} />)}</span>
+            </div>
+          );
+        })}
+      </div>
+      {pocket && <p className="cb-note"><b>Pocket:</b> {pocket.name} has played pocket {pocket.pocket} of {pocket.pocket + pocket.flank} games.</p>}
+      {sets.length > 0 && <div className="cb-opp-sets">{sets.map((x) => <span key={x.code} className={x.won ? "won" : x.won === false ? "lost" : ""}><b>{x.code}</b> {x.won === null ? "on" : x.won ? "won" : "lost"} {x.score}</span>)}</div>}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- by phase
+
+type MainProps = { phase: Phase; sheet: SeriesSheet; opp: Scouting | null; ours: Scouting | null; pair: ReturnType<typeof useSeriesDraftPair>; series: Series[]; drafts: ReturnType<typeof useSeriesDrafts> & object; games: ReturnType<typeof useSeriesGames> & object; them: T };
+
+function Main(p: MainProps) {
+  if (p.phase === "civs") return <><CivDraft {...p} /><TheirPicks {...p} /></>;
+  if (p.phase === "pick") return <><CivsLeft {...p} /><PickMaps {...p} /></>;
+  if (p.phase === "pregame" || p.phase === "game" || p.phase === "over") return <><CivsLeft {...p} /><NextMap {...p} /></>;
+  return <><Maps {...p} /><EventMeta {...p} /></>;
+}
+
+const NOW_LABEL: Record<MapRow["now"], string> = { open: "Open", "banned-us": "We banned", "banned-them": "They banned", "picked-us": "Our pick", "picked-them": "Their pick", admin: "Game 1" };
+
+function Maps({ sheet, pair, opp, ours, games, series }: MainProps) {
+  const rows = mapIntel(sheet, pair.maps, opp, ours, games, series);
+  const order: MapRow["now"][] = ["admin", "open", "picked-us", "picked-them", "banned-us", "banned-them"];
+  rows.sort((a, b) => order.indexOf(a.now) - order.indexOf(b.now));
+  return (
+    <section className="cb-main">
+      <h2 className="cb-h">The maps <small>their habits and both records</small></h2>
+      <div className="cb-maps">
+        {rows.map((r) => {
+          const pool = findMap(r.map);
+          return (
+            <div key={r.map} className={`cb-maprow n-${r.now}`}>
+              {pool ? <img src={mapIcon(pool.slug)} alt="" /> : <i />}
+              <span className="cb-maprow-t"><b>{r.map}</b><small>{pool ? KIND_LABEL[pool.kind] : ""}{r.games ? ` · ${r.games} game${r.games === 1 ? "" : "s"} at the event` : ""}</small></span>
+              <span className={`cb-pill n-${r.now}`}>{NOW_LABEL[r.now]}</span>
+              <span className="cb-maprow-h">{r.admin ? "" : r.theyPicked || r.theyBanned ? `They: ${r.theyPicked ? `picked ×${r.theyPicked}` : ""}${r.theyPicked && r.theyBanned ? ", " : ""}${r.theyBanned ? `banned ×${r.theyBanned}` : ""}` : "They: never drafted it"}</span>
+              <span className="cb-maprow-r"><small>them</small>{rec(r.them)}</span>
+              <span className="cb-maprow-r"><small>us</small>{rec(r.us)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function EventMeta({ series, drafts, games }: MainProps) {
+  const m = meta(series, drafts, games);
+  return (
+    <section className="cb-side">
+      <h2 className="cb-h">The event so far <small>{m.sets} civ draft{m.sets === 1 ? "" : "s"}</small></h2>
+      {m.sets ? (
+        <>
+          <h3 className="cb-h3">Most picked</h3>
+          <div className="cb-chips">{m.picks.slice(0, 8).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div>
+          <h3 className="cb-h3">Most banned</h3>
+          <div className="cb-chips">{m.bans.slice(0, 6).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div>
+          <h3 className="cb-h3">Winning most</h3>
+          <div className="cb-chips">{m.winners.slice(0, 6).map((x) => <CivChip key={x.civ} civ={x.civ} n={`${x.w}/${x.g}`} />)}</div>
+        </>
+      ) : <p className="cb-wait">Nothing yet: the first sets fill this in.</p>}
+    </section>
+  );
+}
+
+const CivChip = ({ civ, n, dim, tag }: { civ: string; n?: string; dim?: boolean; tag?: string }) => (
+  <span className={`cb-chip${dim ? " is-dim" : ""}`}><img src={civEmblem(civ)} alt="" /><b>{civ}</b>{n && <i>{n}</i>}{tag && <em>{tag}</em>}</span>
+);
+
+function CivDraft({ sheet, pair, opp }: MainProps) {
+  const { favourites, likelyBans } = civIntel(opp, pair.civs, sheet.side);
+  const free = favourites.filter((f) => f.free);
+  return (
+    <section className="cb-main">
+      <h2 className="cb-h">Their civ habits <small>{opp?.sets.length ? `from ${opp.sets.length} set${opp.sets.length === 1 ? "" : "s"}` : "no history yet"}</small></h2>
+      {favourites.length ? (
+        <>
+          <h3 className="cb-h3">Their favourites, still free <small>{free.length} of {favourites.length}</small></h3>
+          <div className="cb-chips big">{favourites.map((f) => <CivChip key={f.civ} civ={f.civ} n={`picked ×${f.picked}${f.played ? ` · won ${f.won}/${f.played}` : ""}`} dim={!f.free} tag={f.takenBy === "ban" ? "banned" : f.takenBy === "us" ? "ours" : f.takenBy === "them" ? "theirs" : undefined} />)}</div>
+          {likelyBans.length > 0 && <><h3 className="cb-h3">They usually ban</h3><div className="cb-chips">{likelyBans.map((f) => <CivChip key={f.civ} civ={f.civ} n={`×${f.banned}`} dim={!f.free} />)}</div></>}
+        </>
+      ) : <p className="cb-wait">They haven't drafted yet: nothing to read. Their first set fills this in.</p>}
+    </section>
+  );
+}
+
+function TheirPicks({ sheet }: MainProps) {
+  return (
+    <section className="cb-side">
+      <h2 className="cb-h">Their picks so far <small>what each lacks</small></h2>
+      {sheet.theirs.length ? (
+        <div className="cb-lacks">
+          {sheet.theirs.map((c) => {
+            const i = civInfo(c.civ);
+            return <div key={c.civ}><CivChip civ={c.civ} tag={typeOf(c.civ)} />{i?.lacks.length ? <small>No {i.lacks.slice(0, 4).join(", ")}</small> : null}</div>;
+          })}
+        </div>
+      ) : <p className="cb-wait">Their picks show here as they make them.</p>}
+      {sheet.ours.length > 0 && <><h3 className="cb-h3">Ours so far</h3><div className="cb-chips">{sheet.ours.map((c) => <CivChip key={c.civ} civ={c.civ} />)}</div></>}
+    </section>
+  );
+}
+
+function CivsLeft({ sheet, opp }: MainProps) {
+  const left = sheet.theirs.filter((c) => !c.game);
+  const who = (civ: string) => (opp?.players ?? []).filter((p) => p.civs.some((x) => x.civ === civ)).map((p) => p.name);
+  const { pocket } = pocketRead(opp);
+  return (
+    <section className="cb-main">
+      <h2 className="cb-h">Their civs left <small>{left.length} not played yet in this set</small></h2>
+      <div className="cb-left">
+        {left.map((c) => {
+          const i = civInfo(c.civ), p = who(c.civ), played = opp?.played.find((x) => x.civ === c.civ);
+          return (
+            <div key={c.civ} className="cb-left-c">
+              <img src={civEmblem(c.civ)} alt="" />
+              <span><b>{c.civ}</b><small>{typeOf(c.civ)}</small>
+                {(p.length > 0 || played) && <small className="cb-hist">{played ? `won ${played.wins}/${played.games} before` : ""}{p.length ? `${played ? " · " : ""}played by ${p.join(", ")}` : ""}</small>}
+                {i?.lacks.length ? <small className="cb-no">No {i.lacks.slice(0, 3).join(", ")}</small> : null}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      {sheet.theirs.some((c) => c.game) && <p className="cb-note"><b>Played already:</b> {sheet.theirs.filter((c) => c.game).map((c) => `${c.civ} (G${c.game}${c.player ? `, ${c.player}` : ""}${c.position ? ` ${c.position}` : ""})`).join(" · ")}</p>}
+      {pocket && <p className="cb-note"><b>Expect in the pocket:</b> {pocket.name} ({pocket.pocket} of {pocket.pocket + pocket.flank} games so far).</p>}
+    </section>
+  );
+}
+
+function NextMap({ sheet, opp, ours, series, drafts, games }: MainProps) {
+  const name = sheet.nextMap;
+  const pool = findMap(name);
+  const r = (sc: Scouting | null) => { const x = { w: 0, l: 0 }; for (const s of sc?.sets ?? []) for (const g of s.maps) if (name && (g.map ?? "").toLowerCase() === name.toLowerCase()) { if (g.won) x.w++; else x.l++; } return x; };
+  const m = meta(series, drafts, games, name);
+  if (!name || !pool) return <section className="cb-side"><h2 className="cb-h">The next map</h2><p className="cb-wait">Shows once the next game's map is set.</p></section>;
+  return (
+    <section className="cb-side">
+      <h2 className="cb-h">Next map · {pool.name}</h2>
+      <div className="cb-nm"><img src={mapIcon(pool.slug)} alt="" /><div><b>{pool.name}</b><span>{KIND_LABEL[pool.kind]} · {pool.hook}</span></div></div>
+      <ul className="cb-ul">{[...mapNotes(pool.name), ...pool.facts].slice(0, 5).map((f) => <li key={f}>{f}</li>)}</ul>
+      <div className="cb-recs"><span><small>Them here</small>{rec(r(opp))}</span><span><small>Us here</small>{rec(r(ours))}</span><span><small>Games here</small>{m.winners.length ? games.filter((g) => g.winner && (g.map ?? "").toLowerCase() === name.toLowerCase()).length : 0}</span></div>
+      {m.winners.length > 0 && <><h3 className="cb-h3">Civs that win here</h3><div className="cb-chips">{m.winners.slice(0, 6).map((x) => <CivChip key={x.civ} civ={x.civ} n={`${x.w}/${x.g}`} />)}</div></>}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- the map pick, on the Intel screen
+
+const recOn = (sc: Scouting | null, map: string) => { const x = { w: 0, l: 0 }; for (const s of sc?.sets ?? []) for (const g of s.maps) if ((g.map ?? "").toLowerCase() === map.toLowerCase()) { if (g.won) x.w++; else x.l++; } return x; };
+
+/** While the team that lost picks the next map: each map left with both records and what it's like. */
+function PickMaps({ sheet, opp, ours }: MainProps) {
+  const p = sheet.pick!;
+  return (
+    <section className="cb-side">
+      <h2 className="cb-h">Game {p.game} · {p.side === sheet.side ? "your pick" : "their pick"}</h2>
+      <div className="cb-pickmaps">
+        {p.options.map((m) => {
+          const pool = findMap(m);
+          return (
+            <div key={m}>
+              {pool && <img src={mapIcon(pool.slug)} alt="" />}
+              <span><b>{m}</b><small>{mapNotes(m)[0] ?? pool?.hook ?? ""}</small></span>
+              <span className="cb-maprow-r"><small>them</small>{rec(recOn(opp, m))}</span>
+              <span className="cb-maprow-r"><small>us</small>{rec(recOn(ours, m))}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- the set's draft, along the bottom of the Intel screen
+
+function DraftStrip({ sheet, pair, side }: { sheet: SeriesSheet; pair: ReturnType<typeof useSeriesDraftPair>; side: Side }) {
+  const bans = (d: typeof pair.civs, who: Side) => (d?.entries ?? []).filter((e) => (e.action === "ban" || e.action === "snipe") && (e.side === "host" ? "a" : "b") === who).map((e) => e.name);
+  if (sheet.mapDraft === "none" && sheet.civDraft === "none") return null;
+  const em = (civ: string, dim: boolean) => <img key={civ} src={civEmblem(civ)} alt={civ} title={civ} className={dim ? "is-dim" : ""} />;
+  return (
+    <div className="cb-strip">
+      <div className="cb-strip-maps">
+        <span className="cb-strip-l">Maps</span>
+        {sheet.maps.map((m) => <span key={m.map} className={`cb-strip-map${m.winner ? " is-played" : ""}`}>{m.game ? `G${m.game} ` : ""}{m.map}<small>{m.by === "admin" ? "admin" : m.by === side ? "ours" : "theirs"}</small></span>)}
+        {(sheet.mapBans.ours.length > 0 || sheet.mapBans.theirs.length > 0) && <span className="cb-strip-ban">banned {[...sheet.mapBans.ours, ...sheet.mapBans.theirs].join(", ")}</span>}
+      </div>
+      <div className="cb-strip-civs">
+        <span className="cb-strip-l">Ours</span><span className="cb-strip-em">{sheet.ours.map((c) => em(c.civ, !!c.game))}</span>
+        <span className="cb-strip-l">Theirs</span><span className="cb-strip-em">{sheet.theirs.map((c) => em(c.civ, !!c.game))}</span>
+        {(bans(pair.civs, side).length > 0 || bans(pair.civs, side === "a" ? "b" : "a").length > 0) && <span className="cb-strip-ban">banned {[...bans(pair.civs, side), ...bans(pair.civs, side === "a" ? "b" : "a")].join(", ")}</span>}
+        {sheet.civDraft === "running" && <span className="cb-strip-live">civ draft live</span>}
+      </div>
     </div>
   );
 }
 
-function Civs({ sheet }: { sheet: SeriesSheet }) {
-  const left = sheet.ours.filter((c) => !c.game).length;
+// ---------------------------------------------------------------- the Action screen
+
+function useTick(ms = 1000) {
+  const [, set] = useState(0);
+  useEffect(() => { const t = setInterval(() => set((x) => x + 1), ms); return () => clearInterval(t); }, [ms]);
+}
+const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(Math.max(0, secs) % 60).padStart(2, "0")}`;
+
+type ActionProps = {
+  team: Team; side: Side; s: Series; sheet: SeriesSheet; phase: Phase; pair: ReturnType<typeof useSeriesDraftPair>;
+  us: T; them: T; opp: Scouting | null; ours: Scouting | null; mode: "auto" | "welcome" | "off"; flashSecs: number; keyParam: string | null;
+};
+
+function ActionScreen(p: ActionProps) {
+  if (p.mode === "off") return <div className="cb-off" />;
+  if (p.mode === "welcome") return <Welcome {...p} />;
+  // a draft of this set running (or started and waiting for its turns): the captain drafts right here
+  const row = p.pair.rows.maps && !p.pair.maps?.done ? p.pair.rows.maps : p.pair.rows.civs && !p.pair.civs?.done ? p.pair.rows.civs : null;
+  if (row && p.sheet.games.length === 0) return <DraftHere {...p} draftId={row.draft_id} kind={row.kind} />;
+  if (p.phase === "before" || p.phase === "maps" || p.phase === "civs") return <Welcome {...p} />;
+  if (p.sheet.pick) return <PickBoard {...p} />;
+  if (p.phase === "over") return <Big kicker="Set over" title={p.sheet.score[p.side] > p.sheet.score[p.side === "a" ? "b" : "a"] ? "You won the set" : "Set lost"} sub={`${p.sheet.score[p.side]}–${p.sheet.score[p.side === "a" ? "b" : "a"]} against ${p.them.name}. Interviews next: stay close.`} />;
+  const map = p.sheet.nextMap, pool = findMap(map);
+  if (p.phase === "game") return <Big kicker={`Game ${p.sheet.nextGame} · in progress`} title={map ?? ""} sub="Good luck. Pause only for technical problems: up to 5 minutes per team per game." img={pool ? mapIcon(pool.slug) : undefined} />;
   return (
-    <section className="cb-civs">
-      <h2 className="cb-h">Our civs <small>{sheet.civDraft === "running" ? "the draft is running" : sheet.ours.length ? `${left} not played yet` : ""}</small></h2>
-      {sheet.ours.length ? (
-        <div className={`cb-grid n${sheet.ours.length}`}>{sheet.ours.map((c) => <CivTile key={c.civ} c={c} />)}</div>
-      ) : (
-        <p className="cb-wait">{sheet.civDraft === "none" ? "Your civs show here as soon as the civ draft starts." : "Waiting for the first pick…"}</p>
-      )}
-      {sheet.theirs.length > 0 && (
-        <>
-          <h2 className="cb-h cb-h2">Their civs <small>{sheet.theirs.filter((c) => !c.game).length} not played yet</small></h2>
-          <div className="cb-grid-sm">{sheet.theirs.map((c) => <CivTile key={c.civ} c={c} small />)}</div>
-        </>
-      )}
-      {(sheet.bans.ours.length > 0 || sheet.bans.theirs.length > 0) && (
-        <p className="cb-bans"><b>Banned</b> by us: {sheet.bans.ours.join(", ") || "–"} · by them: {sheet.bans.theirs.join(", ") || "–"}</p>
-      )}
-    </section>
+    <Big kicker={`Game ${p.sheet.nextGame ?? ""} next`} title={map ?? "Map to be set"} img={pool ? mapIcon(pool.slug) : undefined}
+      sub="Tell the crew your line-up: each player's civ, flank or pocket. Fill in your book's page 2 if you haven't."
+      notes={map ? mapNotes(map) : []} />
   );
 }
 
-function Maps({ sheet }: { sheet: SeriesSheet }) {
+function Big({ kicker, title, sub, img, notes }: { kicker: string; title: string; sub?: string; img?: string; notes?: string[] }) {
   return (
-    <section className="cb-maps">
-      <h2 className="cb-h">Maps</h2>
-      <ol className="cb-maplist">
-        {sheet.maps.map((m) => {
-          const pool = findMap(m.map);
-          const next = sheet.nextMap && m.map.toLowerCase() === sheet.nextMap.toLowerCase() && !m.winner;
+    <div className="cb-big">
+      {img && <img src={img} alt="" />}
+      <span className="cb-kicker">{kicker}</span>
+      <b>{title}</b>
+      {sub && <p>{sub}</p>}
+      {notes && notes.length > 0 && <ul className="cb-ul">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+    </div>
+  );
+}
+
+function Welcome({ us, s, sheet }: ActionProps) {
+  return (
+    <div className="cb-big cb-welcome">
+      <TeamCrest name={us.name} kind="badge" className="cb-welcome-badge" />
+      <span className="cb-kicker">{s.label}{s.starts_at ? ` · ${lahoreTime(s.starts_at)}` : ""}</span>
+      <b>Welcome, {us.name}</b>
+      <ol className="cb-steps">
+        <li>Log in to Steam and the game; check your hotkeys and settings.</li>
+        <li>{sheet.mapDraft === "none" ? "Your captain drafts on this screen when the admin starts the draft. Open your book at this set's page 1 and plan it together." : "The drafts are running: your captain drafts on this screen."}</li>
+        <li>The other screen shows what we know about your opponent, all set long.</li>
+      </ol>
+    </div>
+  );
+}
+
+/** The captain's draft, on this screen (our /draft page, as this team's captain). Simulated drafts just show how far they are. */
+function DraftHere({ side, draftId, kind, pair }: ActionProps & { draftId: string; kind: "maps" | "civs" }) {
+  if (/^(sim|random)-/.test(draftId)) {
+    const d = kind === "maps" ? pair.maps : pair.civs;
+    return <Big kicker={`${kind === "maps" ? "Map" : "Civ"} draft · simulated`} title={`Turn ${Math.min((d?.next ?? 0) + 1, d?.turns.length ?? 0)} of ${d?.turns.length ?? 0}`} sub="A simulator draft: on the day, the captain drafts here with the mouse." />;
+  }
+  return <iframe className="cb-frame" src={page(`/draft?d=${encodeURIComponent(draftId)}&as=${side}`)} title="Your draft" />;
+}
+
+/** After a game: the team that lost picks the next map here; the other team sees them picking. Flashes after a while. */
+function PickBoard({ team, side, s, sheet, them, opp, ours, flashSecs, keyParam }: ActionProps) {
+  useTick(1000);
+  const p = sheet.pick!;
+  const mine = p.side === side;
+  const secs = Math.max(0, Math.round((Date.now() - Date.parse(p.since)) / 1000));
+  const flash = mine && secs >= flashSecs;
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const confirm = async () => {
+    if (!chosen || !keyParam) return;
+    setBusy(true); setErr(null);
+    try { await cabinMapPick(team, keyParam, s.id, p.game, chosen); } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <div className={`cb-pick${flash ? " is-flash" : ""}${mine ? "" : " is-theirs"}`}>
+      <div className="cb-pick-head">
+        <span className="cb-kicker">Game {p.game} · {mine ? "you lost the last game: you pick the map" : `${them.name} pick the map`}</span>
+        <b>{mine ? "Pick the next map" : `${them.name} are picking…`}</b>
+        <span className="cb-pick-time">{mmss(secs)}</span>
+      </div>
+      <div className="cb-pick-maps">
+        {p.options.map((m) => {
+          const pool = findMap(m);
           return (
-            <li key={m.map} className={`${m.winner ? "is-played" : ""}${next ? " is-next" : ""}`}>
-              {pool ? <img src={mapIcon(pool.slug)} alt="" /> : <i />}
-              <span className="cb-map-t">
-                <b>{m.map}</b>
-                <small>{pool ? KIND_LABEL[pool.kind] : ""}{m.by === "admin" ? " · game 1" : m.by === sheet.side ? " · our pick" : " · their pick"}</small>
-              </span>
-              <span className={`cb-map-r${m.winner ? (m.winner === sheet.side ? " won" : " lost") : ""}`}>
-                {m.winner ? `G${m.game} · ${m.winner === sheet.side ? "Won" : "Lost"}` : next ? "Next" : ""}
-              </span>
-            </li>
+            <button key={m} className={chosen === m ? "on" : ""} disabled={!mine || busy} onClick={() => setChosen(m)}>
+              {pool && <img src={mapIcon(pool.slug)} alt="" />}
+              <b>{m}</b>
+              <small>{pool ? KIND_LABEL[pool.kind] : ""}</small>
+              <span className="cb-pick-rec">them {rec(recOn(opp, m))} · us {rec(recOn(ours, m))}</span>
+            </button>
           );
         })}
-      </ol>
-      {sheet.mapDraft === "none" && <p className="cb-wait">The drafted maps show here after the map draft.</p>}
-      {(() => {
-        const nm = sheet.nextMap ? findMap(sheet.nextMap) : null;
-        return nm ? (
-          <div className="cb-next">
-            <span className="cb-kicker">Next map · {nm.name}</span>
-            <p>{nm.hook}</p>
-            <ul>{nm.facts.map((f) => <li key={f}>{f}</li>)}</ul>
-          </div>
-        ) : null;
-      })()}
-    </section>
-  );
-}
-
-/** Turns through our civs (the ones not played yet first): what each one has and lacks. */
-function Reference({ civs, secs }: { civs: SheetCiv[]; secs: number }) {
-  const list = useMemo(() => {
-    const open = civs.filter((c) => !c.game).map((c) => c.civ);
-    return (open.length ? open : civs.map((c) => c.civ)).filter((c) => civInfo(c));
-  }, [civs.map((c) => c.civ + c.game).join("|")]);
-  const [i, setI] = useState(0);
-  useEffect(() => { const t = setInterval(() => setI((x) => x + 1), secs * 1000); return () => clearInterval(t); }, [secs]);
-  if (!list.length) return <section className="cb-ref cb-ref-empty"><h2 className="cb-h">Civ reference</h2><p className="cb-wait">Each of your civs, what it has and lacks, once the civ draft is done.</p></section>;
-  const civ = list[i % list.length];
-  const info = civInfo(civ)!;
-  return (
-    <section className="cb-ref" key={civ}>
-      <h2 className="cb-h">Civ reference <small>{(i % list.length) + 1} of {list.length}</small></h2>
-      <div className="cb-ref-head"><img src={civEmblem(civ)} alt="" /><div><b>{civ}</b><span>{info.type.replace(/ civilization$/i, "")}</span></div></div>
-      <ul className="cb-ref-bon">{info.bonuses.map((b) => <li key={b}>{b}</li>)}</ul>
-      <dl className="cb-ref-dl">
-        <dt>Unique unit</dt><dd>{info.units || "–"}</dd>
-        <dt>Unique techs</dt><dd>{info.techs.map((t) => <span key={t}>{t}</span>)}</dd>
-        <dt>Team bonus</dt><dd>{info.team || "–"}</dd>
-      </dl>
-      {info.lacks.length > 0 && <div className="cb-ref-lacks"><b>Doesn't have</b>{info.lacks.map((l) => <span key={l}>{l}</span>)}</div>}
-      <div className="cb-ref-dots">{list.map((c, k) => <i key={c} className={k === i % list.length ? "on" : ""} />)}</div>
-    </section>
+      </div>
+      {mine && (
+        <div className="cb-pick-go">
+          {keyParam ? <button disabled={!chosen || busy} onClick={confirm}>{chosen ? `Play game ${p.game} on ${chosen}` : "Tap a map, then confirm"}</button>
+            : <p>This screen can't pick (its link has no key): tell the crew your map.</p>}
+          {err && <p className="cb-err">{err}</p>}
+        </div>
+      )}
+    </div>
   );
 }

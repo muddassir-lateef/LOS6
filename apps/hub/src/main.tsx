@@ -45,6 +45,8 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/tv": lazy(() => retryImport(() => import("./pages/overlays/Tv")).then((m) => ({ default: m.TvScreen }))),
   // the screen in a team's cabin (?team=A or B): its drafted civs and maps, a civ reference, admin messages
   "/cabin": lazy(() => retryImport(() => import("./pages/Cabin")).then((m) => ({ default: m.CabinScreen }))),
+  // the printed team books (A5 notebooks; scripts/print-teambooks.sh makes one PDF per team)
+  "/teambook": lazy(() => retryImport(() => import("./pages/TeamBook")).then((m) => ({ default: m.TeamBookPage }))),
   "/placeholder": ov("Placeholder"),
   "/overlay/cam": lazy(() => retryImport(() => import("./pages/overlays/MockCam")).then((m) => ({ default: m.CamOverlay }))),
   "/overlay/joincam": lazy(() => retryImport(() => import("./pages/overlays/MockCam")).then((m) => ({ default: m.JoinCamOverlay }))),

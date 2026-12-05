@@ -49,14 +49,12 @@ Someone who signed up before but can't sign in again (forgot which Discord, new 
 - Who is in a game is checked by each visitor's own browser once a minute (from aoe2companion, free, no server of ours). If aoe2companion limits someone's connection (too many requests), the page says so and when to try again, and waits until then by itself. A game shows about a minute after it starts. Each game has a **Spectate** button that opens it in the game.
 - Clicking a player opens their **card**: ratings with win rate, streak and rank in Pakistan, recent games, favourite civs, all their linked accounts, buttons to copy the name and to open aoe2companion. A card has its own link (aoepak.com/players#profile-id). Ctrl-click still goes straight to aoe2companion. Copilot can read the list, add by link, hide, show and remove.
 
-## Team rooms
-Each player of the six teams gets a **Team room** in the app (Home → **Team room**, or **{site}/team-room**): everything before a match in one place, updating by itself as drafts finish and games are recorded.
-- **Next match**: who, when, which cabin and who bans first, both teams' place and points; while the set is on, the score, the maps and the civs each team has left.
-- **Intel on every opponent**: their sets and games, the civs they draft, ban and win with, the maps they pick and ban, each player's civs and flank or pocket, their most-played civ and the player with the most wins.
-- **Their own read** (private): tap tags for an opponent's style (Early rush, Fast Castle, Archers…), tap the player to watch out for, a line of notes.
-- **Game plan** (private): for each game of the set, the map and each player's civ (from their drafted civs) and flank or pocket. Teammates see each other's changes live.
-- **Our team**: what the others can see about them, and their civs at a glance (bonuses, unique units and techs, what each lacks).
-The notes and plans are the team's alone: the database lets only that team's players read or write them. Not the crew, not Copilot, not you. Staff can check any team's room (Control → **Team rooms**, add ?team=0 to 5) without the private parts.
+## Team books
+**Control → Printouts → Team Books** (**{site}/teambook**): a 32-page A5 notebook for each team, to give them with a pen. A dark cover with the team's badge, name and players' photos; inside, whose book it is, their sets (day, time, cabin) and the rules; **How to use this book** (one page); a map guide (every map, what it's like, its hunt, ticks for "we'd ban it / pick it / our best map"). Then three pages for every set, in the order the set happens:
+1. **Before the draft**: circle Want or Ban on each map; must-have civs, nice-to-haves, civs to avoid, our bans and theirs expected.
+2. **After the draft**: what got drafted (maps and who picked them, both teams' civs, bans), then a grid: each player's civ on each map, flank or pocket, and what we expect them to play there.
+3. **After each game**: won or lost, the civs they played and their pocket, what it came down to (circle), one change for the next game.
+Dotted notes pages make it a multiple of 4 pages for folding. One PDF per team: start the dev server, then **node scripts/print-teambooks.mjs** (from apps/hub): the PDFs land in printouts/team-books.
 
 ## What each person should read
 Send the page for their role (each opens with "Start here"): [spectators](/help/start), [players](/help/players), [captains](/help/captains), [casting manager and casters](/help/casting), [crew](/help/crew-job). Or just **{site}/help**: it asks who you are.

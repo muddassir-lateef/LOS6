@@ -8,13 +8,13 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
-import { ADMIN_MAP, CIVS, DRAFT_MAPS } from "./cmPresets";
-import type { LiveDraft } from "./draft";
+import { ADMIN_MAP, CIVS, cmPreset, DRAFT_MAPS, mapId } from "./cmPresets";
+import type { DraftEntry, LiveDraft } from "./draft";
 import type { PublishedTeam } from "./publishedTeams";
 import { planAt, seriesOf, type PlanItem } from "./runOfShow";
 import { nextSeries, putOnScoreboard, sideName, sideTeam, teamAt, teamSize, type Poll, type Series } from "./series";
 import { endGame, endSeries, startGameRows, type ClockRow } from "./seriesClock";
-import { draftPicks, randomSeriesDrafts, type SeriesDraft } from "./seriesDrafts";
+import { draftPicks, type SeriesDraft } from "./seriesDrafts";
 import { payoutFor, saveGame, settlePoll, type GameCiv, type SeriesGame, type Side } from "./seriesGames";
 import { DEFAULT_STATE, type useHubState } from "./state";
 
@@ -110,6 +110,79 @@ function winnerFor(s: Series, n: number, o: SimOptions): Side {
   return pick(["a", "b"]);
 }
 
+// ---------------------------------------------------------------- simulated teams have a style
+// So the competitive intelligence (pages/Cabin.tsx) has patterns to find, every simulated team leans the same way
+// set after set: a handful of favourite civs and maps it picks most of the time, civs it likes to ban, and one
+// player who usually takes the pocket. Fixed per team name, so a re-run gives the same styles.
+
+const hash = (t: string) => { let h = 2166136261; for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const seeded = <T,>(xs: T[], seed: string) => [...xs].sort((a, b) => hash(seed + String(a)) - hash(seed + String(b)));
+/** A team's leanings (by its name). */
+export const teamStyle = (team: string) => ({
+  civs: seeded(CIVS, team + "|civ").slice(0, 9),
+  bans: seeded(CIVS, team + "|ban").slice(0, 4),
+  maps: seeded(DRAFT_MAPS, team + "|map").slice(0, 3),
+  /** the roster player who usually plays pocket */
+  pocket: (roster: string[]) => [...roster].sort((a, b) => hash(team + "|pocket" + a) - hash(team + "|pocket" + b))[0] ?? null,
+});
+
+/** Which option a side takes on its turn: mostly from what it likes (or, banning, from what the other side likes). */
+function chooseFor(kind: "maps" | "civs", action: DraftEntry["action"], mine: string, theirs: string, free: string[]) {
+  const me = teamStyle(mine), them = teamStyle(theirs);
+  const like = action === "ban"
+    ? (kind === "maps" ? them.maps : [...me.bans, ...them.civs.slice(0, 3)])
+    : (kind === "maps" ? me.maps : me.civs);
+  const fav = like.filter((x) => free.includes(x));
+  return fav.length && Math.random() < (action === "ban" ? 0.6 : 0.7) ? pick(fav)! : pick(free)!;
+}
+
+/** Plays a draft's turns from where it is up to `upto` turns (the real preset's order), each side by its style. */
+export function simDraftTurns(kind: "maps" | "civs", host: string, guest: string, code: string, bestOf: number, size: number, from: LiveDraft | null, upto: number): LiveDraft {
+  const preset = cmPreset(kind, bestOf, size);
+  const turns = preset.turns.map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
+  const entries: DraftEntry[] = [...(from?.entries ?? [])];
+  const pool = kind === "maps" ? DRAFT_MAPS : CIVS;
+  for (let i = entries.length; i < Math.min(upto, turns.length); i++) {
+    const t = turns[i];
+    const free = pool.filter((x) => !entries.some((e) => e.name === x));
+    const name = chooseFor(kind, t.action, t.side === "host" ? host : guest, t.side === "host" ? guest : host, free);
+    entries.push({
+      side: t.side, action: t.action, option: name, name, random: false,
+      image: kind === "maps" ? `https://aoe2cm.net/images/maps/${mapId(name)}.png` : `https://aoe2cm.net/images/civemblems/${name.toLowerCase()}.png`,
+    });
+  }
+  return { title: `LOS6 ${code} · ${kind === "maps" ? "Map" : "Civ"} draft · simulated`, host, guest, entries, turns, next: entries.length, done: entries.length >= turns.length, isMaps: kind === "maps" };
+}
+
+/**
+ * The simulator's drafts in two steps, so the cabin screens can be tried mid-draft: first the map draft done and
+ * the civ draft half way (saved as running), then the civ draft finished. Saved straight to the set (no aoe2cm);
+ * End puts the event back.
+ */
+async function simDraftStep(s: Series, host: string, guest: string, by: string | null): Promise<"half" | "done"> {
+  const { data, error } = await supabase.from("series_drafts").select("*").eq("series_id", s.id).eq("practice", false).is("voided_at", null);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as SeriesDraft[];
+  const size = teamSize(s);
+  const put = async (kind: "maps" | "civs", result: LiveDraft) => {
+    const old = rows.find((r) => r.kind === kind);
+    const q = old
+      ? await supabase.from("series_drafts").update({ result }).eq("id", old.id)
+      : await supabase.from("series_drafts").insert({ series_id: s.id, kind, game: 0, draft_id: `sim-${kind}-${Math.random().toString(36).slice(2, 8)}`, host, guest, practice: false, created_by: by, result });
+    if (q.error) throw new Error(q.error.message);
+  };
+  const cur = (kind: "maps" | "civs") => (rows.find((r) => r.kind === kind)?.result ?? null) as LiveDraft | null;
+  const maps = cur("maps"), civs = cur("civs");
+  if (!maps?.done) await put("maps", simDraftTurns("maps", host, guest, s.code, s.best_of, size, maps, 99));
+  if (!civs || (!civs.done && !civs.entries.length)) {
+    const total = cmPreset("civs", s.best_of, size).turns.length;
+    await put("civs", simDraftTurns("civs", host, guest, s.code, s.best_of, size, null, Math.ceil(total / 2)));
+    return "half";
+  }
+  await put("civs", simDraftTurns("civs", host, guest, s.code, s.best_of, size, civs, 999));
+  return "done";
+}
+
 // ---------------------------------------------------------------- a line-up
 
 /**
@@ -119,6 +192,8 @@ function winnerFor(s: Series, n: number, o: SimOptions): Side {
  */
 export function simLineup(x: {
   n: number; size: number; maps: string[]; civs: Record<Side, string[]>; rosters: Record<Side, string[]>; before: SeriesGame[];
+  /** team names: each team's usual pocket player takes the pocket most of the time */
+  teams?: Record<Side, string>;
 }): { map: string; civs: GameCiv[] } {
   const playedMaps = new Set(x.before.map((g) => g.map).filter(Boolean));
   const map = x.n === 1 ? ADMIN_MAP : pick(x.maps.filter((m) => !playedMaps.has(m) && m !== ADMIN_MAP)) ?? pick(DRAFT_MAPS.filter((m) => !playedMaps.has(m))) ?? ADMIN_MAP;
@@ -131,7 +206,10 @@ export function simLineup(x: {
     if (left.length < x.size) left = [...left, ...shuffle(CIVS.filter((c) => !played.has(c) && !taken.has(c) && !left.includes(c)))];
     const was = prev?.civs.filter((c) => c.side === side) ?? [];
     const who = was.length ? was.map((c) => c.player ?? null) : shuffle(x.rosters[side]);
-    const pockets = was.length ? null : new Set(shuffle(Array.from({ length: x.size }, (_, i) => i)).slice(0, x.size - 2));
+    let pockets = was.length ? null : new Set(shuffle(Array.from({ length: x.size }, (_, i) => i)).slice(0, x.size - 2));
+    // a simulated team's usual pocket player plays pocket three games in four
+    const usual = x.teams ? teamStyle(x.teams[side]).pocket(x.rosters[side]) : null;
+    if (pockets && usual && x.size === 3 && Math.random() < 0.75 && who.includes(usual)) pockets = new Set([who.indexOf(usual)]);
     for (let i = 0; i < x.size; i++) {
       const civ = left[i];
       taken.add(civ);
@@ -209,27 +287,43 @@ export async function simNext(w: SimWorld, o: SimOptions): Promise<string> {
   const mine = d.drafts.filter((r) => r.series_id === s.id);
   const done = (k: "maps" | "civs") => (mine.find((r) => r.kind === k)?.result as LiveDraft | null)?.done;
   if (!done("maps") || !done("civs")) {
-    await randomSeriesDrafts({ seriesId: s.id, code: s.code, host: n.a, guest: n.b, bestOf: s.best_of, size: teamSize(s), by: w.by });
+    const stage = await simDraftStep(s, n.a, n.b, w.by);
+    if (stage === "half") return `Map draft done; the civ draft is half way (each team picks by its style). The cabin screens show the draft intelligence now. Next finishes it.`;
     const set = (await supabase.from("series_clock").select("started_at").eq("series_id", s.id).eq("game", 0).maybeSingle()).data as { started_at: string } | null;
     const j = o.realistic ? topUp(set ? Date.parse(set.started_at) : null, o.draft) : 0;
     if (j) await simJump(j);
-    return `Drafts done (random picks)${o.realistic ? ` after ${o.draft} min` : ""}: game 1 can start.`;
+    return `Drafts done${o.realistic ? ` after ${o.draft} min` : ""}: game 1 can start. The cabin screens show the intelligence for game 1.`;
   }
   // the next game: line-up saved, game starts
   const nGame = recorded.length + 1;
   const civDraft = mine.find((r) => r.kind === "civs")?.result as LiveDraft;
   const mapDraft = mine.find((r) => r.kind === "maps")?.result as LiveDraft;
+  // after a game the team that lost picks the next map from the drafted ones left (the cabins' Action screens show
+  // the pick until it's made); the last map left needs no pick
+  const drafted = [...draftPicks(mapDraft, "a"), ...draftPicks(mapDraft, "b")];
+  const used = new Set(games.map((g) => (g.map ?? "").toLowerCase()).filter(Boolean));
+  const left = drafted.filter((m) => !used.has(m.toLowerCase()));
+  const setup = games.find((g) => g.game === nGame);
+  if (nGame > 1 && !setup?.map && left.length > 1) {
+    const lost: Side = recorded[recorded.length - 1].winner === "a" ? "b" : "a";
+    const map = chooseFor("maps", "pick", lost === "a" ? n.a : n.b, lost === "a" ? n.b : n.a, left);
+    await saveGame({ series_id: s.id, game: nGame, map, winner: null, civs: [] });
+    return `${lost === "a" ? n.a : n.b} (lost game ${nGame - 1}) pick ${map} for game ${nGame}.`;
+  }
   const roster = (side: Side) => teamAt(w.teams, sideTeam(s, side, d.series, w.teams.length))?.players.map((p) => p.name) ?? [];
   const lu = simLineup({
     n: nGame, size: teamSize(s), maps: [...draftPicks(mapDraft, "a"), ...draftPicks(mapDraft, "b")],
     civs: { a: draftPicks(civDraft, "a"), b: draftPicks(civDraft, "b") }, rosters: { a: roster("a"), b: roster("b") }, before: recorded,
+    teams: { a: n.a, b: n.b },
   });
   if (o.realistic && nGame > 1) {
     const lastEnd = rows.filter((r) => r.game > 0 && r.ended_at).map((r) => Date.parse(r.ended_at!)).sort((a, b) => b - a)[0] ?? null;
     const j = topUp(lastEnd, o.gap);
     if (j) await simJump(j);
   }
-  await saveGame({ series_id: s.id, game: nGame, map: lu.map, winner: null, civs: lu.civs });
+  const map = setup?.map ?? (nGame > 1 && left.length === 1 ? left[0] : lu.map);
+  lu.map = map;
+  await saveGame({ series_id: s.id, game: nGame, map, winner: null, civs: lu.civs });
   await startGameRows(s, nGame);
   return `Game ${nGame} started on ${lu.map}${o.realistic && nGame > 1 ? ` after a ${o.gap} min changeover` : ""}: ${lu.civs.filter((c) => c.side === "a").map((c) => c.civ).join(", ")} vs ${lu.civs.filter((c) => c.side === "b").map((c) => c.civ).join(", ")}.`;
 }
@@ -237,7 +331,7 @@ export async function simNext(w: SimWorld, o: SimOptions): Promise<string> {
 /** Plays steps until the set on air is finished (or `sets` sets are), then stops. */
 export async function simPlay(w: SimWorld, o: SimOptions, sets = 1, onStep?: (t: string) => void) {
   let finished = 0, steps = 0;
-  while (finished < sets && steps < 200) {
+  while (finished < sets && steps < Math.min(sets, 20) * 30) {
     const t = await simNext(w, o);
     steps++;
     onStep?.(t);

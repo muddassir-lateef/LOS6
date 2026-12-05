@@ -82,6 +82,12 @@ export type Show = {
   seats?: { series: string | null; names: Partial<Record<string, string>> };
   /** A message from the crew to one cabin's screen (/cabin?team=A): "Ready up", "Pause approved"… (pages/Cabin.tsx). */
   cabinMsg?: Partial<Record<"A" | "B", Cue>>;
+  /** The set the cabin screens follow (its code; null = the set on air, else the next one) (lib/cabin.ts). */
+  cabinSet?: string | null;
+  /** Each cabin's Action screen: Auto (follows the set), or held on Welcome or Off. */
+  cabinAction?: Partial<Record<"A" | "B", "auto" | "welcome" | "off">>;
+  /** Seconds a map pick can take before the picking team's Action screen flashes (default 120). */
+  cabinPickFlash?: number;
   /** The big camera in the game scenes: rotates between these cameras every `secs` (lib/centerCam.ts). */
   centerCam?: { on: boolean; secs: number; cams: string[] };
   trophyKey: number;

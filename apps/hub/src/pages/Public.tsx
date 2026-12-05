@@ -12,7 +12,7 @@ import { PaperBackdrop } from "../components/Paper";
 import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
-import { KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
+import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
 import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series, teamAt } from "../lib/series";
 import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
 import { TeamCrest, teamLogo } from "../lib/teamLogos";
@@ -507,7 +507,7 @@ function MapsTab() {
           <ul>{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>
         </div>
       </article>
-      <p className="pub-maps-note"><Swords size={15} /> Before each series, captains ban and then pick from these eight on <a href="https://aoe2cm.net" target="_blank" rel="noreferrer">aoe2cm</a>.</p>
+      <p className="pub-maps-note"><Swords size={15} /> Before each series, captains ban and then pick from these {DRAFTED_WORD} on <a href="https://aoe2cm.net" target="_blank" rel="noreferrer">aoe2cm</a>.</p>
       <div className="pub-maps-grid">{MAP_POOL.slice(1).map((m) => <MapCard key={m.slug} m={m} />)}</div>
     </>
   );

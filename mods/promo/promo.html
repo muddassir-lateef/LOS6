@@ -1,0 +1,150 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Cinzel;src:url("../../node_modules/@fontsource/cinzel/files/cinzel-latin-800-normal.woff2");font-weight:800}
+@font-face{font-family:Cinzel;src:url("../../node_modules/@fontsource/cinzel/files/cinzel-latin-700-normal.woff2");font-weight:700}
+@font-face{font-family:Inter;src:url("../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+body{background:#000}
+.art{position:relative;overflow:hidden;color:#f6ecd8;font-family:Inter,sans-serif;background:radial-gradient(ellipse 90% 60% at 50% 0%,#5a2a14 0%,#24130b 55%,#120a06 100%)}
+.art::before{content:"";position:absolute;inset:0;background:url("../../apps/hub/public/brand/skyline.svg") bottom center/100% auto no-repeat;opacity:.10}
+.frame{position:absolute;inset:18px;border:2px solid rgba(212,172,90,.55);outline:1px solid rgba(212,172,90,.25);outline-offset:-8px;pointer-events:none}
+.k{font-weight:800;letter-spacing:.34em;text-transform:uppercase;color:#d4ac5a}
+h1{font-family:Cinzel;font-weight:800;line-height:1;background:linear-gradient(180deg,#fbe7b2,#d4ac5a 60%,#9c7425);-webkit-background-clip:text;color:transparent}
+.logo{display:block}
+.m{display:flex;flex-direction:column;align-items:center;text-align:center}
+.m img{width:100%;height:auto;aspect-ratio:2/1;object-fit:fill;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))}
+.m b{font-family:Cinzel;font-weight:800;color:#fbe7b2}
+.m small{color:rgba(246,236,216,.6);font-weight:600}
+.tag{display:inline-block;font-weight:800;letter-spacing:.14em;text-transform:uppercase;border-radius:999px;padding:3px 10px}
+.new{background:#d4ac5a;color:#1c1203}.kept{background:rgba(246,236,216,.14);color:#f6ecd8}.admin{background:#8e1b1b;color:#fdf6e8}
+/* ---------- poster 1080x1350 ---------- */
+#poster{width:1080px;height:1350px;padding:70px 64px}
+#poster .top{display:flex;flex-direction:column;align-items:center;text-align:center}
+#poster .logo{width:120px}
+#poster .k{font-size:20px;margin-top:14px}
+#poster h1{font-size:92px;margin-top:10px}
+#poster .sub{font-size:24px;margin-top:12px;color:rgba(246,236,216,.8)}
+#poster .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 40px;margin-top:40px}
+#poster .m{flex-direction:row;gap:18px;text-align:left}
+#poster .m img{width:250px;flex:none}
+#poster .m b{font-size:30px;display:block}
+#poster .m .tag{font-size:12px;margin-top:6px}
+#poster .foot{position:absolute;left:0;right:0;bottom:56px;text-align:center;font-size:22px;color:rgba(246,236,216,.85)}
+#poster .foot b{color:#fbe7b2}
+/* ---------- infographic 1080x1920 ---------- */
+#info{width:1080px;height:1920px;padding:70px 60px}
+#info .top{display:flex;align-items:center;gap:26px}
+#info .logo{width:110px}
+#info .k{font-size:18px}
+#info h1{font-size:64px;margin-top:6px}
+#info .lead{font-size:24px;line-height:1.4;margin:22px 0 0;color:rgba(246,236,216,.85)}
+#info .lead b{color:#fbe7b2}
+#info h2{font-family:Cinzel;font-weight:800;font-size:28px;color:#d4ac5a;margin:26px 0 14px;letter-spacing:.06em}
+#info .admin-row{display:flex;gap:28px;align-items:center}
+#info .admin-row img{width:300px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))}
+#info .admin-row b{font-family:Cinzel;font-size:40px;color:#fbe7b2;display:block}
+#info .admin-row p{font-size:21px;line-height:1.4;color:rgba(246,236,216,.8);margin-top:8px}
+#info .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 22px}
+#info .m b{font-size:24px;margin-top:6px}
+#info .m small{font-size:14px;margin-top:2px}
+#info .m .tag{font-size:11px;margin-top:6px}
+#info .out{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+#info .out span{font-size:19px;font-weight:700;padding:6px 14px;border-radius:999px;background:rgba(241,154,143,.12);color:#f6d4cf;text-decoration:line-through;text-decoration-color:rgba(241,154,143,.7)}
+#info .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:4px}
+#info .rules div{padding:16px 18px;border-radius:14px;background:rgba(212,172,90,.09);font-size:18px;line-height:1.35;color:rgba(246,236,216,.85)}
+#info .rules b{display:block;font-family:Cinzel;font-size:22px;color:#fbe7b2;margin-bottom:4px}
+#info .credit{position:absolute;left:60px;right:60px;bottom:40px;font-size:14px;line-height:1.45;color:rgba(246,236,216,.5);text-align:center}
+/* ---------- thumbnail 1280x720: the tournament logo first (the Mod Centre shows it small) ---------- */
+#thumb{width:1280px;height:720px;padding:0;display:grid;grid-template-columns:560px 1fr;align-items:center}
+#thumb .biglogo{width:500px;justify-self:center;filter:drop-shadow(0 18px 30px rgba(0,0,0,.65))}
+#thumb .side{padding-right:64px}
+#thumb .k{font-size:17px}
+#thumb h1{font-size:76px;margin-top:8px}
+#thumb .tl{font-size:22px;color:rgba(246,236,216,.8);margin-top:10px}
+#thumb .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 12px;margin-top:30px}
+#thumb .m img{filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+#thumb .m b{font-size:13px;margin-top:3px;white-space:nowrap}
+/* ---------- before / after 1080x1350 ---------- */
+#compare{width:1080px;height:1350px;padding:56px 60px}
+#compare .top{display:flex;flex-direction:column;align-items:center;text-align:center}
+#compare .logo{width:78px}
+#compare .k{font-size:18px;margin-top:10px}
+#compare h1{font-size:62px;margin-top:6px}
+#compare .heads{display:grid;grid-template-columns:1fr 90px 1fr;margin-top:22px;text-align:center}
+#compare .heads div{font-family:Cinzel;font-weight:800;font-size:26px;letter-spacing:.08em}
+#compare .heads .old{color:rgba(246,236,216,.55)} #compare .heads .nw{color:#fbe7b2}
+#compare .heads small{display:block;font-family:Inter;font-weight:700;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,236,216,.5);margin-top:2px}
+#compare .rows{display:flex;flex-direction:column;gap:5px;margin-top:10px}
+#compare .row{display:grid;grid-template-columns:1fr 90px 1fr;align-items:center;height:70px}
+#compare .row.g1{background:linear-gradient(90deg,transparent,rgba(212,172,90,.12),transparent);border-radius:12px}
+#compare .cell{display:flex;align-items:center;gap:16px;height:100%}
+#compare .cell img{width:132px;height:66px;object-fit:fill;flex:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+#compare .cell b{font-family:Cinzel;font-weight:800;font-size:24px;line-height:1.05}
+#compare .cell.l{justify-content:flex-start;text-align:right;flex-direction:row-reverse}
+#compare .cell.l b{color:rgba(246,236,216,.8)}
+#compare .cell.r b{color:#fbe7b2}
+#compare .cell.out img{filter:grayscale(1) brightness(.55)} #compare .cell.out b{color:rgba(246,236,216,.4);text-decoration:line-through;text-decoration-color:#e0574c;text-decoration-thickness:3px}
+#compare .mid{display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+#compare .mid span{padding:5px 9px;border-radius:999px}
+#compare .mid .same{background:rgba(246,236,216,.12);color:rgba(246,236,216,.75)} #compare .mid .swap{background:#d4ac5a;color:#1c1203}
+#compare .row.g1 .cell b::after{content:"Game 1";display:block;font-family:Inter;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#e0877c;margin-top:4px}
+#compare .stats{position:absolute;left:60px;right:60px;bottom:92px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+#compare .stats div{text-align:center;padding:12px 6px;border-radius:14px;background:rgba(212,172,90,.09)}
+#compare .stats b{display:block;font-family:Cinzel;font-weight:800;font-size:36px;color:#fbe7b2;line-height:1}
+#compare .stats span{font-size:15px;font-weight:600;color:rgba(246,236,216,.7)}
+#compare .foot{position:absolute;left:0;right:0;bottom:50px;text-align:center;font-size:19px;color:rgba(246,236,216,.8)}
+#compare .foot b{color:#fbe7b2}
+</style></head><body>
+<div id="poster" class="art"><div class="frame"></div>
+ <div class="top"><img class="logo" src="../../apps/hub/public/brand/logo-icon-384.webp"><div class="k">League of Shaheens VI · 3v3</div><h1>The Map Pool</h1><div class="sub">Ten maps. Arabia opens every set; nine to draft.</div></div>
+ <div class="grid" id="pgrid"></div>
+ <div class="foot">Proposed pool, for your thumbs up · Get the <b>LOS6 Map Pack</b> in the in-game Mod Centre</div>
+</div>
+<div id="info" class="art"><div class="frame"></div>
+ <div class="top"><img class="logo" src="../../apps/hub/public/brand/logo-icon-384.webp"><div><div class="k">League of Shaheens VI · proposal</div><h1>The new map pool</h1></div></div>
+ <p class="lead">Six of our maps stay, and four come from the pool of <b>The League</b>, 2026's big 3v3 tournament. <b>Ten maps</b> instead of nine: Arabia stays the admin map for game 1, and there are <b>nine to draft</b> instead of eight. All in one mod, the <b>LOS6 Map Pack</b>, standard 3-villager starts.</p>
+ <h2>Game 1, every set</h2>
+ <div class="admin-row" id="adminrow"></div>
+ <h2>Drafted: ban, then pick</h2>
+ <div class="grid" id="igrid"></div>
+ <h2>Leaving the pool</h2>
+ <div class="out"><span>Chaos Pit</span><span>African Clearing</span><span>Lombardia</span></div>
+ <h2>What stays the same</h2>
+ <div class="rules"><div><b>Draft</b>Map bans and picks on aoe2cm, then the civ draft, as before.</div><div><b>Start</b>Normal 3-villager start and standard resources.</div><div><b>Get it</b>Subscribe to the LOS6 Map Pack in the Mod Centre before the event.</div></div>
+ <div class="credit" id="credit"></div>
+</div>
+<div id="thumb" class="art"><div class="frame"></div>
+ <img class="biglogo" src="../../apps/hub/public/brand/logo-full-512.webp">
+ <div class="side"><div class="k">League of Shaheens VI · 3v3 · Lahore</div><h1>LOS6 Map Pack</h1><div class="tl">The ten maps of the tournament · standard 3-villager start</div>
+ <div class="grid" id="tgrid"></div></div>
+</div>
+<div id="compare" class="art"><div class="frame"></div>
+ <div class="top"><img class="logo" src="../../apps/hub/public/brand/logo-icon-384.webp"><div class="k">League of Shaheens VI · 3v3</div><h1>The Map Pool, Reworked</h1></div>
+ <div class="heads"><div class="old">Before<small>9 maps</small></div><div></div><div class="nw">Now<small>10 maps</small></div></div>
+ <div class="rows" id="crows"></div>
+ <div class="stats"><div><b>6</b><span>maps stay</span></div><div><b>3</b><span>maps out</span></div><div><b>4</b><span>maps in</span></div><div><b>9</b><span>to draft (was 8)</span></div></div>
+ <div class="foot">Every new map in one mod: the <b>LOS6 Map Pack</b> in the in-game Mod Centre</div>
+</div>
+<script>
+const R = "../LOS6 Map Pack/resources/_common/random-map-scripts/LOS6 ";
+const MAPS = [
+ ["Arabia","Forgotten Empires","admin"],["Arena","Forgotten Empires","kept"],["Black Forest","Forgotten Empires","kept"],["Frontline","Forgotten Empires","kept"],
+ ["Hideout","Forgotten Empires","kept"],["Land Nomad","Forgotten Empires","kept"],["Grand Bara","Chrazini","new"],["Menindee","Captain Kniples the Fourth","new"],["Team Acropolis","scripter64","new"],["Tres Leches","Dragonmilk","new"]];
+const TAG = {admin:"Game 1 · admin map", kept:"Stays", new:"New"};
+const img = (n) => R + n + ".png";
+document.getElementById("pgrid").innerHTML = MAPS.map(([n,a,t]) => '<div class="m"><img src="'+img(n)+'"><div><b>'+n+'</b><span class="tag '+t+'">'+TAG[t]+'</span></div></div>').join("");
+document.getElementById("adminrow").innerHTML = '<img src="'+img("Arabia")+'"><div><b>Arabia</b><p>The classic open map, picked by the admins: no ban, no pick. Every set starts here.</p></div>';
+document.getElementById("igrid").innerHTML = MAPS.slice(1).map(([n,a,t]) => '<div class="m"><img src="'+img(n)+'"><b>'+n+'</b><small>by '+a+'</small><span class="tag '+t+'">'+TAG[t]+'</span></div>').join("");
+document.getElementById("tgrid").innerHTML = MAPS.map(([n]) => '<div class="m"><img src="'+img(n)+'"><b>'+n+'</b></div>').join("");
+document.getElementById("credit").textContent = "Maps by " + MAPS.map(([n,a]) => n + ": " + a).join(" · ") + ". Frontline, Grand Bara, Menindee, Team Acropolis and Tres Leches via The League 2026 map pack by Zetnus.";
+const OLD = (n) => "../../apps/hub/public/brand/maps/" + n + ".webp";
+const ROWS = [
+ ["arabia","Arabia","Arabia","same","g1"],["arena","Arena","Arena","same"],["black-forest","Black Forest","Black Forest","same"],["front-line","Front Line","Frontline","same"],
+ ["hideout","Hideout","Hideout","same"],["land-nomad","Land Nomad","Land Nomad","same"],
+ ["chaos-pit","Chaos Pit","Grand Bara","swap"],["african-clearing","African Clearing","Menindee","swap"],["lombardia","Lombardia","Team Acropolis","swap"],[null,null,"Tres Leches","swap"]];
+document.getElementById("crows").innerHTML = ROWS.map(([slug, o, n, kind, cls]) =>
+  '<div class="row'+(cls ? " "+cls : "")+'">' +
+  (o ? '<div class="cell l'+(kind === "swap" ? " out" : "")+'"><img src="'+OLD(slug)+'"><b>'+o+'</b></div>' : '<div class="cell l"></div>') +
+  '<div class="mid"><span class="'+kind+'">'+(kind === "same" ? "Stays" : o ? "Out · in" : "Added")+'</span></div>' +
+  '<div class="cell r"><img src="'+img(n)+'"><b>'+n+'</b></div></div>').join("");
+
+</script></body></html>

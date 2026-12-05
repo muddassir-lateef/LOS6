@@ -203,9 +203,9 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-maps-hero div { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
 .ps-maps-hero b { font-family: var(--font-display); font-weight: 800; font-size: 76px; line-height: 1; color: var(--gold-hi); }
 .ps-maps-hero i { font-style: normal; font-size: 24px; margin-top: 8px; }
-.ps-maps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.ps-map { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 8px 14px; }
-.ps-map img { width: 170px; filter: drop-shadow(0 8px 12px rgba(0,0,0,.6)); }
+.ps-maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+.ps-map { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 8px 10px; }
+.ps-map img { width: 120px; filter: drop-shadow(0 8px 12px rgba(0,0,0,.6)); }
 .ps-map b { font-family: var(--font-display); font-size: 25px; line-height: 1.1; margin-top: 4px; }
 .ps-map span { font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-top: 4px; }
 .ps-map.k-closed span { color: #e3a27a; } .ps-map.k-nomad span { color: #a8d28f; } .ps-map.k-open span { color: #9cc3e6; }
@@ -225,10 +225,11 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-team { padding: 10px 14px 12px; }
 .ps-team-badge { height: 150px; }
 .ps-team b { font-size: 30px; }
-.ps-maps-hero img { width: 220px; }
-.ps-maps-hero b { font-size: 64px; }
-.ps-map img { width: 130px; }
-.ps-map b { font-size: 22px; }
+.ps-maps-hero img { width: 170px; }
+.ps-maps-hero b { font-size: 58px; }
+.ps-maps-hero { margin-bottom: 12px; }
+.ps-map img { width: 104px; }
+.ps-map b { font-size: 21px; }
 .ps-prize-total { margin-bottom: 18px; padding: 10px 40px; }
 .ps-prize-total b { font-size: 62px; }
 .ps-prize-stage { height: 180px; padding: 12px; overflow: hidden; }
@@ -239,7 +240,7 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-story .ps-pl-img img { height: 84px; }
 .ps-story .ps-team-badge { height: 260px; }
 .ps-story .ps-map img { width: 200px; }
-.ps-story .ps-maps { grid-template-columns: repeat(4, 1fr); }
+.ps-story .ps-maps { grid-template-columns: repeat(3, 1fr); }
 .ps-story .ps-map { padding: 18px 8px 22px; }
 .ps-story .ps-map img { width: 170px; }
 .ps-story .ps-maps-hero { flex-direction: column; text-align: center; padding: 24px; }
@@ -338,13 +339,13 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-wide .ps-donors { margin-top: 14px; }
 /* food: 2 x 2 */
 .ps-wide .ps-food { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-/* maps: the admin pick beside the eight drafted maps */
+/* maps: the admin pick beside the nine drafted maps */
 .ps-wide .ps-maps-hero { padding: 10px 30px; margin-bottom: 14px; }
 .ps-wide .ps-maps-hero img { width: 180px; }
 .ps-wide .ps-maps-hero b { font-size: 60px; }
-.ps-wide .ps-maps { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.ps-wide .ps-maps { grid-template-columns: repeat(5, 1fr); gap: 12px; }
 .ps-wide .ps-map { padding: 6px 8px 10px; }
-.ps-wide .ps-map img { width: 120px; }
+.ps-wide .ps-map img { width: 110px; }
 .ps-wide .ps-note { margin-top: 14px; }
 /* a match day: the timeline in two columns, read down then across */
 .ps-wide .ps-day { display: block; columns: 2; column-gap: 24px; }

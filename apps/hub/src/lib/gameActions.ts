@@ -1,4 +1,4 @@
-// Copilot's game log tools. game.record: "game 2 on Lombardia, Lions won; Ali Huns
+// Copilot's game log tools. game.record: "game 2 on Menindee, Lions won; Ali Huns
 // pocket, ...". The game log is the only source of the score, so recording a winner
 // needs the whole game (map, both teams' three civs with player and flank/pocket) and is
 // sensitive: the person sees it all in plain words, with the prediction it pays out,

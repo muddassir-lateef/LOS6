@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
-import { KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
+import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import { cad, PRIZES, prizeImage, prizeTotals, prizeUnits, prizeValue, type PrizePool } from "../lib/prizes";
 import { castersOf, runOrder, useSeriesCasters, type CasterRow } from "../lib/casting";
 import { usePrizePools } from "../lib/prizePools";
@@ -798,7 +798,7 @@ const POSTERS: Poster[] = [
       const [admin, ...rest] = MAP_POOL;
       return (
         <>
-          <Head kicker="Arabia is the admin pick · eight more are drafted" title="The Map Pool" />
+          <Head kicker={`Arabia is the admin pick · ${DRAFTED_WORD} more are drafted`} title="The Map Pool" />
           <div className="ps-maps-hero"><img src={mapIcon(admin.slug)} alt="" /><div><span className="ps-kicker">Admin pick</span><b>{admin.name}</b><i>{admin.hook}</i></div></div>
           <div className="ps-maps">
             {rest.map((m) => (

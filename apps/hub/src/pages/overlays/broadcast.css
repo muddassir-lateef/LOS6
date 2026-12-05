@@ -332,13 +332,15 @@
 .bc-mp-name.big { font-size: 54px; }
 .bc-mp-hook { margin-top: 6px; font-size: 18px; line-height: 1.35; color: rgba(246,236,216,.82); text-wrap: balance; }
 .bc-mp-facts { list-style: none; margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid rgba(212,172,90,.35); display: grid; gap: 8px; font-size: 19px; color: var(--gold-hi); }
-.bc-mp-grid { position: absolute; left: 600px; right: 110px; top: 250px; height: 700px; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; gap: 20px; }
+/* nine drafted maps: five on top, four centred below */
+.bc-mp-grid { position: absolute; left: 600px; right: 110px; top: 250px; height: 700px; display: flex; flex-wrap: wrap; justify-content: center; align-content: space-between; gap: 20px 18px; }
+.bc-mp-grid > .bc-mp-card { width: calc((100% - 4 * 18px) / 5); height: calc((100% - 20px) / 2); }
 .bc-mp-card {
   position: relative; padding: 16px 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; overflow: hidden;
   background: var(--panel-flat); box-shadow: var(--trim), 0 18px 40px rgba(0,0,0,.45); transition: filter .4s, opacity .4s;
 }
-.bc-mp-card .bc-mp-icon { width: 200px; margin: 6px 0 4px; }
-.bc-mp-card .bc-mp-name { font-size: 25px; white-space: nowrap; }
+.bc-mp-card .bc-mp-icon { width: 180px; margin: 6px 0 4px; }
+.bc-mp-card .bc-mp-name { font-size: 23px; white-space: nowrap; }
 .bc-mp-card .bc-mp-kind { font-size: 13px; }
 .bc-mp-card.k-closed .bc-mp-kind { color: #d9a07a; }
 .bc-mp-card.k-nomad .bc-mp-kind { color: #9fc48a; }

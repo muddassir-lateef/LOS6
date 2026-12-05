@@ -19,6 +19,7 @@ import { serverNow } from "../lib/serverTime";
 import { InfoView } from "./InfoPages";
 import { FoodGuide, NextMealCard } from "./FoodGuide";
 import { usePublishedTeams } from "../lib/publishedTeams";
+import { myTeamIndex } from "../lib/teamRoom";
 import { TeamCrest } from "../lib/teamLogos";
 import { Crest, Glyph, Wordmark } from "../components/Brand";
 import { CountUp, motion, TabPanel } from "../components/Motion";
@@ -208,6 +209,20 @@ function EventTab() {
  * become the fantasy prices), then pick your fantasy team. Each step says if it's done; once the
  * tournament starts, it's your team's points and place.
  */
+/** Home: a player of one of the six teams gets their Team room (next match, intel on opponents, private notes). */
+function TeamRoomCard({ me }: { me?: string }) {
+  const teams = usePublishedTeams();
+  const i = myTeamIndex(teams, me);
+  if (i === null || !teams) return null;
+  return (
+    <a className="card sp-info-link sp-teamroom" href="/team-room">
+      <Swords size={18} />
+      <span><b>Team room · {teams[i].name}</b><span className="muted small">Your next match, everything on your opponents, your team's private notes and game plan</span></span>
+      <span aria-hidden="true">›</span>
+    </a>
+  );
+}
+
 function MyTeamCard({ me }: { me?: string }) {
   const st = useScoutState();
   const f = useFantasy();
@@ -268,6 +283,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
         <YoureCasting me={me} />
       </ErrorBoundary>
       <HomeHero hub={hub} />
+      <TeamRoomCard me={me} />
       <MyTeamCard me={me} />
       <LiveDraftCard />
       <BestCasterCard me={me} />
@@ -275,7 +291,7 @@ function HomeTab({ name, hub, go, me, role, predicts, polls, my, coins }: { name
       <nav className="sp-quick" aria-label="Event pages">
         <a className="card sp-info-link" href="#event/matches"><CalendarDays size={18} /><span><b>Schedule & results</b><span className="muted small">Every match and the table</span></span></a>
         <a className="card sp-info-link" href="#event/prizes"><Gift size={18} /><span><b>Prizes</b><span className="muted small">The gear up for grabs</span></span></a>
-        <a className="card sp-info-link" href="#event/maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus eight to draft</span></span></a>
+        <a className="card sp-info-link" href="#event/maps"><MapIcon size={18} /><span><b>Map pool</b><span className="muted small">Arabia plus nine to draft</span></span></a>
         <a className="card sp-info-link" href="/LOS6-Handbook.pdf" download><Download size={18} /><span><b>Handbook (print / PDF)</b><span className="muted small">Everything in one file</span></span></a>
       </nav>
       <TeamsSection me={me} />

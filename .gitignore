@@ -25,3 +25,14 @@ apps/hub/tests/.out/
 
 # AI video production (Flow clips, keyframes, edits): big binaries, kept locally
 videos/
+
+# The League 2026 map pack (third-party download, the source for mods/build_los6_map_pack.py): kept locally
+514154_The League Map Pack/
+
+# the LOS6 Map Pack as built (python mods/build_los6_map_pack.py) and its upload zip: rebuilt, published from the game
+mods/LOS6 Map Pack/
+mods/*.zip
+
+# map pool promo images, rendered from mods/promo/promo.html (node mods/promo/render.mjs)
+mods/promo/*.png
+mods/promo/*.log

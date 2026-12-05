@@ -82,8 +82,8 @@ const rows = [
 ];
 const ch = vodChapters(rows, [s], teams);
 ok("chapters: 0:00 first, then draft and games in stream order", ch.length === 1 && ch[0].lines[0] === "0:00 Pre-show" && /^5:10 FN test series: FN Lions vs FN Falcons \(draft\)/.test(ch[0].lines[1]) && /^1:10:02 FN test series Game 2/.test(ch[0].lines[3]), ch[0]?.text);
-const ls = lengthStats([{ series_id: s.id, game: 1, map: "Arabia", winner: "a", civs: [] }, { series_id: s.id, game: 2, map: "Lombardia", winner: "b", civs: [] }], rows);
-ok("game lengths: average 38.5 min, longest 42 min on Lombardia", ls.timed === 2 && ls.avg === 2310 && ls.longest.secs === 2520 && ls.longest.map === "Lombardia" && ls.perMap.length === 2);
+const ls = lengthStats([{ series_id: s.id, game: 1, map: "Arabia", winner: "a", civs: [] }, { series_id: s.id, game: 2, map: "Menindee", winner: "b", civs: [] }], rows);
+ok("game lengths: average 38.5 min, longest 42 min on Menindee", ls.timed === 2 && ls.avg === 2310 && ls.longest.secs === 2520 && ls.longest.map === "Menindee" && ls.perMap.length === 2);
 
 // ---- crowd photos: upload into your folder, RLS, rate limit, review + undo, public read
 const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));

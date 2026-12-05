@@ -20,6 +20,7 @@ const CastingPage = lazyNamed(() => import("./pages/Casting"), "CastingPage");
 const Register = lazyNamed(() => import("./pages/Register"), "Register");
 const ScoutPage = lazyNamed(() => import("./pages/Scout"), "ScoutPage");
 const FantasyPage = lazyNamed(() => import("./pages/Fantasy"), "FantasyPage");
+const TeamRoomPage = lazyNamed(() => import("./pages/TeamRoom"), "TeamRoomPage");
 
 /**
  * Signed out → login. Admin → broadcast dashboard. Crew → the same dashboard minus users, event fund and food & stay.
@@ -81,6 +82,8 @@ function Screen({ auth, my, editing, setEditing }: { auth: Auth & { profile: Pro
   if (appPath().startsWith("/scout")) return <ScoutPage auth={auth} />;
   // the fantasy league: anyone signed in
   if (appPath().startsWith("/fantasy")) return <FantasyPage auth={auth} />;
+  // a team's own room: its next match, intel on its opponents, its private notes and plans (players of the teams; staff preview)
+  if (appPath().startsWith("/team-room")) return <TeamRoomPage auth={auth} />;
   const wantsSpectator = appPath().startsWith("/spectator");
   // Crew are treated like admins here: straight to the dashboard, sign-up optional.
   const isAdmin = isStaff(auth.profile);

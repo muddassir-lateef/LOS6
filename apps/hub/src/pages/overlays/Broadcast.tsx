@@ -760,7 +760,7 @@ function useDemoSet(on: boolean, step: string | null, bo = 3, size = 3) {
     const entries: DraftEntry[] = turns.slice(0, c).map((t, i) => ({ side: t.side as "host" | "guest", action: t.action, option: sample[i], name: sample[i], image: null, random: kind === "civs" && i === 5 }));
     return { title: "Demo", host: "Falcons", guest: "Lions", entries, turns, next: c, done: c >= turns.length, isMaps: kind === "maps" };
   };
-  const maps = make("maps", k, ["Hideout", "Black Forest", "Lombardia", "Arena", "Land Nomad", "Front Line"]);
+  const maps = make("maps", k, ["Hideout", "Black Forest", "Menindee", "Arena", "Grand Bara", "Front Line"]);
   // bans first, then picks: game 1's civs (below) are the first picks of each team
   const civOrder = ["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines",
     ...CIVS.filter((c) => !["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines"].includes(c))];
@@ -769,7 +769,7 @@ function useDemoSet(on: boolean, step: string | null, bo = 3, size = 3) {
   const team = (side: "a" | "b", list: string[], players: string[]): GameCiv[] => list.map((civ, i) => ({ side, civ, player: players[i], position: i === 1 ? "pocket" : "flank" }));
   const games: SeriesGame[] = [];
   if (k >= g1) games.push({ series_id: "demo", game: 1, map: "Arabia", winner: "a", updated_at: "", civs: [...team("a", ["Lithuanians", "Persians", "Chinese"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Mayans", "Huns", "Byzantines"], ["Zain", "Omar", "Saad"])] });
-  if (k >= g1 + 1) games.push({ series_id: "demo", game: 2, map: "Lombardia", winner: "b", updated_at: "", civs: [...team("a", ["Chinese", "Lithuanians", "Persians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Huns", "Byzantines", "Mayans"], ["Zain", "Omar", "Saad"])] });
+  if (k >= g1 + 1) games.push({ series_id: "demo", game: 2, map: "Menindee", winner: "b", updated_at: "", civs: [...team("a", ["Chinese", "Lithuanians", "Persians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Huns", "Byzantines", "Mayans"], ["Zain", "Omar", "Saad"])] });
   if (k >= g1 + 2) games.push({ series_id: "demo", game: 3, map: "Arena", winner: "b", updated_at: "", civs: [...team("a", ["Persians", "Chinese", "Lithuanians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Byzantines", "Mayans", "Huns"], ["Zain", "Omar", "Saad"])] });
   return { maps, civs, games };
 }
@@ -950,7 +950,7 @@ function DonorTicker({ names }: { names: string[] }) {
 // ---------------------------------------------------------------- map pool
 
 /**
- * The map pool: Arabia (admin pick) plus the eight drafted maps. During the map draft
+ * The map pool: Arabia (admin pick) plus the nine drafted maps. During the map draft
  * of the series on air, bans and picks show live on the cards (?draft= checks another).
  * Each card also has the event so far: picked, banned and played, and by which teams
  * (finished official map drafts and the game log; lib/stats mapPoolStats). ?demo fakes both.
@@ -1062,8 +1062,8 @@ const DEMO_POOL_STATS: MapPoolStats = (() => {
   set("Hideout", [["Lahore Samurai", 2], ["Karachi Berserkers", 1]], [["Quetta Kipchaks", 1]], 3);
   set("Arena", [["Peshawar Huskarls", 1]], [["Lahore Samurai", 2], ["Multan Mamelukes", 1]], 1);
   set("Black Forest", [], [["Islamabad Tarkans", 2], ["Karachi Berserkers", 1], ["Peshawar Huskarls", 1]], 0);
-  set("Lombardia", [["Quetta Kipchaks", 1], ["Multan Mamelukes", 1]], [], 2);
-  set("Land Nomad", [["Islamabad Tarkans", 1]], [["Quetta Kipchaks", 1]], 1);
+  set("Menindee", [["Quetta Kipchaks", 1], ["Multan Mamelukes", 1]], [], 2);
+  set("Tres Leches", [["Islamabad Tarkans", 1]], [["Quetta Kipchaks", 1]], 1);
   set("Front Line", [["Karachi Berserkers", 1]], [], 1);
   return { drafts: 5, byMap };
 })();

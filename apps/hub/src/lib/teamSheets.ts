@@ -1,5 +1,5 @@
 // What a team needs in front of it in the player area: the cabin screens (/cabin?team=A, pages/Cabin.tsx) and
-// the printed team booklets (/booklet, pages/Booklet.tsx). Only what's public by then: the finished (or running)
+// each team's Team room (/team-room, pages/TeamRoom.tsx). Only what's public by then: the finished (or running)
 // drafts, games with a result, and the scouting from past sets. A line-up saved for a game not played yet is
 // never shown (it'd tell the other cabin who plays what).
 //
@@ -72,7 +72,7 @@ const tallyOf = (names: string[]): Count[] => {
 };
 
 /**
- * A team's record so far, for the booklet's page on an opponent: its sets, what it drafts and bans, what it plays
+ * A team's record so far, for the Team room's intel on an opponent: its sets, what it drafts and bans, what it plays
  * and wins with, and each player's civs and positions. sideOf(s) says which side the team was in each set.
  */
 export function scouting(team: number, series: Series[], drafts: SeriesDraft[], games: SeriesGame[], sideOf: (s: Series) => Side | null) {

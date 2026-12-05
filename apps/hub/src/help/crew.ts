@@ -411,7 +411,7 @@ Each scene has its own. Switch **Rotate views** on and tick the views to play in
   {
     slug: "venue-tvs", audience: "crew", title: "The venue TVs",
     summary: "Live → Graphics → Venue TVs: each TV set up on its own: its slides (TV panels, any stream scene, big text, QR codes), rotate / hold a page / mirror the stream, takeovers, saved lists.",
-    keywords: "tv tvs venue screen screens slides playlist rotate hold mirror takeover preset list ticker announcement qr text overlay scene permanent page cabin cabins players area civ reference message ready up booklet",
+    keywords: "tv tvs venue screen screens slides playlist rotate hold mirror takeover preset list ticker announcement qr text overlay scene permanent page cabin cabins players area civ reference message ready up",
     body: `
 **Live → Graphics → Venue TVs** has a tab per TV ("1. Main hall", "2. Players' area"; **+ TV** adds one). Each TV opens its own link full screen (F11): **{site}/tv?screen=1**, **{site}/tv?screen=2** (**Copy link** on its tab). Everything you change shows on that TV straight away.
 

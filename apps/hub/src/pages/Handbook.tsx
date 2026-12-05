@@ -10,7 +10,7 @@ import { installPaper } from "../components/Paper";
 import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
-import { KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
+import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
 import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
 import { useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { teamLogo } from "../lib/teamLogos";
@@ -362,7 +362,7 @@ function MapsPage() {
   const admin = MAP_POOL[0];
   return (
     <>
-      <Title kicker="Arabia is the admin pick · eight more are drafted" title="The Map Pool" />
+      <Title kicker={`Arabia is the admin pick · ${DRAFTED_WORD} more, banned and picked on aoe2cm`} title="The Map Pool" />
       <article className="hb-map-hero">
         <img className="hb-map-icon big" src={mapIcon(admin.slug)} alt="" />
         <div>
@@ -372,7 +372,6 @@ function MapsPage() {
           <ul>{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>
         </div>
       </article>
-      <p className="hb-note center">Before each match the captains ban and then pick from these eight on aoe2cm.net.</p>
       <div className="hb-maps">
         {MAP_POOL.slice(1).map((m) => (
           <article key={m.slug} className={`hb-map k-${m.kind}`}>
@@ -380,7 +379,7 @@ function MapsPage() {
             <img className="hb-map-icon" src={mapIcon(m.slug)} alt="" />
             <h3>{m.name}</h3>
             <p>{m.hook}</p>
-            <ul>{m.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+            <ul>{m.facts.slice(0, 1).map((f) => <li key={f}>{f}</li>)}</ul>
           </article>
         ))}
       </div>

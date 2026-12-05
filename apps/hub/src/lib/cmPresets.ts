@@ -1,7 +1,7 @@
-// The LOS6 Captains Mode presets, in aoe2cm.net's own preset format. Self-contained
-// (no imports) so a one-off Node script can save them to aoe2cm.net as well.
+// The LOS6 Captains Mode presets, in aoe2cm.net's own preset format. Its only import is lib/site.ts (itself
+// import-free and browser-free), so a one-off Node script can still save them to aoe2cm.net.
 //
-// Map draft (once per set): Arabia is the admin map (game 1) and isn't drafted.
+// Map draft (once per set): Arabia is the admin map (game 1) and isn't drafted; nine maps to ban and pick from.
 //   Bo3: A bans, B bans, B picks, A picks (snake). Three maps in total.
 //   Bo5 (Grand Final): A bans, B bans, B picks, A picks, A picks, B picks. Five maps.
 // Civ draft (once per set): two bans each, then a civ for every player in every game, so no
@@ -11,6 +11,8 @@
 //   the Bo5 final, uses 4 + 30.)
 // Team A is aoe2cm's "host", team B its "guest". aoe2cm gives each turn 30 seconds,
 // then picks at random.
+
+import { PUBLIC_SITE } from "./site";
 
 export type CmKind = "maps" | "civs";
 
@@ -25,7 +27,10 @@ export const civPicks = (bestOf = 3, size = 3) => size * bestOf;
 
 /** The admin map: always game 1, never drafted. */
 export const ADMIN_MAP = "Arabia";
-export const DRAFT_MAPS = ["Hideout", "Arena", "Black Forest", "Chaos Pit", "African Clearing", "Land Nomad", "Lombardia", "Front Line"];
+/** The nine drafted maps (the LOS6 Map Pack, December 2026; lib/maps.ts has their pictures and facts). */
+export const DRAFT_MAPS = ["Arena", "Black Forest", "Front Line", "Hideout", "Land Nomad", "Grand Bara", "Menindee", "Team Acropolis", "Tres Leches"];
+/** aoe2cm.net has no art for these: their picture comes from our site (public/brand/maps, deployed). */
+const NOT_ON_AOE2CM: Record<string, string> = { Menindee: `${PUBLIC_SITE}/brand/maps/menindee.webp` };
 
 /** Every civ aoe2cm counts as current (its "all active civs" set), alphabetical. */
 export const CIVS = [
@@ -52,7 +57,7 @@ const turn = (player: Side, action: "BAN" | "PICK", n: number) => ({
 });
 const snake = (first: Side, n: number) => Array.from({ length: n }, (_, i): Side => ((Math.floor((i + 1) / 2) % 2 === 0) === (first === "HOST") ? "HOST" : "GUEST"));
 const mapOption = (name: string) => {
-  const u = `/images/maps/${mapId(name)}.png`; // aoe2cm's own map art, so its site shows them too
+  const u = NOT_ON_AOE2CM[name] ?? `/images/maps/${mapId(name)}.png`; // aoe2cm's own map art, so its site shows them too
   return { id: mapId(name), name, imageUrls: { unit: u, emblem: u, animated_left: u, animated_right: u }, i18nPrefix: "", category: "default" };
 };
 

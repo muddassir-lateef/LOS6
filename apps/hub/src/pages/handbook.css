@@ -191,16 +191,16 @@ html:has(.hb), html:has(.hb) body { background: #5a4636; margin: 0; }
 .hb-gf div span:last-child { font-size: 8.5pt; opacity: .85; }
 
 /* ---------------------------------------------------------------- maps */
-.hb-map-hero { display: grid; grid-template-columns: 72mm 1fr; align-items: center; gap: 5mm; padding: 4mm 6mm; border-radius: 2.5mm; background: radial-gradient(ellipse at 25% 50%, rgba(227,193,122,.45), transparent 60%), rgba(255,252,244,.7); border: .5mm solid var(--gold); }
+.hb-map-hero { display: grid; grid-template-columns: 38mm 1fr; align-items: center; gap: 5mm; padding: 3mm 6mm; border-radius: 2.5mm; background: radial-gradient(ellipse at 25% 50%, rgba(227,193,122,.45), transparent 60%), rgba(255,252,244,.7); border: .5mm solid var(--gold); }
 .hb-map-icon { width: 100%; filter: drop-shadow(0 2mm 3mm rgba(60,30,10,.35)); }
-.hb-map-hero h3 { margin: .5mm 0 1mm; font-family: var(--font-display); font-size: 24pt; color: var(--ox); }
+.hb-map-hero h3 { margin: .5mm 0 1mm; font-family: var(--font-display); font-size: 21pt; color: var(--ox); }
 .hb-map-hero p { margin: 0 0 2mm; font-size: 10pt; }
 .hb-map-hero ul, .hb-map ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .8mm; }
 .hb-map-hero li, .hb-map li { position: relative; padding-left: 3.5mm; font-size: 8.5pt; color: var(--ink-2); }
 .hb-map-hero li::before, .hb-map li::before { content: "◆"; position: absolute; left: 0; font-size: 6pt; top: .5mm; color: var(--gold); }
-.hb-maps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; flex: 1; }
-.hb-map { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 2.5mm; border-radius: 2mm; background: rgba(255,252,244,.7); border: .3mm solid var(--line); }
-.hb-map .hb-map-icon { width: 34mm; margin: 1mm 0; }
+.hb-maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; flex: 1; }
+.hb-map { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.8mm 2.5mm; border-radius: 2mm; background: rgba(255,252,244,.7); border: .3mm solid var(--line); }
+.hb-map .hb-map-icon { width: 19mm; margin: 0; }
 .hb-map h3 { margin: 0; font-family: var(--font-display); font-size: 10.5pt; color: var(--ox); }
 .hb-map p { margin: .5mm 0 1.5mm; font-size: 8pt; color: var(--ink-2); }
 .hb-map ul { text-align: left; }
@@ -275,8 +275,8 @@ html:has(.hb), html:has(.hb) body { background: #5a4636; margin: 0; }
 .hb-back .hb-city { bottom: -8%; }
 .hb-back-qr img { width: 34mm; height: 34mm; }
 .hb-cover .hb-cover-foot { bottom: 12mm; padding: 2mm 0; background: linear-gradient(90deg, transparent, rgba(20,10,6,.75) 20%, rgba(20,10,6,.75) 80%, transparent); }
-.hb-map-hero { grid-template-columns: 54mm 1fr; padding: 3mm 6mm; }
-.hb-map .hb-map-icon { width: 28mm; }
+.hb-map-hero { grid-template-columns: 44mm 1fr; padding: 3mm 6mm; }
+.hb-map .hb-map-icon { width: 22mm; }
 .hb-food-art { display: block; width: 92mm; margin: auto auto 0; filter: drop-shadow(0 2mm 4mm rgba(60,30,10,.3)); }
 .hb-food-row { margin-top: 4mm; }
 .hb-units { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 2mm; padding: 0 4mm; }

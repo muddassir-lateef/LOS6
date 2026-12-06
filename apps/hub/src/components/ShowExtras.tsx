@@ -240,7 +240,7 @@ export function CoinRaceCard() {
   return (
     <div className="ov-card">
       <header><Coins size={16} /> Coin race {frozen ? <span className="pill pill-ok" style={{ marginLeft: 6 }}>Final</span> : null}</header>
-      <p className="muted xs">The coin champion prize: most Indy Coins at the final whistle. Can win: signed up for LOS6, not crew or admin, not excluded. Ties: more right calls, then who got there first.</p>
+      <p className="muted xs">The coin champion prize: most Indy Coins at the final whistle. Can win: anyone signed up for LOS6 (crew and admins too), unless excluded here. Ties: more right calls, then who got there first.</p>
       {rows === null ? <p className="muted small">Loading…</p> : !rows.length ? <p className="muted small">Nobody has played yet.</p> : (
         <ol className="mvp-race">
           {rows.map((r) => (

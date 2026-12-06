@@ -7,7 +7,6 @@ import { findMap, KIND_LABEL } from "../lib/maps";
 import { MapCallouts } from "./MapCallouts";
 import { MapFacts } from "./MapFacts";
 import { MapTipsList } from "./MapTipsList";
-import { TIP_TEASERS } from "../lib/mapTips";
 
 export function MapDetailView({ slug, onClose }: { slug: string; onClose: () => void }) {
   const m = mapDetail(slug);
@@ -37,7 +36,7 @@ export function MapDetailView({ slug, onClose }: { slug: string; onClose: () => 
           <section><h3>Changes game to game</h3><ul>{m.varies.map((t) => <li key={t}>{t}</li>)}</ul></section>
         </div>
         <p className="mdv-los6"><span className="mdv-was"><b>{m.los6.by}:</b> {m.los6.was}</span><b>Ours:</b> {m.los6.ours}</p>
-        {m.tips.length > 0 && <section className="mdv-tips"><h3>Tips</h3><MapTipsList m={m} open={TIP_TEASERS[m.slug] ?? []} hide /></section>}
+        {m.tips.length > 0 && <section className="mdv-tips"><h3>Tips</h3><MapTipsList m={m} /></section>}
         <p className="mdv-note">From the map's script in the LOS6 Map Pack, for a 3v3 on a Normal map. "Close" is a short walk from your Town Center; "far away" is out towards the other players or the edge.</p>
       </article>
     </div>

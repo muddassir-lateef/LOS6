@@ -256,7 +256,7 @@ export const GUIDE = {
 
 ## The coin champion
 - At the final whistle the coins freeze; the top balance wins the **coin champion** prize. Ties: more right calls, then who got there first.
-- Open to signed-up spectators and players; not crew or admins.
+- Open to everyone signed up: spectators, players, crew and admins.
 
 ## Best caster
 - Vote once for the best caster of the event (not yourself). The top two win prizes at the ceremony.

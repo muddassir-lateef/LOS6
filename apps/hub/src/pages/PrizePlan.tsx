@@ -166,7 +166,7 @@ export function PrizePlanPage() {
 - Players can stake on their own matches too. Predictions lock the moment a game starts.
 - Winners split the pot by stake, plus ${HOUSE_BONUS} from the house (${FINAL_JACKPOT.toLocaleString()} on Grand Final predictions), capped at their own stake, so a tiny bet can't scoop a huge bonus.
 - Anyone who falls below ${COMEBACK} coins is topped back up to ${COMEBACK} once a day, so nobody is knocked out early.
-- At the final whistle the coins freeze and the champion is stored; crew and admins are excluded.
+- At the final whistle the coins freeze and the champion is stored; crew and admins can win it too.
 
 ## Votes
 - One best-caster vote per signed-up person, no voting for yourself. The admins see the totals; ties go to them.

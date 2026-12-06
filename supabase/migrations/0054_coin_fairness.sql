@@ -25,7 +25,7 @@ alter table polls drop constraint if exists polls_house_bonus_check;
 alter table polls add constraint polls_house_bonus_check check (house_bonus is null or house_bonus between 0 and 20000);
 
 alter table coin_ledger drop constraint if exists coin_ledger_reason_check;
-alter table coin_ledger add constraint coin_ledger_reason_check check (reason in ('vote', 'stake', 'payout', 'bonus', 'comeback'));
+alter table coin_ledger add constraint coin_ledger_reason_check check (reason in ('vote', 'stake', 'payout', 'bonus', 'comeback')) not valid; -- not valid: re-runs don't trip on later reasons (0079 sets the full list)
 
 -- predictions: tied to the live series, always on a timer, the house top-up set
 create or replace function public.polls_predict_defaults() returns trigger

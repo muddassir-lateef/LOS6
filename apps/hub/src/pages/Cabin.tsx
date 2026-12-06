@@ -8,6 +8,10 @@
 //   · before a game and during it: the opponent's civs left (with who played them), their pocket player, and the
 //     next map: its hunt and variations, both teams' record on it, the civs that win there
 //   · a message from the crew to this cabin (Live → Graphics → Cabin screens)
+// Beyond the event's games (lib/intelFacts.ts, lib/intelData.ts, server/intel.ts): each opponent's recent ladder games
+// (ratings, civs), the team book's read on them, suggestions worked out from the numbers (civs to ban, maps to push
+// or avoid, their best player) and the AI's scouting brief, rewritten after every draft and game. Civ counters in
+// the civ draft (lib/civCounters.ts). None of it shows during a game.
 // Never the stream, the game, or a line-up not played yet. Options: ?series=M4 a set by code.
 // ?screen=action is the cabin's other spare screen, the Action screen (ActionScreen below): the captain drafts there,
 // and after a game the team that lost picks the next map there (?key= from Live → Graphics → Cabin screens).
@@ -17,7 +21,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { cabinMapPick, cabinSetOf, DEFAULT_PICK_FLASH } from "../lib/cabin";
-import { civEmblem, draftMaps } from "../lib/cmPresets";
+import { CIVS, civEmblem, draftMaps } from "../lib/cmPresets";
 import { useFace } from "../lib/faces";
 import { civIntel, mapIntel, mapNotes, meta, PHASE_LABEL, phaseOf, pocketRead, type MapRow, type Phase } from "../lib/intel";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
@@ -31,6 +35,12 @@ import { page } from "../lib/site";
 import { TeamCrest, teamSlug } from "../lib/teamLogos";
 import { SHOW_BASE, useShowTeams } from "../lib/showTeams";
 import { civInfo, scouting, seriesSheet, type Scouting, type SeriesSheet } from "../lib/teamSheets";
+import { counterOf } from "../lib/civCounters";
+import { useBrief, useLadder } from "../lib/intelData";
+import { suggest, teamRead, type Brief, type IntelRows, type Roster, type Suggestions, type TeamRead } from "../lib/intelFacts";
+import { pct } from "../lib/ladder";
+import { MAP_TIPS } from "../lib/mapTips";
+import { TEAM_INTEL } from "../lib/teamIntel";
 import { BrandStage, Stage } from "./overlays/Overlays";
 import "./overlays/overlays.css";
 import "./cabin.css";
@@ -88,6 +98,23 @@ export function CabinScreen() {
   const view: Phase = draftView === "maps" ? "maps" : draftView === "civs" ? "civs" : phase;
   const msg = state.show.cabinMsg?.[team];
 
+  // beyond the event's own games: each player's ladder, the team book, suggestions and the AI's brief (lib/intelFacts.ts)
+  const ladder = useLadder();
+  const roster: Roster = {};
+  teams.forEach((t, i) => { roster[i] = { name: t.name, players: t.players.map((p) => ({ user_id: p.user_id, name: p.name })) }; });
+  showTeams.forEach((t, i) => { roster[SHOW_BASE + i] = { name: t.name, players: t.players.map((p) => ({ user_id: p.user_id, name: p.name })) }; });
+  const rows: IntelRows = { all: series, games: allGames, drafts, roster, ladder };
+  const fixed = s && (s.team_a === null || s.team_b === null) && usI !== null && themI !== null ? { [s.id]: side === "a" ? { a: usI, b: themI } : { a: themI, b: usI } } : undefined;
+  const usR = usI === null ? null : teamRead(usI, rows, s?.id, fixed);
+  const themR = themI === null ? null : teamRead(themI, rows, s?.id, fixed);
+  const pool = s ? draftMaps(teamSize(s)) : [];
+  const taken = (pair.civs?.entries ?? []).map((e) => e.name), gone = (pair.maps?.entries ?? []).map((e) => e.name);
+  const sug = usR && themR ? suggest(usR, themR, pool, taken, gone) : null;
+  // anything that changes the facts: a game recorded, a draft finished, a set's status, a new ladder build
+  const version = `${allGames.filter((g) => g.winner).length}|${drafts.filter((d) => (d.result as { done?: boolean } | null)?.done).length}|${series.map((x) => x.status[0]).join("")}|${ladder?.built ?? ""}`;
+  const ai = useBrief(s && !action ? s.id : null, usI, themI, side, version);
+  const intel: Intel = { themR, sug, brief: ai.brief, builtAt: ai.builtAt, building: ai.building, live: view !== "game" };
+
   return (
     <Stage solid>
       <BrandStage corners={false} />
@@ -117,8 +144,8 @@ export function CabinScreen() {
           : (
           <>
             <div className="cb-body">
-              <Opponent team={them} sc={opp} />
-              <Main phase={view} sheet={sheet!} opp={opp} ours={ours} pair={pair} series={series} drafts={drafts} games={allGames} them={them} pool={draftMaps(teamSize(s))} />
+              <Opponent team={them} sc={opp} intel={intel} />
+              <Main phase={view} sheet={sheet!} opp={opp} ours={ours} pair={pair} series={series} drafts={drafts} games={allGames} them={them} pool={pool} intel={intel} />
             </div>
             <DraftStrip sheet={sheet!} pair={pair} side={side} />
           </>
@@ -136,7 +163,10 @@ function Face({ p, size = 52 }: { p: T["players"][number]; size?: number }) {
   return <span className="cb-face" style={{ width: size, height: size }}>{src ? <img src={src} alt="" /> : <b>{p.name.slice(0, 1)}</b>}</span>;
 }
 
-function Opponent({ team, sc }: { team: T; sc: Scouting | null }) {
+/** what the screen knows beyond the event's games: `live` is false during a game (nothing new is shown then) */
+type Intel = { themR: TeamRead | null; sug: Suggestions | null; brief: Brief | null; builtAt: string | null; building: boolean; live: boolean };
+
+function Opponent({ team, sc, intel }: { team: T; sc: Scouting | null; intel: Intel }) {
   const sets = sc?.sets ?? [];
   const w = sets.filter((x) => x.won).length, l = sets.filter((x) => x.won === false).length;
   const gw = sets.reduce((n, x) => n + x.maps.filter((m) => m.won).length, 0), gl = sets.reduce((n, x) => n + x.maps.filter((m) => !m.won).length, 0);
@@ -149,40 +179,89 @@ function Opponent({ team, sc }: { team: T; sc: Scouting | null }) {
         {team.players.map((p) => {
           const st = sc?.players.find((x) => x.name.toLowerCase() === p.name.toLowerCase());
           const isPocket = pocket && st && pocket.name === st.name;
+          const l = intel.themR?.ladder.find((x) => x.name.toLowerCase() === p.name.toLowerCase())?.l ?? null;
+          const rating = l?.tg ? `TG ${l.tg}${l.solo ? ` · 1v1 ${l.solo}` : ""}` : "";
+          const lately = l ? (l.games ? `${l.games} team games lately` : "no team games lately") : "";
+          const read = intel.live ? intel.brief?.players.find((x) => x.name.toLowerCase() === p.name.toLowerCase())?.read : undefined;
+          const civs = st?.top.length ? st.top.slice(0, 3).map((c) => c.name) : (l?.civs ?? []).filter((c) => c.n >= 2).slice(0, 3).map((c) => c.name);
           return (
             <div key={p.user_id} className={`cb-opp-p${isPocket ? " is-pocket" : ""}`}>
               <Face p={p} />
-              <span className="cb-opp-n"><b>{p.name}</b><small>{st ? `${st.pocket} pocket · ${st.flank} flank · won ${st.civs.filter((c) => c.won).length}/${st.civs.length}` : "no games yet"}</small></span>
-              <span className="cb-opp-civs">{st?.top.slice(0, 3).map((c) => <img key={c.name} src={civEmblem(c.name)} alt={c.name} title={c.name} />)}</span>
+              <span className="cb-opp-n"><b>{p.name}</b>
+                <small>{st ? `${st.pocket} pocket · ${st.flank} flank · won ${st.civs.filter((c) => c.won).length}/${st.civs.length}${rating ? ` · ${rating}` : ""}` : [rating, lately].filter(Boolean).join(" · ") || "no games yet"}</small>
+              </span>
+              <span className="cb-opp-civs" title={st?.top.length ? "Most played at LOS6" : "Most played lately"}>{civs.map((c) => <img key={c} src={civEmblem(c)} alt={c} title={c} />)}</span>
+              {read && <span className="cb-opp-read">{read}</span>}
             </div>
           );
         })}
       </div>
       {pocket && <p className="cb-note"><b>Pocket:</b> {pocket.name} has played pocket {pocket.pocket} of {pocket.pocket + pocket.flank} games.</p>}
+      {intel.live && !pocket && intel.brief?.pocket && <p className="cb-note"><b>Pocket:</b> {intel.brief.pocket}</p>}
+      {intel.live && <BookRead team={team.name} />}
       {sets.length > 0 && <div className="cb-opp-sets">{sets.map((x) => <span key={x.code} className={x.won ? "won" : x.won === false ? "lost" : ""}><b>{x.code}</b> {x.won === null ? "on" : x.won ? "won" : "lost"} {x.score}</span>)}</div>}
     </section>
   );
 }
 
+/** The team book's read on them (lib/teamIntel.ts): who to target, where they're strong, what to push for. */
+function BookRead({ team }: { team: string }) {
+  const b = TEAM_INTEL.find((x) => x.team.toLowerCase() === team.toLowerCase());
+  if (!b) return null;
+  return (
+    <div className="cb-book">
+      <span className="cb-book-l">From the team book</span>
+      <div><small>Target</small><b>{b.target}</b></div>
+      <div><small>Strong on</small><b>{b.strong}</b></div>
+      <div><small>Push for</small><b>{b.push}</b></div>
+    </div>
+  );
+}
+
+const ago = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit", hour12: true }) : "");
+
+/** The read: the AI's brief when there is one, else the suggestions worked out from the numbers. */
+function TheRead({ intel, keys = 3, maps = true }: { intel: Intel; keys?: number; maps?: boolean }) {
+  const b = intel.brief, sg = intel.sug;
+  const push = b ? b.maps.push.map((m) => ({ name: m.map, why: m.why })) : sg?.push ?? [];
+  const avoid = b ? b.maps.avoid.map((m) => ({ name: m.map, why: m.why })) : sg?.avoid ?? [];
+  return (
+    <section className="cb-side cb-read">
+      <h2 className="cb-h">The read <small>{b ? `AI · updated ${ago(intel.builtAt)}${intel.building ? " · updating…" : ""}` : intel.building ? "AI is writing it…" : "from the numbers"}</small></h2>
+      {b ? <p className="cb-read-head">{b.headline}</p> : sg?.best && <p className="cb-read-head">Their best player on the ladder: {sg.best.name} ({sg.best.why}).</p>}
+      {b && b.keys.slice(0, keys).map((k) => <p key={k.b} className="cb-read-k"><b>{k.b}</b> {k.t}</p>)}
+      {!b && sg?.habits.slice(0, 2).map((h) => <p key={h} className="cb-read-k">{h}</p>)}
+      {maps && push.length > 0 && <><h3 className="cb-h3">Push for</h3>{push.slice(0, 2).map((m) => <MapWhy key={m.name} name={m.name} why={m.why} tone="push" />)}</>}
+      {maps && avoid.length > 0 && <><h3 className="cb-h3">Ban or avoid</h3>{avoid.slice(0, 2).map((m) => <MapWhy key={m.name} name={m.name} why={m.why} tone="avoid" />)}</>}
+      {b?.draft && keys > 2 && <p className="cb-note"><b>Their drafts:</b> {b.draft}</p>}
+    </section>
+  );
+}
+function MapWhy({ name, why, tone }: { name: string; why: string; tone: "push" | "avoid" }) {
+  const m = findMap(name);
+  return <div className={`cb-mapwhy t-${tone}`}>{m && <img src={mapIcon(m.slug)} alt="" />}<span><b>{name}</b><small>{why}</small></span></div>;
+}
+
 // ---------------------------------------------------------------- by phase
 
-type MainProps = { phase: Phase; sheet: SeriesSheet; opp: Scouting | null; ours: Scouting | null; pair: ReturnType<typeof useSeriesDraftPair>; series: Series[]; drafts: ReturnType<typeof useSeriesDrafts> & object; games: ReturnType<typeof useSeriesGames> & object; them: T; pool: string[] };
+type MainProps = { phase: Phase; sheet: SeriesSheet; opp: Scouting | null; ours: Scouting | null; pair: ReturnType<typeof useSeriesDraftPair>; series: Series[]; drafts: ReturnType<typeof useSeriesDrafts> & object; games: ReturnType<typeof useSeriesGames> & object; them: T; pool: string[]; intel: Intel };
 
 function Main(p: MainProps) {
-  if (p.phase === "civs") return <><CivDraft {...p} /><TheirPicks {...p} /></>;
+  if (p.phase === "civs") return <><CivDraft {...p} />{p.sheet.theirs.length ? <TheirPicks {...p} /> : <TheRead intel={p.intel} maps={false} />}</>;
   if (p.phase === "pick") return <><CivsLeft {...p} /><PickMaps {...p} /></>;
   if (p.phase === "pregame" || p.phase === "game" || p.phase === "over") return <><CivsLeft {...p} /><NextMap {...p} /></>;
-  return <><Maps {...p} /><EventMeta {...p} /></>;
+  return <><section className="cb-main"><Maps {...p} /><EventMeta {...p} /></section><TheRead intel={p.intel} /></>;
 }
 
 const NOW_LABEL: Record<MapRow["now"], string> = { open: "Open", "banned-us": "We banned", "banned-them": "They banned", "picked-us": "Our pick", "picked-them": "Their pick", admin: "Game 1" };
 
-function Maps({ sheet, pair, opp, ours, games, series, pool }: MainProps) {
+function Maps({ sheet, pair, opp, ours, games, series, pool, intel }: MainProps) {
   const rows = mapIntel(sheet, pair.maps, opp, ours, games, series, pool);
   const order: MapRow["now"][] = ["admin", "open", "picked-us", "picked-them", "banned-us", "banned-them"];
   rows.sort((a, b) => order.indexOf(a.now) - order.indexOf(b.now));
+  const tone = mapTones(intel);
   return (
-    <section className="cb-main">
+    <>
       <h2 className="cb-h">The maps <small>their habits and both records</small></h2>
       <div className="cb-maps">
         {rows.map((r) => {
@@ -190,7 +269,7 @@ function Maps({ sheet, pair, opp, ours, games, series, pool }: MainProps) {
           return (
             <div key={r.map} className={`cb-maprow n-${r.now}`}>
               {pool ? <img src={mapIcon(pool.slug)} alt="" /> : <i />}
-              <span className="cb-maprow-t"><b>{r.map}</b><small>{pool ? KIND_LABEL[pool.kind] : ""}{r.games ? ` · ${r.games} game${r.games === 1 ? "" : "s"} at the event` : ""}</small></span>
+              <span className="cb-maprow-t"><b>{r.map}{r.now === "open" && tone[r.map] && <em className={`cb-tone t-${tone[r.map]}`}>{tone[r.map] === "push" ? "push" : "avoid"}</em>}</b><small>{pool ? KIND_LABEL[pool.kind] : ""}{r.games ? ` · ${r.games} game${r.games === 1 ? "" : "s"} at the event` : ""}</small></span>
               <span className={`cb-pill n-${r.now}`}>{NOW_LABEL[r.now]}</span>
               <span className="cb-maprow-h">{r.admin ? "" : r.theyPicked || r.theyBanned ? `They: ${r.theyPicked ? `picked ×${r.theyPicked}` : ""}${r.theyPicked && r.theyBanned ? ", " : ""}${r.theyBanned ? `banned ×${r.theyBanned}` : ""}` : "They: never drafted it"}</span>
               <span className="cb-maprow-r"><small>them</small>{rec(r.them)}</span>
@@ -199,26 +278,29 @@ function Maps({ sheet, pair, opp, ours, games, series, pool }: MainProps) {
           );
         })}
       </div>
-    </section>
+    </>
   );
 }
 
+/** push / avoid per map, from the AI's brief or the suggestions */
+function mapTones(intel: Intel): Record<string, "push" | "avoid"> {
+  const out: Record<string, "push" | "avoid"> = {};
+  const b = intel.brief;
+  for (const m of b ? b.maps.push.map((x) => x.map) : intel.sug?.push.map((x) => x.name) ?? []) out[m] = "push";
+  for (const m of b ? b.maps.avoid.map((x) => x.map) : intel.sug?.avoid.map((x) => x.name) ?? []) out[m] = "avoid";
+  return out;
+}
+
+/** The event's civ meta, in a line or two under the maps (once there are finished civ drafts). */
 function EventMeta({ series, drafts, games }: MainProps) {
   const m = meta(series, drafts, games);
+  if (!m.sets) return null;
   return (
-    <section className="cb-side">
-      <h2 className="cb-h">The event so far <small>{m.sets} civ draft{m.sets === 1 ? "" : "s"}</small></h2>
-      {m.sets ? (
-        <>
-          <h3 className="cb-h3">Most picked</h3>
-          <div className="cb-chips">{m.picks.slice(0, 8).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div>
-          <h3 className="cb-h3">Most banned</h3>
-          <div className="cb-chips">{m.bans.slice(0, 6).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div>
-          <h3 className="cb-h3">Winning most</h3>
-          <div className="cb-chips">{m.winners.slice(0, 6).map((x) => <CivChip key={x.civ} civ={x.civ} n={`${x.w}/${x.g}`} />)}</div>
-        </>
-      ) : <p className="cb-wait">Nothing yet: the first sets fill this in.</p>}
-    </section>
+    <div className="cb-meta">
+      <h3 className="cb-h3">The event so far <small>{m.sets} civ draft{m.sets === 1 ? "" : "s"}</small></h3>
+      <div className="cb-meta-row"><small>Most picked</small><div className="cb-chips">{m.picks.slice(0, 5).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div></div>
+      <div className="cb-meta-row"><small>Most banned</small><div className="cb-chips">{m.bans.slice(0, 5).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div></div>
+    </div>
   );
 }
 
@@ -226,32 +308,54 @@ const CivChip = ({ civ, n, dim, tag }: { civ: string; n?: string; dim?: boolean;
   <span className={`cb-chip${dim ? " is-dim" : ""}`}><img src={civEmblem(civ)} alt="" /><b>{civ}</b>{n && <i>{n}</i>}{tag && <em>{tag}</em>}</span>
 );
 
-function CivDraft({ sheet, pair, opp }: MainProps) {
+function CivDraft({ sheet, pair, opp, intel }: MainProps) {
   const { favourites, likelyBans } = civIntel(opp, pair.civs, sheet.side);
   const free = favourites.filter((f) => f.free);
+  const taken = new Set((pair.civs?.entries ?? []).map((e) => e.name));
+  const bans = (intel.brief?.bans.length ? intel.brief.bans.map((b) => ({ name: b.civ, why: b.why })) : intel.sug?.bans ?? []).filter((b) => !taken.has(b.name)).slice(0, 3);
+  const ladder = (intel.themR?.ladder ?? []).filter((p) => p.l?.civs.length);
   return (
     <section className="cb-main">
-      <h2 className="cb-h">Their civ habits <small>{opp?.sets.length ? `from ${opp.sets.length} set${opp.sets.length === 1 ? "" : "s"}` : "no history yet"}</small></h2>
+      {bans.length > 0 && <>
+        <h2 className="cb-h">Ban suggestions <small>{intel.brief?.bans.length ? "AI" : "from the numbers"}, still free</small></h2>
+        <div className="cb-bans">{bans.map((b) => <div key={b.name}><CivChip civ={b.name} /><small>{b.why}</small></div>)}</div>
+      </>}
+      <h2 className="cb-h cb-h-gap">Their civ habits <small>{opp?.sets.length ? `from ${opp.sets.length} set${opp.sets.length === 1 ? "" : "s"}` : "no LOS6 sets yet"}</small></h2>
+      {!favourites.length && ladder.length > 0 && (
+        <div className="cb-ladder">
+          {ladder.map((p) => (
+            <div key={p.name}><b>{p.name}</b><div className="cb-chips">{p.l!.civs.slice(0, 5).map((c) => <CivChip key={c.name} civ={c.name} n={`${c.n}${c.k >= 3 ? ` · ${pct(c)}%` : ""}`} dim={taken.has(c.name)} />)}</div></div>
+          ))}
+          <small className="cb-ladder-n">Most played in team games lately (games · % won)</small>
+        </div>
+      )}
       {favourites.length ? (
         <>
           <h3 className="cb-h3">Their favourites, still free <small>{free.length} of {favourites.length}</small></h3>
           <div className="cb-chips big">{favourites.map((f) => <CivChip key={f.civ} civ={f.civ} n={`picked ×${f.picked}${f.played ? ` · won ${f.won}/${f.played}` : ""}`} dim={!f.free} tag={f.takenBy === "ban" ? "banned" : f.takenBy === "us" ? "ours" : f.takenBy === "them" ? "theirs" : undefined} />)}</div>
           {likelyBans.length > 0 && <><h3 className="cb-h3">They usually ban</h3><div className="cb-chips">{likelyBans.map((f) => <CivChip key={f.civ} civ={f.civ} n={`×${f.banned}`} dim={!f.free} />)}</div></>}
         </>
-      ) : <p className="cb-wait">They haven't drafted yet: nothing to read. Their first set fills this in.</p>}
+      ) : !ladder.length && <p className="cb-wait">They haven't drafted yet: nothing to read. Their first set fills this in.</p>}
     </section>
   );
 }
 
-function TheirPicks({ sheet }: MainProps) {
+function TheirPicks({ sheet, pair }: MainProps) {
+  const taken = new Set((pair.civs?.entries ?? []).map((e) => e.name));
+  const ours = sheet.ours.map((c) => c.civ), free = CIVS.filter((c) => !taken.has(c));
   return (
     <section className="cb-side">
-      <h2 className="cb-h">Their picks so far <small>what each lacks</small></h2>
+      <h2 className="cb-h">Their picks <small>and what beats each</small></h2>
       {sheet.theirs.length ? (
         <div className="cb-lacks">
           {sheet.theirs.map((c) => {
-            const i = civInfo(c.civ);
-            return <div key={c.civ}><CivChip civ={c.civ} tag={typeOf(c.civ)} />{i?.lacks.length ? <small>No {i.lacks.slice(0, 4).join(", ")}</small> : null}</div>;
+            const i = civInfo(c.civ), k = counterOf(c.civ, ours, free);
+            return (
+              <div key={c.civ}><CivChip civ={c.civ} tag={typeOf(c.civ)} />
+                {i?.lacks.length ? <small>No {i.lacks.slice(0, 4).join(", ")}</small> : null}
+                {k && <small className="cb-beat">Beat it with {k.beats.toLowerCase()}{k.answers.length ? `: ${k.answers.map((a) => `${a.civ}${a.ours ? " (ours)" : ""}`).join(", ")}` : ""}</small>}
+              </div>
+            );
           })}
         </div>
       ) : <p className="cb-wait">Their picks show here as they make them.</p>}
@@ -260,7 +364,7 @@ function TheirPicks({ sheet }: MainProps) {
   );
 }
 
-function CivsLeft({ sheet, opp }: MainProps) {
+function CivsLeft({ sheet, opp, intel }: MainProps) {
   const left = sheet.theirs.filter((c) => !c.game);
   const who = (civ: string) => (opp?.players ?? []).filter((p) => p.civs.some((x) => x.civ === civ)).map((p) => p.name);
   const { pocket } = pocketRead(opp);
@@ -283,11 +387,12 @@ function CivsLeft({ sheet, opp }: MainProps) {
       </div>
       {sheet.theirs.some((c) => c.game) && <p className="cb-note"><b>Played already:</b> {sheet.theirs.filter((c) => c.game).map((c) => `${c.civ} (G${c.game}${c.player ? `, ${c.player}` : ""}${c.position ? ` ${c.position}` : ""})`).join(" · ")}</p>}
       {pocket && <p className="cb-note"><b>Expect in the pocket:</b> {pocket.name} ({pocket.pocket} of {pocket.pocket + pocket.flank} games so far).</p>}
+      {intel.live && intel.brief && <div className="cb-between"><h3 className="cb-h3">The read <small>AI · updated {ago(intel.builtAt)}</small></h3><p className="cb-read-head">{intel.brief.headline}</p>{intel.brief.keys.slice(0, 2).map((k) => <p key={k.b} className="cb-read-k"><b>{k.b}</b> {k.t}</p>)}</div>}
     </section>
   );
 }
 
-function NextMap({ sheet, opp, ours, series, drafts, games }: MainProps) {
+function NextMap({ sheet, opp, ours, series, drafts, games, intel }: MainProps) {
   const name = sheet.nextMap;
   const pool = findMap(name);
   const r = (sc: Scouting | null) => { const x = { w: 0, l: 0 }; for (const s of sc?.sets ?? []) for (const g of s.maps) if (name && (g.map ?? "").toLowerCase() === name.toLowerCase()) { if (g.won) x.w++; else x.l++; } return x; };
@@ -297,7 +402,8 @@ function NextMap({ sheet, opp, ours, series, drafts, games }: MainProps) {
     <section className="cb-side">
       <h2 className="cb-h">Next map · {pool.name}</h2>
       <div className="cb-nm"><img src={mapIcon(pool.slug)} alt="" /><div><b>{pool.name}</b><span>{KIND_LABEL[pool.kind]} · {pool.hook}</span></div></div>
-      <ul className="cb-ul">{[...mapNotes(pool.name), ...pool.facts].slice(0, 5).map((f) => <li key={f}>{f}</li>)}</ul>
+      <ul className="cb-ul">{[...mapNotes(pool.name), ...pool.facts].slice(0, intel.live ? 3 : 5).map((f) => <li key={f}>{f}</li>)}</ul>
+      {intel.live && MAP_TIPS[pool.slug] && <><h3 className="cb-h3">From the team book</h3><ul className="cb-ul cb-tips">{MAP_TIPS[pool.slug].tips.slice(0, 2).map((t) => <li key={t.b}><b>{t.b}</b> {t.t}</li>)}</ul></>}
       <div className="cb-recs"><span><small>Them here</small>{rec(r(opp))}</span><span><small>Us here</small>{rec(r(ours))}</span><span><small>Games here</small>{m.winners.length ? games.filter((g) => g.winner && (g.map ?? "").toLowerCase() === name.toLowerCase()).length : 0}</span></div>
       {m.winners.length > 0 && <><h3 className="cb-h3">Civs that win here</h3><div className="cb-chips">{m.winners.slice(0, 6).map((x) => <CivChip key={x.civ} civ={x.civ} n={`${x.w}/${x.g}`} />)}</div></>}
     </section>
@@ -309,8 +415,9 @@ function NextMap({ sheet, opp, ours, series, drafts, games }: MainProps) {
 const recOn = (sc: Scouting | null, map: string) => { const x = { w: 0, l: 0 }; for (const s of sc?.sets ?? []) for (const g of s.maps) if ((g.map ?? "").toLowerCase() === map.toLowerCase()) { if (g.won) x.w++; else x.l++; } return x; };
 
 /** While the team that lost picks the next map: each map left with both records and what it's like. */
-function PickMaps({ sheet, opp, ours }: MainProps) {
+function PickMaps({ sheet, opp, ours, intel }: MainProps) {
   const p = sheet.pick!;
+  const tone = mapTones(intel);
   return (
     <section className="cb-side">
       <h2 className="cb-h">Game {p.game} · {p.side === sheet.side ? "your pick" : "their pick"}</h2>
@@ -320,7 +427,7 @@ function PickMaps({ sheet, opp, ours }: MainProps) {
           return (
             <div key={m}>
               {pool && <img src={mapIcon(pool.slug)} alt="" />}
-              <span><b>{m}</b><small>{mapNotes(m)[0] ?? pool?.hook ?? ""}</small></span>
+              <span><b>{m}{tone[m] && <em className={`cb-tone t-${tone[m]}`}>{tone[m]}</em>}</b><small>{mapNotes(m)[0] ?? pool?.hook ?? ""}</small></span>
               <span className="cb-maprow-r"><small>them</small>{rec(recOn(opp, m))}</span>
               <span className="cb-maprow-r"><small>us</small>{rec(recOn(ours, m))}</span>
             </div>

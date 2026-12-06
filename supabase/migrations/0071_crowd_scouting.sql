@@ -59,7 +59,7 @@ grant select on scout_responses, scout_ratings to authenticated;
 
 -- Indy Coins for filling it in
 alter table coin_ledger drop constraint if exists coin_ledger_reason_check;
-alter table coin_ledger add constraint coin_ledger_reason_check check (reason in ('vote', 'stake', 'payout', 'bonus', 'comeback', 'scout'));
+alter table coin_ledger add constraint coin_ledger_reason_check check (reason in ('vote', 'stake', 'payout', 'bonus', 'comeback', 'scout')) not valid; -- not valid: re-runs don't trip on later reasons (0079 sets the full list)
 
 -- the published teams' players (the main event: show teams aren't rated)
 create or replace function public.scout_players() returns table (player_id uuid, team int, name text)

@@ -30,7 +30,6 @@ import type { PublishedTeam } from "../lib/publishedTeams";
 import { isShowMatch, lahoreTime, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { SHOW_BASE, useShowTeams } from "../lib/showTeams";
 import { teamLogo, TeamCrest, teamSlug } from "../lib/teamLogos";
-import { isStaff, useAuth } from "../lib/auth";
 import "../styles/theme.css";
 import "./teambook.css";
 
@@ -63,11 +62,8 @@ export function TeamBookPage() {
   const series = useSeries();
   const teams = useTeamsOrPlaceholders();
   const showTeams = useShowTeams();
-  const auth = useAuth();
-  // the full books are printed only: staff (and the dev server, which prints them) see them; anyone sees the sample
-  const allowed = import.meta.env.DEV || isStaff(auth.profile);
+  // the books are free for everyone (December 2026): anyone can read, print and download them
   if (!series) return <div className="bk-loading">Loading…</div>;
-  if (q.get("sample") !== "1" && !allowed) return <div className="bk-loading">{auth.loading ? "Loading…" : <>The team books are printed only. <a href="?sample=1">See the sample</a>.</>}</div>;
   if (q.get("sample") === "1") {
     const i = teams.findIndex((x) => x.name === SAMPLE_OF);
     return <div className="bk">{i >= 0 ? <Book team={i} teams={teams} series={series} sample /> : <div className="bk-loading">No {SAMPLE_OF} yet.</div>}</div>;
@@ -83,9 +79,7 @@ export function TeamBookPage() {
           {showTeams.map((t, i) => <option key={"s" + i} value={SHOW_BASE + i}>Show match: {t.name}</option>)}
         </select>
         <button onClick={() => print()}>Print</button>
-        {/* the download copies stay on this computer (git-ignored, never deployed): no soft copies go out */}
-        {import.meta.env.DEV && list.map((i) => { const tt = teamAt(teams, i); return tt ? <a key={i} className="bk-dl" href={bookPdf(tt.name, i >= SHOW_BASE)} download>Download PDF{list.length > 1 ? `: ${tt.name}` : ""}</a> : null; })}
-        <a className="bk-dl" href="/teambooks/LOS6-Team-Book-Sample.pdf" download>Sample PDF</a>
+        {list.map((i) => { const tt = teamAt(teams, i); return tt ? <a key={i} className="bk-dl" href={bookPdf(tt.name, i >= SHOW_BASE)} download>Download PDF{list.length > 1 ? `: ${tt.name}` : ""}</a> : null; })}
         <span>A5. The PDFs are made by node scripts/print-teambooks.mjs</span>
       </div>
       {list.map((i) => <Book key={i} team={i} teams={teams} series={series} />)}

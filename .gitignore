@@ -43,6 +43,3 @@ mods/LOS6 Playtest Maps/
 # printed team books and other local printouts (apps/hub/scripts/print-teambooks.mjs)
 printouts/
 
-# the full team books are printed only (no soft copies): only the locked sample goes on the site
-apps/hub/public/teambooks/*
-!apps/hub/public/teambooks/LOS6-Team-Book-Sample.pdf

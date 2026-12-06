@@ -11,7 +11,7 @@ export type PoolMap = { slug: string; name: string; kind: MapKind; hook: string;
 export const KIND_LABEL: Record<MapKind, string> = { admin: "Admin pick", closed: "Closed", nomad: "Nomad", open: "Open" };
 
 export const MAP_POOL: PoolMap[] = [
-  { slug: "arabia", name: "Arabia", kind: "admin", hook: "Open desert with hills and cliffs. Nowhere to hide.", facts: ["The classic competitive map", "Gold 7 + 5 + 5 tiles · stone 5 + 4", "Small woodlines: aggression from the Feudal Age"] },
+  { slug: "arabia", name: "Arabia", kind: "admin", hook: "Open desert with hills and cliffs. Nowhere to hide.", facts: ["The classic competitive map", "Your own gold and stone close by, smaller piles further out", "Small woodlines: aggression from the Feudal Age"] },
   { slug: "arena", name: "Arena", kind: "closed", hook: "Stone-walled bases around a wide open centre.", facts: ["Safe start: fast Castle Age and booms", "Relics always in the middle"] },
   { slug: "black-forest", name: "Black Forest", kind: "closed", hook: "A sea of trees. Narrow paths, huge late fights.", facts: ["Chokepoints are easy to wall", "Clearings hide gold, stone and relics"] },
   { slug: "front-line", name: "Front Line", kind: "open", hook: "Teams packed in the middle, face to face.", facts: ["Pine forest walls on both edges", "Fighting from the first minutes"] },

@@ -12,6 +12,8 @@ import { parse, type DraftEntry, type LiveDraft } from "./draft";
 export type SeriesDraft = {
   id: string; series_id: string; kind: CmKind; game: number; draft_id: string; host: string; guest: string;
   practice: boolean; voided_at: string | null; replaced_by: string | null; created_at: string;
+  /** A map draft's civ draft (aoe2cm id): the same captain link carries on into it (migration 0099). */
+  next_draft?: string | null;
   /** The finished draft's picks and bans (lib/draft.ts LiveDraft), saved by the dashboard. */
   result?: unknown | null;
 };
@@ -60,14 +62,33 @@ const title = (s: Start) =>
   `LOS6 ${s.code} · ${s.kind === "maps" ? "Map draft" : "Civ draft"}${s.practice ? " (practice)" : ""} · ${s.host} vs ${s.guest}`;
 
 /** Starts a draft on aoe2cm and records it. Admins only (enforced by the database). Safe. */
-export async function startSeriesDraft(s: Start): Promise<SeriesDraft> {
+export async function startSeriesDraft(s: Start & { next?: string | null }): Promise<SeriesDraft> {
   const draftId = await createDraft(s.kind, s.host, s.guest, title(s), s.bestOf, s.size ?? 3);
   const { data, error } = await supabase.from("series_drafts").insert({
     series_id: s.seriesId, kind: s.kind, game: 0, draft_id: draftId,
-    host: s.host, guest: s.guest, practice: s.practice, created_by: s.by,
+    host: s.host, guest: s.guest, practice: s.practice, created_by: s.by, next_draft: s.next ?? null,
   }).select().single();
   if (error) throw new Error(/series_drafts_official/.test(error.message) ? "This one is already drafted. Use Redraft to replace it." : error.message);
   return data as SeriesDraft;
+}
+
+/**
+ * Starts a set's draft: the map draft, then the civ draft on the same captain links (the map draft points at
+ * the civ draft). For the official one, whichever of the two the set doesn't have yet is made, and kept linked.
+ * Returns the map draft (whose links the captains get). Safe.
+ */
+export async function startSetDraft(s: Omit<Start, "kind">, rows: SeriesDraft[] | null): Promise<SeriesDraft> {
+  const have = (kind: CmKind) => (s.practice ? null : officialDraft(rows, s.seriesId, kind));
+  const oldCivs = have("civs"), oldMaps = have("maps");
+  const civs = oldCivs ?? await startSeriesDraft({ ...s, kind: "civs" });
+  if (oldMaps) {
+    if (oldMaps.next_draft !== civs.draft_id) {
+      const { error } = await supabase.from("series_drafts").update({ next_draft: civs.draft_id }).eq("id", oldMaps.id);
+      if (error) throw new Error(error.message);
+    }
+    return { ...oldMaps, next_draft: civs.draft_id };
+  }
+  return startSeriesDraft({ ...s, kind: "maps", next: civs.draft_id });
 }
 
 /** Voids the official draft and starts a fresh one in its place. Sensitive: confirm first. */
@@ -77,9 +98,11 @@ export async function redraft(old: SeriesDraft, s: Omit<Start, "practice">): Pro
   if (voided.error) throw new Error(voided.error.message);
   const { data, error } = await supabase.from("series_drafts").insert({
     series_id: s.seriesId, kind: s.kind, game: 0, draft_id: draftId,
-    host: s.host, guest: s.guest, practice: false, created_by: s.by,
+    host: s.host, guest: s.guest, practice: false, created_by: s.by, next_draft: s.kind === "maps" ? old.next_draft ?? null : null,
   }).select().single();
   if (error) throw new Error(error.message);
+  // a fresh civ draft: the set's map draft now leads into it
+  if (s.kind === "civs") await supabase.from("series_drafts").update({ next_draft: draftId }).eq("series_id", s.seriesId).eq("kind", "maps").eq("practice", false).is("voided_at", null);
   return data as SeriesDraft;
 }
 

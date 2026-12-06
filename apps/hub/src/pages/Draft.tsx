@@ -5,22 +5,25 @@
 //   /draft?d=ID          spectate (and what the broadcast's Draft scene reads)
 //   /draft?demo=civs     a made-up draft to preview the screens (no aoe2cm): &bo=3|5 &size=3|4
 //                        &step=N (turns already played) &as=a|b (a captain's view)
+//                        &ready=0 (before the start: the "I'm ready" step)
 // Captain and watch links are public: captains open them on any PC at the venue, no
 // sign-in. Starting, practice drafts and resets are for admins (lib/seriesDrafts.ts).
 
 import { SHOW_SIZE, useShowTeams } from "../lib/showTeams";
 import { ask } from "../lib/confirm";
 import QRCode from "qrcode";
-import { Check, ChevronLeft, Copy, Crown, Dices, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Copy, Crown, Dices, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Search, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
 import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
-import { officialDraft, redraft, startSeriesDraft, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
+import { officialDraft, redraft, startSetDraft, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
+import { useAoeDraft, type LiveDraft } from "../lib/draft";
+import { civRole, roleCounts } from "../lib/civRoles";
 import "./draft.css";
 import { SITE_URL } from "../lib/site";
 
@@ -57,9 +60,10 @@ function TopBar({ children, back }: { children?: React.ReactNode; back?: boolean
 }
 
 // ------------------------------------------------------------------ lobby: start a draft (admins)
-// Each set has one official map draft and one official civ draft. Starting one fixes that
-// link for the set and puts it on the broadcast's Draft scene; it stays until an admin
-// presses Reset draft. Practice drafts are test runs: they never count or reach the stream.
+// Each set has one official draft in two stages: the map draft, then the civ draft, on the same
+// captain links (the map draft's page moves everyone on to the civ draft when it's finished).
+// Starting it fixes those links for the set and puts it on the broadcast's Draft scene; it stays
+// until an admin resets a stage. Practice drafts are test runs: they never count or reach the stream.
 
 const draftLabel = (kind: CmKind) => (kind === "maps" ? "map draft" : "civ draft");
 
@@ -71,7 +75,6 @@ function Lobby() {
   const show = useShowTeams();
   const showReady = show.every((t) => t.players.length === SHOW_SIZE);
   const drafts = useSeriesDrafts();
-  const [kind, setKind] = useState<CmKind>("maps");
   const [pick, setPick] = useState<string | null>(null);
   const [practice, setPractice] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,25 +90,27 @@ function Lobby() {
   const open = rows.filter((r) => r.s.status !== "done");
   const sel = rows.find((r) => r.s.id === pick) ?? null;
   const ready = !!sel?.a && !!sel?.b;
-  const official = sel ? officialDraft(drafts, sel.s.id, kind) : null;
-
+  const offMaps = sel ? officialDraft(drafts, sel.s.id, "maps") : null;
+  const offCivs = sel ? officialDraft(drafts, sel.s.id, "civs") : null;
+  const official = offMaps && offCivs && offMaps.next_draft === offCivs.draft_id ? offMaps : null;
 
   async function start() {
     if (!sel?.a || !sel.b) return;
     setBusy(true); setErr(null);
     try {
-      const row = await startSeriesDraft({ seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, size: teamSize(sel.s), host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null });
+      const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null }, drafts);
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
-  async function reset() {
-    if (!sel?.a || !sel.b || !official) return;
-    if (!(await ask(`Reset the ${sel.s.code} ${draftLabel(kind)}?\n\nThe current draft stops counting and a fresh one replaces it. Captains still on the old links are sent to the new one, and the stream switches to it.`))) return;
+  async function reset(kind: CmKind) {
+    const old = kind === "maps" ? offMaps : offCivs;
+    if (!sel?.a || !sel.b || !old || !official) return;
+    if (!(await ask(`Reset the ${sel.s.code} ${draftLabel(kind)}?\n\nThe current ${draftLabel(kind)} stops counting and a fresh one replaces it. Captains still on the old links are sent to the new one, and the stream switches to it.`))) return;
     setBusy(true); setErr(null);
     try {
-      const row = await redraft(official, { seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, size: teamSize(sel.s), host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });
-      setMade(row);
+      const row = await redraft(old, { seriesId: sel.s.id, code: sel.s.code, kind, bestOf: sel.s.best_of, size: teamSize(sel.s), host: sel.a, guest: sel.b, by: auth.profile?.id ?? null });
+      setMade(kind === "maps" ? row : { ...official, next_draft: row.draft_id });
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
@@ -132,25 +137,26 @@ function Lobby() {
 
   return (
     <>
-      <TopBar>{presetId(kind, sel?.s.best_of, teamSize(sel?.s)) && <a className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(kind, sel?.s.best_of, teamSize(sel?.s))}`} target="_blank" rel="noreferrer"><Link2 size={14} /> Preset on aoe2cm</a>}</TopBar>
+      <TopBar>{(["maps", "civs"] as const).map((k) => presetId(k, sel?.s.best_of, teamSize(sel?.s)) && <a key={k} className="cm-chip" href={`https://aoe2cm.net/preset/${presetId(k, sel?.s.best_of, teamSize(sel?.s))}`} target="_blank" rel="noreferrer"><Link2 size={14} /> {k === "maps" ? "Map" : "Civ"} preset</a>)}</TopBar>
       <main className="cm-lobby">
         <section className="cm-hero">
           <p className="cm-kicker">Start a draft</p>
           <h1>Two captains, one board.</h1>
-          <p className="cm-lead">Pick what you are drafting and the set. Each set keeps one draft link, and the stream follows it.</p>
+          <p className="cm-lead">Pick the set. Each captain gets one link for the whole draft: the map draft first, then straight on to the civ draft. The stream follows it.</p>
         </section>
 
-        <div className="cm-kinds" role="radiogroup" aria-label="Draft type">
-          <button role="radio" aria-checked={kind === "maps"} className="cm-kind orn" onClick={() => setKind("maps")}>
-            <b>Map draft</b>
+        <div className="cm-kinds stages" aria-label="The two stages of a set's draft">
+          <div className="cm-kind orn">
+            <b><i className="cm-stage-n">1</i> Map draft</b>
             <span>Once per set. Arabia is game 1, then each team bans one map and picks one (two in the Bo5 Grand Final).</span>
             <em><Shield size={13} /> 1 ban · <Crown size={13} /> 1 pick each</em>
-          </button>
-          <button role="radio" aria-checked={kind === "civs"} className="cm-kind orn" onClick={() => setKind("civs")}>
-            <b>Civ draft</b>
+          </div>
+          <ChevronRight className="cm-stage-arrow" aria-hidden />
+          <div className="cm-kind orn">
+            <b><i className="cm-stage-n">2</i> Civ draft</b>
             <span>Once per set. Two bans each, then a civ for every player in every game, so nobody plays the same civ twice in the set{sel ? ` (${teamSize(sel.s)} players × ${sel.s.best_of} games)` : " (3v3 Bo3: 9, Bo5 final: 15, 4v4 show match: 12)"}. No mirrors.</span>
             <em><Shield size={13} /> 2 bans · <Crown size={13} /> {sel ? civPicks(sel.s.best_of, teamSize(sel.s)) : 9} picks each</em>
-          </button>
+          </div>
         </div>
 
         <h2 className="cm-h2">Which set?</h2>
@@ -186,18 +192,20 @@ function Lobby() {
           </label>
           {official && !practice ? (
             <div className="cm-already">
-              <p><Check size={16} /> {sel!.s.code} already has its {draftLabel(kind)} ({new Date(official.created_at).toLocaleString("en-GB", { weekday: "short", hour: "numeric", minute: "2-digit" })}).</p>
+              <p><Check size={16} /> {sel!.s.code} already has its draft ({new Date(official.created_at).toLocaleString("en-GB", { weekday: "short", hour: "numeric", minute: "2-digit" })}).</p>
               <div className="cm-link-act">
                 <button className="cm-btn gold" onClick={() => setMade(official)}><Link2 size={16} /> Captain links</button>
                 <a className="cm-chip" href={`/draft?d=${official.draft_id}`}><Eye size={14} /> Watch</a>
-                <button className="cm-btn danger" disabled={busy} onClick={reset} aria-label="Void this draft and start it again (admins and crew)">
-                  {busy ? <Loader2 className="spin" size={16} /> : <RotateCcw size={16} />} Reset draft
-                </button>
+                {(["maps", "civs"] as const).map((k) => (
+                  <button key={k} className="cm-btn danger" disabled={busy} onClick={() => reset(k)} aria-label={`Void the ${draftLabel(k)} and start it again (admins and crew)`}>
+                    {busy ? <Loader2 className="spin" size={16} /> : <RotateCcw size={16} />} Reset {draftLabel(k)}
+                  </button>
+                ))}
               </div>
             </div>
           ) : (
             <button className="cm-btn gold big" disabled={!ready || busy} onClick={start}>
-              {busy ? <Loader2 className="spin" size={18} /> : <Plus size={18} />} Start {practice ? "practice " : ""}{draftLabel(kind)}
+              {busy ? <Loader2 className="spin" size={18} /> : <Plus size={18} />} Start {practice ? "practice " : ""}draft{!practice && offMaps && offCivs ? " (joins its two drafts)" : !practice && (offMaps || offCivs) ? ` (makes the ${offMaps ? "civ" : "map"} draft)` : ""}
             </button>
           )}
           {err && <p className="cm-err">{err}</p>}
@@ -258,9 +266,9 @@ function Share({ d, onBack }: { d: SeriesDraft; onBack: () => void }) {
   return (
     <section className="cm-share">
       <button className="cm-back" onClick={onBack}><ChevronLeft size={16} /> All sets</button>
-      <p className="cm-kicker">{d.kind === "maps" ? "Map draft" : "Civ draft"}{d.practice ? " · practice" : ""}{d.voided_at ? " · reset (replaced)" : " ready"}</p>
+      <p className="cm-kicker">{d.next_draft ? "Map draft, then civ draft" : d.kind === "maps" ? "Map draft" : "Civ draft"}{d.practice ? " · practice" : ""}{d.voided_at ? " · reset (replaced)" : " ready"}</p>
       <h1 className="cm-vs-h">{d.host} <img className="cm-vs" src="/brand/vs.webp" alt="versus" /> {d.guest}</h1>
-      <p className="cm-lead">Each captain opens their own link (or scans it). The draft starts when both press Ready. Each turn has 30 seconds, then aoe2cm picks at random.</p>
+      <p className="cm-lead">Each captain opens their own link (or scans it) and presses I'm ready. Each turn has 30 seconds, then aoe2cm picks at random.{d.next_draft ? " When the map draft is finished, the same link goes straight on to the civ draft." : ""}</p>
       <div className="cm-links">
         <LinkCard tone="a" title="Team A captain" who={d.host} url={`${base}&as=a`} />
         <LinkCard tone="b" title="Team B captain" who={d.guest} url={`${base}&as=b`} />
@@ -310,8 +318,11 @@ function demoState(): CmState | null {
 }
 
 function Room({ id, want }: { id: string; want: Role }) {
-  const demo = useMemo(demoState, []);
-  const room = useCmRoom(demo ? "" : id, want);
+  const demoBase = useMemo(demoState, []);
+  const [demoReady, setDemoReady] = useState(false);
+  // ?demo&ready=0: before the start, the other captain not ready yet
+  const demo = demoBase && q.get("ready") === "0" ? { ...demoBase, events: [], hostReady: want === "HOST" && demoReady, guestReady: want === "GUEST" && demoReady } : demoBase;
+  const room = useCmRoom(demoBase ? "" : id, want);
   const state = demo ?? room.state;
   const me: Role = demo ? want : room.me;
   const clock = demo ? 21 : room.clock;
@@ -331,6 +342,46 @@ function Room({ id, want }: { id: string; want: Role }) {
   const myTurn = !!turn && started && captain && turn.executingPlayer === me;
   const showTeams = useShowTeams();
   const color = (name?: string) => [...teams, ...showTeams].find((t) => t.name === name)?.color;
+  const allDrafts = useSeriesDrafts();
+
+  // One link for the set: a finished map draft moves on to the civ draft. Captains always go; watchers go
+  // when they saw the map draft finish (someone opening an old map draft later stays to look at it).
+  const nextId = isMaps && rec ? rec.next_draft ?? (!rec.practice ? officialDraft(allDrafts, rec.series_id, "civs")?.draft_id ?? null : null) : null;
+  const sawRunning = useRef(false);
+  if (state && !done) sawRunning.current = true;
+  const nextUrl = nextId ? `/draft?d=${nextId}${want === "HOST" ? "&as=a" : want === "GUEST" ? "&as=b" : ""}` : "";
+  const [goIn, setGoIn] = useState<number | null>(null);
+  useEffect(() => {
+    if (!done || !nextUrl || (want === "SPEC" && !sawRunning.current)) return;
+    let n = 5;
+    setGoIn(n);
+    const t = setInterval(() => { n -= 1; setGoIn(n); if (n <= 0) { clearInterval(t); location.replace(nextUrl); } }, 1000);
+    return () => clearInterval(t);
+  }, [done, nextUrl, want]);
+
+  // The civ draft shows the set's maps: from the map draft that leads here (or the set's official one).
+  const mapRow = !isMaps && state && rec ? allDrafts?.find((r) => r.next_draft === id) ?? (!rec.practice ? officialDraft(allDrafts, rec.series_id, "maps") : null) : null;
+  const savedMaps = (mapRow?.result ?? null) as LiveDraft | null;
+  const liveMaps = useAoeDraft(savedMaps || demoBase ? "" : mapRow?.draft_id ?? "");
+  const mapDraft = demoBase && !isMaps ? DEMO_MAPS : savedMaps ?? liveMaps.draft;
+
+  // Dota-style civ search: type anywhere to filter; the grid stays put, the rest fades.
+  const [query, setQuery] = useState("");
+  const [role, setRole] = useState<RoleFilter>("all");
+  const [hl, setHl] = useState(0);
+  const [primed, setPrimed] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => { setHl(0); setPrimed(false); }, [query, role]);
+  useEffect(() => {
+    if (isMaps) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || t === search.current || t?.closest("input, textarea, select")) return;
+      if (/^[a-z]$/i.test(e.key)) { search.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMaps]);
 
   if (!state) return (<><TopBar /><div className="cm-wait">{conn === "lost" ? <><WifiOff /> Can't reach aoe2cm.net. Retrying…</> : <><Loader2 className="spin" /> Joining the draft…</>}</div></>);
 
@@ -339,7 +390,26 @@ function Room({ id, want }: { id: string; want: Role }) {
   const names = { a: state.nameHost, b: state.nameGuest };
   const whoTurn = turn ? names[sideOf(turn.player)] : "";
   const as = want === "HOST" ? "&as=a" : want === "GUEST" ? "&as=b" : "";
+  // the civ pool, with what the search matches (in the pool's own order)
+  const pool = isMaps ? poolOpts(state) : CIV_OPTS;
+  const qn = query.trim().toLowerCase();
+  const matchOf = (o: Opt) => {
+    if (isMaps) return true;
+    const r = civRole(o.name);
+    if (role === "archer" && !r.archer) return false;
+    if (role === "cav" && !r.cav) return false;
+    if (role === "paladin" && r.cav !== "paladin") return false;
+    return !qn || o.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(qn)) || o.name.toLowerCase().includes(qn);
+  };
+  const filtering = !isMaps && (!!qn || role !== "all");
+  const hits = filtering ? pool.filter((o) => matchOf(o) && !taken.has(o.id)) : [];
+  const hlOpt = hits.length ? hits[Math.min(hl, hits.length - 1)] : null;
+  const teamPicks = (side: "a" | "b") => state.events.filter((e) => e.chosenOptionId && verb(e.actionType) === "pick" && sideOf(e.player) === side).map((e) => optOf(false, e.chosenOptionId!).name);
   const missing = (["a", "b"] as const).filter((s) => !(s === "a" ? state.hostReady : state.guestReady));
+  const mySide = me === "HOST" ? "a" : "b";
+  const iAmReady = captain && !missing.includes(mySide);
+  const others = missing.filter((s) => s !== mySide).map((s) => names[s]);
+  const pressReady = () => (demoBase ? setDemoReady(true) : room.ready());
 
   /** One click locks the option in: no confirm step. */
   async function choose(optionId: string) {
@@ -362,7 +432,11 @@ function Room({ id, want }: { id: string; want: Role }) {
 
   // the line under the captains (aoe2cm's message): whose turn it is and what a click does
   const msg = done
-    ? { tone: "done", big: "Draft complete", small: isMaps ? `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
+    ? { tone: "done", big: isMaps && nextUrl ? "Maps drafted" : "Draft complete", small: isMaps ? nextUrl ? (goIn !== null ? `On to the civ draft in ${Math.max(0, goIn)}…` : "The civ draft is next, on this same link.") : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
+    : !started && captain && !state.events.length
+      ? iAmReady
+        ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}. The draft starts as soon as they're ready too.` }
+        : { tone: "ready", big: "Ready to draft?", small: `${others.length ? `${others.join(" and ")} isn't ready yet.` : `${names[mySide === "a" ? "b" : "a"]} is ready.`} Press when your team is set: the draft starts once both captains are ready, and each turn has 30 seconds.` }
     : !started
       ? { tone: "wait", big: state.events.length ? "Paused" : "Waiting for the captains", small: `Waiting for ${missing.map((s) => names[s]).join(" and ")}. It starts by itself.` }
       : myTurn
@@ -390,17 +464,45 @@ function Room({ id, want }: { id: string; want: Role }) {
           <small><b style={{ color: color(names.a) }}>{names.a}</b> <i>vs</i> <b style={{ color: color(names.b) }}>{names.b}</b></small>
         </h1>
         <Timeline state={state} names={names} me={captain ? me : null} />
+        {!isMaps && <SetMaps draft={mapDraft} names={names} color={color} />}
       </header>
 
       <section className="rm-panels">
-        <Captain side="a" name={names.a} color={color(names.a)} state={state} isMaps={isMaps} active={active === "a"} you={captain && me === "HOST"} />
-        <Captain side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={active === "b"} you={captain && me === "GUEST"} />
+        <Captain side="a" name={names.a} color={color(names.a)} state={state} isMaps={isMaps} active={active === "a"} you={captain && me === "HOST"} picks={isMaps ? null : teamPicks("a")} />
+        <Captain side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={active === "b"} you={captain && me === "GUEST"} picks={isMaps ? null : teamPicks("b")} />
       </section>
 
+      <div className={`rm-bar${isMaps ? "" : " with-find"}`}>
       <div className={`rm-msg ${msg.tone}`} role="status" aria-live="polite">
         {started && !done && <Clock value={clock} />}
-        <div><b>{msg.tone === "done" && <Check size={20} />} {msg.big}</b>{msg.small && <span>{msg.small}</span>}</div>
+        <div><b>{msg.tone === "done" && <Check size={20} />}{msg.big}</b>{msg.small && <span>{msg.small}</span>}</div>
+        {msg.tone === "ready" && <button className="cm-btn gold big rm-ready" onClick={pressReady}><Check size={18} /> I'm ready</button>}
+        {done && nextUrl && <a className="cm-btn gold rm-ready" href={nextUrl}>Civ draft <ChevronRight size={18} /></a>}
       </div>
+        {!isMaps && (
+          <div className={`rm-find${filtering ? " on" : ""}`}>
+            <label className="rm-search">
+              <Search size={16} aria-hidden />
+              <input ref={search} value={query} placeholder="Type to find a civ" aria-label="Find a civ" spellCheck={false} autoComplete="off"
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") { setQuery(""); setRole("all"); (e.target as HTMLInputElement).blur(); }
+                  else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); setHl((h) => (hits.length ? (h + 1) % hits.length : 0)); setPrimed(false); }
+                  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); setHl((h) => (hits.length ? (h - 1 + hits.length) % hits.length : 0)); setPrimed(false); }
+                  else if (e.key === "Enter" && hlOpt && myTurn) { e.preventDefault(); if (primed) { setPrimed(false); setQuery(""); void choose(hlOpt.id); } else setPrimed(true); }
+                }} />
+              {query && <button className="rm-clear" aria-label="Clear" onClick={() => { setQuery(""); search.current?.focus(); }}><X size={14} /></button>}
+            </label>
+            <div className="rm-roles-f" role="group" aria-label="Show">
+              {ROLE_FILTERS.map((f) => <button key={f.id} className={`rm-rf ${f.id}${role === f.id ? " on" : ""}`} aria-pressed={role === f.id} onClick={() => setRole(role === f.id ? "all" : f.id)}>{f.label}</button>)}
+            </div>
+            <span className="rm-find-hint" aria-live="polite">
+              {filtering ? (hlOpt ? (myTurn ? (primed ? <>Enter again to <b>{act}</b> {hlOpt.name}</> : <>{hits.length} found · Enter to choose <b>{hlOpt.name}</b></>) : <>{hits.length} found</>) : "No free civ matches") : ""}
+            </span>
+          </div>
+        )}
+      </div>
+
 
       {room.seatTaken && <p className="cm-err center">That captain's seat is already open on another device. You're watching instead.</p>}
       {room.error && <p className="cm-err center" onClick={room.clearError}>{room.error} <X size={14} /></p>}
@@ -411,7 +513,7 @@ function Room({ id, want }: { id: string; want: Role }) {
         </div>
       )}
 
-      <section className={`rm-pool${myTurn ? ` armed act-${act}` : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
+      <section className={`rm-pool${myTurn ? ` armed act-${act}` : ""}${filtering ? " filtering" : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
         <div className="rm-grid">
           {isMaps && (
             <span className="rm-opt admin" aria-disabled title={`${ADMIN_MAP}: game 1, chosen by the admins`}>
@@ -419,13 +521,14 @@ function Room({ id, want }: { id: string; want: Role }) {
               <Lock className="rm-lock" size={14} />
             </span>
           )}
-          {(isMaps ? poolOpts(state) : CIV_OPTS).map((o) => {
+          {pool.map((o) => {
             const t = taken.get(o.id);
+            const hit = filtering && matchOf(o);
             return (
-              <button key={o.id} className={`rm-opt${t ? ` taken ${verb(t.actionType)} ${sideOf(t.player)}` : ""}${sending === o.id ? " sending" : ""}`}
+              <button key={o.id} className={`rm-opt${t ? ` taken ${verb(t.actionType)} ${sideOf(t.player)}` : ""}${sending === o.id ? " sending" : ""}${filtering ? (hit ? " hit" : " dim") : ""}${hlOpt?.id === o.id ? ` hl${primed ? " primed" : ""}` : ""}`}
                 disabled={!!t || !myTurn || !!sending} onClick={() => choose(o.id)}
                 aria-label={t ? `${o.name}: ${verb(t.actionType) === "ban" ? "banned" : "picked"} by ${names[sideOf(t.player)]}` : myTurn ? `${act === "ban" ? "Ban" : "Pick"} ${o.name}` : o.name}>
-                <Tile o={o} isMaps={isMaps} kind={t ? verb(t.actionType) : undefined} />
+                <Tile o={o} isMaps={isMaps} kind={t ? verb(t.actionType) : undefined} roles />
                 {myTurn && !t && <span className="rm-act">{act === "ban" ? "Ban" : "Pick"}</span>}
                 {sending === o.id && <Loader2 className="spin rm-spin" size={22} />}
               </button>
@@ -446,14 +549,69 @@ function Clock({ value }: { value: number | null }) {
   );
 }
 
+type RoleFilter = "all" | "archer" | "cav" | "paladin";
+const ROLE_FILTERS: { id: Exclude<RoleFilter, "all">; label: string }[] = [
+  { id: "archer", label: "Archer" }, { id: "cav", label: "Cavalry" }, { id: "paladin", label: "Paladin" },
+];
+
+/** A team's picks as archer / cavalry civs (lib/civRoles: full Arbalester; full Cavalier, Paladin the best). */
+function RoleCount({ picks }: { picks: string[] }) {
+  const c = roleCounts(picks);
+  return (
+    <span className="rm-rc" title="Archer: full Arbalester. Cavalry: full Cavalier (Paladin civs counted too).">
+      <i className="arb"><b>{c.archer}</b> Archer</i>
+      <i className="cav"><b>{c.cav}</b> Cavalry</i>
+      {c.paladin > 0 && <i className="pal"><b>{c.paladin}</b> Paladin</i>}
+    </span>
+  );
+}
+
+/** The made-up map draft the civ demo shows on top. */
+const DEMO_MAPS: LiveDraft = {
+  title: "demo", host: "Lahore Samurai", guest: "Peshawar Huskarls", next: 4, done: true, isMaps: true, turns: [],
+  entries: [
+    { side: "host", action: "ban", option: "arena", name: "Arena", image: null, random: false },
+    { side: "guest", action: "ban", option: "black_forest", name: "Black Forest", image: null, random: false },
+    { side: "guest", action: "pick", option: mapId("Front Line"), name: "Front Line", image: null, random: false },
+    { side: "host", action: "pick", option: mapId("Hideout"), name: "Hideout", image: null, random: false },
+  ],
+} as LiveDraft;
+
+/** The set's maps over the civ draft, so captains see what they're drafting for: Arabia (game 1), then each team's picks. */
+function SetMaps({ draft, names, color }: { draft: LiveDraft | null; names: { a: string; b: string }; color: (n?: string) => string | undefined }) {
+  if (!draft) return null;
+  const picks = draft.entries.filter((e) => e.action === "pick").map((e) => ({ o: optOf(true, e.option ?? mapId(e.name)), side: e.side === "host" ? "a" as const : "b" as const }));
+  const all = [{ o: { id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia") } as Opt, by: "Game 1", c: undefined as string | undefined },
+    ...picks.map((p) => ({ o: p.o, by: `${abbr(names[p.side])} pick`, c: color(names[p.side]) }))];
+  return (
+    <div className="rm-maps" aria-label="This set's maps">
+      <span className="rm-maps-h">Drafting for</span>
+      {all.map(({ o, by, c }) => (
+        <span key={o.id} className="rm-map" style={c ? { "--mc": c } as React.CSSProperties : undefined}>
+          {o.img && <img src={o.img} alt="" />}
+          <span><b>{o.name}</b><em>{by}</em></span>
+        </span>
+      ))}
+      {!draft.done && <span className="rm-maps-wait">Map draft still running</span>}
+    </div>
+  );
+}
+
 /** "Lahore Samurai" → "LS": the team on each turn chip */
 const abbr = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
 
 /** Every turn in a row, like aoe2cm's: who (team or "You") and ban or pick; done, now, still to come. */
 function Timeline({ state, names, me }: { state: CmState; names: { a: string; b: string }; me: Role | null }) {
   const at = state.events.length, all = state.preset.turns;
+  const line = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const ol = line.current, now = ol?.querySelector<HTMLElement>(".now");
+    if (!ol || !now || ol.scrollWidth <= ol.clientWidth) return;
+    const a = ol.getBoundingClientRect(), b = now.getBoundingClientRect();
+    ol.scrollBy({ left: b.left + b.width / 2 - (a.left + a.width / 2), behavior: "smooth" });
+  }, [at]);
   return (
-    <ol className={`rm-line${all.length > 24 ? " long" : ""}`} aria-label={at >= all.length ? `All ${all.length} turns done` : `Turn ${at + 1} of ${all.length}`}>
+    <ol ref={line} className={`rm-line${all.length > 24 ? " long" : ""}`} aria-label={at >= all.length ? `All ${all.length} turns done` : `Turn ${at + 1} of ${all.length}`}>
       <li className="rm-end">Start</li>
       {all.map((t, i) => {
         const side = t.player === "HOST" ? "a" : t.player === "GUEST" ? "b" : "n";
@@ -471,9 +629,16 @@ function Timeline({ state, names, me }: { state: CmState; names: { a: string; b:
 }
 
 /** A square portrait (civ) or map tile with its name across the bottom, like aoe2cm's; gold edge for a pick, red for a ban. */
-function Tile({ o, isMaps, kind, random, next }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; random?: boolean; next?: boolean }) {
+function Tile({ o, isMaps, kind, random, next, roles }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; random?: boolean; next?: boolean; roles?: boolean }) {
+  const r = o && !isMaps ? civRole(o.name) : null;
   return (
-    <span className={`tl ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "tl-full" : "tl-empty"}${next ? " next" : ""}`} title={o ? `${kind === "ban" ? "Banned: " : ""}${o.name}${random ? " (random)" : ""}` : undefined}>
+    <span className={`tl ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "tl-full" : "tl-empty"}${next ? " next" : ""}`} title={o ? `${kind === "ban" ? "Banned: " : ""}${o.name}${random ? " (random)" : ""}${r?.notes.length ? `\n${r.notes.join("\n")}` : ""}` : undefined}>
+      {r && kind !== "ban" && (r.archer || r.cav) && (
+        <span className={`tl-roles${roles ? "" : " sm"}`}>
+          {r.archer && <i className="arb">Arb</i>}
+          {r.cav && <i className={r.cav === "paladin" ? "pal" : "cav"}>{r.cav === "paladin" ? "Pal" : "Cav"}</i>}
+        </span>
+      )}
       {o ? <img className="tl-img" src={o.img} alt="" loading="lazy" /> : kind === "ban" ? <Shield className="tl-q" /> : <Crown className="tl-q" />}
       {o?.sub && <i className="tl-sub">{o.sub}</i>}
       {random && o && <Dices className="tl-rand" aria-label="random" />}
@@ -483,7 +648,7 @@ function Tile({ o, isMaps, kind, random, next }: { o: Opt | null; isMaps: boolea
 }
 
 /** One captain's side: status, team name, then its picks and bans as tiles (empty slots dashed, the one on turn glowing). */
-function Captain({ side, name, color, state, isMaps, active, you }: { side: "a" | "b"; name: string; color?: string; state: CmState; isMaps: boolean; active: boolean; you: boolean }) {
+function Captain({ side, name, color, state, isMaps, active, you, picks }: { side: "a" | "b"; name: string; color?: string; state: CmState; isMaps: boolean; active: boolean; you: boolean; picks: string[] | null }) {
   const player = side === "a" ? "HOST" : "GUEST";
   const at = state.events.length;
   const slots = state.preset.turns.map((t, i) => ({ t, i, e: state.events[i] })).filter(({ t }) => t.player === player);
@@ -501,7 +666,10 @@ function Captain({ side, name, color, state, isMaps, active, you }: { side: "a" 
       <div className="rm-cap-in">
       <p className="rm-cap-who"><i className={`rm-dot${ready ? " ready" : online ? " on" : ""}`} />{side === "a" ? "Host" : "Guest"}<span> captain · {ready ? "ready" : online ? "joining" : "not here"}</span>{you ? " · you" : ""}</p>
       <h2 className="rm-cap-name"><TeamCrest name={name} className="rm-crest" /><span>{name}</span></h2>
-      <p className="rm-lbl">Picks <i>{count("pick")}</i></p>
+      <div className="rm-pickhead">
+        <p className="rm-lbl">Picks <i>{count("pick")}</i></p>
+        {picks && <RoleCount picks={picks} />}
+      </div>
       <div className="rm-tiles picks">{row("pick")}</div>
       {of("ban").length > 0 && <><p className="rm-lbl">Bans <i>{count("ban")}</i></p><div className="rm-tiles bans">{row("ban")}</div></>}
       </div>

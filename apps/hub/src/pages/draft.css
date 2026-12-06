@@ -180,13 +180,13 @@
 .rm > * { flex: none; }
 
 /* title and turns */
-.rm-head { width: 100%; max-width: var(--w); margin: 0 auto; padding: 12px 16px 4px; text-align: center; }
+.rm-head { width: 100%; max-width: var(--w); margin: 0 auto; padding: 10px 16px 2px; text-align: center; }
 .rm-title { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 400; }
 .rm-title > span { font-family: var(--font-display); font-size: clamp(18px, 2vw, 26px); line-height: 1.15; color: var(--gold-2); display: inline-flex; align-items: center; }
 .rm-title small { font-size: 14px; color: var(--dim); }
 .rm-title small b { color: var(--ink); font-weight: 700; }
 .rm-title small i { font-style: normal; margin: 0 4px; color: var(--gold); }
-.rm-line { list-style: none; margin: 10px 0 0; padding: 4px 2px 6px; display: flex; align-items: center; justify-content: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.rm-line { list-style: none; margin: 6px 0 0; padding: 4px 2px 6px; display: flex; align-items: center; justify-content: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
 .rm-end { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); padding: 0 6px; }
 .rm-step { --c: var(--team); flex: 1 1 0; min-width: 46px; max-width: 74px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px 3px; border-radius: 6px;
   font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; background: rgba(75, 160, 105, .2); color: #a8e2b9; position: relative; transition: opacity .2s, transform .2s; }
@@ -199,14 +199,14 @@
 @media (max-width: 1700px) { .rm-step:not(.now) span { display: none; } .rm-step { max-width: 54px; } }
 /* the Bo5 final's 31 turns: who only, smaller */
 .rm-line.long { gap: 3px; } .rm-line.long .rm-step { min-width: 30px; max-width: 46px; padding-inline: 2px; } .rm-line.long .rm-step:not(.now) span { display: none; }
-.rm-step.now { opacity: 1; transform: translateY(-2px); box-shadow: 0 0 0 2px var(--gold-2), 0 6px 16px -6px rgba(240, 212, 143, .7); }
+.rm-step.now { flex: none; max-width: none; padding-inline: 7px; opacity: 1; transform: translateY(-2px); box-shadow: 0 0 0 2px var(--gold-2), 0 6px 16px -6px rgba(240, 212, 143, .7); }
 
 /* the captains */
 .rm-panels { width: 100%; max-width: var(--w); margin: 0 auto; padding: 10px 16px 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .rm-cap { --per: 9; padding: 12px 16px 14px; border-radius: 14px; min-width: 0; container-type: inline-size; transition: border-color .3s, box-shadow .3s; }
 /* tile size: the picks fill one row of the panel (100cqw), never taller than the screen allows */
-.rm-cap-in { --tl: max(34px, min(calc((100cqw - (var(--per) - 1) * 8px - 2px) / var(--per)), 10.5vh, 96px)); --tlb: calc(var(--tl) * .72); display: flex; flex-direction: column; gap: 4px; }
-.rm.maps .rm-cap-in { --tl: max(56px, min(16vh, 130px)); --tlb: calc(var(--tl) * .8); }
+.rm-cap-in { --tl: max(34px, min(calc((100cqw - (var(--per) - 1) * 8px - 2px) / var(--per)), 9.5vh, 96px)); --tlb: calc(var(--tl) * .72); display: flex; flex-direction: column; gap: 4px; }
+.rm.maps .rm-cap-in { --tl: max(56px, min(13vh, 120px)); --tlb: calc(var(--tl) * .72); }
 .rm-cap.a .rm-cap-in { align-items: flex-end; text-align: right; }
 .rm-cap.b .rm-cap-in { align-items: flex-start; text-align: left; }
 .rm-cap.active { border-color: var(--team); box-shadow: 0 0 0 1px var(--team), 0 0 36px -12px var(--team); }
@@ -246,25 +246,34 @@
 .tl.ban.tl-full::after { content: ""; position: absolute; left: 6%; right: 6%; top: 46%; height: 3px; background: var(--ban); transform: rotate(-35deg); box-shadow: 0 0 6px rgba(224, 71, 63, .7); border-radius: 2px; }
 
 /* whose turn */
-.rm-msg { width: 100%; max-width: var(--w); margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; min-height: 64px; }
-.rm-msg > div { display: flex; flex-direction: column; gap: 2px; }
+.rm-msg { width: 100%; max-width: var(--w); margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; min-height: 56px; }
+.rm-msg > div { display: flex; flex-direction: column; gap: 2px; max-width: min(640px, 100%); }
 .rm-msg b { font-family: var(--font-display); font-size: clamp(18px, 2vw, 26px); font-weight: 700; color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
 .rm-msg span { font-size: 14px; color: var(--dim); }
 .rm-msg.mine b { color: var(--gold-2); animation: cm-pulse 1.6s ease-in-out infinite; }
 .rm-msg.mine.ban b { color: #ff9f93; }
 .rm-msg.done b { color: #7fdc8f; }
-.rm-msg .cm-clock { width: 62px; height: 62px; flex: none; }
-.rm-msg .cm-clock b { font-size: 22px; color: var(--ink); animation: none; }
+/* the clock in the turn line: just the seconds, centred in the ring */
+.rm-msg .cm-clock { width: 52px; height: 52px; flex: none; display: grid; place-items: center; align-content: normal; }
+.rm-msg .cm-clock svg { display: none; }
+.rm-msg .cm-clock b { display: block; font-family: var(--font-display); font-size: 22px; line-height: 1; color: var(--ink); animation: none; }
+.rm-msg.mine .cm-clock b { color: var(--ink); }
+.rm-msg .cm-clock.low b { color: #ff8f80; }
+.rm-msg > div b { line-height: 1.15; }
+.rm-msg.ready { flex-wrap: wrap; padding-block: 10px; }
+.rm-msg.ready b { color: var(--gold-2); }
+.rm-ready { flex: none; animation: cm-pulse 1.6s ease-in-out infinite; }
+.rm-msg.wait b { color: var(--ink); }
 .rm-sitin { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 4px auto; width: calc(100% - 32px); max-width: 900px; padding: 12px 14px; border-radius: 14px; }
 
 /* the pool: a box of tiles, like aoe2cm's */
 .rm-pool { width: 100%; max-width: var(--w); margin: 0 auto; padding: 4px 16px 16px; }
 .rm.captain .rm-pool { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.rm-grid { --s: max(50px, min(4.9vw, 7.6vh, 84px)); display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--s), 1fr)); gap: 8px; padding: 12px; border-radius: 14px; justify-items: center; }
-.rm.maps .rm-grid { --s: max(84px, min(9vw, 17vh, 140px)); }
+.rm-grid { --s: max(50px, min(4.9vw, 7vh, 84px)); display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--s), 1fr)); gap: 8px; padding: 10px 12px; border-radius: 14px; justify-items: center; }
+.rm.maps .rm-grid { --s: max(84px, min(9vw, 14.5vh, 140px)); }
 .rm-opt { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; display: block; }
-.rm-opt .tl { --s: max(50px, min(4.9vw, 7.6vh, 84px)); }
-.rm.maps .rm-opt .tl { --s: max(84px, min(9vw, 17vh, 140px)); }
+.rm-opt .tl { --s: max(50px, min(4.9vw, 7vh, 84px)); }
+.rm.maps .rm-opt .tl { --s: max(84px, min(9vw, 14.5vh, 140px)); }
 .rm-opt.taken .tl { opacity: .4; }
 .rm-opt.taken.pick .tl { --edge-c: var(--pick); }
 .rm-opt.taken.ban .tl { --edge-c: var(--ban); }
@@ -280,6 +289,70 @@
 .rm-spin { position: absolute; inset: 0; margin: auto; color: var(--gold-2); }
 .rm-opt.admin .tl { --edge-c: var(--gold); }
 .rm-lock { position: absolute; top: 5px; right: 5px; color: var(--gold-2); filter: drop-shadow(0 1px 2px #000); }
+
+/* a set's draft: two stages (lobby) */
+.cm-kinds.stages { grid-template-columns: 1fr auto 1fr; align-items: stretch; }
+.cm-kinds.stages .cm-kind { cursor: default; }
+.cm-kinds.stages .cm-kind:hover { transform: none; }
+.cm-kinds.stages .cm-kind.orn::before, .cm-kinds.stages .cm-kind.orn::after { opacity: 1; }
+.cm-kind b { display: inline-flex; align-items: center; gap: 8px; }
+.cm-stage-n { font-style: normal; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 14px; background: var(--gold); color: #2b1d12; font-family: var(--font-body, inherit); }
+.cm-stage-arrow { align-self: center; color: var(--gold); width: 28px; height: 28px; }
+@media (max-width: 720px) { .cm-kinds.stages { grid-template-columns: 1fr; } .cm-stage-arrow { transform: rotate(90deg); justify-self: center; } }
+
+/* the civ draft: the set's maps on top */
+.rm-maps { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px; margin: 4px auto 0; }
+.rm-maps-h { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.rm-map { --mc: var(--gold); display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; background: rgba(0, 0, 0, .3); border: 1px solid color-mix(in srgb, var(--mc) 55%, transparent); }
+.rm-map img { width: 30px; height: 22px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+.rm-map > span { display: flex; flex-direction: column; line-height: 1.05; text-align: left; }
+.rm-map b { font-size: 12.5px; color: var(--ink); }
+.rm-map em { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mc); }
+.rm-maps-wait { font-size: 12px; color: var(--dim); font-style: italic; }
+
+/* archer / cavalry labels on civ tiles, and each team's count */
+.tl-roles { position: absolute; top: 3px; right: 3px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; }
+.tl-roles i { font-style: normal; font-size: clamp(7.5px, calc(var(--s) * .12), 10px); font-weight: 900; letter-spacing: .04em; text-transform: uppercase; line-height: 1; padding: 2px 4px; border-radius: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.tl-roles .arb, .rm-rc .arb b { background: #3f9b5a; color: #fff; }
+.tl-roles .cav, .rm-rc .cav b { background: #3d78c9; color: #fff; }
+.tl-roles .pal, .rm-rc .pal b { background: linear-gradient(135deg, #f6dc98, #d7a94f); color: #2b1d12; }
+.tl-roles.sm i { font-size: clamp(6.5px, calc(var(--s) * .14), 9px); padding: 1px 3px; }
+.rm-pickhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rm-cap.a .rm-pickhead { flex-direction: row-reverse; }
+.rm-rc { display: inline-flex; gap: 6px; margin: 6px 0 2px; }
+.rm-rc i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--dim); display: inline-flex; align-items: center; gap: 4px; }
+.rm-rc b { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 11.5px; }
+
+/* Dota-style search over the civ pool: type anywhere; matches lift, the rest fade, nothing moves */
+/* the turn line and (civ draft) the search share one row: the turn on the left, the search on the right */
+.rm-bar { width: 100%; max-width: var(--w); margin: 0 auto; }
+.rm-bar.with-find { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap; padding: 0 16px; }
+.rm-bar.with-find .rm-msg { width: auto; max-width: none; margin: 0; padding: 4px 0; justify-content: flex-start; flex: 1 1 420px; }
+.rm-find { position: relative; display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; flex: 0 1 auto; }
+.rm-find-hint:empty { display: none; }
+.rm-find.on .rm-find-hint { position: absolute; left: 4px; top: calc(100% + 2px); white-space: nowrap; z-index: 4; padding: 2px 8px; border-radius: 6px; background: rgba(20, 12, 8, .92); }
+.rm-search { position: relative; display: flex; align-items: center; gap: 8px; width: 260px; min-width: 180px; padding: 0 10px; height: 34px; border-radius: 10px; background: rgba(0, 0, 0, .35); border: 1px solid var(--edge); color: var(--dim); transition: border-color .2s, box-shadow .2s; }
+.rm-search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(240, 212, 143, .15), 0 0 24px -8px rgba(240, 212, 143, .6); color: var(--gold-2); }
+.rm-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+.rm-search input::placeholder { color: var(--dim); font-weight: 500; }
+.rm-clear { border: 0; background: rgba(255, 255, 255, .08); color: var(--ink); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.rm-roles-f { display: flex; gap: 6px; }
+.rm-rf { font: inherit; font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px; cursor: pointer; color: var(--ink); background: rgba(0, 0, 0, .3); border: 1px solid var(--edge); transition: background .2s, border-color .2s, color .2s; }
+.rm-rf.archer.on { background: #3f9b5a; border-color: #3f9b5a; }
+.rm-rf.cav.on { background: #3d78c9; border-color: #3d78c9; }
+.rm-rf.paladin.on { background: linear-gradient(135deg, #f6dc98, #d7a94f); border-color: #d7a94f; color: #2b1d12; }
+.rm-find-hint { font-size: 12.5px; color: var(--dim); }
+.rm-find-hint b { color: var(--gold-2); text-transform: capitalize; }
+.rm-opt { transition: opacity .28s ease, filter .28s ease, transform .28s cubic-bezier(.2, .9, .3, 1.2); }
+.rm-pool.filtering .rm-opt.dim { opacity: .18; filter: grayscale(1) blur(.4px); transform: scale(.9); }
+.rm-pool.filtering .rm-opt.hit:not(.taken) { transform: translateY(-3px) scale(1.04); z-index: 1; }
+.rm-pool.filtering .rm-opt.hit:not(.taken) .tl { box-shadow: 0 10px 22px -10px rgba(240, 212, 143, .65); }
+.rm-opt.hl .tl { --edge-c: var(--gold-2); box-shadow: 0 0 0 2px var(--gold-2), 0 0 26px -2px rgba(240, 212, 143, .85) !important; }
+.rm-opt.hl::after { content: ""; position: absolute; inset: -5px; border-radius: 9px; border: 1px solid rgba(240, 212, 143, .5); pointer-events: none; animation: rm-ring 1.4s ease-in-out infinite; }
+.rm-pool.act-ban .rm-opt.hl .tl { --edge-c: var(--ban); box-shadow: 0 0 0 2px var(--ban), 0 0 26px -2px rgba(224, 87, 74, .85) !important; }
+.rm-opt.hl.primed .tl { transform: scale(1.06); }
+@keyframes rm-ring { 50% { inset: -8px; opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .rm-opt, .rm-opt.hl::after { transition: none; animation: none; } }
 
 @media (max-width: 760px) {
   /* phones: the captains one above the other, so each team's picks still fit one row */
@@ -302,3 +375,14 @@
   .rm-opt .tl { --s: 56px; }
   .rm.maps .rm-grid, .rm.maps .rm-opt .tl { --s: 92px; }
 }
+
+@media (max-width: 760px) {
+  .rm-find { gap: 8px; }
+  .rm-bar.with-find { padding: 0 8px; }
+  .rm-find { width: 100%; }
+  .rm-search { flex: 1 1 100%; width: auto; }
+  .rm-cap.a .rm-pickhead { flex-direction: row; }
+  .rm-maps { gap: 4px 6px; }
+  .rm-map img { width: 24px; height: 18px; }
+}
+@media (max-width: 520px) { .rm-maps-h { display: none; } .rm-map { padding-right: 8px; } .rm-map b { font-size: 11.5px; } }

@@ -25,6 +25,7 @@ const KEY = [
   { label: "Parthian Tactics", kind: "Tech", ids: { 436: "Parthian Tactics" } },
   { label: "Ring Archer Armor", kind: "Tech", ids: { 219: "Ring Archer Armor" } },
   { label: "Hussar", kind: "Unit", ids: { 441: "HUSSAR", 1707: "WINGEDHUSSAR" } },
+  { label: "Cavalier", kind: "Unit", ids: { 283: "PALDN" } },
   { label: "Paladin", kind: "Unit", ids: { 569: "HEROC", 1813: "SAVAR" } },
   { label: "Heavy Camel Rider", kind: "Unit", ids: { 330: "HCLRY" } },
   { label: "Bloodlines", kind: "Tech", ids: { 435: "Bloodlines" } },

@@ -135,7 +135,7 @@ Please only send photos of the event that are fine on a big screen, and ask peop
   {
     slug: "captains", audience: "everyone", title: "Captain's guide: the draft",
     summary: "How the map and civ drafts work, your link, the turn timer, and what if you're slow.",
-    keywords: "captain draft map civ pick ban link turn timer aoe2cm",
+    keywords: "captain draft map civ pick ban link turn timer aoe2cm ready search archer cavalry paladin arbalester cavalier",
     body: `
 Each series (a best of 3, or the best of 5 Grand Final) starts with two drafts, done **once per series**, before game 1: a **map draft** and a **civ draft**. Each team's **captain** does them.
 
@@ -146,10 +146,15 @@ Each series (a best of 3, or the best of 5 Grand Final) starts with two drafts, 
 - The civ draft gives your team **a civ for every player in every game**, so nobody plays the same civ twice in the series: **9 picks** in a best of 3 (3 players x 3 games), **15** in the best of 5 Grand Final, **12** in the 4v4 show match. Each team also bans **two** civs first. A civ banned or picked by either team is gone for both: no mirrors.
 
 ## How it goes
-1. Open your link. It looks like aoe2cm: at the top, every turn of the draft in a row (yours say **You**; the one being played is outlined). Below that, both teams side by side with their picks and bans. Under the teams, next to the clock, a line tells you what to do: **Your turn: BAN** (red), **Your turn: PICK** (gold), or who's choosing and when your next turn is.
+1. Open your link and press **I'm ready** when your team is set. The draft starts once both captains are ready. It looks like aoe2cm: at the top, every turn of the draft in a row (yours say **You**; the one being played is outlined). Below that, both teams side by side with their picks and bans. Under the teams, next to the clock, a line tells you what to do: **Your turn: BAN** (red), **Your turn: PICK** (gold), or who's choosing and when your next turn is.
 2. On your turn, tap a map (or civ) in the grid at the bottom. One tap locks it in, so check the line says Ban or Pick first.
 3. The other captain does the same. The draft shows live on stream and on the venue TVs as each turn is played.
-4. After the map draft comes the civ draft, the same way.
+4. When the map draft is finished, **the same link moves on to the civ draft** by itself (press I'm ready again). The set's maps show at the top: Arabia (game 1) and each team's picks, so you know what you're drafting for.
+
+## Finding a civ fast
+- In the civ draft, **just start typing** a civ's name: the matching civs light up and the rest fade, without moving. **Arrow keys** step through the matches; **Enter** picks the highlighted one, and **Enter again** locks it in. **Esc** clears.
+- **Archer**, **Cavalry** and **Paladin** next to the search show only those civs.
+- Labels on each civ, from the game's tech tree: **ARB** = full Arbalester (with Bracer and Ring Archer Armor), **CAV** = full Cavalier (with Blast Furnace and Plate Barding Armor), **PAL** = the same with Paladin, the best cavalry. Hover a civ for what it still misses (no Thumb Ring, no Bloodlines…). Above each team's picks: how many archer and cavalry civs it has.
 
 ## The timer
 Each turn has **30 seconds**. The map draft takes 2 to 3 minutes at most; the civ draft about 11 minutes (best of 3), 14 (show match) or 17 (Grand Final). If a captain doesn't choose in time, the draft **picks at random for them** and carries on, so don't leave your team to chance. Plan with your team **before** the draft starts.

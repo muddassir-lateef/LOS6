@@ -193,7 +193,7 @@ The players see **You're in the show match** on Home in their app, with their te
 ## Before it starts
 - [ ] Both teams have four players and a captain (the checklist at the top of the tab turns green).
 - [ ] Casters on it: the Casting tab, or the casting manager at /casting. A show player can't cast it.
-- [ ] During Match 6, start the **map draft** and the **civ draft** for SHOW at /draft (12 civ picks a team: four players x three games). The captains get **Open as captain** on Home.
+- [ ] During Match 6, start the draft for SHOW at /draft (map draft, then civ draft on the same links; 12 civ picks a team: four players x three games). The captains get **Open as captain** on Home.
 
 ## On the day
 It runs like any match: **Live → Match → Put on scoreboard**, then **Start game 1**: the line-up form has four civs a team (two flanks, two pockets). Predictions, the MVP vote, replays and the game log work as usual. Show players can stake Indy Coins on it like anyone. The show match doesn't count in the standings.

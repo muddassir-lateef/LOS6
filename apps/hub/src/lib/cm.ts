@@ -55,12 +55,18 @@ export const isDone = (s: CmState | null) => !!s && s.events.length >= s.preset.
  * Joins a draft as a captain ("HOST"/"GUEST") or spectator. Keeps the draft state
  * live from aoe2cm's socket events and reconnects (and re-claims the seat) on drops.
  *
- * The draft never waits on a button: aoe2cm pauses whenever a captain's connection
- * drops and only resumes once both are "ready", so captains are made ready as soon as
- * they (re)join. A turn nobody takes is picked at random by aoe2cm after 30 seconds.
+ * Before the first turn each captain presses "I'm ready" (ready()); the draft starts when
+ * both have. aoe2cm also pauses whenever a captain's connection drops and only resumes once
+ * both are ready again, so a captain who already pressed it (remembered on this device), or
+ * who rejoins a draft under way, is made ready again by itself. A turn nobody takes is
+ * picked at random by aoe2cm after 30 seconds.
  * aoe2cm doesn't tell spectators when a captain leaves, so a spectator whose clock has
  * stopped re-joins to get the fresh state (which then shows who's missing).
  */
+const readyKey = (id: string, role: Role) => `cm-ready:${id}:${role}`;
+/** Did this captain already press "I'm ready" for this draft on this device? */
+const pressedReady = (id: string, role: Role) => { try { return localStorage.getItem(readyKey(id, role)) === "1"; } catch { return false; } };
+
 export function useCmRoom(id: string, want: Role) {
   const [state, setState] = useState<CmState | null>(null);
   const [me, setMe] = useState<Role>("SPEC");
@@ -93,8 +99,8 @@ export function useCmRoom(id: string, want: Role) {
             setState(cfg);
             setMe(cfg.yourPlayerType);
             setSeatTaken(cfg.yourPlayerType !== want);
-            // Ready straight away, so the draft starts / carries on without anyone clicking.
-            if (cfg.yourPlayerType === want && !isDone(cfg)) {
+            // Ready again by itself after a drop (the first time is the captain's own click).
+            if (cfg.yourPlayerType === want && !isDone(cfg) && (cfg.events.length > 0 || pressedReady(id, want))) {
               s2.emit("ready", {}, (r: CmState) => r && setState((x) => (x ? { ...x, hostReady: r.hostReady, guestReady: r.guestReady } : r)));
             }
           });
@@ -125,8 +131,9 @@ export function useCmRoom(id: string, want: Role) {
   }, [id, want]);
 
   const ready = useCallback(() => {
+    try { localStorage.setItem(readyKey(id, want), "1"); } catch { /* private mode: it just asks again after a drop */ }
     sock.current?.emit("ready", {}, (cfg: CmState) => cfg && setState((x) => (x ? { ...x, hostReady: cfg.hostReady, guestReady: cfg.guestReady } : cfg)));
-  }, []);
+  }, [id, want]);
 
   const act = useCallback((optionId: string) => new Promise<boolean>((resolve) => {
     const t = nextTurn(state);

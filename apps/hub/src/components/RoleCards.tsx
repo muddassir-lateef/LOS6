@@ -93,10 +93,10 @@ export function YourDraft({ me }: { me?: string }) {
   const other = side === "a" ? d.guest : d.host;
   return (
     <section className="card card-pad rw" aria-label="Your team's draft">
-      <div className="rw-head"><ListChecks size={18} /><b>Your team’s {d.kind === "maps" ? "map" : "civ"} draft is ready</b></div>
+      <div className="rw-head"><ListChecks size={18} /><b>Your team’s {d.next_draft ? "draft (maps, then civs)" : d.kind === "maps" ? "map draft" : "civ draft"} is ready</b></div>
       <p className="small">{team} vs {other}. {captain && !iCaptain
         ? <><b>{captain.name}</b> is your captain and opens it. You can watch; plan your picks together first.</>
-        : <><b>Captain:</b> open it and press Ready; each turn has 30 seconds. Everyone else can watch. Plan your picks together first.</>}</p>
+        : <><b>Captain:</b> open it and press I’m ready; each turn has 30 seconds. Everyone else can watch. Plan your picks together first.</>}</p>
       <div className="rw-actions">
         {iCaptain && <a className="btn btn-primary btn-sm" href={`/draft?d=${d.draft_id}&as=${side}`}>Open as captain</a>}
         <a className={`btn btn-sm${iCaptain ? "" : " btn-primary"}`} href={`/draft?d=${d.draft_id}`}>Watch</a>

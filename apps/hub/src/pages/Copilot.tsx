@@ -9,6 +9,7 @@
 import { loginPassActions } from "../lib/loginPass";
 import { communityActions } from "../lib/communityAdmin";
 import { intelActions } from "../lib/intelData";
+import { noteActions } from "../lib/gameNotes";
 import { sceneAudioActions } from "../lib/sceneAudioActions";
 import { showMatchActions } from "../lib/showMatchActions";
 import { clipActions } from "../lib/showcase";
@@ -145,6 +146,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...loginPassActions(!!admin),
     ...communityActions(!!admin),
     ...intelActions(),
+    ...noteActions(),
     ...sceneAudioActions(config),
     ...clipActions({ items: hlItems, teams, series, reload: hl.reload }),
     { id: "recap.read", label: "A day's recap", risk: "safe",

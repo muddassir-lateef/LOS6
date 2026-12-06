@@ -146,8 +146,8 @@ Each series (a best of 3, or the best of 5 Grand Final) starts with two drafts, 
 - The civ draft gives your team **a civ for every player in every game**, so nobody plays the same civ twice in the series: **9 picks** in a best of 3 (3 players x 3 games), **15** in the best of 5 Grand Final, **12** in the 4v4 show match. Each team also bans **two** civs first. A civ banned or picked by either team is gone for both: no mirrors.
 
 ## How it goes
-1. Open your link. A bar across the screen tells you what to do: **Your turn: BAN** (red), **Your turn: PICK** (green), or **Wait** with who's choosing and when your next turn is. Next to the clock is the turn order in words (Now, Next, Then).
-2. On your turn, tap a map (or civ). One tap locks it in, so check the bar says Ban or Pick first.
+1. Open your link. It looks like aoe2cm: at the top, every turn of the draft in a row (yours say **You**; the one being played is outlined). Below that, both teams side by side with their picks and bans. Under the teams, next to the clock, a line tells you what to do: **Your turn: BAN** (red), **Your turn: PICK** (gold), or who's choosing and when your next turn is.
+2. On your turn, tap a map (or civ) in the grid at the bottom. One tap locks it in, so check the line says Ban or Pick first.
 3. The other captain does the same. The draft shows live on stream and on the venue TVs as each turn is played.
 4. After the map draft comes the civ draft, the same way.
 

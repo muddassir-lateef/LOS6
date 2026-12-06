@@ -289,7 +289,7 @@ Under the controls, **Checkpoints** saves the event (or the simulation) at a mom
   {
     slug: "match", audience: "crew", title: "Running a match",
     summary: "Before game 1, each game, after the set and end of day: the order of buttons.",
-    keywords: "series match scoreboard draft start game end game record game log result civs players flank pocket end series mvp recap",
+    keywords: "series match scoreboard draft start game end game record game log result civs players flank pocket end series mvp recap crew note notes strat",
     body: `
 A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. The map and civ drafts happen **once per set**, before game 1. Arabia is always game 1.
 
@@ -320,6 +320,7 @@ The easy way is **Live → Show flow**, which walks you through these steps one 
 2. **Record game N**: the line-up is already there; pick who **won** (fix anything that changed). A result needs the map and, for both teams, three civs, each with who played it and flank or pocket (one pocket, two flanks). The [show match](/help/org-showmatch) is 4v4: four civs a team, two pockets and two flanks.
 3. Leave **Also pay out "Who wins game N?"** ticked: the same save pays out that game's prediction (the one opened for it; otherwise the newest who-wins between the two teams), and its result shows on stream for 30 s (the payout automation).
 4. **Replay** the best moment, then **Casters** or **Break**. In the break, **Loop** that game's clips.
+5. **Crew note** (under the game in the Game log): if something stood out, write it in up to 4 lines: the unique strat that changed the game, a comeback, a stand-out play or a big mistake, with names. Tap a tag or two. It shows on both cabin screens under **What the crew saw** and goes into the AI scouting briefs from the next break on. Undo takes it back. Copilot can write it too ("note for M3 G2: Aqeel's tower rush on both flanks won it").
 
 ## After the set
 1. **End series** (Show flow shows it as soon as a team has won). Ending early (a forfeit) works too; it asks first. Undo takes it back.

@@ -11,8 +11,8 @@
 // (server/assistant.ts MODEL).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getJson, identifyAs, RateLimited } from "../src/lib/community.js";
-import { BRIEF_PROMPT, cleanBrief, factsText, type IntelRows, type Roster } from "../src/lib/intelFacts.js";
-import { buildLadder, type LadderData, type LadderMatch, type RosterTeam } from "../src/lib/ladder.js";
+import { BRIEF_PROMPT, cleanBrief, factsText, type IntelNote, type IntelRows, type Roster } from "../src/lib/intelFacts.js";
+import { playerLadder, teamLadder, type LadderData, type LadderMatch, type LadderPlayer, type LadderTeam, type RosterTeam } from "../src/lib/ladder.js";
 import type { Series } from "../src/lib/series.js";
 import type { SeriesDraft } from "../src/lib/seriesDrafts.js";
 import type { SeriesGame } from "../src/lib/seriesGames.js";
@@ -26,8 +26,8 @@ const FIREWORKS = "https://api.fireworks.ai/inference/v1/chat/completions";
 
 export const LADDER_GAP_S = 6 * 3600;
 const FORCE_GAP_S = 300;
-/** how far back the ladder looks, and how many pages of 20 games per team at most */
-const DAYS = 120, PAGES = 8;
+/** how far back the ladder looks, and how many pages of 20 games per player at most */
+const DAYS = 120, PAGES = 6;
 const BUDGET_MS = 45_000;
 const SHOW_BASE = 100;
 
@@ -101,41 +101,42 @@ async function ladder(db: SupabaseClient, force: boolean) {
     }));
     const deadline = Date.now() + BUDGET_MS;
     const since = Date.now() - DAYS * 86_400_000;
-    // the teams not built yet (or built longest ago) first; each build carries on where the last one stopped
-    const builtAt = (t: number) => (old?.teamBuilt?.[t] ? Date.parse(old.teamBuilt[t]) : 0);
-    const queue = [...rosterTeams].sort((a, b) => builtAt(a.team) - builtAt(b.team));
-    const matches = new Map<number, LadderMatch[]>();
-    const fetchTeam = async (t: RosterTeam) => {
-      const acc = [...new Set(t.players.flatMap((p) => p.accounts))].slice(0, 60);
+    // each player's own accounts, the players not built yet (or built longest ago) first; a build that runs out of
+    // time carries on where it stopped. (Fetching a team's accounts together let the busiest players crowd out the rest.)
+    const builtAt = (u: string) => (old?.playerBuilt?.[u] ? Date.parse(old.playerBuilt[u]) : 0);
+    const everyone = rosterTeams.flatMap((t) => t.players);
+    const queue = [...everyone].filter((p) => p.accounts.length).sort((a, b) => builtAt(a.user_id) - builtAt(b.user_id));
+    const matches = new Map<string, LadderMatch[]>();
+    const fetchPlayer = async (p: RosterTeam["players"][number]) => {
       const list: LadderMatch[] = [];
-      for (let page = 1; acc.length && page <= PAGES; page++) {
+      for (let page = 1; page <= PAGES; page++) {
         if (Date.now() > deadline) return; // unfinished: the next build does it
-        const d = await getJson<{ matches: LadderMatch[] }>(`/matches?profile_ids=${acc.join(",")}&page=${page}`, undefined, 1);
+        const d = await getJson<{ matches: LadderMatch[] }>(`/matches?profile_ids=${p.accounts.join(",")}&page=${page}`, undefined, 1);
         list.push(...d.matches);
         if (d.matches.length < 20 || d.matches.some((m) => Date.parse(m.started) < since)) break;
       }
-      matches.set(t.team, list);
+      matches.set(p.user_id, list);
     };
-    // two teams at a time
-    const worker = async () => { for (let t = queue.shift(); t; t = queue.shift()) { if (Date.now() > deadline) return; await fetchTeam(t); } };
-    await Promise.all([worker(), worker()]);
-    const done = rosterTeams.filter((t) => matches.has(t.team));
-    const fresh = buildLadder(done, matches, DAYS, true);
-    // keep the last build's numbers for the teams not reached this time
+    // three players at a time
+    const worker = async () => { for (let p = queue.shift(); p; p = queue.shift()) { if (Date.now() > deadline) return; await fetchPlayer(p); } };
+    await Promise.all([worker(), worker(), worker()]);
     const now = new Date().toISOString();
-    const teamBuilt: Record<number, string> = {};
-    const players = { ...fresh.players }, teamsOut = [...fresh.teams];
-    for (const t of rosterTeams) {
-      if (matches.has(t.team)) { teamBuilt[t.team] = now; continue; }
-      if (old?.teamBuilt?.[t.team]) teamBuilt[t.team] = old.teamBuilt[t.team];
-      for (const p of t.players) if (old?.players[p.user_id]) players[p.user_id] = { ...old.players[p.user_id], name: p.name, tg: p.tg, solo: p.solo };
-      const ot = old?.teams.find((x) => x.team === t.team);
-      if (ot) teamsOut.push({ ...ot, name: t.name });
+    const playerBuilt: Record<string, string> = {};
+    const players: Record<string, LadderPlayer> = {};
+    for (const p of everyone) {
+      if (matches.has(p.user_id) || !p.accounts.length) { players[p.user_id] = playerLadder(p, matches.get(p.user_id) ?? [], DAYS); playerBuilt[p.user_id] = now; }
+      else if (old?.players[p.user_id]) { players[p.user_id] = { ...old.players[p.user_id], name: p.name, tg: p.tg, solo: p.solo }; if (old.playerBuilt?.[p.user_id]) playerBuilt[p.user_id] = old.playerBuilt[p.user_id]; }
     }
-    const complete = rosterTeams.every((t) => teamBuilt[t.team]);
-    const data: LadderData = { built: now, days: DAYS, complete, players, teams: teamsOut.sort((a, b) => a.team - b.team), teamBuilt };
+    // games together: any fetched player's games show the teammates beside them
+    const teamsOut: LadderTeam[] = rosterTeams.map((t) => {
+      const got = t.players.filter((p) => matches.has(p.user_id));
+      const ot = old?.teams.find((x) => x.team === t.team);
+      return !got.length && ot ? { ...ot, name: t.name } : teamLadder(t, got.flatMap((p) => matches.get(p.user_id)!), DAYS);
+    });
+    const complete = everyone.every((p) => playerBuilt[p.user_id]);
+    const data: LadderData = { built: now, days: DAYS, complete, players, teams: teamsOut, playerBuilt };
     await db.from("ladder_intel").update({ data, built_at: now, running_since: null }).eq("id", 1);
-    return json({ ok: true, built_at: now, players: Object.keys(players).length, teams: done.length, complete });
+    return json({ ok: true, built_at: now, players: Object.keys(players).length, fetched: matches.size, complete });
   } catch (e) {
     await db.from("ladder_intel").update({ running_since: null }).eq("id", 1);
     if (e instanceof RateLimited) return json({ error: "aoe2companion is limiting requests right now. Try again in a few minutes.", limited: true }, 503);
@@ -150,6 +151,10 @@ async function sha(text: string) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** the crew's notes the AI may use: only of games with a result (never one being played) */
+const finishedNotes = (notes: IntelNote[], games: SeriesGame[]) =>
+  notes.filter((n) => games.some((g) => g.series_id === n.series_id && g.game === n.game && g.winner));
+
 async function brief(db: SupabaseClient, env: Env, body: Record<string, unknown>) {
   const seriesId = String(body.series ?? ""), team = Number(body.team), opp = Number(body.opp), side = body.side === "b" ? "b" : "a";
   if (!seriesId || !Number.isInteger(team) || !Number.isInteger(opp) || team === opp) return json({ error: "Which set and team?" }, 400);
@@ -160,6 +165,7 @@ async function brief(db: SupabaseClient, env: Env, body: Record<string, unknown>
     db.from("ladder_intel").select("data").eq("id", 1).maybeSingle(),
     teams(db),
   ]);
+  const notesRes = await db.from("game_notes").select("series_id, game, body, tags");
   const all = (ser.data ?? []) as Series[];
   const s = all.find((x) => x.id === seriesId);
   if (!s) return json({ error: "No such set" }, 404);
@@ -169,7 +175,7 @@ async function brief(db: SupabaseClient, env: Env, body: Record<string, unknown>
     : team in roster && opp in roster && team < SHOW_BASE && opp < SHOW_BASE;
   if (!okPair) return json({ error: "That team isn't in this set" }, 400);
   const fixed = s.team_a === null || s.team_b === null ? { [s.id]: side === "a" ? { a: team, b: opp } : { a: opp, b: team } } : undefined;
-  const rows: IntelRows = { all, games: (games.data ?? []) as SeriesGame[], drafts: (drafts.data ?? []) as SeriesDraft[], roster, ladder: ((lad.data?.data as LadderData | null)?.players ? lad.data!.data as LadderData : null) };
+  const rows: IntelRows = { all, games: (games.data ?? []) as SeriesGame[], drafts: (drafts.data ?? []) as SeriesDraft[], roster, ladder: ((lad.data?.data as LadderData | null)?.players ? lad.data!.data as LadderData : null) , notes: finishedNotes((notesRes.data ?? []) as IntelNote[], (games.data ?? []) as SeriesGame[]) };
   const size = s.stage === "show" ? 4 : 3;
   const facts = factsText(s, team, opp, rows, size, fixed);
   const hash = await sha(BRIEF_PROMPT + facts.text);

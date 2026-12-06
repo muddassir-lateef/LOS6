@@ -29,7 +29,8 @@
 
 /* ---------- the three columns: the opponent, the phase's main read, its side read ---------- */
 .cb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 450px minmax(0, 1fr) 450px; gap: 40px; margin-top: 24px; }
-.cb-body > section { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.cb-body > .cb-col { min-width: 0; min-height: 0; overflow: hidden; } /* FitCol scales .cb-col-in down to fit */
+.cb-col-in > section { min-width: 0; display: flex; flex-direction: column; }
 .cb-h { margin: 0 0 14px; display: flex; align-items: baseline; gap: 14px; font-size: 21px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); }
 .cb-h small { font-size: 17px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: rgba(246, 236, 216, .6); }
 .cb-h3 { margin: 18px 0 8px; font-size: 16px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--gold-hi); }
@@ -57,7 +58,7 @@
 .cb-face { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #3a2a1c, #1c140d); box-shadow: 0 0 0 2px rgba(212, 172, 90, .5); }
 .cb-face img { width: 100%; height: 100%; object-fit: cover; }
 .cb-face b { font-size: 22px; color: var(--gold-hi); }
-.cb-opp-sets { margin-top: auto; padding-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 17px; color: rgba(246, 236, 216, .7); }
+.cb-opp-sets { padding-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 17px; color: rgba(246, 236, 216, .7); }
 .cb-opp-sets .won b { color: #8fdca8; } .cb-opp-sets .lost b { color: #f19a8f; }
 
 /* maps */
@@ -173,7 +174,7 @@
 @keyframes cb-flash { 0%, 100% { background: rgba(224, 87, 76, .08); box-shadow: inset 0 0 0 4px rgba(224, 87, 76, .4); } 50% { background: rgba(224, 87, 76, .45); box-shadow: inset 0 0 0 10px rgba(255, 140, 120, .9); } }
 
 /* ---------- beyond the event's games (ladder, team book, the AI's read) ---------- */
-.cb-opp-read { grid-column: 2 / -1; margin-top: -4px; font-size: 15px; line-height: 1.3; color: rgba(246, 236, 216, .82); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cb-opp-read { grid-column: 2 / -1; margin-top: -4px; font-size: 15px; line-height: 1.3; color: rgba(246, 236, 216, .82); }
 .cb-book { margin-top: 16px; display: grid; grid-template-columns: 1fr; gap: 6px; padding-left: 12px; border-left: 3px solid rgba(212, 172, 90, .55); }
 .cb-book-l { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
 .cb-book div { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: baseline; gap: 10px; }
@@ -204,3 +205,13 @@
 .cb-between { margin-top: 16px; }
 .cb-tips li { font-size: 16px; }
 .cb-tips b { color: var(--gold-hi); }
+.cb-maprow-x { grid-column: 2 / -1; margin-top: -2px; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 14px; line-height: 1.3; color: rgba(246, 236, 216, .78); }
+.cb-maprow-x i { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); margin-right: 4px; }
+.cb-weak { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(224, 87, 76, .28), rgba(224, 87, 76, .08)); border-left: 4px solid #e0574c; }
+.cb-weak span { display: block; font-size: 12px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #ffb4a8; }
+.cb-weak b { display: block; margin-top: 2px; font-size: 21px; color: #fff3d6; }
+.cb-weak p { margin: 4px 0 0; font-size: 16px; line-height: 1.35; color: rgba(255, 240, 230, .9); }
+/* the broadcast crew's notes on their games (lib/gameNotes.ts) */
+.cb-saw { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; padding-left: 12px; border-left: 3px solid rgba(212, 172, 90, .55); }
+.cb-saw p { margin: 0; white-space: pre-line; line-height: 1.35; }
+.cb-saw small { display: block; font-size: .78em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); opacity: .85; }

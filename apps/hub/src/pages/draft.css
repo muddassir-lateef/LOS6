@@ -133,146 +133,9 @@
 .cm-rec.voided { opacity: .55; }
 .cm-gate > svg { color: var(--gold); }
 
-/* ===================================================================== draft room (.dr) */
-.dr { display: flex; flex-direction: column; min-height: 100dvh; }
-.dr.captain { height: 100dvh; overflow: hidden; }
-.dr > .cm-reset { margin: 8px auto 0; width: calc(100% - 32px); }
-
-/* ---- medallion: a round civ portrait (or map) in a gold ring, emblem badge ---- */
-.md { --m: var(--md-size, 64px); display: inline-flex; flex-direction: column; align-items: center; gap: 5px; width: calc(var(--m) + 14px); min-width: 0; }
-.md-disc { position: relative; width: var(--m); height: var(--m); flex: none; border-radius: 50%; display: grid; place-items: center;
-  background: radial-gradient(circle at 50% 30%, #3b2a1b, #100a06 72%);
-  box-shadow: 0 0 0 2px #c49a4a, 0 0 0 4px #120c08, 0 0 0 5px rgba(240, 212, 143, .32), 0 10px 20px -8px #000; }
-.md-img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 18%; }
-.md.map .md-img { inset: 9%; width: 82%; height: 82%; border-radius: 0; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
-.md-badge { position: absolute; right: -8%; bottom: -8%; width: 40%; height: 40%; object-fit: contain; filter: drop-shadow(0 2px 3px #000); }
-.md-q { width: 38%; height: 38%; color: rgba(240, 212, 143, .3); }
-.md.md-empty .md-disc { background: rgba(0, 0, 0, .3); box-shadow: none; border: 2px dashed rgba(240, 212, 143, .25); }
-.md.md-full .md-disc { animation: cm-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
-.md.pick.md-full .md-disc { box-shadow: 0 0 0 2px #f0d48f, 0 0 0 4px #120c08, 0 0 0 6px var(--team, #c49a4a), 0 0 26px -6px var(--team, #c49a4a), 0 10px 20px -8px #000; }
-.md.ban.md-full .md-img { filter: grayscale(1) brightness(.5); }
-.md.ban.md-full .md-disc { box-shadow: 0 0 0 2px var(--ban), 0 0 0 4px #120c08, 0 10px 20px -8px #000; }
-.md-x { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(45deg, transparent 46.5%, var(--ban) 46.5% 53.5%, transparent 53.5%); }
-.md-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 700; line-height: 1.15; text-align: center; }
-.md-name i { font-style: normal; font-weight: 400; color: var(--dim); }
-.md.ban .md-name { color: #ff9f93; }
-
-/* ---- the bar: both teams, clock, turn order ---- */
-.dr-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: stretch; width: 100%; max-width: 1500px; margin: 0 auto; padding: 10px 16px 6px; flex: none; }
-.dr-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 190px; text-align: center; }
-.dr-title { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
-.dr-title::after { content: ""; display: block; width: 150px; height: 14px; margin: 4px auto 0; background: linear-gradient(90deg, #9c7425, #f0d48f 50%, #9c7425);
-  -webkit-mask: url(/brand/header-2.svg) center / contain no-repeat; mask: url(/brand/header-2.svg) center / contain no-repeat; }
-.dr-status { font-size: 14px; color: var(--dim); }
-.dr-status b { color: var(--ink); }
-.dr-status.mine { color: var(--gold-2); font-size: 18px; font-weight: 800; animation: cm-pulse 1.6s ease-in-out infinite; }
-.dr-status.done { color: #7fdc8f; font-weight: 800; display: inline-flex; gap: 6px; align-items: center; }
-.dr .cm-clock { width: 78px; height: 78px; }
-.dr .cm-clock b { font-size: 26px; }
-
-.dr-team { --team: var(--a); --md-size: 54px; position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 18px; overflow: hidden;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--team) 16%, transparent), rgba(28, 20, 14, .82) 60%); border: 1px solid var(--edge); transition: box-shadow .3s, border-color .3s; }
-.dr-team.b { --team: var(--b); align-items: flex-end; text-align: right; }
-.dr-team.active { border-color: var(--team); box-shadow: 0 0 0 1px var(--team), 0 0 40px -10px var(--team); }
-.dr-team.compact { --md-size: 44px; padding: 10px 12px; gap: 6px; }
-.dr-team-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.dr-team.b .dr-team-head { flex-direction: row-reverse; }
-.dr-team-head > div { display: flex; flex-direction: column; min-width: 0; }
-.dr-team.b .dr-team-head > div { align-items: flex-end; }
-.dr-team-head em { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-.dr-team-head b { font-family: var(--font-display); font-size: clamp(17px, 2.2vw, 26px); line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.dr-crest { width: 54px; height: 54px; object-fit: contain; flex: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .6)); }
-.dr-team.compact .dr-crest { width: 44px; height: 44px; }
-.dr-team .cm-dot { font-size: 11.5px; }
-.dr-slots { display: flex; flex-direction: column; gap: 6px; }
-.dr-slot-row { display: flex; align-items: flex-start; gap: 6px; }
-.dr-team.b .dr-slot-row { flex-direction: row-reverse; }
-.dr-slot-l { width: 36px; flex: none; align-self: center; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-.dr.watch .dr-slots { display: none; } /* spectators get the big stage below instead */
-
-/* ---- captains: the whole pool on one screen ---- */
-.dr-pool { --md-size: clamp(40px, 6.4vh, 68px); flex: 1; min-height: 0; overflow: auto; width: 100%; max-width: 1500px; margin: 0 auto; padding: 6px 16px 16px;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--md-size) + 36px), 1fr)); align-content: start; gap: 6px; }
-.dr.maps .dr-pool { --md-size: clamp(84px, 16vh, 150px); grid-template-columns: repeat(auto-fill, minmax(calc(var(--md-size) + 60px), 1fr)); gap: 12px; }
-.dr-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 7px; min-width: 0; font: inherit; color: inherit; text-align: center;
-  border-radius: 14px; background: rgba(28, 20, 14, .62); border: 1px solid rgba(240, 212, 143, .12); transition: transform .12s, border-color .12s, background .12s, opacity .2s; }
-.dr-opt .md { width: auto; }
-.dr-opt b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.1; }
-.dr.maps .dr-opt b { font-family: var(--font-display); font-size: 16px; }
-.dr-opt em { font-style: normal; font-size: 10.5px; color: var(--dim); display: inline-flex; align-items: center; gap: 3px; }
-.dr-pool.armed .dr-opt:not(:disabled) { cursor: pointer; border-color: rgba(240, 212, 143, .28); }
-.dr-pool.armed .dr-opt:not(:disabled):hover, .dr-pool.armed .dr-opt:not(:disabled):focus-visible { transform: translateY(-2px); border-color: var(--gold); background: rgba(142, 27, 27, .38); outline: none; }
-.dr-pool.armed .dr-opt:not(:disabled):hover .md-disc { box-shadow: 0 0 0 2px #f0d48f, 0 0 0 4px #120c08, 0 0 22px -2px rgba(240, 212, 143, .7); }
-.dr-pool:not(.armed) .dr-opt:not(.ban):not(.pick):not(.admin) { opacity: .7; }
-.dr-opt:disabled { cursor: default; }
-.dr-opt.ban { opacity: .35; }
-.dr-opt.pick { opacity: .5; }
-.dr-opt.pick.a { border-color: var(--a); } .dr-opt.pick.b { border-color: var(--b); }
-.dr-opt.admin { border-color: var(--gold); background: linear-gradient(160deg, rgba(142, 27, 27, .5), rgba(28, 20, 14, .62)); }
-.dr-opt.sending { border-color: var(--gold); opacity: 1; }
-.dr-spin { position: absolute; top: 6px; right: 6px; color: var(--gold-2); }
-
-/* ---- spectators and the stream: just the bans and picks ---- */
-.dr-stage { width: 100%; max-width: 1240px; margin: 6px auto 0; padding: 0 16px 20px; }
-.dr-stage.civs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.dr-stage .wide { grid-column: 1 / -1; }
-.dr-col { --team: var(--a); display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px 14px; border-radius: 20px;
-  background: linear-gradient(170deg, color-mix(in srgb, var(--team) 14%, transparent), rgba(28, 20, 14, .82) 50%); border: 1px solid var(--edge); border-top: 4px solid var(--team); }
-.dr-col.b { --team: var(--b); }
-.dr-col-head { display: flex; align-items: center; gap: 10px; }
-.dr-col-head b { font-family: var(--font-display); font-size: clamp(20px, 2.6vw, 30px); }
-.dr-col-picks { --md-size: clamp(78px, 10vw, 128px); display: flex; justify-content: center; gap: clamp(8px, 1.6vw, 22px); flex-wrap: wrap; }
-.dr-col-picks .md-name { font-size: clamp(12px, 1.2vw, 16px); }
-.dr-col-bans { --md-size: 52px; display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--edge); }
-.dr-col-bans > .dr-bans-l { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #ff9f93; }
-.dr-maps { --md-size: clamp(110px, 15vw, 180px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.dr-mapcard { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 10px; border-radius: 20px; background: rgba(28, 20, 14, .82); border: 1px solid var(--edge); }
-.dr-mapcard.admin { border-color: var(--gold); background: linear-gradient(160deg, rgba(142, 27, 27, .45), rgba(28, 20, 14, .82)); }
-.dr-mapcard.a { --team: var(--a); border-top: 4px solid var(--a); } .dr-mapcard.b { --team: var(--b); border-top: 4px solid var(--b); }
-.dr-mapcard .md { width: auto; }
-.dr-mapcard em { font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
-.dr-mapcard b { font-family: var(--font-display); font-size: clamp(18px, 2vw, 26px); }
-.dr-mapcard span { font-size: 13px; color: var(--dim); }
-.dr-banline { --md-size: 38px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; }
-.dr-banline > span:first-child { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #ff9f93; }
-.dr-banchip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; font-weight: 700; background: rgba(224, 87, 74, .1); border: 1px solid rgba(224, 87, 74, .4); }
-.dr-banchip .md { width: auto; }
-.dr-banchip i { font-style: normal; font-weight: 400; color: var(--dim); }
-.dr-sitin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: calc(100% - 32px); max-width: 860px; margin: 8px auto; padding: 12px 14px; border-radius: 14px; background: rgba(255, 179, 92, .1); border: 1px solid #ffb35c; }
-.dr-sitin span { flex: 1 1 320px; font-size: 14px; }
-.dr-poolwrap { text-align: center; padding: 0 16px 28px; }
-.dr-mini { --md-size: 42px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 1100px; margin: 12px auto 0; }
-
-@media (max-width: 820px) {
-  .dr.captain { height: auto; overflow: visible; }
-  .dr-pool { overflow: visible; --md-size: 46px; }
-  .dr.maps .dr-pool { --md-size: 96px; }
-  .dr-bar { grid-template-columns: 1fr 1fr; }
-  .dr-mid { grid-column: 1 / -1; order: -1; }
-  .dr-stage.civs { grid-template-columns: 1fr; }
-  .dr-maps { grid-template-columns: 1fr; }
-  .dr-team { --md-size: 40px; padding: 10px; }
-  .dr-team.compact { --md-size: 36px; }
-  .dr-slot-l { display: none; }
-  .dr-crest { width: 40px; height: 40px; }
-}
-/* captains: one-line team headers so the pool gets the height */
-.dr-team.compact { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
-.dr-team.compact.b { flex-direction: row-reverse; }
-.dr-team.compact .dr-slots { flex-direction: row; gap: 14px; }
-.dr-team.compact.b .dr-slots { flex-direction: row-reverse; }
-.dr-team.compact .dr-slot-l { display: none; }
-.dr-team.compact .md-name { display: none; }
-.dr.captain .dr-mid { gap: 4px; }
-.dr.captain .dr-title::after { display: none; }
-.dr.captain .cm-clock { width: 62px; height: 62px; }
-.dr.captain .cm-clock b { font-size: 22px; }
-.dr.captain .dr-pool { --md-size: clamp(40px, 7.4vh, 76px); }
-
 /* ===================================================================== brand pass
    Flat, solid panels with a gold hairline; LOS6 art instead of effects:
-   falcon corners (.orn), the VS emblem, the oxblood seal on bans, gold flourishes,
-   the Lahore skyline. No glass, no thick coloured bars. */
+   falcon corners (.orn), the oxblood on bans, gold flourishes, the Lahore skyline. */
 .cm { --panel: #1c140f; --panel-2: #241a13; --edge: rgba(226, 187, 103, .2); background: #130d09; }
 .cm-bg { background: radial-gradient(1000px 420px at 50% -8%, rgba(226, 187, 103, .1), transparent 70%), #130d09; opacity: 1; }
 .cm-bg::after { content: ""; position: absolute; inset: auto 0 0 0; height: 150px; background: #b8893a; opacity: .07;
@@ -286,164 +149,156 @@
 .orn::after { right: -9px; background-image: url(/brand/corner-top-right.svg); }
 
 /* flat panels */
-.cm-kind, .cm-ser, .cm-link, .cm-rec, .cm-gate, .cm-already, .cm-games button, .dr-team, .dr-col, .dr-mapcard, .dr-sitin {
+.cm-kind, .cm-ser, .cm-link, .cm-rec, .cm-gate, .cm-already, .cm-games button, .rm-cap, .rm-grid, .rm-sitin {
   background: var(--panel); border: 1px solid var(--edge); box-shadow: 0 12px 28px -18px #000; }
 .cm-kind[aria-checked="true"], .cm-ser[aria-pressed="true"], .cm-games button[aria-pressed="true"] { background: var(--panel-2); border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 12px 28px -18px #000; }
 .cm-kind.orn::before, .cm-kind.orn::after { opacity: 0; transition: opacity .2s; }
 .cm-kind[aria-checked="true"].orn::before, .cm-kind[aria-checked="true"].orn::after { opacity: 1; }
-.cm-link, .dr-col { border-top: 1px solid var(--edge); }
+.cm-link { border-top: 1px solid var(--edge); }
 .cm-hero h1::after, .cm-share h1::after { content: ""; display: block; width: 220px; height: 30px; margin: 6px auto 0; background: #c9a14a;
   -webkit-mask: url(/brand/flourish-gold-2.svg) center / contain no-repeat; mask: url(/brand/flourish-gold-2.svg) center / contain no-repeat; }
 .cm-vs-h { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
 .cm-vs { width: 70px; height: auto; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .6)); }
 .cm-btn.gold { box-shadow: 0 8px 18px -12px rgba(226, 187, 103, .9); }
-
-/* room */
-.dr-team { background: var(--panel); }
-.dr-team.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 30px -12px rgba(226, 187, 103, .7); }
-.dr-team:not(.active).orn::before, .dr-team:not(.active).orn::after { opacity: .45; }
-.dr-team-head b { color: var(--ink); }
-.dr-team-head em::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--team); vertical-align: 1px; }
-.dr-vs { width: 64px; height: auto; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .6)); }
-.dr-col { background: var(--panel); }
-.dr-col-head b::after { content: ""; display: block; width: 120px; height: 16px; margin: 4px auto 0; background: #c9a14a;
-  -webkit-mask: url(/brand/flourish-gold-5.svg) center / contain no-repeat; mask: url(/brand/flourish-gold-5.svg) center / contain no-repeat; }
-.dr-col-head { flex-direction: column; text-align: center; }
-.dr-col-head .dr-crest { width: 64px; height: 64px; }
-.dr-mapcard { background: var(--panel); }
-.dr-mapcard.a, .dr-mapcard.b { border-top: 1px solid var(--edge); }
-.dr-mapcard.admin { background: var(--panel-2); border-color: var(--gold); }
-
-/* the pool: no boxes, just medallions and names */
-.dr-opt, .dr-opt.admin { background: transparent; border: 1px solid transparent; border-radius: 12px; }
-.dr-pool.armed .dr-opt:not(:disabled) { border-color: transparent; }
-.dr-pool.armed .dr-opt:not(:disabled):hover, .dr-pool.armed .dr-opt:not(:disabled):focus-visible { background: rgba(226, 187, 103, .07); border-color: transparent; }
-.dr-opt.pick.a, .dr-opt.pick.b, .dr-opt.sending { border-color: transparent; }
-.dr-opt.sending .md-disc { box-shadow: 0 0 0 3px #f0d48f, 0 0 26px -2px rgba(240, 212, 143, .8); }
-.dr-opt.admin em { color: var(--gold); }
-
-/* bans: the oxblood seal stamped on a greyed portrait */
-.md-seal { position: absolute; width: 58%; height: 58%; left: 21%; top: 21%; object-fit: contain; transform: rotate(-12deg); filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .7)); }
-.md.ban.md-full .md-disc { box-shadow: 0 0 0 2px #6e2a22, 0 0 0 4px #120c08, 0 10px 20px -8px #000; }
-.md.ban.md-full .md-badge { display: none; }
-.md.pick.md-full .md-disc { box-shadow: 0 0 0 2px #f0d48f, 0 0 0 4px #120c08, 0 0 0 5px var(--team, #c49a4a), 0 10px 20px -8px #000; }
-
-
 .cm-reset { background: #2a1210; }
-.dr-sitin { background: #241a10; border-color: rgba(255, 179, 92, .5); }
-.dr-team { overflow: visible; }
-.dr-bar { padding-top: 16px; }
-
-/* spectators: slim team headers over their columns; the column on turn lights up */
-.dr.watch .dr-team { align-self: center; }
-.dr-col.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 30px -12px rgba(226, 187, 103, .7); }
-.dr-col-head { gap: 0; }
-.dr-col-head span { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
-.dr-col-head b { font-family: var(--font-display); font-size: 22px; color: var(--gold-2); }
-.dr-col-bans .md-name { font-size: 11px; }
-/* captains: smaller slots so the team name fits */
-.dr-team.compact { --md-size: 38px; }
-.dr-team.compact .dr-slots { gap: 10px; }
-.dr-team.compact .dr-slot-row { gap: 2px; }
-.dr-team.compact .dr-team-head b { font-size: clamp(16px, 1.6vw, 22px); }
-.dr-team.compact .dr-team-head { flex: 1; }
-.dr-team.compact, .dr-team.compact.b { flex-direction: column; justify-content: center; }
-.dr-team.compact { align-items: flex-start; } .dr-team.compact.b { align-items: flex-end; }
-.dr-team.compact .dr-team-head { flex: none; max-width: 100%; }
-
-/* Bo5 final: Arabia plus four picks */
-.dr-maps.n5 { --md-size: clamp(90px, 10vw, 140px); grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 980px) { .dr-maps.n5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cm-help { color: inherit; opacity: .8; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 8px 4px; white-space: nowrap; }
 
 /* long team names wrap instead of being cut */
-.cm-ser-team, .cm-ser-team > span, .dr-team-head b { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; }
-
-/* ===================================================================== whose turn, in words
-   Captains get a full-width banner: their turn to BAN (red) or PICK (green), or who they wait
-   for and when their next turn is. The turn order is a short list of words, not icons. */
-.dr-turn { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 14px; width: calc(100% - 32px); max-width: 1500px; margin: 2px auto 6px; padding: 10px 16px;
-  border-radius: 12px; text-align: center; background: var(--panel); border: 1px solid var(--edge); flex: none; }
-.dr-turn b { font-size: 20px; font-weight: 800; letter-spacing: .02em; }
-.dr-turn span { font-size: 14px; color: var(--dim); }
-.dr-turn.mine.pick { background: #12301a; border: 2px solid #4fbf6a; }
-.dr-turn.mine.pick b { color: #8ff0a4; }
-.dr-turn.mine.ban { background: #3a1412; border: 2px solid #e0574a; }
-.dr-turn.mine.ban b { color: #ffaaa0; }
-.dr-turn.mine span { color: var(--ink); }
-.dr-turn.mine { animation: dr-turn-in .35s ease-out; }
-@keyframes dr-turn-in { from { transform: scale(.98); opacity: .4; } to { transform: none; opacity: 1; } }
-
-.dr-steps { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.dr-steps-n { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-.dr-steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
-.dr-steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 34px; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 8px; font-size: 12.5px; text-align: left; color: var(--dim); }
-.dr-steps li em { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.dr-steps-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dr-steps-who::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--a); vertical-align: 0; }
-.dr-steps li.b .dr-steps-who::before { background: var(--b); }
-.dr-steps li b { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; text-align: right; }
-.dr-steps li.ban b { color: #ff9f93; } .dr-steps li.pick b { color: #8ff0a4; }
-.dr-steps li.now { background: rgba(226, 187, 103, .12); color: var(--ink); font-weight: 700; font-size: 13.5px; }
-.dr-steps li.now em { color: var(--gold-2); }
-
-/* the pool on your turn: each option says what a click does */
-.dr-opt-act { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em;
-  text-transform: uppercase; opacity: 0; transition: opacity .12s; pointer-events: none; }
-.dr-pool.act-ban .dr-opt-act { background: #e0574a; color: #fff; }
-.dr-pool.act-pick .dr-opt-act { background: #4fbf6a; color: #0b1a0f; }
-.dr-pool.armed .dr-opt:hover .dr-opt-act, .dr-pool.armed .dr-opt:focus-visible .dr-opt-act { opacity: 1; }
-.dr-pool.act-ban .dr-opt:not(:disabled):hover, .dr-pool.act-ban .dr-opt:not(:disabled):focus-visible { background: rgba(224, 87, 74, .16); }
-.dr-pool.act-pick .dr-opt:not(:disabled):hover, .dr-pool.act-pick .dr-opt:not(:disabled):focus-visible { background: rgba(79, 191, 106, .16); }
-@media (hover: none) { .dr-pool.armed .dr-opt:not(:disabled) .dr-opt-act { opacity: .9; } }
-
-/* team slots: a count next to each row; many picks (a pick per player per game) wrap */
-.dr-slot-l i { display: block; font-style: normal; font-size: 11px; letter-spacing: 0; color: var(--ink); }
-.dr-slot-list { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; min-width: 0; }
-.dr-team.b .dr-slot-list { flex-direction: row-reverse; }
-.dr-team.many { --md-size: 40px; }
-.dr-team.many .dr-slot-row.picks .md-name { display: none; }
-.dr-team.compact .dr-slot-l { display: block; width: auto; min-width: 34px; font-size: 9.5px; }
-.dr-team.compact .dr-slot-row { align-items: center; gap: 6px; }
-.dr-team.compact .dr-slot-list { gap: 3px; }
-.dr-team.compact.many { --md-size: 30px; }
-.dr-team.compact.many .dr-slots { flex-direction: column; gap: 4px; }
-.dr-team.compact.many .dr-slot-list { max-width: calc(10 * (var(--md-size) + 17px)); }
-.dr-team.compact.many .md { width: calc(var(--m) + 4px); }
-
-/* spectators: up to 15 picks a team */
-.dr-col-head b i { font-style: normal; font-size: 15px; color: var(--dim); }
-.dr-col.many .dr-col-picks { --md-size: clamp(56px, 6vw, 88px); gap: 10px 12px; }
-.dr-col.lots .dr-col-picks { --md-size: clamp(48px, 4.6vw, 72px); gap: 8px 10px; }
-.dr-col.many .dr-col-picks .md-name, .dr-col.lots .dr-col-picks .md-name { font-size: 12px; }
-.dr-col.many .dr-col-picks .md, .dr-col.lots .dr-col-picks .md { width: calc(var(--md-size) + 24px); }
-.dr.captain.maps .dr-pool { --md-size: clamp(84px, 15vh, 140px); }
-
-/* captains: what's already banned or picked reads as clearly as the choices left (both drafts).
-   The team panels' slots grow, the pool shrinks, so the two are close in size. */
-.dr-team.compact { --md-size: 58px; }
-.dr-team.compact.many { --md-size: 48px; }
-.dr-team.compact.many .dr-slot-list { gap: 4px; }
-.dr.captain .dr-pool { --md-size: clamp(38px, 5.8vh, 58px); grid-template-columns: repeat(auto-fill, minmax(calc(var(--md-size) + 30px), 1fr)); }
-.dr.captain.maps .dr-team.compact { --md-size: 76px; }
-.dr.captain.maps .dr-pool { --md-size: clamp(76px, 12vh, 112px); grid-template-columns: repeat(auto-fill, minmax(calc(var(--md-size) + 56px), 1fr)); }
-@media (max-width: 1100px) { .dr-team.compact.many { --md-size: 42px; } }
-@media (max-width: 820px) {
-  .dr-team.compact, .dr.captain.maps .dr-team.compact { --md-size: 46px; }
-  .dr-team.compact.many { --md-size: 38px; }
-  .dr.captain .dr-pool { --md-size: 42px; }
-  .dr.captain.maps .dr-pool { --md-size: 80px; }
-}
+.cm-ser-team, .cm-ser-team > span { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; }
 
 /* people watching: back to the spectator view, left of the logo */
 .cm-back { flex: none; margin-right: 12px; padding-left: 8px; }
 @media (max-width: 600px) { .cm-back span { display: none; } .cm-back { padding: 6px 8px; margin-right: 6px; } }
 .cm-back + .cm-brand { margin-right: auto; }
 
-/* bans stay readable: the portrait shows (greyed, a red strike across it), the seal is a small
-   stamp in the corner instead of covering the civ / map */
-.md.ban.md-full .md-img { filter: grayscale(.85) brightness(.8) contrast(1.05); }
-.md.ban.md-full .md-disc::after { content: ""; position: absolute; left: 8%; right: 8%; top: 50%; height: max(2px, calc(var(--m) * .05)); margin-top: -1px; background: #e0473f; transform: rotate(-35deg); box-shadow: 0 0 6px rgba(224, 71, 63, .7); border-radius: 2px; pointer-events: none; }
-.md-seal { width: 44%; height: 44%; left: auto; top: auto; right: -8%; bottom: -8%; transform: rotate(-12deg); z-index: 2; }
-/* captains: the banned civ's / map's name under it (picks stay icon-only to fit) */
-.dr-team.compact .dr-slot-row.bans .md-full .md-name { display: block; font-size: 10.5px; color: #ff9f93; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ===================================================================== draft room (.rm)
+   aoe2cm's layout in LOS6 colours: title, every turn in a row, the two captains facing each other
+   with their picks and bans as square tiles, one line saying whose turn it is, then the pool. */
+.rm { --w: 1560px; --team: var(--a); display: flex; flex-direction: column; min-height: 100dvh; }
+.rm.captain { height: 100dvh; overflow: hidden; }
+.rm > .cm-reset { margin: 8px auto 0; width: calc(100% - 32px); }
+.rm > * { flex: none; }
+
+/* title and turns */
+.rm-head { width: 100%; max-width: var(--w); margin: 0 auto; padding: 12px 16px 4px; text-align: center; }
+.rm-title { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 400; }
+.rm-title > span { font-family: var(--font-display); font-size: clamp(18px, 2vw, 26px); line-height: 1.15; color: var(--gold-2); display: inline-flex; align-items: center; }
+.rm-title small { font-size: 14px; color: var(--dim); }
+.rm-title small b { color: var(--ink); font-weight: 700; }
+.rm-title small i { font-style: normal; margin: 0 4px; color: var(--gold); }
+.rm-line { list-style: none; margin: 10px 0 0; padding: 4px 2px 6px; display: flex; align-items: center; justify-content: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.rm-end { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); padding: 0 6px; }
+.rm-step { --c: var(--team); flex: 1 1 0; min-width: 46px; max-width: 74px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px 3px; border-radius: 6px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; background: rgba(75, 160, 105, .2); color: #a8e2b9; position: relative; transition: opacity .2s, transform .2s; }
+.rm-step::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 6px 6px 0 0; background: var(--sc, var(--gold)); }
+.rm-step.a { --sc: var(--a); } .rm-step.b { --sc: var(--b); }
+.rm-step.ban { background: rgba(224, 87, 74, .2); color: #ffb2a8; }
+.rm-step b { font-size: 9.5px; padding: 1px 4px; border-radius: 3px; background: rgba(0, 0, 0, .35); color: var(--ink); letter-spacing: .02em; }
+.rm-step.done { opacity: .42; }
+/* narrower screens: each chip says who; red or green says ban or pick (the turn on now keeps both) */
+@media (max-width: 1700px) { .rm-step:not(.now) span { display: none; } .rm-step { max-width: 54px; } }
+/* the Bo5 final's 31 turns: who only, smaller */
+.rm-line.long { gap: 3px; } .rm-line.long .rm-step { min-width: 30px; max-width: 46px; padding-inline: 2px; } .rm-line.long .rm-step:not(.now) span { display: none; }
+.rm-step.now { opacity: 1; transform: translateY(-2px); box-shadow: 0 0 0 2px var(--gold-2), 0 6px 16px -6px rgba(240, 212, 143, .7); }
+
+/* the captains */
+.rm-panels { width: 100%; max-width: var(--w); margin: 0 auto; padding: 10px 16px 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.rm-cap { --per: 9; padding: 12px 16px 14px; border-radius: 14px; min-width: 0; container-type: inline-size; transition: border-color .3s, box-shadow .3s; }
+/* tile size: the picks fill one row of the panel (100cqw), never taller than the screen allows */
+.rm-cap-in { --tl: max(34px, min(calc((100cqw - (var(--per) - 1) * 8px - 2px) / var(--per)), 10.5vh, 96px)); --tlb: calc(var(--tl) * .72); display: flex; flex-direction: column; gap: 4px; }
+.rm.maps .rm-cap-in { --tl: max(56px, min(16vh, 130px)); --tlb: calc(var(--tl) * .8); }
+.rm-cap.a .rm-cap-in { align-items: flex-end; text-align: right; }
+.rm-cap.b .rm-cap-in { align-items: flex-start; text-align: left; }
+.rm-cap.active { border-color: var(--team); box-shadow: 0 0 0 1px var(--team), 0 0 36px -12px var(--team); }
+.rm-cap-who { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.rm-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(246, 236, 216, .3); }
+.rm-dot.on { background: #ffb35c; } .rm-dot.ready { background: #7fdc8f; box-shadow: 0 0 8px #7fdc8f; }
+.rm-cap-name { margin: 0 0 4px; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; font-family: var(--font-display); font-weight: 700; font-size: clamp(17px, 1.9vw, 26px); line-height: 1.1; color: var(--team); }
+.rm-cap.a .rm-cap-name { flex-direction: row-reverse; }
+.rm-cap-name span { overflow-wrap: anywhere; }
+.rm-crest { width: 40px; height: 40px; object-fit: contain; flex: none; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)); }
+.rm-lbl { margin: 6px 0 2px; font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.rm-lbl i { font-style: normal; color: var(--gold); margin-left: 4px; }
+.rm-tiles { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.rm-cap.a .rm-tiles { justify-content: flex-end; flex-direction: row-reverse; }
+.rm-tiles.bans .tl { --s: var(--tlb); }
+.rm-tiles.picks .tl { --s: var(--tl); }
+
+/* a tile: square portrait, name across the bottom; gold edge = pick, red = ban */
+.tl { box-sizing: border-box; --s: 84px; --edge-c: rgba(240, 212, 143, .25); position: relative; width: var(--s); height: var(--s); flex: none; border-radius: 6px; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 30%, #3b2a1b, #100a06 75%); box-shadow: 0 6px 14px -8px #000; }
+/* the edge sits over the portrait */
+.tl::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--edge-c); z-index: 2; pointer-events: none; }
+.tl.tl-empty::before { display: none; }
+.tl-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.tl.map .tl-img { inset: 8% 6% 18%; width: 88%; height: 74%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6)); }
+.tl-name { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 3px 2px 2px; text-align: center; font-size: clamp(9.5px, calc(var(--s) * .13), 12.5px); font-weight: 700; line-height: 1.1; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .85) 35%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 0 0 4px 4px; }
+.tl-sub { position: absolute; top: 4px; left: 4px; font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, .55); color: var(--gold-2); }
+.tl-rand { position: absolute; top: 4px; left: 4px; width: 18%; height: 18%; min-width: 12px; min-height: 12px; color: #fff; filter: drop-shadow(0 1px 2px #000); }
+.tl-q { position: absolute; inset: 0; margin: auto; width: 30%; height: 30%; color: rgba(240, 212, 143, .18); }
+.tl.tl-empty { background: rgba(0, 0, 0, .25); box-shadow: none; border: 2px dashed rgba(240, 212, 143, .2); }
+.tl.tl-empty.next { border-color: var(--team); animation: cm-pulse 1.4s ease-in-out infinite; }
+.tl.tl-full { animation: cm-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.tl.pick.tl-full { --edge-c: var(--pick); }
+.tl.ban.tl-full { --edge-c: var(--ban); }
+.tl.ban.tl-full .tl-img { filter: grayscale(.85) brightness(.75); }
+.tl.ban.tl-full::after { content: ""; position: absolute; left: 6%; right: 6%; top: 46%; height: 3px; background: var(--ban); transform: rotate(-35deg); box-shadow: 0 0 6px rgba(224, 71, 63, .7); border-radius: 2px; }
+
+/* whose turn */
+.rm-msg { width: 100%; max-width: var(--w); margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; min-height: 64px; }
+.rm-msg > div { display: flex; flex-direction: column; gap: 2px; }
+.rm-msg b { font-family: var(--font-display); font-size: clamp(18px, 2vw, 26px); font-weight: 700; color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
+.rm-msg span { font-size: 14px; color: var(--dim); }
+.rm-msg.mine b { color: var(--gold-2); animation: cm-pulse 1.6s ease-in-out infinite; }
+.rm-msg.mine.ban b { color: #ff9f93; }
+.rm-msg.done b { color: #7fdc8f; }
+.rm-msg .cm-clock { width: 62px; height: 62px; flex: none; }
+.rm-msg .cm-clock b { font-size: 22px; color: var(--ink); animation: none; }
+.rm-sitin { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 4px auto; width: calc(100% - 32px); max-width: 900px; padding: 12px 14px; border-radius: 14px; }
+
+/* the pool: a box of tiles, like aoe2cm's */
+.rm-pool { width: 100%; max-width: var(--w); margin: 0 auto; padding: 4px 16px 16px; }
+.rm.captain .rm-pool { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.rm-grid { --s: max(50px, min(4.9vw, 7.6vh, 84px)); display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--s), 1fr)); gap: 8px; padding: 12px; border-radius: 14px; justify-items: center; }
+.rm.maps .rm-grid { --s: max(84px, min(9vw, 17vh, 140px)); }
+.rm-opt { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; display: block; }
+.rm-opt .tl { --s: max(50px, min(4.9vw, 7.6vh, 84px)); }
+.rm.maps .rm-opt .tl { --s: max(84px, min(9vw, 17vh, 140px)); }
+.rm-opt.taken .tl { opacity: .4; }
+.rm-opt.taken.pick .tl { --edge-c: var(--pick); }
+.rm-opt.taken.ban .tl { --edge-c: var(--ban); }
+.rm-pool:not(.armed) .rm-opt:not(.taken):not(.admin) .tl { filter: saturate(.85); }
+.rm-pool.armed .rm-opt:not(:disabled) { cursor: pointer; transition: transform .15s; }
+.rm-pool.armed .rm-opt:not(:disabled):hover, .rm-pool.armed .rm-opt:not(:disabled):focus-visible { transform: translateY(-3px); outline: none; }
+.rm-pool.armed .rm-opt:not(:disabled):hover .tl, .rm-pool.armed .rm-opt:not(:disabled):focus-visible .tl { --edge-c: var(--gold-2); box-shadow: 0 0 22px -4px rgba(240, 212, 143, .7); }
+.rm-pool.armed.act-ban .rm-opt:not(:disabled):hover .tl, .rm-pool.armed.act-ban .rm-opt:not(:disabled):focus-visible .tl { --edge-c: var(--ban); box-shadow: 0 0 22px -4px rgba(224, 87, 74, .8); }
+.rm-act { position: absolute; top: 4px; right: 4px; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; background: var(--gold-2); color: #2b1d12; opacity: 0; transition: opacity .15s; }
+.rm-pool.act-ban .rm-act { background: var(--ban); color: #fff; }
+.rm-opt:hover .rm-act, .rm-opt:focus-visible .rm-act { opacity: 1; }
+.rm-opt.sending .tl { opacity: .6; }
+.rm-spin { position: absolute; inset: 0; margin: auto; color: var(--gold-2); }
+.rm-opt.admin .tl { --edge-c: var(--gold); }
+.rm-lock { position: absolute; top: 5px; right: 5px; color: var(--gold-2); filter: drop-shadow(0 1px 2px #000); }
+
+@media (max-width: 760px) {
+  /* phones: the captains one above the other, so each team's picks still fit one row */
+  .rm-panels { grid-template-columns: 1fr; gap: 8px; padding: 8px 8px 2px; }
+  .rm-cap { padding: 8px 10px 10px; }
+  .rm-cap-in { --tl: max(26px, min(calc((100cqw - (var(--per) - 1) * 5px - 2px) / var(--per)), 52px)); gap: 2px; }
+  .rm-cap.a .rm-cap-in { align-items: flex-start; text-align: left; }
+  .rm-cap.a .rm-cap-name { flex-direction: row; }
+  .rm-cap.a .rm-tiles { justify-content: flex-start; flex-direction: row; }
+  .rm-cap-name { font-size: 16px; margin: 0; }
+  .rm-crest { width: 26px; height: 26px; }
+  .rm-lbl { margin: 2px 0 1px; }
+  .rm.maps .rm-cap-in { --tl: 64px; }
+  .rm-tiles { gap: 5px; }
+  .rm-line { justify-content: flex-start; }
+  .rm-step { min-width: 42px; }
+  .rm-msg { min-height: 0; gap: 10px; }
+  .rm-pool { padding: 4px 8px 12px; }
+  .rm-grid { --s: 56px; gap: 6px; padding: 8px; }
+  .rm-opt .tl { --s: 56px; }
+  .rm.maps .rm-grid, .rm.maps .rm-opt .tl { --s: 92px; }
+}

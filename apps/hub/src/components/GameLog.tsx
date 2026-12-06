@@ -5,6 +5,8 @@
 // and "Save line-up and start game N" starts its timer in the same save ("Save, start later" for a
 // line-up known early). Saving a result pays out that game's prediction in the same step.
 
+import { GameNotes } from "./GameNotes";
+import { useGameNotes } from "../lib/gameNotes";
 import { useSim } from "../lib/simulator";
 import { ask } from "../lib/confirm";
 import { Coins, Crown, Eraser, Lock, Play, Save, ScrollText, Undo2 } from "lucide-react";
@@ -44,6 +46,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
   const games = useSeriesGames(sel?.id ?? null);
   const pair = useSeriesDraftPair(sel?.id ?? null);
   const clock = useSeriesClock(sel?.id ?? null);
+  const notes = useGameNotes(sel?.id ?? null);
   const [open, setOpen] = useState<number | null>(null);
   // a game asked for from elsewhere ("Record game N", the bell, resume): opened once its series is
   // showing, which may be after the series list has loaded (this card can be mounted by the request)
@@ -121,6 +124,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
                     polls={polls} onDone={() => setOpen(null)} startable={startable(n)} tc={tc}
                     draftBlock={n === 1 && canStartBase(1) ? draftBlock : null} />
                 )}
+                {isOpen && (g?.winner || timer.some((r) => r.game === n)) && <GameNotes key={`${sel.id}-${n}-notes`} s={sel} game={n} rows={(notes ?? []).filter((x) => x.game === n)} done={!!g?.winner} />}
               </li>
             );
           })}

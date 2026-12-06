@@ -11,7 +11,7 @@
 import { SHOW_SIZE, useShowTeams } from "../lib/showTeams";
 import { ask } from "../lib/confirm";
 import QRCode from "qrcode";
-import { Check, ChevronLeft, Copy, Crown, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
+import { Check, ChevronLeft, Copy, Crown, Dices, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
 import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
@@ -272,10 +272,10 @@ function Share({ d, onBack }: { d: SeriesDraft; onBack: () => void }) {
 }
 
 // ------------------------------------------------------------------ the draft room
-// Captains: a compact bar (both teams' bans and picks, clock, turn order) and the whole
-// pool on one screen, sized to the window; one click locks a choice in.
-// Spectators (and the stream): only what was banned and picked, big. The pool is tucked away.
-// Civs show as round medallions: aoe2cm's unique-unit portrait with the civ's emblem.
+// aoe2cm's layout in LOS6 colours, the same for captains and spectators: the title, every turn
+// in a row, the two captains facing each other with their picks and bans as square tiles, a line
+// saying whose turn it is (with the clock), then the pool as a box of tiles. For captains it fits
+// one screen, sized to the window; one click locks a choice in.
 
 type Opt = { id: string; name: string; img: string; badge?: string; sub?: string };
 const mapOpt = (n: string): Opt => { const m = findMap(n); return { id: mapId(n), name: n, img: m ? mapIcon(m.slug) : "", sub: m ? KIND_LABEL[m.kind] : "" }; };
@@ -291,24 +291,11 @@ const CIV_OPTS: Opt[] = CIVS.map((c) => ({ id: c, name: c, img: civPortrait(c), 
 const optOf = (isMaps: boolean, id: string): Opt =>
   (isMaps ? ALL_MAP_OPTS : CIV_OPTS).find((o) => o.id === id) ?? { id, name: id, img: isMaps ? "" : civPortrait(id), badge: isMaps ? undefined : civEmblem(id) };
 
-/** "Karachi Kings" → "Karachi Kings'", "Lahore" → "Lahore's". */
-const poss = (n: string) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 const sideOf = (p: string) => (p === "HOST" ? "a" : "b");
 const verb = (a?: string) => ((a ?? "").toLowerCase() === "ban" ? "ban" : "pick");
 
-/** A round medallion for a civ or map. */
-function Medal({ o, isMaps, kind, label = true, random }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; label?: boolean; random?: boolean }) {
-  return (
-    <span className={`md ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "md-full" : "md-empty"}`} title={o ? `${kind === "ban" ? "Banned: " : ""}${o.name}` : undefined}>
-      <span className="md-disc">
-        {o ? <img className="md-img" src={o.img} alt="" /> : kind === "ban" ? <Shield className="md-q" /> : <Crown className="md-q" />}
-        {o?.badge && <img className="md-badge" src={o.badge} alt="" />}
-        {kind === "ban" && o && <img className="md-seal" src="/brand/seal-oxblood.webp" alt="" />}
-      </span>
-      {label && <span className="md-name">{o ? o.name : kind === "ban" ? "Ban" : "Pick"}{random && o ? <i> · random</i> : null}</span>}
-    </span>
-  );
-}
+/** A long name (Burgundians, Lithuanians) is set a little smaller so it fits on its tile instead of being cut. */
+const fitName = (name: string) => (name.length > 8 ? { fontSize: `${Math.max(0.8, 8.5 / name.length).toFixed(2)}em` } : undefined);
 
 /** ?demo: a made-up draft at a fixed moment, to preview the screens without aoe2cm. */
 function demoState(): CmState | null {
@@ -333,8 +320,8 @@ function Room({ id, want }: { id: string; want: Role }) {
   const isAdmin = isStaff(auth.profile);
   const teams = useTeamsOrPlaceholders(6);
   const [sending, setSending] = useState<string | null>(null); // option being locked in
-  const [showPool, setShowPool] = useState(false);
   const rec = useDraftRecord(id);
+  const allSeries = useSeries() ?? [];
 
   const isMaps = isMapDraft(state);
   const turn = nextTurn(state);
@@ -362,10 +349,6 @@ function Room({ id, want }: { id: string; want: Role }) {
     setSending(null);
   }
 
-  const status = done ? <span className="dr-status done"><Check size={16} /> Draft complete</span>
-    : !started ? <span className="dr-status">{state.events.length ? "Paused" : "Starting"}: waiting for {missing.map((s) => names[s]).join(" and ")}</span>
-    : myTurn ? <span className="dr-status mine">Your turn: <b>{verb(turn!.action)}</b> a {isMaps ? "map" : "civ"}</span>
-    : <span className="dr-status"><b>{whoTurn}</b> {verb(turn!.action) === "ban" ? "is banning" : "is picking"}</span>;
   const thing = isMaps ? "map" : "civ";
   // a captain's own count: "pick 4 of 9"
   const mine = (k: "ban" | "pick") => {
@@ -373,9 +356,21 @@ function Room({ id, want }: { id: string; want: Role }) {
     return { n: all.filter(({ i }) => i < state.events.length).length + 1, of: all.length };
   };
   const myNext = captain && turn ? state.preset.turns.findIndex((t, i) => i >= state.events.length && t.player === me) : -1;
+  const active = turn && started && !done ? sideOf(turn.player) : null;
+  const act = turn ? verb(turn.action) : "pick";
+  const title = state.preset.name.replace(/^LOS6 /, "").split(" · ").slice(0, 2).join(" · ");
+
+  // the line under the captains (aoe2cm's message): whose turn it is and what a click does
+  const msg = done
+    ? { tone: "done", big: "Draft complete", small: isMaps ? `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
+    : !started
+      ? { tone: "wait", big: state.events.length ? "Paused" : "Waiting for the captains", small: `Waiting for ${missing.map((s) => names[s]).join(" and ")}. It starts by itself.` }
+      : myTurn
+        ? { tone: `mine ${act}`, big: `Your turn: ${act.toUpperCase()} a ${thing}`, small: act === "ban" ? `Ban ${mine("ban").n} of ${mine("ban").of}. A banned ${thing} is gone for both teams.` : isMaps ? `Pick ${mine("pick").n} of ${mine("pick").of}: your team's map for a game.` : `Pick ${mine("pick").n} of ${mine("pick").of}: a civ for one of your players. A taken civ is gone for the other team.` }
+        : { tone: "theirs", big: `${whoTurn} ${act === "ban" ? "is banning" : "is picking"} a ${thing}`, small: !captain ? "" : myNext < 0 ? "You have no turns left." : myNext === state.events.length + 1 ? `You're next: ${verb(state.preset.turns[myNext].action)}.` : `Your next turn (${verb(state.preset.turns[myNext].action)}) is in ${myNext - state.events.length} turns.` };
 
   return (
-    <div className={`dr ${captain && !done ? "captain" : "watch"} ${isMaps ? "maps" : "civs"}`}>
+    <div className={`rm ${captain && !done ? "captain" : "watch"} ${isMaps ? "maps" : "civs"}`}>
       <TopBar back={!captain}>
         <span className={`cm-conn ${conn}`}>{conn === "live" || conn === "final" ? <Wifi size={14} /> : <WifiOff size={14} />}{conn === "live" ? "Live" : conn === "final" ? "Final" : conn === "lost" ? "Reconnecting" : "Connecting"}</span>
         {captain ? <span className={`cm-chip you ${sideOf(me)}`}><Crown size={14} /> {me === "HOST" ? names.a : names.b} captain</span> : <span className="cm-chip"><Eye size={14} /> Watching</span>}
@@ -389,73 +384,55 @@ function Room({ id, want }: { id: string; want: Role }) {
         </div>
       )}
 
-      <section className="dr-bar">
-        <TeamPanel side="a" name={names.a} color={color(names.a)} state={state} isMaps={isMaps} active={!!turn && started && sideOf(turn.player) === "a"} compact={captain && !done} />
-        <div className="dr-mid">
-          {!(captain && !done) && <img className="dr-vs" src="/brand/vs.webp" alt="versus" />}
-          <span className="dr-title">{state.preset.name.replace(/^LOS6 /, "").split(" · ").slice(0, 2).join(" · ")}{rec?.practice && <span className="cm-practice-tag">Practice</span>}</span>
-          {started && !done && <Clock value={clock} />}
-          {!(captain && !done) && status}
-          <Steps state={state} names={names} me={captain ? me : null} />
-        </div>
-        <TeamPanel side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={!!turn && started && sideOf(turn.player) === "b"} compact={captain && !done} />
+      <header className="rm-head">
+        <h1 className="rm-title">
+          <span>{title}{rec?.practice && <span className="cm-practice-tag">Practice</span>}</span>
+          <small><b style={{ color: color(names.a) }}>{names.a}</b> <i>vs</i> <b style={{ color: color(names.b) }}>{names.b}</b></small>
+        </h1>
+        <Timeline state={state} names={names} me={captain ? me : null} />
+      </header>
+
+      <section className="rm-panels">
+        <Captain side="a" name={names.a} color={color(names.a)} state={state} isMaps={isMaps} active={active === "a"} you={captain && me === "HOST"} />
+        <Captain side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={active === "b"} you={captain && me === "GUEST"} />
       </section>
+
+      <div className={`rm-msg ${msg.tone}`} role="status" aria-live="polite">
+        {started && !done && <Clock value={clock} />}
+        <div><b>{msg.tone === "done" && <Check size={20} />} {msg.big}</b>{msg.small && <span>{msg.small}</span>}</div>
+      </div>
 
       {room.seatTaken && <p className="cm-err center">That captain's seat is already open on another device. You're watching instead.</p>}
       {room.error && <p className="cm-err center" onClick={room.clearError}>{room.error} <X size={14} /></p>}
       {!captain && !started && !done && isAdmin && missing.length > 0 && (
-        <div className="dr-sitin">
+        <div className="rm-sitin">
           <span>{state.events.length ? "The draft is paused because a captain left." : "Waiting for the captains."} You can sit in: the draft then runs on, and a turn nobody takes is picked at random after 30 seconds.</span>
           {missing.map((s) => <a key={s} className="cm-btn ghost" href={`/draft?d=${id}&as=${s}`}>Sit in for {names[s]}</a>)}
         </div>
       )}
 
-      {captain && !done && (
-        <div className={`dr-turn ${!started ? "wait" : myTurn ? `mine ${verb(turn!.action)}` : "theirs"}`} role="status" aria-live="polite">
-          {!started ? <><b>Not started yet</b><span>Waiting for {missing.map((s) => names[s]).join(" and ")} to join. It starts by itself.</span></>
-            : myTurn && verb(turn!.action) === "ban" ? <><b>Your turn: BAN a {thing}</b><span>Ban {mine("ban").n} of {mine("ban").of}. A banned {thing} is gone for both teams. Click one below.</span></>
-            : myTurn ? <><b>Your turn: PICK a {thing}</b><span>{isMaps ? `Pick ${mine("pick").n} of ${mine("pick").of}: your team's map for a game.` : `Pick ${mine("pick").n} of ${mine("pick").of} for your team: a civ for each player in each game. A taken civ is gone for the other team.`} Click one below.</span></>
-            : <><b>Wait: {whoTurn} {verb(turn!.action) === "ban" ? "is banning" : "is picking"} a {thing}</b><span>{myNext < 0 ? "You have no turns left." : myNext === state.events.length + 1 ? `You're next: ${verb(state.preset.turns[myNext].action)}.` : `Your next turn (${verb(state.preset.turns[myNext].action)}) is in ${myNext - state.events.length} turns.`}</span></>}
-        </div>
-      )}
-
-      {captain && !done ? (
-        <section className={`dr-pool ${myTurn ? `armed act-${verb(turn!.action)}` : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
+      <section className={`rm-pool${myTurn ? ` armed act-${act}` : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
+        <div className="rm-grid">
           {isMaps && (
-            <div className="dr-opt admin" aria-disabled>
-              <Medal o={{ id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia") }} isMaps label={false} />
-              <b>{ADMIN_MAP}</b><em><Lock size={11} /> Game 1 · admin</em>
-            </div>
+            <span className="rm-opt admin" aria-disabled title={`${ADMIN_MAP}: game 1, chosen by the admins`}>
+              <Tile o={{ id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia"), sub: "Game 1" }} isMaps />
+              <Lock className="rm-lock" size={14} />
+            </span>
           )}
           {(isMaps ? poolOpts(state) : CIV_OPTS).map((o) => {
             const t = taken.get(o.id);
             return (
-              <button key={o.id} className={`dr-opt ${t ? `${verb(t.actionType)} ${sideOf(t.player)}` : ""} ${sending === o.id ? "sending" : ""}`}
+              <button key={o.id} className={`rm-opt${t ? ` taken ${verb(t.actionType)} ${sideOf(t.player)}` : ""}${sending === o.id ? " sending" : ""}`}
                 disabled={!!t || !myTurn || !!sending} onClick={() => choose(o.id)}
-                aria-label={t ? `${o.name}: ${verb(t.actionType) === "ban" ? "banned" : "picked"} by ${names[sideOf(t.player)]}` : myTurn ? `${verb(turn!.action) === "ban" ? "Ban" : "Pick"} ${o.name}` : o.name}>
-                <Medal o={o} isMaps={isMaps} kind={t ? verb(t.actionType) : undefined} label={false} />
-                <b>{o.name}</b>
-                {o.sub && <em>{o.sub}</em>}
-                {myTurn && !t && <span className="dr-opt-act">{verb(turn!.action) === "ban" ? "Ban" : "Pick"}</span>}
-                {sending === o.id && <Loader2 className="spin dr-spin" size={16} />}
+                aria-label={t ? `${o.name}: ${verb(t.actionType) === "ban" ? "banned" : "picked"} by ${names[sideOf(t.player)]}` : myTurn ? `${act === "ban" ? "Ban" : "Pick"} ${o.name}` : o.name}>
+                <Tile o={o} isMaps={isMaps} kind={t ? verb(t.actionType) : undefined} />
+                {myTurn && !t && <span className="rm-act">{act === "ban" ? "Ban" : "Pick"}</span>}
+                {sending === o.id && <Loader2 className="spin rm-spin" size={22} />}
               </button>
             );
           })}
-        </section>
-      ) : (
-        <Stage state={state} isMaps={isMaps} color={color} done={done} active={turn && started && !done ? sideOf(turn.player) : null} />
-      )}
-
-      {!captain && !done && (
-        <div className="dr-poolwrap">
-          <button className="cm-chip" aria-expanded={showPool} onClick={() => setShowPool(!showPool)}>{showPool ? "Hide" : "Show"} what's still available</button>
-          {showPool && (
-            <div className="dr-mini">
-              {(isMaps ? poolOpts(state) : CIV_OPTS).filter((o) => !taken.has(o.id)).map((o) => <Medal key={o.id} o={o} isMaps={isMaps} />)}
-            </div>
-          )}
         </div>
-      )}
+      </section>
     </div>
   );
 }
@@ -469,94 +446,65 @@ function Clock({ value }: { value: number | null }) {
   );
 }
 
-/** The turn order in words: this turn and the next two ("Lahore Samurai · Ban"), and how far along. */
-function Steps({ state, names, me }: { state: CmState; names: { a: string; b: string }; me: Role | null }) {
+/** "Lahore Samurai" → "LS": the team on each turn chip */
+const abbr = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+
+/** Every turn in a row, like aoe2cm's: who (team or "You") and ban or pick; done, now, still to come. */
+function Timeline({ state, names, me }: { state: CmState; names: { a: string; b: string }; me: Role | null }) {
   const at = state.events.length, all = state.preset.turns;
-  if (at >= all.length) return <p className="dr-steps-n">All {all.length} turns done</p>;
-  const next = all.slice(at, at + 3);
   return (
-    <div className="dr-steps">
-      <p className="dr-steps-n">Turn {at + 1} of {all.length}</p>
-      <ol aria-label="Next turns">
-        {next.map((t, k) => (
-          <li key={t.id} className={`${sideOf(t.player)} ${verb(t.action)}${k === 0 ? " now" : ""}`}>
-            <em>{k === 0 ? "Now" : k === 1 ? "Next" : "Then"}</em>
-            <span className="dr-steps-who">{me === t.player ? "You" : names[sideOf(t.player)]}</span>
-            <b>{verb(t.action) === "ban" ? "Ban" : "Pick"}</b>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/** A team's header: crest, name, captain status, and its ban and pick slots. */
-function TeamPanel({ side, name, color, state, isMaps, active, compact }: { side: "a" | "b"; name: string; color?: string; state: CmState; isMaps: boolean; active: boolean; compact: boolean }) {
-  const player = side === "a" ? "HOST" : "GUEST";
-  const slots = state.preset.turns.map((t, i) => ({ t, e: state.events[i] })).filter(({ t }) => t.player === player);
-  const ready = side === "a" ? state.hostReady : state.guestReady;
-  const online = side === "a" ? state.hostConnected : state.guestConnected;
-  const row = (k: "ban" | "pick") => slots.filter(({ t }) => verb(t.action) === k).map(({ e }, i) => (
-    <Medal key={k + i} o={e?.chosenOptionId ? optOf(isMaps, e.chosenOptionId) : null} isMaps={isMaps} kind={k} label={!compact || !!e} random={e?.isRandomlyChosen} />
-  ));
-  const count = (k: "ban" | "pick") => { const l = slots.filter(({ t }) => verb(t.action) === k); return `${l.filter(({ e }) => e).length}/${l.length}`; };
-  const nPicks = slots.filter(({ t }) => verb(t.action) === "pick").length;
-  return (
-    <div className={`dr-team orn ${side} ${active ? "active" : ""} ${compact ? "compact" : ""} ${nPicks > 6 ? "many" : ""}`} style={color ? ({ "--team": color } as React.CSSProperties) : undefined}>
-      <div className="dr-team-head">
-        <TeamCrest name={name} className="dr-crest" />
-        <div><em>Team {side.toUpperCase()}</em><b>{name}</b><span className={`cm-dot ${ready ? "ready" : online ? "on" : ""}`}>{ready ? "Captain ready" : online ? "Captain joining" : "Captain not here"}</span></div>
-      </div>
-      <div className="dr-slots">
-        <div className="dr-slot-row bans"><span className="dr-slot-l">Bans <i>{count("ban")}</i></span><span className="dr-slot-list">{row("ban")}</span></div>
-        <div className="dr-slot-row picks"><span className="dr-slot-l">Picks <i>{count("pick")}</i></span><span className="dr-slot-list">{row("pick")}</span></div>
-      </div>
-    </div>
-  );
-}
-
-/** What spectators (and everyone, once done) see: the picks big, the bans below. */
-function Stage({ state, isMaps, color, done, active }: { state: CmState; isMaps: boolean; color: (n?: string) => string | undefined; done: boolean; active: "a" | "b" | null }) {
-  const names = { HOST: state.nameHost, GUEST: state.nameGuest } as Record<string, string>;
-  const evs = state.events.filter((e) => e.chosenOptionId && (e.player === "HOST" || e.player === "GUEST"));
-  if (isMaps) {
-    const picks = evs.filter((e) => verb(e.actionType) === "pick");
-    const bans = evs.filter((e) => verb(e.actionType) === "ban");
-    const slots = state.preset.turns.filter((t) => t.player !== "NONE" && verb(t.action) === "pick").length; // 2 in a Bo3, 4 in the Bo5 final
-    return (
-      <section className="dr-stage maps">
-        <div className={`dr-maps n${slots + 1}`}>
-          <div className="dr-mapcard admin orn"><em>Game 1</em><Medal o={{ id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia") }} isMaps label={false} /><b>{ADMIN_MAP}</b><span>Admin map</span></div>
-          {Array.from({ length: slots }, (_, i) => i).map((i) => {
-            const e = picks[i];
-            return (
-              <div key={i} className={`dr-mapcard ${e ? sideOf(e.player) : "empty"}`}>
-                <em>{done ? `Games 2–${slots + 1}` : "Pick"}</em>
-                <Medal o={e ? optOf(true, e.chosenOptionId!) : null} isMaps kind="pick" label={false} />
-                <b>{e ? optOf(true, e.chosenOptionId!).name : " "}</b>
-                <span>{e ? `${poss(names[e.player])} pick` : "Still to pick"}</span>
-              </div>
-            );
-          })}
-        </div>
-        {bans.length > 0 && <div className="dr-banline"><span>Banned</span>{bans.map((e) => <span key={e.chosenOptionId} className={`dr-banchip ${sideOf(e.player)}`}><Medal o={optOf(true, e.chosenOptionId!)} isMaps kind="ban" label={false} />{optOf(true, e.chosenOptionId!).name}<i>by {names[e.player]}</i></span>)}</div>}
-      </section>
-    );
-  }
-  return (
-    <section className="dr-stage civs">
-      {(["HOST", "GUEST"] as const).map((p) => {
-        const side = sideOf(p);
-        const slots = state.preset.turns.map((t, i) => ({ t, e: state.events[i] })).filter(({ t }) => t.player === p);
-        const picks = slots.filter(({ t }) => verb(t.action) === "pick");
+    <ol className={`rm-line${all.length > 24 ? " long" : ""}`} aria-label={at >= all.length ? `All ${all.length} turns done` : `Turn ${at + 1} of ${all.length}`}>
+      <li className="rm-end">Start</li>
+      {all.map((t, i) => {
+        const side = t.player === "HOST" ? "a" : t.player === "GUEST" ? "b" : "n";
+        const v = verb(t.action);
+        const who = side === "n" ? "Admin" : names[side];
         return (
-          <div key={p} className={`dr-col orn ${side} ${active === side ? "active" : ""} ${picks.length > 9 ? "lots" : picks.length > 4 ? "many" : ""}`} style={color(names[p]) ? ({ "--team": color(names[p]) } as React.CSSProperties) : undefined}>
-            <div className="dr-col-head"><span>{names[p]}</span><b>Picks <i>{picks.filter(({ e }) => e).length}/{picks.length}</i></b></div>
-            <div className="dr-col-picks">{picks.map(({ e }, i) => <Medal key={i} o={e?.chosenOptionId ? optOf(false, e.chosenOptionId) : null} isMaps={false} kind="pick" random={e?.isRandomlyChosen} />)}</div>
-            <div className="dr-col-bans"><span className="dr-bans-l">Bans</span>{slots.filter(({ t }) => verb(t.action) === "ban").map(({ e }, i) => <Medal key={i} o={e?.chosenOptionId ? optOf(false, e.chosenOptionId) : null} isMaps={false} kind="ban" />)}</div>
-          </div>
+          <li key={i} className={`rm-step ${side} ${v}${i < at ? " done" : i === at ? " now" : ""}`} title={`Turn ${i + 1}: ${who} ${v === "ban" ? "bans" : "picks"}`}>
+            <b>{me && t.player === me ? "You" : side === "n" ? "–" : abbr(who)}</b><span>{v === "ban" ? "Ban" : "Pick"}</span>
+          </li>
         );
       })}
-    </section>
+      <li className="rm-end">End</li>
+    </ol>
+  );
+}
+
+/** A square portrait (civ) or map tile with its name across the bottom, like aoe2cm's; gold edge for a pick, red for a ban. */
+function Tile({ o, isMaps, kind, random, next }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; random?: boolean; next?: boolean }) {
+  return (
+    <span className={`tl ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "tl-full" : "tl-empty"}${next ? " next" : ""}`} title={o ? `${kind === "ban" ? "Banned: " : ""}${o.name}${random ? " (random)" : ""}` : undefined}>
+      {o ? <img className="tl-img" src={o.img} alt="" loading="lazy" /> : kind === "ban" ? <Shield className="tl-q" /> : <Crown className="tl-q" />}
+      {o?.sub && <i className="tl-sub">{o.sub}</i>}
+      {random && o && <Dices className="tl-rand" aria-label="random" />}
+      {o && <span className="tl-name"><span style={fitName(o.name)}>{o.name}</span></span>}
+    </span>
+  );
+}
+
+/** One captain's side: status, team name, then its picks and bans as tiles (empty slots dashed, the one on turn glowing). */
+function Captain({ side, name, color, state, isMaps, active, you }: { side: "a" | "b"; name: string; color?: string; state: CmState; isMaps: boolean; active: boolean; you: boolean }) {
+  const player = side === "a" ? "HOST" : "GUEST";
+  const at = state.events.length;
+  const slots = state.preset.turns.map((t, i) => ({ t, i, e: state.events[i] })).filter(({ t }) => t.player === player);
+  const ready = side === "a" ? state.hostReady : state.guestReady;
+  const online = side === "a" ? state.hostConnected : state.guestConnected;
+  const of = (k: "ban" | "pick") => slots.filter(({ t }) => verb(t.action) === k);
+  const row = (k: "ban" | "pick") => of(k).map(({ e, i }) => (
+    <Tile key={i} o={e?.chosenOptionId ? optOf(isMaps, e.chosenOptionId) : null} isMaps={isMaps} kind={k} random={e?.isRandomlyChosen} next={active && i === at} />
+  ));
+  const count = (k: "ban" | "pick") => `${of(k).filter(({ e }) => e).length}/${of(k).length}`;
+  // picks in one row (two once there are more than 9, the Bo5 final), sized to the panel and the screen height
+  const nPicks = of("pick").length, per = Math.max(1, nPicks > 9 ? Math.ceil(nPicks / 2) : nPicks);
+  return (
+    <div className={`rm-cap orn ${side}${active ? " active" : ""}`} style={{ ...(color ? { "--team": color } : {}), "--per": per } as React.CSSProperties}>
+      <div className="rm-cap-in">
+      <p className="rm-cap-who"><i className={`rm-dot${ready ? " ready" : online ? " on" : ""}`} />{side === "a" ? "Host" : "Guest"}<span> captain · {ready ? "ready" : online ? "joining" : "not here"}</span>{you ? " · you" : ""}</p>
+      <h2 className="rm-cap-name"><TeamCrest name={name} className="rm-crest" /><span>{name}</span></h2>
+      <p className="rm-lbl">Picks <i>{count("pick")}</i></p>
+      <div className="rm-tiles picks">{row("pick")}</div>
+      {of("ban").length > 0 && <><p className="rm-lbl">Bans <i>{count("ban")}</i></p><div className="rm-tiles bans">{row("ban")}</div></>}
+      </div>
+    </div>
   );
 }

@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, Ban, Gamepad2, Mic, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Auth } from "../lib/auth";
 import { addCaster, castersOf, conflictFor, removeCaster, runOrder, useCasterPeople, useSeriesCasters, type CasterRow, type Person } from "../lib/casting";
-import { lahoreTime, sideName, STAGE_LABEL, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import { lahoreTime, sideName, sideTeam, STAGE_LABEL, teamAt, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { page } from "../lib/site";
 import { Avatar, UserMenu } from "./Portal";
 import "./casting.css";
@@ -56,6 +56,21 @@ export function CastingDesk() {
   );
 }
 
+/** A side's team name with its players' profile pictures beside it (name on hover), so you see who plays. */
+function TeamFaces({ s, side, all, teams }: { s: Series; side: "a" | "b"; all: Series[]; teams: ReturnType<typeof useTeamsOrPlaceholders> }) {
+  const t = teamAt(teams, sideTeam(s, side, all, teams.length));
+  return (
+    <span className="cst-team">
+      <span>{sideName(s, side, all, teams)}</span>
+      {!!t?.players.length && (
+        <span className="cst-faces">
+          {t.players.map((p) => <span key={p.user_id} className="cst-face" title={p.name}><Avatar url={p.avatar ?? p.photo ?? null} name={p.name} size={32} /></span>)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function SeriesRow({ s, all, teams, rows, people, run }: {
   s: Series; all: Series[]; teams: ReturnType<typeof useTeamsOrPlaceholders>; rows: CasterRow[]; people: Person[]; run: (p: Promise<unknown>) => void;
 }) {
@@ -67,7 +82,11 @@ function SeriesRow({ s, all, teams, rows, people, run }: {
     <li className={`cst-row card ${s.status === "live" ? "is-live" : ""} ${s.status === "done" ? "is-done" : ""}`}>
       <div className="cst-what">
         <b className="mono">{s.code}</b>
-        <span>{sideName(s, "a", all, teams)} <span className="muted">vs</span> {sideName(s, "b", all, teams)}</span>
+        <span className="cst-teams">
+          <TeamFaces s={s} side="a" all={all} teams={teams} />
+          <span className="muted">vs</span>
+          <TeamFaces s={s} side="b" all={all} teams={teams} />
+        </span>
         <span className="muted xs">{s.stage === "group" ? STAGE_LABEL.group : s.label} · Bo{s.best_of}{s.starts_at ? ` · ${lahoreTime(s.starts_at)}` : ""}{s.status === "live" ? " · on now" : s.status === "done" ? " · finished" : ""}</span>
       </div>
       <div className="cst-who">
@@ -75,7 +94,7 @@ function SeriesRow({ s, all, teams, rows, people, run }: {
           const c = issues[i];
           return (
             <span key={r.user_id} className={`cst-chip ${c?.level === "plays" ? "is-bad" : c ? "is-warn" : ""}`} title={c?.text}>
-              <Avatar url={r.avatar_url} name={r.name} size={24} />
+              <Avatar url={r.avatar_url} name={r.name} size={30} />
               <span>{r.name}</span>
               {c && <small>{c.level === "plays" ? <Ban size={12} /> : <AlertTriangle size={12} />} {c.text}</small>}
               <button className="cst-x" aria-label={`Take ${r.name} off ${s.code}`} onClick={() => run(removeCaster(s, r))}><X size={14} /></button>

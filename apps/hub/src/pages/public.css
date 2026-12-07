@@ -364,3 +364,28 @@
 .mdv .bk-lockbadge { display: inline-block; margin: 10px 0 0; padding: 5px 12px; border-radius: 99px; background: #2b1d12; border: 1px solid rgba(227, 193, 122, .5); color: #f0d48f; font-size: 13px; font-weight: 800; }
 /* ten maps, no admin map: 2 x 5 on phones, 5 x 2 on wide screens */
 @media (min-width: 860px) { .pub-maps-grid.is-ten { grid-template-columns: repeat(5, 1fr); } }
+/* a match card's team: hover (or focus) shows who plays for it */
+.pub-mc-team { position: relative; }
+.pub-mc-roster { position: absolute; left: 50%; bottom: calc(100% - 6px); transform: translate(-50%, 6px); z-index: 30; min-width: 190px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; text-align: left;
+  background: #1d1510; border: 1px solid rgba(226, 187, 103, .35); box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .7); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, transform .15s, visibility 0s .15s; }
+.pub-mc-roster::after { content: ""; position: absolute; left: 50%; top: 100%; width: 10px; height: 10px; background: #1d1510; border-right: 1px solid rgba(226, 187, 103, .35); border-bottom: 1px solid rgba(226, 187, 103, .35); transform: translate(-50%, -5px) rotate(45deg); }
+.pub-mc-roster > b { font-family: var(--font-display); font-size: 13px; color: var(--c, #e2bb67); border-bottom: 1px solid rgba(226, 187, 103, .2); padding-bottom: 5px; }
+.pub-mc-player { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #f6ecd8; white-space: nowrap; }
+.pub-mc-team:hover .pub-mc-roster, .pub-mc-team:focus-within .pub-mc-roster { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .15s, transform .15s; }
+@media (hover: none) { .pub-mc-roster { display: none; } }
+.pub-mc { overflow: visible; }
+.pub-mc:hover, .pub-mc:focus-within { z-index: 20; }
+/* a team without a crest (the show teams): its line-up side by side, fading into smoke at the sides and the bottom */
+.pub-mc-faces { display: flex; align-items: flex-end; justify-content: center; height: 84px; margin-bottom: -6px; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .55)); }
+.pub-mc-faces img.cut { height: 84px; width: 56px; object-fit: cover; object-position: 50% 0; margin: 0 -9px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, #000 62%, transparent); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, #000 62%, transparent); mask-composite: intersect; }
+.pub-mc-faces img.round, .pub-mc-faces .init { width: 40px; height: 40px; margin: 0 2px 14px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--c, #d4ac5a); }
+.pub-mc-faces .init { display: grid; place-items: center; background: var(--c, #6b5a48); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 17px; }
+@media (max-width: 520px) { .pub-mc-faces { height: 64px; } .pub-mc-faces img.cut { height: 64px; width: 42px; margin: 0 -7px; } .pub-mc-faces img.round, .pub-mc-faces .init { width: 30px; height: 30px; margin-bottom: 10px; } }
+@media (max-width: 520px) {
+  .pub-mc-faces { height: 50px; max-width: 100%; margin-bottom: -4px; }
+  .pub-mc-faces img.cut { height: 50px; width: 32px; margin: 0 -6px; }
+  .pub-mc-faces img.round, .pub-mc-faces .init { width: 24px; height: 24px; margin: 0 1px 8px; font-size: 12px; }
+  .pub-mc-name { font-size: 13px; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+}

@@ -22,3 +22,10 @@
 .cst-x:hover { background: var(--line); color: var(--text); }
 .cst-add { width: auto; min-width: 150px; }
 @media (max-width: 640px) { .cst-row { grid-template-columns: 1fr; } }
+/* each team: its name, then its players' profile pictures (name on hover) */
+.cst-teams { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.cst-team { display: inline-flex; align-items: center; gap: 8px; }
+.cst-faces { display: inline-flex; }
+.cst-face { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface, #1c140f); }
+.cst-face + .cst-face { margin-left: -6px; }
+.cst-face:hover { position: relative; z-index: 1; transform: scale(1.15); transition: transform .12s; }

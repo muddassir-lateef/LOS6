@@ -651,3 +651,25 @@
 @media (max-width: 760px) { .rm-find { flex-wrap: wrap; } .rm-find.on .rm-find-hint { white-space: normal; } }
 /* the tournament map draft's random game 1: picked by the draft, marked in gold */
 .rm-opt.taken.game1 .tl { opacity: 1; --edge-c: var(--accent); }
+/* the tournament map draft's draw: the last two maps, then game 1 */
+.rm-g1 { width: 100%; max-width: var(--w); margin: 4px auto 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap; }
+.rm-g1-h { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.rm-g1.done .rm-g1-h { color: var(--accent); }
+.rm-g1-dice { animation: rm-spin-dice .7s linear infinite; }
+@keyframes rm-spin-dice { to { transform: rotate(360deg); } }
+.rm-g1-cards { display: flex; gap: 16px; align-items: center; }
+.rm-g1-card { position: relative; border-radius: 7px; transition: transform .5s cubic-bezier(.2, 1.4, .35, 1), opacity .5s, filter .5s; }
+.rm-g1-card .tl { --s: clamp(84px, 9vh, 112px); }
+.rm-g1.rolling .rm-g1-card { animation: rm-g1-flick .7s ease-in-out infinite; }
+@keyframes rm-g1-flick { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(217, 180, 108, .55); } }
+.rm-g1-card.won { transform: scale(1.18); animation: rm-g1-land .8s cubic-bezier(.2, 1.4, .35, 1) both; }
+.rm-g1-card.won .tl { --edge-c: var(--accent); }
+.rm-g1-card.won::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--accent), 0 0 34px rgba(217, 180, 108, .5); pointer-events: none; }
+.rm-g1-card.lost { opacity: .35; filter: grayscale(.9); transform: scale(.9); }
+@keyframes rm-g1-land { 0% { transform: scale(1.6); filter: brightness(2); } 60% { transform: scale(1.1); } 100% { transform: scale(1.18); filter: none; } }
+.rm-g1-tag { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); padding: 2px 9px; border-radius: 999px; background: var(--accent); color: #17110b; font-size: 10.5px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; z-index: 5; }
+@media (prefers-reduced-motion: reduce) { .rm-g1-card, .rm-g1-dice { animation: none !important; transition: none; } }
+.rm-g1 { position: relative; z-index: 7; padding-top: 12px; padding-bottom: 22px; }
+.rm-g1-name { font-family: var(--font-display); font-size: clamp(20px, 2vw, 28px); color: var(--ink); animation: rm-rise .5s .35s ease-out both; }
+@media (max-width: 760px) { .rm-g1 { gap: 10px 16px; } .rm-g1-h { width: 100%; justify-content: center; } }
+@media (max-width: 760px) { .rm-g1-name { width: 100%; text-align: center; margin-top: 8px; } }

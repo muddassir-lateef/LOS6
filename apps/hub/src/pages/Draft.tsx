@@ -382,7 +382,8 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
   useEffect(() => {
     if (!done || !nextId || !onNext) return;
     if (!sawRunning.current) { onNext(nextId); return; }
-    let n = 4;
+    // the tournament's map draft ends on the drawn game 1: a longer look at it before the civ draft
+    let n = state?.preset.turns.some((t) => t.player === "NONE") ? 8 : 4;
     setGoIn(n);
     const t = setInterval(() => { n -= 1; setGoIn(n); if (n <= 0) { clearInterval(t); onNext(nextId); } }, 1000);
     return () => clearInterval(t);
@@ -433,6 +434,8 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
   const g1Event = state.events.find((e) => sideOf(e.player) === "n" && e.chosenOptionId);
   const randomG1 = g1Event ? optOf(true, g1Event.chosenOptionId!).name : null;
   const hasRandom = state.preset.turns.some((t) => sideOf(t.player) === "n");
+  // the two maps the draw is between: the ones neither team banned or picked
+  const g1CandsOf = () => isMaps && hasRandom ? pool.filter((o) => { const e = taken.get(o.id); return !e || sideOf(e.player) === "n"; }) : [];
   const as = want === "HOST" ? "&as=a" : want === "GUEST" ? "&as=b" : "";
   // the civ pool, with what the search matches (in the pool's own order)
   const pool = isMaps ? poolOpts(state) : CIV_OPTS;
@@ -474,7 +477,7 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
 
   // the line under the captains (aoe2cm's message): whose turn it is and what a click does
   const msg = done
-    ? { tone: "done", big: peek ? "The map draft" : isMaps && nextId ? "Maps drafted" : "Draft complete", small: peek ? "Finished: the maps this set's civ draft is for." : isMaps ? nextId ? (goIn !== null ? `The civ draft starts here in ${Math.max(0, goIn)}…` : "The civ draft is next, right here.") : hasRandom ? `Game 1 is ${randomG1 ?? "the random map"}, picked at random from the last two. After each game, the loser picks the next map from the picks above.` : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
+    ? { tone: "done", big: peek ? "The map draft" : isMaps && nextId ? "Maps drafted" : "Draft complete", small: peek ? "Finished: the maps this set's civ draft is for." : isMaps ? nextId ? `${randomG1 ? `Game 1 is ${randomG1}. ` : ""}${goIn !== null ? `The civ draft starts here in ${Math.max(0, goIn)}…` : "The civ draft is next, right here."}` : hasRandom ? `Game 1 is ${randomG1 ?? "the random map"}, picked at random from the last two. After each game, the loser picks the next map from the picks above.` : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
     : !started && captain && !state.events.length
       ? iAmReady
         ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}.${prep ? " You can still change your categories." : " The draft starts when they're ready too."}` }
@@ -517,6 +520,8 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
         <Captain side="a" name={names.a} color={color(names.a)} state={state} isMaps={isMaps} active={active === "a"} you={captain && me === "HOST"} picks={isMaps ? null : teamPicks("a")} fresh={fresh} cats={cats} />
         <Captain side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={active === "b"} you={captain && me === "GUEST"} picks={isMaps ? null : teamPicks("b")} fresh={fresh} cats={cats} />
       </section>}
+
+      {isMaps && hasRandom && (randomTurn || randomG1) && g1CandsOf().length > 0 && <Game1Draw cands={g1CandsOf()} pick={randomG1} />}
 
       <div className={`rm-bar${prep ? "" : " with-find"}`}>
       <div className={`rm-msg ${msg.tone}`} role="status" aria-live="polite">
@@ -682,6 +687,25 @@ function Tile({ o, isMaps, kind, random, next, dots, fresh }: { o: Opt | null; i
       {random && o && <Dices className="tl-rand" aria-label="random" />}
       {o && <span className="tl-name"><span style={fitName(o.name)}>{o.name}</span></span>}
     </span>
+  );
+}
+
+/** The tournament map draft's last turn, on screen: the two maps left while the draft draws (a glow flicking between
+ *  them), then the winner as game 1 (gold, bigger) and the other fading. */
+function Game1Draw({ cands, pick }: { cands: Opt[]; pick: string | null }) {
+  return (
+    <section className={`rm-g1${pick ? " done" : " rolling"}`} aria-live="polite" aria-label={pick ? `Game 1: ${pick}, drawn at random` : "Drawing game 1 at random"}>
+      <span className="rm-g1-h">{pick ? <><Dices size={15} /> Game 1, drawn at random</> : <><Dices size={15} className="rm-g1-dice" /> Drawing game 1…</>}</span>
+      <div className="rm-g1-cards">
+        {cands.map((o, i) => (
+          <div key={o.id} className={`rm-g1-card${pick ? (o.name === pick ? " won" : " lost") : ""}`} style={{ animationDelay: pick ? undefined : `${i * 0.35}s` }}>
+            <Tile o={o} isMaps />
+            {pick && o.name === pick && <span className="rm-g1-tag">Game 1</span>}
+          </div>
+        ))}
+      </div>
+      {pick && <b className="rm-g1-name">{pick}</b>}
+    </section>
   );
 }
 

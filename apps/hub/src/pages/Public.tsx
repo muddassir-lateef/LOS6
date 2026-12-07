@@ -14,7 +14,8 @@ import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
 import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
 import { MapDetailView } from "../components/MapDetailView";
-import { FINALISTS, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series, teamAt } from "../lib/series";
+import { FINALISTS, isShowMatch, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series, teamAt } from "../lib/series";
+import { SHOW_BASE, useShowTeams } from "../lib/showTeams";
 import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
 import { TeamCrest, teamLogo } from "../lib/teamLogos";
 import { FoodGuide } from "./FoodGuide";
@@ -227,7 +228,7 @@ type Teams = ReturnType<typeof useTeamsOrPlaceholders>;
 const teamOf = (s: Series, side: "a" | "b", all: Series[], teams: Teams) => {
   const i = sideTeam(s, side, all, teams.length);
   const t = teamAt(teams, i);
-  return t ? { i, name: t.name, color: t.color } : { i: null, name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a48" };
+  return t ? { i, name: t.name, color: t.color, players: t.players } : { i: null, name: (side === "a" ? s.seed_a : s.seed_b) ?? "TBD", color: "#6b5a48", players: [] as Teams[number]["players"] };
 };
 function liveLine(s: Series, all: Series[], teams: Teams) {
   const a = teamOf(s, "a", all, teams), b = teamOf(s, "b", all, teams);
@@ -258,6 +259,7 @@ function ScheduleTab({ now, series, teams, go }: { now: Date; series: Series[]; 
   const today = lahoreDay(now);
   const [day, setDay] = useState<string | null>(null);
   const myTimes = useMyTime().show;
+  useShowTeams(); // the show match's card reads its teams (lib/series teamAt), loaded here
   const shown = day ?? (days.includes(today) ? today : days[0]) ?? null;
   if (!items) return <p className="muted small">Loading the schedule…</p>;
 
@@ -272,7 +274,8 @@ function ScheduleTab({ now, series, teams, go }: { now: Date; series: Series[]; 
     const m = /^Match (\d+)/.exec(i.title);
     if (m) return series.find((s) => s.code === `M${m[1]}`);
     if (/^Grand Final/i.test(i.title)) return series.find((s) => s.stage === "final");
-    if (i.kind === "showmatch") return undefined;
+    // the spectators' 4v4 show match: its own card, with both show teams (hover a team for its players)
+    if (i.kind === "showmatch") return series.find((s) => isShowMatch(s));
     return undefined;
   };
 
@@ -372,15 +375,23 @@ function MatchCard({ s, all, teams, compact }: { s: Series; all: Series[]; teams
   const openTeam = useContext(OpenTeamCtx);
   const { show: myTimes } = useMyTime();
   const w = s.status === "done" ? winnerOf({ ...s, team_a: a.i, team_b: b.i }) : null;
+  // hovering (or focusing) a team shows who plays for it
+  const roster = (t: typeof a) => t.players.length > 0 && (
+    <span className="pub-mc-roster" role="tooltip">
+      <b>{t.name}</b>
+      {t.players.map((p) => <span key={p.user_id} className="pub-mc-player"><Avatar url={p.photo ?? p.avatar} name={p.name} size={30} /><span>{p.name}</span></span>)}
+    </span>
+  );
   const side = (t: typeof a, score: number, right?: boolean) => (
     <div className={`pub-mc-team${right ? " r" : ""}${w !== null ? (w === t.i ? " is-win" : " is-lose") : ""}`} style={{ ["--c" as any]: t.color }}>
-      {t.i !== null && openTeam ? (
+      {roster(t)}
+      {t.i !== null && t.i < SHOW_BASE && openTeam ? (
         <button type="button" className="pub-mc-open" onClick={() => openTeam(t.i!)} title={`See ${t.name}: players and record`}>
-          {teamLogo(t.name) ? <TeamCrest name={t.name} className="pub-mc-crest" /> : <span className="pub-mc-seed">{t.name.slice(0, 3)}</span>}
+          {teamLogo(t.name) ? <TeamCrest name={t.name} className="pub-mc-crest" /> : t.players.length ? <LineupStrip players={t.players} /> : <span className="pub-mc-seed">{t.name.replace(/^team\s+/i, "").slice(0, 3)}</span>}
           <span className="pub-mc-name">{t.name}</span>
         </button>
       ) : <>
-        {teamLogo(t.name) ? <TeamCrest name={t.name} className="pub-mc-crest" /> : <span className="pub-mc-seed">{t.name.slice(0, 3)}</span>}
+        {teamLogo(t.name) ? <TeamCrest name={t.name} className="pub-mc-crest" /> : t.players.length ? <LineupStrip players={t.players} /> : <span className="pub-mc-seed">{t.name.replace(/^team\s+/i, "").slice(0, 3)}</span>}
         <span className="pub-mc-name">{t.name}</span>
       </>}
       {s.status !== "upcoming" && <b className="pub-mc-score">{score}</b>}
@@ -389,7 +400,7 @@ function MatchCard({ s, all, teams, compact }: { s: Series; all: Series[]; teams
   return (
     <div className={`pub-mc${s.stage === "final" ? " is-final" : ""}${s.status === "live" ? " is-live" : ""}${compact ? " compact" : ""}`}>
       <div className="pub-mc-head">
-        <span>{s.label} · Best of {s.best_of}</span>
+        <span>{s.label} · Best of {s.best_of}{isShowMatch(s) ? " · 4v4" : ""}</span>
         {s.status === "live" ? <span className="pub-mc-live"><span className="fg-pulse" /> Live</span> : s.status === "done" ? <span className="muted">Final score</span> : s.starts_at ? <span className="muted pub-mc-when">{lahoreClock(s.starts_at)}{myTimes && " PKT"}<MyTime at={new Date(s.starts_at)} className="pub-mc-my" /></span> : null}
       </div>
       <div className="pub-mc-body">
@@ -400,6 +411,22 @@ function MatchCard({ s, all, teams, compact }: { s: Series; all: Series[]; teams
       {cast.length > 0 && <div className="pub-mc-cast"><Mic size={13} /> Cast by {cast.map((c) => c.name).join(" & ")}</div>}
     </div>
   );
+}
+
+/** A team without a crest (the show match's teams): its line-up's photos side by side, each fading into smoke at the
+ *  sides and the bottom where the next one overlaps (as in the show match guide). A player without a cut-out photo
+ *  is a round avatar. */
+function LineupStrip({ players }: { players: Teams[number]["players"] }) {
+  return (
+    <span className="pub-mc-faces" aria-hidden>
+      {players.slice(0, 4).map((p) => <StripFace key={p.user_id} url={p.photo ?? null} avatar={p.avatar ?? null} name={p.name} />)}
+    </span>
+  );
+}
+function StripFace({ url, avatar, name }: { url: string | null; avatar: string | null; name: string }) {
+  const [bad, setBad] = useState(false);
+  if (url && !bad) return <img className="cut" src={url} alt="" referrerPolicy="no-referrer" onError={() => setBad(true)} />;
+  return avatar ? <img className="round" src={avatar} alt="" referrerPolicy="no-referrer" /> : <span className="init">{name.slice(0, 1).toUpperCase()}</span>;
 }
 
 // ------------------------------------------------------------------ teams

@@ -32,7 +32,7 @@ import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollW
 import { LahoreStage, sceneParam, Torch } from "./Lahore";
 import { BrandStage, FitText, Stage } from "./Overlays";
 import { teamVideo, useLook, V2, VideoBg } from "./Look";
-import { casterPlaces, useCasterAward, useCasterResults, useCoinChampion } from "../../lib/casterVote";
+import { useCasterWinners, useCoinChampion } from "../../lib/casterVote";
 import "./broadcast.css";
 import { IndyCoin } from "../../components/IndyCoin";
 import { PUBLIC_SITE, PUBLIC_SITE_HOST } from "../../lib/site";
@@ -1089,14 +1089,13 @@ const DEMO_POOL_STATS: MapPoolStats = (() => {
  */
 function BestPredictor({ playKey }: { playKey: number }) {
   const { champ, final } = useCoinChampion();
-  const status = useCasterAward();
-  const results = useCasterResults(status);
+  // the caster awards: best caster (round 1) and runner-up (round 2), each once its round is revealed
+  const pl = useCasterWinners();
   // ?demo shows made-up ones, to check the look before anyone has played
   const demo = new URLSearchParams(location.search).has("demo");
   const top = demo ? { name: "Ali", coins: 4250, right_calls: 9 } : champ;
-  // the top two, or a tie shown as a tie (the crew decides who gets which award)
-  const pl = casterPlaces(results);
-  const casters = demo ? [{ name: "Shaheen", votes: 41 }, { name: "Saladin", votes: 23 }] : status !== "revealed" ? []
+  // a tie shown as a tie (the crew decides who gets which award)
+  const casters = demo ? [{ name: "Shaheen", votes: 41 }, { name: "Saladin", votes: 23 }] : !pl.shown ? []
     : pl.tieFor === 1 ? [{ name: pl.tie.map((t) => t.name).join(" & "), votes: pl.tie[0].votes }]
     : [pl.first, pl.tieFor === 2 ? { name: pl.tie.map((t) => t.name).join(" & "), votes: pl.tie[0].votes } : pl.second].filter((x): x is { name: string; votes: number } => !!x);
   return (

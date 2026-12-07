@@ -164,7 +164,11 @@ The event is weeks away, so nothing is "due" yet: the [simulator](/help/simulato
 2. Live → Match → **Coin race** → **Final whistle**. The coins freeze and the coin champion is decided (signed up, crew and admins included, not excluded; ties: right calls, then who got there first). Undo reopens the race.
 
 ## Best caster
-Casting tab → **Best caster vote**: **Open the vote** after the Grand Final, **Close it**, then **Reveal**. The top two win (best caster, runner-up). The result shows in the app and on the Champions scene.
+Two separate votes, on the Casting tab → **Best caster vote**:
+1. **Round 1, best caster**: **Open the vote** after the Grand Final, **Close it**, then **Reveal**.
+2. **Round 2, runner-up caster**: press **Start the runner-up vote**. It opens straight away with the best caster left out (if round 1 was a tie, pick the best caster from the tied names). **Close it**, then **Reveal**.
+
+Each result shows in the app and on the Champions scene once it's revealed. Starting round 2 can be undone (back to round 1's result); round 2's votes are kept.
 
 ## Prize ceremony (dashboard → Prizes, admins)
 1. Put the **Prizes** scene on air (rebuild the scenes in Setup once so it exists).

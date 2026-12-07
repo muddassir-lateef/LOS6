@@ -8,7 +8,7 @@
 import { Crown, Disc3, Gift, Mic, RotateCw, Trophy, Tv } from "lucide-react";
 import { useState } from "react";
 import { coinFmt } from "../lib/coins";
-import { casterPlaces, useCasterAward, useCasterResults, useCoinChampion } from "../lib/casterVote";
+import { useCasterWinners, useCoinChampion } from "../lib/casterVote";
 import { award, draftTurn, mvpOf, mvpVotes, useMvpPolls, placements, poolUnits, spinWheel, useAwards, useLatestSpin, wheelEntries, type Award } from "../lib/prizeCeremony";
 import { cad, POOL_NAME, prizeImage, prizeUnits, type PoolChoice, type PrizePool } from "../lib/prizes";
 import { setUnitPool, usePrizePools } from "../lib/prizePools";
@@ -72,18 +72,18 @@ function ItemPick({ pool, byUnit, onPick, disabled }: { pool: PrizePool; byUnit:
 }
 
 function FixedAwards({ byUnit, run }: { byUnit: Map<string, Award>; run: (p: Promise<unknown>) => void }) {
-  const status = useCasterAward();
-  const results = useCasterResults(status);
   const { champ, final } = useCoinChampion();
-  const revealed = status === "revealed";
-  const pl = casterPlaces(results);
+  // the two caster awards come from two separate votes (lib/casterVote): round 1 best, round 2 runner-up
+  const pl = useCasterWinners();
+  const revealed = pl.shown;
+  const revealed2 = pl.state?.round === 2 && pl.state.status === "revealed";
   // a tie for a caster award: the admin picks among the tied (never decided by name)
   const casterAwarded = new Set([...byUnit.values()].filter((a) => a.category === "caster" || a.category === "caster2").map((a) => a.user_id));
-  const tiedFor = (place: 1 | 2) => (revealed && (pl.tieFor === place || (pl.tieFor === 1 && place === 2)) ? pl.tie.filter((t) => !casterAwarded.has(t.user_id)) : []);
+  const tiedFor = (place: 1 | 2) => (revealed && pl.tieFor === place ? pl.tie.filter((t) => !casterAwarded.has(t.user_id)) : []);
   const tieText = pl.tie.length ? `tie: ${pl.tie.map((t) => t.name).join(", ")} on ${pl.tie[0].votes} votes, you decide` : "";
   const rows: { pool: PrizePool; title: string; icon: typeof Mic; who: { user_id: string | null; name: string } | null; choose: { user_id: string; name: string }[]; why: string }[] = [
     { pool: "caster", title: "Best caster", icon: Mic, who: revealed && pl.first ? pl.first : null, choose: tiedFor(1), why: !revealed ? "reveal the best caster vote first (Casting tab)" : pl.first ? `${pl.first.votes} votes` : pl.tieFor === 1 ? tieText : "no votes" },
-    { pool: "caster2", title: "Runner-up caster", icon: Mic, who: revealed && pl.second ? pl.second : null, choose: tiedFor(2), why: !revealed ? "reveal the best caster vote first" : pl.second ? `${pl.second.votes} votes` : pl.tie.length ? tieText : "no runner-up" },
+    { pool: "caster2", title: "Runner-up caster", icon: Mic, who: revealed2 && pl.second ? pl.second : null, choose: tiedFor(2), why: !revealed2 ? "reveal the runner-up caster vote first (round 2, Casting tab)" : pl.second ? `${pl.second.votes} votes` : pl.tieFor === 2 ? tieText : "no runner-up" },
     { pool: "coin", title: "Coin champion", icon: Crown, who: final && champ ? { user_id: champ.user_id, name: champ.name } : null, choose: [], why: final ? (champ ? `${coinFmt(champ.coins)} Indy Coins` : "nobody eligible") : "blow the final whistle first (Live → Match → Coin race)" },
   ];
   return (

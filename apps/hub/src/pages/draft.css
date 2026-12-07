@@ -673,3 +673,5 @@
 .rm-g1-name { font-family: var(--font-display); font-size: clamp(20px, 2vw, 28px); color: var(--ink); animation: rm-rise .5s .35s ease-out both; }
 @media (max-width: 760px) { .rm-g1 { gap: 10px 16px; } .rm-g1-h { width: 100%; justify-content: center; } }
 @media (max-width: 760px) { .rm-g1-name { width: 100%; text-align: center; margin-top: 8px; } }
+/* the drafted badges sit under the team names (pinned to the corner they ran over long names) */
+.cm-ser-done { position: static; grid-column: 2; justify-self: start; margin-top: -2px; }

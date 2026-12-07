@@ -6,7 +6,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { casterPlaces, useCasterAward, useCasterResults } from "../../lib/casterVote";
+import { useCasterWinners } from "../../lib/casterVote";
 import { placements, poolUnits, unitPrize, useAwards, useLatestSpin, wheelEntries, type Award, type WheelEntry } from "../../lib/prizeCeremony";
 import { prizeImage, type PrizePool } from "../../lib/prizes";
 import { usePrizePools } from "../../lib/prizePools";
@@ -97,13 +97,12 @@ function Announce({ awards, loaded, kinds }: { awards: Award[]; loaded: boolean;
 }
 
 function AwardsView({ byUnit }: { byUnit: Map<string, Award> }) {
-  const status = useCasterAward();
-  const results = useCasterResults(status);
-  const pl = status === "revealed" ? casterPlaces(results) : null;
+  const w = useCasterWinners();
+  const pl = w.shown ? w : null;
   const tie = pl?.tie.length ? `${pl.tie.map((t) => t.name).join(" & ")} (tie)` : null;
   const rows: { pool: PrizePool; title: string; fallback: string | null }[] = [
     { pool: "caster", title: "Best caster", fallback: pl?.first?.name ?? (pl?.tieFor === 1 ? tie : null) },
-    { pool: "caster2", title: "Runner-up caster", fallback: pl?.second?.name ?? (pl?.tie.length ? tie : null) },
+    { pool: "caster2", title: "Runner-up caster", fallback: pl?.second?.name ?? (pl?.tieFor === 2 ? tie : null) },
     { pool: "coin", title: "Coin champion", fallback: null },
   ];
   return (

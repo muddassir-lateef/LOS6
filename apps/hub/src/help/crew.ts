@@ -278,7 +278,7 @@ While a simulation runs, **Test crowd** fills the event with test spectators ("T
 - **Add spectators**: new test spectators, signed up for the event, each starting on 1,000 Indy Coins like everyone.
 - **Fill in Crowd scouting**: each rates 3 to 8 players, close to what the crowd already thinks (Crowd scouting must be open). Their 100 coins are paid as for anyone, and the ratings move the fantasy prices.
 - **Fantasy teams**: each enters a random legal team (3 players from different teams within the budget, a captain, a team name) and gets the 50 coins. If the league is closed it's opened. Ask for 6 and you get 6.
-- **Best caster votes** (the vote must be open on the casting desk).
+- **Best caster votes** (the vote must be open on the casting desk; in round 2 they vote for the runner-up, never the best caster).
 - **Polls & predictions**: every open one or just one, random answers or all picking the same one, and how much they stake (random, small, big, all in). The coins really move: the pots, the odds and, when the set is settled, the payouts and the coin race. Someone the rules turn away (too few coins, plays in that set) is skipped and counted.
 
 Each button makes the test spectators it's short of first. The line on top says what the test crowd has done so far. Copilot can do all of it too ("add 20 test fans and have them all stake big on team A").

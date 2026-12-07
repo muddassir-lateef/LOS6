@@ -1,6 +1,7 @@
-// Best caster vote (migration 0055): everyone signed in votes once (and can change it while it's
-// open) for the best caster; candidates are everyone on the casting desk; nobody votes for
-// themselves. The crew opens, closes and reveals it; the top two win (best caster, runner-up).
+// Best caster vote in two rounds (migrations 0055, 0100): round 1 is the best caster, round 2 a separate vote for the
+// runner-up with the best caster taken out. In each round everyone signed in votes once (and can change it while it's
+// open) for anyone on the casting desk, never themselves. The crew opens, closes and reveals each round, and starts
+// round 2 once round 1 is revealed (picking the best caster themselves if round 1 tied).
 // Also the coin champion (migration 0054), for the Champions scene.
 
 import { useEffect, useState } from "react";
@@ -19,16 +20,28 @@ const live = (table: string, load: () => void) => {
   return () => { supabase.removeChannel(ch); };
 };
 
-/** Whether the vote is closed, open or revealed, live. */
-export function useCasterAward() {
-  const [status, setStatus] = useState<AwardStatus | null>(null);
+export type CasterRound = 1 | 2;
+export type CasterState = { status: AwardStatus; round: CasterRound; best: string | null };
+
+/** The vote's state, live: the round (1 best caster, 2 runner-up), whether it's closed, open or revealed, and
+ *  round 1's winner once round 2 has started. */
+export function useCasterState() {
+  const [st, setSt] = useState<CasterState | null>(null);
   useEffect(() => {
-    const load = () => supabase.from("caster_award").select("status").eq("id", 1).maybeSingle()
-      .then(({ data, error }) => { if (!readFailed(error, load)) setStatus(((data as { status: AwardStatus } | null)?.status) ?? "closed"); });
+    const load = () => supabase.from("caster_award").select("status, round, best").eq("id", 1).maybeSingle()
+      .then(({ data, error }) => {
+        if (readFailed(error, load)) return;
+        const d = data as { status: AwardStatus; round: number | null; best: string | null } | null;
+        setSt({ status: d?.status ?? "closed", round: d?.round === 2 ? 2 : 1, best: d?.best ?? null });
+      });
     load();
     return live("caster_award", load);
   }, []);
-  return status;
+  return st;
+}
+/** The current round's status (closed, open or revealed), live. */
+export function useCasterAward() {
+  return useCasterState()?.status ?? null;
 }
 
 export function useCandidates() {
@@ -41,28 +54,55 @@ export function useCandidates() {
   return rows;
 }
 
-/** The count: everyone once revealed, the crew any time (empty otherwise). */
-export function useCasterResults(status: AwardStatus | null) {
+/** A round's count (default: the current round): public once that round is revealed, the crew's any time. */
+export function useCasterResults(status: AwardStatus | null, round?: CasterRound, key?: unknown) {
   const [rows, setRows] = useState<CasterResult[] | null>(null);
   useEffect(() => {
-    const load = () => supabase.rpc("best_caster_results").then(({ data, error }) => { if (!readFailed(error, load)) setRows((data as CasterResult[] | null) ?? []); });
+    const load = () => supabase.rpc("best_caster_results", round ? { p_round: round } : {}).then(({ data, error }) => { if (!readFailed(error, load)) setRows((data as CasterResult[] | null) ?? []); });
     load();
     return live("caster_votes", load);
-  }, [status]);
+  }, [status, round, key]);
   return rows;
 }
 
-/** The viewer's own vote (the caster's user id), live. */
-export function useMyCasterVote(userId: string | undefined) {
+/** The viewer's own vote in a round (the caster's user id), live. */
+export function useMyCasterVote(userId: string | undefined, round: CasterRound = 1) {
   const [mine, setMine] = useState<string | null>(null);
   useEffect(() => {
+    setMine(null);
     if (!userId) return;
-    const load = () => supabase.from("caster_votes").select("caster").eq("voter", userId).maybeSingle()
+    const load = () => supabase.from("caster_votes").select("caster").eq("voter", userId).eq("round", round).maybeSingle()
       .then(({ data, error }) => { if (!readFailed(error, load)) setMine((data as { caster: string } | null)?.caster ?? null); });
     load();
     return live("caster_votes", load);
-  }, [userId]);
+  }, [userId, round]);
   return mine;
+}
+
+/**
+ * Both awards from the two rounds, in casterPlaces' shape: `first` is round 1's winner (once revealed; from round 2
+ * on, the one the crew took into it), `second` round 2's winner once revealed. A tie is never decided by name: `tie`
+ * lists everyone level for the place in question (`tieFor` 1 or 2) and the crew decides. `shown`: anything public yet.
+ */
+export function useCasterWinners() {
+  const st = useCasterState();
+  const r1 = useCasterResults(st?.status ?? null, 1, st?.round);
+  const r2 = useCasterResults(st?.status ?? null, 2, st?.round);
+  const none = { first: null as CasterResult | null, second: null as CasterResult | null, tie: [] as CasterResult[], tieFor: null as 1 | 2 | null };
+  if (!st) return { state: null, shown: false, round1: r1, round2: r2, ...none };
+  const shown1 = st.round === 2 || st.status === "revealed";
+  const shown2 = st.round === 2 && st.status === "revealed";
+  if (!shown1) return { state: st, shown: false, round1: r1, round2: r2, ...none };
+  if (st.round === 1) {
+    const top = (r1 ?? []).filter((x) => x.votes > 0);
+    if (top.length >= 2 && top[0].votes === top[1].votes) return { state: st, shown: true, round1: r1, round2: r2, ...none, tie: top.filter((x) => x.votes === top[0].votes), tieFor: 1 as const };
+    return { state: st, shown: true, round1: r1, round2: r2, ...none, first: top[0] ?? null };
+  }
+  const first = (r1 ?? []).find((x) => x.user_id === st.best) ?? null;
+  if (!shown2) return { state: st, shown: true, round1: r1, round2: r2, ...none, first };
+  const top2 = (r2 ?? []).filter((x) => x.votes > 0);
+  if (top2.length >= 2 && top2[0].votes === top2[1].votes) return { state: st, shown: true, round1: r1, round2: r2, ...none, first, tie: top2.filter((x) => x.votes === top2[0].votes), tieFor: 2 as const };
+  return { state: st, shown: true, round1: r1, round2: r2, ...none, first, second: top2[0] ?? null };
 }
 
 /**
@@ -85,12 +125,21 @@ export async function voteCaster(casterId: string) {
   if (error) throw new Error(error.message);
 }
 
-const STATUS_TEXT: Record<AwardStatus, string> = { closed: "Best caster vote closed", open: "Best caster vote opened", revealed: "Best caster revealed" };
-/** Crew: open, close or reveal. Undo puts it back as it was. */
-export async function setCasterAward(to: AwardStatus, was: AwardStatus) {
+const STATUS_TEXT: Record<CasterRound, Record<AwardStatus, string>> = {
+  1: { closed: "Best caster vote closed", open: "Best caster vote opened", revealed: "Best caster revealed" },
+  2: { closed: "Runner-up caster vote closed", open: "Runner-up caster vote opened", revealed: "Runner-up caster revealed" },
+};
+/** Crew: open, close or reveal the current round. Undo puts it back as it was. */
+export async function setCasterAward(to: AwardStatus, was: AwardStatus, round: CasterRound = 1) {
   const { error } = await supabase.rpc("set_caster_award", { p_status: to });
   if (error) throw new Error(error.message);
-  offerUndo(STATUS_TEXT[to], () => supabase.rpc("set_caster_award", { p_status: was }));
+  offerUndo(STATUS_TEXT[round][to], () => supabase.rpc("set_caster_award", { p_status: was }));
+}
+/** Crew: start round 2 (the runner-up vote, open) with `best` out of it. Undo goes back to round 1's revealed result. */
+export async function startRunnerUpVote(best: { user_id: string; name: string }) {
+  const { error } = await supabase.rpc("set_caster_round", { p_round: 2, p_best: best.user_id });
+  if (error) throw new Error(error.message);
+  offerUndo(`Runner-up caster vote opened (${best.name} is best caster)`, () => supabase.rpc("set_caster_round", { p_round: 1 }));
 }
 
 /**

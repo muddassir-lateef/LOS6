@@ -71,19 +71,37 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
-      id: "castervote.read", label: "The best caster vote", risk: "safe", description: "Whether the best caster vote is closed, open or revealed, and the count so far. Read-only.",
+      id: "castervote.read", label: "The caster votes", risk: "safe", description: "The two caster votes: round 1 picks the best caster, round 2 (a separate vote, the best caster left out) the runner-up. Which round it is, whether it's closed, open or revealed, the best caster once round 2 has started, and both rounds' counts. Read-only.",
       run: async () => {
-        const st = must(await supabase.from("caster_award").select("status").eq("id", 1).maybeSingle()) as { status: string } | null;
-        return out("Best caster vote", must(await supabase.rpc("best_caster_results")) as unknown[], { status: st?.status ?? "closed" });
+        const st = must(await supabase.from("caster_award").select("status, round, best").eq("id", 1).maybeSingle()) as { status: string; round: number; best: string | null } | null;
+        const r1 = must(await supabase.rpc("best_caster_results", { p_round: 1 })) as { user_id: string; name: string; votes: number }[];
+        const r2 = st?.round === 2 ? must(await supabase.rpc("best_caster_results", { p_round: 2 })) as unknown[] : [];
+        return out("Caster votes", [{ round: 1, count: r1 }, { round: 2, count: r2 }], { round: st?.round ?? 1, status: st?.status ?? "closed", best_caster: r1.find((x) => x.user_id === st?.best)?.name ?? null });
       },
     },
     {
-      id: "castervote.set", label: "Open, close or reveal the best caster vote", risk: "sensitive", description: "open: everyone can vote; closed: voting stops; revealed: the result shows in the app and on the Champions scene.",
+      id: "castervote.set", label: "Open, close or reveal the current caster vote", risk: "sensitive", description: "For the round on now (round 1 best caster, round 2 runner-up): open: everyone can vote; closed: voting stops; revealed: the result shows in the app and on the Champions scene.",
       params: [{ name: "status", type: "string", description: "New state", enum: ["open", "closed", "revealed"] }],
       run: async (a) => {
         const s = ["open", "closed", "revealed"].includes(String(a?.status)) ? String(a?.status) : "closed";
+        const st = must(await supabase.from("caster_award").select("round").eq("id", 1).maybeSingle()) as { round: number } | null;
         must(await supabase.rpc("set_caster_award", { p_status: s }));
-        return `The best caster vote is ${s} now.`;
+        return `The ${st?.round === 2 ? "runner-up" : "best"} caster vote is ${s} now.`;
+      },
+    },
+    {
+      id: "castervote.runnerup", label: "Start the runner-up caster vote", risk: "sensitive", description: "Round 2: opens a separate vote for the runner-up caster, with the best caster left out. Only once round 1 is revealed. best: the best caster's name (round 1's winner; the crew's pick if round 1 tied).",
+      params: [{ name: "best", type: "string", description: "The best caster's name, as in castervote.read" }],
+      run: async (a) => {
+        const st = must(await supabase.from("caster_award").select("status, round").eq("id", 1).maybeSingle()) as { status: string; round: number } | null;
+        if (st?.round === 2) throw new Error("The runner-up vote has already started.");
+        if (st?.status !== "revealed") throw new Error("Reveal the best caster vote (round 1) first.");
+        const r1 = must(await supabase.rpc("best_caster_results", { p_round: 1 })) as { user_id: string; name: string }[];
+        const want = String(a?.best ?? "").trim().toLowerCase();
+        const best = r1.find((x) => x.name.toLowerCase() === want) ?? r1.find((x) => x.name.toLowerCase().includes(want));
+        if (!want || !best) throw new Error(`Who's the best caster? One of: ${r1.map((x) => x.name).join(", ")}.`);
+        must(await supabase.rpc("set_caster_round", { p_round: 2, p_best: best.user_id }));
+        return `The runner-up caster vote is open, with ${best.name} (best caster) left out.`;
       },
     },
     {

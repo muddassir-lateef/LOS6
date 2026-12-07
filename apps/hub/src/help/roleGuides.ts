@@ -160,7 +160,7 @@ export const GUIDE = {
 
 ## Best caster award
 - Everyone who casts a match is a **caster**, and is up for the **best caster** and **runner-up caster** awards.
-- Every signed-up player and spectator can vote, once, and not for themselves. Results are shown at the prize ceremony.
+- Two separate votes: first for the **best caster**, then for the **runner-up** (the best caster is out of that one). Every signed-up player and spectator votes once in each, never for themselves. Results are shown at the prize ceremony.
 `,
 
   castingManager: (link: Link) => `
@@ -259,6 +259,6 @@ export const GUIDE = {
 - Open to everyone signed up: spectators, players, crew and admins.
 
 ## Best caster
-- Vote once for the best caster of the event (not yourself). The top two win prizes at the ceremony.
+- Two votes: first the **best caster** of the event, then, once that's revealed, a separate vote for the **runner-up** (the best caster is left out). One vote each time, never yourself. Both win prizes at the ceremony.
 `,
 };

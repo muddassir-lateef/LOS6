@@ -6,7 +6,7 @@
 
 import { vodChapters } from "./chapters";
 import type { BroadcastAction } from "./actions";
-import { ADMIN_MAP, CIVS } from "./cmPresets";
+import { adminMap, CIVS } from "./cmPresets";
 import { MAP_POOL, SHOW_ONLY_MAPS } from "./maps";
 import type { PublishedTeam } from "./publishedTeams";
 import { sideName, sideTeam, type Series, teamAt, teamSize } from "./series";
@@ -74,7 +74,8 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
     if (!Number.isInteger(n) || n < 1 || n > s.best_of) throw new Error(`${s.label} is a Bo${s.best_of}: the game must be 1 to ${s.best_of}.`);
     const prev = games.find((g) => g.series_id === s.id && g.game === n) ?? null;
 
-    let map = prev?.map ?? (n === 1 ? ADMIN_MAP : null);
+    // game 1: the show match's admin map; in the tournament it's the map draft's random pick, so it has to be said
+    let map = prev?.map ?? (n === 1 ? adminMap(teamSize(s)) : null);
     if (a.map !== undefined && a.map !== "") {
       map = findMapName(String(a.map));
       if (!map) throw new Error(`“${a.map}” isn’t a map in the pool: ${ANY_MAP.map((m) => m.name).join(", ")}.`);
@@ -154,7 +155,7 @@ export function gameActions(ctx: { hub: Hub; series: Series[]; teams: PublishedT
         + "Without a winner it saves the line-up, and that STARTS the game (its timer, clips, predictions lock, the game.started automations) if it hasn't started and the games before it are recorded; start=false saves the line-up for later. "
         + "Game 1 can only start once the set's map draft and civ draft are both finished (see LIVE CONTEXT drafts); until then, save its line-up with start=false. "
         + "Only the fields given change; the rest stay as recorded. "
-        + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1 is Arabia unless said otherwise. Once the set's civ draft is done, each team can only play the civs it drafted. "
+        + "Civs format: \"Franks (Ali, pocket), Britons (Bilal, flank), Mongols (Hamza, flank)\". Game 1's map is the one the set's map draft picked at random (in the 4v4 show match it's Arabia): give it as map. Once the set's civ draft is done, each team can only play the civs it drafted. "
         + "It also pays out the open who-wins prediction between the two teams, unless payout is false. The game log is in the LIVE CONTEXT under gameLog.",
       params: [
         { name: "series", type: "string", description: "Series code, e.g. M3 or GF. Empty = the one on air", optional: true },

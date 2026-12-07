@@ -6,7 +6,7 @@
 //   meta()         the whole event: the most picked and banned civs, games and winners per map
 //   MAP_NOTES      what each map does with hunt and its random variations (from its map script, LOS6 Map Pack)
 
-import { ADMIN_MAP, DRAFT_MAPS } from "./cmPresets";
+import { DRAFT_MAPS } from "./cmPresets";
 import type { LiveDraft } from "./draft";
 import { draftPicks, type SeriesDraft } from "./seriesDrafts";
 import type { SeriesGame, Side } from "./seriesGames";
@@ -43,8 +43,11 @@ export type MapRow = {
 };
 
 /** Every pool map for this set: its status now, the opponent's draft habits on it, both teams' record there. */
-/** pool: the set's drafted maps (the show match keeps its own: cmPresets draftMaps). */
+/** pool: the set's drafted maps (the show match keeps its own: cmPresets draftMaps). Game 1 ("admin" below) is the
+ *  show match's admin map (not drafted: no habits) or, in the tournament, the map the draft picked at random. */
 export function mapIntel(sheet: SeriesSheet, maps: LiveDraft | null, opp: Scouting | null, ours: Scouting | null, games: SeriesGame[], series: Series[], pool: string[] = DRAFT_MAPS): MapRow[] {
+  const adminM = sheet.maps.find((m) => m.by === "admin")?.map ?? null;
+  const g1 = adminM ?? maps?.game1?.name ?? null;
   const side = sheet.side;
   const rec = (sc: Scouting | null, m: string) => {
     const r = { w: 0, l: 0 };
@@ -52,12 +55,12 @@ export function mapIntel(sheet: SeriesSheet, maps: LiveDraft | null, opp: Scouti
     return r;
   };
   const doneIds = new Set(series.filter((s) => s.status !== "upcoming").map((s) => s.id));
-  return [ADMIN_MAP, ...pool].map((m) => {
-    const admin = m === ADMIN_MAP;
+  return [...(adminM ? [adminM] : []), ...pool].map((m) => {
+    const admin = m === adminM;
     const picked = (maps?.entries ?? []).find((e) => (e.action === "pick" || e.action === "steal") && e.name === m);
     const ban = (maps?.entries ?? []).find((e) => (e.action === "ban" || e.action === "snipe") && e.name === m);
     const who = (e: { side: "host" | "guest" }) => ((e.side === "host" ? "a" : "b") === side ? "us" : "them");
-    const now: MapRow["now"] = admin ? "admin" : picked ? (`picked-${who(picked)}` as const) : ban ? (`banned-${who(ban)}` as const) : "open";
+    const now: MapRow["now"] = m === g1 ? "admin" : picked ? (`picked-${who(picked)}` as const) : ban ? (`banned-${who(ban)}` as const) : "open";
     return {
       map: m, admin, now,
       theyPicked: opp?.mapPicks.find((x) => x.name === m)?.n ?? 0,

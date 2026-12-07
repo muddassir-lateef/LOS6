@@ -113,12 +113,15 @@ export function randomDraft(kind: CmKind, host: string, guest: string, code: str
   const preset = cmPreset(kind, bestOf, size);
   const pool = [...(kind === "maps" ? draftMaps(size) : CIVS)];
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  const turns = preset.turns.map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
+  // the teams' turns, then (the tournament's map draft) the draft's own random pick of game 1
+  const turns = preset.turns.filter((t) => t.player !== "NONE").map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
   const entries: DraftEntry[] = turns.map((t, i) => ({
     side: t.side as "host" | "guest", action: t.action, option: pool[i], name: pool[i], random: true,
     image: kind === "maps" ? `https://aoe2cm.net/images/maps/${mapId(pool[i])}.png` : `https://aoe2cm.net/images/civemblems/${pool[i].toLowerCase()}.png`,
   }));
-  return { title: `LOS6 ${code} · ${kind === "maps" ? "Map" : "Civ"} draft · random (test)`, host, guest, entries, turns, next: turns.length, done: true, isMaps: kind === "maps" };
+  const g1 = preset.turns.some((t) => t.player === "NONE") ? pool[turns.length] : null;
+  const game1 = g1 ? { option: mapId(g1), name: g1, image: `https://aoe2cm.net/images/maps/${mapId(g1)}.png` } : null;
+  return { title: `LOS6 ${code} · ${kind === "maps" ? "Map" : "Civ"} draft · random (test)`, host, guest, entries, turns, next: turns.length, done: true, isMaps: kind === "maps", game1 };
 }
 
 /**

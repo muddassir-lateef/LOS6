@@ -1,10 +1,13 @@
 // The LOS6 Captains Mode presets, in aoe2cm.net's own preset format. Its only import is lib/site.ts (itself
 // import-free and browser-free), so a one-off Node script can still save them to aoe2cm.net.
 //
-// Map draft (once per set): Arabia is the admin map (game 1) and isn't drafted; nine maps to ban and pick from
-// (the show match: its own eight, the pool from before December 2026).
-//   Bo3: A bans, B bans, B picks, A picks (snake). Three maps in total.
-//   Bo5 (Grand Final): A bans, B bans, B picks, A picks, A picks, B picks. Five maps.
+// Map draft (once per set), the tournament: ten maps, Arabia among them, no admin map. Equal bans for both teams,
+// then the draft itself picks one of the last two maps at random (aoe2cm's admin turn): that map is game 1. After
+// each game the loser picks the next map from the set's maps not played yet.
+//   Bo3: A bans, B bans, B picks, A picks, A bans, B bans, B bans, A bans, random of the last 2. Three maps.
+//   Bo5 (Grand Final): A bans, B bans, B picks, A picks, A picks, B picks, A bans, B bans, random of the last 2. Five.
+// The show match (4v4) keeps its old way: Arabia is the admin map (game 1, not drafted); its own eight maps, the
+// pool from before December 2026: A bans, B bans, B picks, A picks (Bo5: then A picks, B picks).
 // Civ draft (once per set): two bans each, then a civ for every player in every game, so no
 //   player repeats a civ in the set: players x games picks per team (3v3 Bo3: 9, 3v3 Bo5: 15,
 //   4v4 Bo3: 12), all in a snake: bans A B B A, picks A B B A A B B A ... Bans and picks are global,
@@ -26,11 +29,15 @@ export const presetId = (kind: CmKind, bestOf = 3, size = 3) => (kind !== "maps"
 /** Civ picks per team: one civ for each player in each game. */
 export const civPicks = (bestOf = 3, size = 3) => size * bestOf;
 
-/** The admin map: always game 1, never drafted. */
+/** The show match's admin map: its game 1, never drafted. The tournament has none (its game 1 is the draft's random map). */
 export const ADMIN_MAP = "Arabia";
-/** The nine drafted maps (the LOS6 Map Pack, December 2026; lib/maps.ts has their pictures and facts). */
-export const DRAFT_MAPS = ["Arena", "Black Forest", "Front Line", "Hideout", "Land Nomad", "Grand Bara", "Menindee", "Team Acropolis", "Tres Leches"];
-/** The show match (4v4) keeps the pool from before December 2026, with Arabia as its admin map too. */
+/** The tournament's ten maps, all drafted (the LOS6 Map Pack, December 2026; lib/maps.ts has their pictures and facts). */
+export const DRAFT_MAPS = ["Arabia", "Arena", "Black Forest", "Front Line", "Hideout", "Land Nomad", "Grand Bara", "Menindee", "Team Acropolis", "Tres Leches"];
+/** A set's admin map (game 1, not drafted): Arabia in the show match, none in the tournament. */
+export const adminMap = (size = 3): string | null => (size >= 4 ? ADMIN_MAP : null);
+/** Every map a set can play: the show match's admin map and its eight, or the tournament's ten. */
+export const poolMaps = (size = 3) => (size >= 4 ? [ADMIN_MAP, ...SHOW_DRAFT_MAPS] : DRAFT_MAPS);
+/** The show match (4v4) keeps the pool from before December 2026, with Arabia as its admin map. */
 export const SHOW_DRAFT_MAPS = ["Hideout", "Arena", "Black Forest", "Chaos Pit", "African Clearing", "Land Nomad", "Lombardia", "Front Line"];
 /** The maps drafted in a series: the show match's (4 players a team) or the tournament's. */
 export const draftMaps = (size = 3) => (size >= 4 ? SHOW_DRAFT_MAPS : DRAFT_MAPS);
@@ -58,7 +65,7 @@ export const mapId = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "-"
 export const civEmblem = (civ: string) => `/brand/civs/${civ.toLowerCase()}-emblem.webp`;
 export const civPortrait = (civ: string) => `/brand/civs/${civ.toLowerCase()}.webp`;
 
-type Side = "HOST" | "GUEST";
+type Side = "HOST" | "GUEST" | "NONE";
 const turn = (player: Side, action: "BAN" | "PICK", n: number) => ({
   id: `los6-${n}`, player, executingPlayer: player, action, exclusivity: "GLOBAL",
   hidden: false, parallel: false, categories: ["default"], poolId: "default",
@@ -73,14 +80,16 @@ const mapOption = (name: string) => {
 export function cmPreset(kind: CmKind, bestOf = 3, size = 3) {
   const id = presetId(kind, bestOf, size) || undefined;
   if (kind === "maps") {
-    const bo5 = bestOf >= 5;
+    const bo5 = bestOf >= 5, show = size >= 4;
+    const order: [Side, "BAN" | "PICK"][] = show
+      ? [["HOST", "BAN"], ["GUEST", "BAN"], ["GUEST", "PICK"], ["HOST", "PICK"], ...(bo5 ? [["HOST", "PICK"], ["GUEST", "PICK"]] as [Side, "PICK"][] : [])]
+      : bo5
+        ? [["HOST", "BAN"], ["GUEST", "BAN"], ["GUEST", "PICK"], ["HOST", "PICK"], ["HOST", "PICK"], ["GUEST", "PICK"], ["HOST", "BAN"], ["GUEST", "BAN"], ["NONE", "PICK"]]
+        : [["HOST", "BAN"], ["GUEST", "BAN"], ["GUEST", "PICK"], ["HOST", "PICK"], ["HOST", "BAN"], ["GUEST", "BAN"], ["GUEST", "BAN"], ["HOST", "BAN"], ["NONE", "PICK"]];
     return {
-      name: `LOS6 · ${size >= 4 ? "Show match map draft" : "Map draft"} (Bo${bo5 ? 5 : 3}, Arabia admin)`, presetId: id,
+      name: `LOS6 · ${show ? "Show match map draft" : "Map draft"} (Bo${bo5 ? 5 : 3}, ${show ? "Arabia admin" : "random game 1"})`, presetId: id,
       pools: [{ id: "default", name: "Default", draftOptions: draftMaps(size).map(mapOption) }],
-      turns: [
-        turn("HOST", "BAN", 1), turn("GUEST", "BAN", 2), turn("GUEST", "PICK", 3), turn("HOST", "PICK", 4),
-        ...(bo5 ? [turn("HOST", "PICK", 5), turn("GUEST", "PICK", 6)] : []),
-      ],
+      turns: order.map(([p, a], i) => turn(p, a, i + 1)),
       categoryLimits: { pick: {}, ban: {} },
     };
   }

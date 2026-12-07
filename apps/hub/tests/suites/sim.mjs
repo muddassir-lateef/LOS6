@@ -30,8 +30,25 @@ ok("plan: A sweeps a Bo3 = A A; B goes the distance = 2–1 ending with B; Bo5 c
 ok("plan: random result = no fixed order", SIM.setPlan({ winner: "random", result: "random" }, 3) === null);
 const civs = { a: ["Franks", "Britons", "Mongols", "Aztecs", "Huns", "Goths", "Celts"], b: ["Mayans", "Turks", "Vikings", "Persians", "Chinese", "Japanese", "Slavs"] };
 const rosters = { a: ["A1", "A2", "A3"], b: ["B1", "B2", "B3"] };
-const g1 = SIM.simLineup({ n: 1, size: 3, maps: ["Arena", "Nomad", "Gold Rush"], civs, rosters, before: [] });
+const g1 = SIM.simLineup({ n: 1, size: 3, maps: ["Arena", "Nomad", "Gold Rush"], game1: "Arabia", civs, rosters, before: [] });
 const names = { a: "Team A", b: "Team B" };
+ok("line-up: game 1 on the set's game 1 map (the draft's random one)", SIM.simLineup({ n: 1, size: 3, maps: ["Arena", "Nomad"], game1: "Menindee", civs, rosters, before: [] }).map === "Menindee");
+ok("…the show match's game 1 is Arabia (its admin map)", SIM.simLineup({ n: 1, size: 4, maps: ["Arena", "Lombardia"], civs: { a: [...civs.a, "Wu"], b: [...civs.b, "Wei"] }, rosters: { a: ["A1", "A2", "A3", "A4"], b: ["B1", "B2", "B3", "B4"] }, before: [] }).map === "Arabia");
+// the map draft's order (lib/cmPresets.ts): the tournament's ten maps, equal bans, then the draft's own random pick
+const P = await load("/src/lib/cmPresets.ts");
+const order = (bo, size) => P.cmPreset("maps", bo, size).turns.map((t) => `${t.player[0]}${t.action[0]}`).join(" ");
+ok("map draft Bo3: A ban, B ban, B pick, A pick, bans A B B A, random", order(3, 3) === "HB GB GP HP HB GB GB HB NP", order(3, 3));
+ok("map draft Bo5: bans A B, picks B A A B, bans A B, random", order(5, 3) === "HB GB GP HP HP GP HB GB NP", order(5, 3));
+ok("…ten maps, Arabia among them; equal bans; two maps left for the random pick", P.DRAFT_MAPS.length === 10 && P.DRAFT_MAPS.includes("Arabia") && [3, 5].every((bo) => { const t = P.cmPreset("maps", bo, 3).turns; const n = (p, a) => t.filter((x) => x.player === p && x.action === a).length; return n("HOST", "BAN") === n("GUEST", "BAN") && n("HOST", "PICK") === n("GUEST", "PICK") && 10 - t.filter((x) => x.player !== "NONE").length === 2; }));
+ok("show match map draft unchanged: A ban, B ban, B pick, A pick (Arabia admin, its own eight)", order(3, 4) === "HB GB GP HP" && order(5, 4) === "HB GB GP HP HP GP" && P.adminMap(4) === "Arabia" && P.adminMap(3) === null && P.draftMaps(4).length === 8 && !P.draftMaps(4).includes("Arabia"));
+const RD = await load("/src/lib/seriesDrafts.ts");
+const rd = RD.randomDraft("maps", "A", "B", "T", 3, 3);
+ok("random test draft: 6 bans, 2 picks, game 1 from the two left, done", rd.done && rd.entries.filter((e) => e.action === "ban").length === 6 && rd.entries.filter((e) => e.action === "pick").length === 2 && !!rd.game1 && !rd.entries.some((e) => e.name === rd.game1.name), JSON.stringify(rd.game1));
+const LD = await load("/src/lib/draft.ts");
+const parsed = LD.parse({ preset: P.cmPreset("maps", 3, 3), nameHost: "A", nameGuest: "B", events: [...P.cmPreset("maps", 3, 3).turns.slice(0, 8).map((t, i) => ({ player: t.player, actionType: t.action.toLowerCase(), chosenOptionId: P.mapId(P.DRAFT_MAPS[i]) }))] });
+ok("aoe2cm draft read: not done until the random pick lands", !parsed.done && !parsed.game1);
+const parsed2 = LD.parse({ preset: P.cmPreset("maps", 3, 3), nameHost: "A", nameGuest: "B", events: [...P.cmPreset("maps", 3, 3).turns.map((t, i) => ({ player: t.player, actionType: t.action.toLowerCase(), chosenOptionId: P.mapId(P.DRAFT_MAPS[i]) }))] });
+ok("…then done, with game 1 (the random map) apart from the teams' picks", parsed2.done && parsed2.game1?.name === P.DRAFT_MAPS[8] && parsed2.entries.length === 8, JSON.stringify(parsed2.game1));
 ok("line-up: game 1 on Arabia, valid (one pocket each, drafted civs, every player)", g1.map === "Arabia" && SG.gameProblems({ map: g1.map, winner: "a", civs: g1.civs }, names, 3).length === 0 && g1.civs.filter((c) => c.position === "pocket").length === 2 && g1.civs.every((c) => civs[c.side].includes(c.civ)), JSON.stringify(SG.gameProblems({ map: g1.map, winner: "a", civs: g1.civs }, names, 3)));
 const g2 = SIM.simLineup({ n: 2, size: 3, maps: ["Arena", "Nomad"], civs, rosters, before: [{ series_id: "x", game: 1, map: "Arabia", winner: "a", civs: g1.civs, updated_at: "" }] });
 const same = (side) => g2.civs.filter((c) => c.side === side).map((c) => `${c.player}:${c.position}`).join() === g1.civs.filter((c) => c.side === side).map((c) => `${c.player}:${c.position}`).join();

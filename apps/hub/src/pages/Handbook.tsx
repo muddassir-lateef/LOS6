@@ -359,21 +359,11 @@ function FormatPage({ series, teams }: { series: Series[]; teams: Teams }) {
 // ------------------------------------------------------------------ maps
 
 function MapsPage() {
-  const admin = MAP_POOL[0];
   return (
     <>
-      <Title kicker={`Arabia is the admin pick · ${DRAFTED_WORD} more, banned and picked on aoe2cm`} title="The Map Pool" />
-      <article className="hb-map-hero">
-        <img className="hb-map-icon big" src={mapIcon(admin.slug)} alt="" />
-        <div>
-          <span className="hb-map-kind k-admin">Admin pick</span>
-          <h3>{admin.name}</h3>
-          <p>{admin.hook}</p>
-          <ul>{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>
-        </div>
-      </article>
-      <div className="hb-maps">
-        {MAP_POOL.slice(1).map((m) => (
+      <Title kicker={`${DRAFTED_WORD[0].toUpperCase() + DRAFTED_WORD.slice(1)} maps, all drafted · game 1 is drawn at random from the last two`} title="The Map Pool" />
+      <div className="hb-maps is-ten">
+        {MAP_POOL.map((m) => (
           <article key={m.slug} className={`hb-map k-${m.kind}`}>
             <span className={`hb-map-kind k-${m.kind}`}>{KIND_LABEL[m.kind]}</span>
             <img className="hb-map-icon" src={mapIcon(m.slug)} alt="" />
@@ -382,6 +372,13 @@ function MapsPage() {
             <ul>{m.facts.slice(0, 1).map((f) => <li key={f}>{f}</li>)}</ul>
           </article>
         ))}
+      </div>
+      <h3 className="hb-maps-how">How the map draft works</h3>
+      <div className="hb-steps four">
+        <div className="hb-step"><span className="hb-step-n">I</span><b>Ban</b><span>Each team bans a map, Team A first.</span></div>
+        <div className="hb-step"><span className="hb-step-n">II</span><b>Pick</b><span>Team B picks a map, then Team A. In the Grand Final, two each: B, A, A, B.</span></div>
+        <div className="hb-step"><span className="hb-step-n">III</span><b>Ban to two</b><span>A, B, B, A ban until two maps are left (A, B in the final). Equal bans for both teams.</span></div>
+        <div className="hb-step gold"><span className="hb-step-n">IV</span><b>Game 1 drawn</b><span>The draft picks game 1 at random from the last two. After each game, the loser picks the next map.</span></div>
       </div>
     </>
   );

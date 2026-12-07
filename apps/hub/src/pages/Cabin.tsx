@@ -15,9 +15,10 @@
 // Never the stream, the game, or a line-up not played yet. Options: ?series=M4 a set by code.
 // ?screen=action is the cabin's other spare screen, the Action screen (ActionScreen below): the captain drafts there,
 // and after a game the team that lost picks the next map there (?key= from Live → Graphics → Cabin screens).
-// From the team books' QR codes (pages/TeamBook.tsx): ?series=M4&t=<team slug>&ti=<team number>&draft=maps|civs is the same
+// From the team books' QR code (pages/TeamBook.tsx): ?series=M4&t=<team slug>&ti=<team number>&draft=set is the same
 // intelligence for that team in that set, whichever side it ends up on (the Grand Final's teams are known only
-// later), held on the map draft or the civ draft. Public, like the rest of this screen.
+// later). draft=set follows the set (the map draft, then the civ draft, one code for both); draft=maps|civs holds
+// one draft. Public, like the rest of this screen.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cabinMapPick, cabinSetOf, DEFAULT_PICK_FLASH } from "../lib/cabin";
@@ -130,7 +131,7 @@ export function CabinScreen() {
       <div className="cb">
         <header className="cb-head">
           <div className="cb-who">
-            <span className="cb-kicker">{wantTeam ? `${draftView === "civs" ? "Civ draft" : draftView === "maps" ? "Map draft" : "Your set"} · competitive intelligence` : `Cabin ${team} · ${action ? "your screen" : "competitive intelligence"}`}</span>
+            <span className="cb-kicker">{wantTeam ? `${view === "civs" ? "Civ draft" : view === "maps" ? "Map draft" : "Your set"} · competitive intelligence` : `Cabin ${team} · ${action ? "your screen" : "competitive intelligence"}`}</span>
             <div className="cb-team"><TeamCrest name={us.name} className="cb-crest" /><b>{us.name}</b></div>
           </div>
           {s && sheet && (
@@ -512,7 +513,7 @@ function DraftStrip({ sheet, pair, side }: { sheet: SeriesSheet; pair: ReturnTyp
     <div className="cb-strip">
       <div className="cb-strip-maps">
         <span className="cb-strip-l">Maps</span>
-        {sheet.maps.map((m) => <span key={m.map} className={`cb-strip-map${m.winner ? " is-played" : ""}`}>{m.game ? `G${m.game} ` : ""}{m.map}<small>{m.by === "admin" ? "admin" : m.by === side ? "ours" : "theirs"}</small></span>)}
+        {sheet.maps.map((m) => <span key={m.map} className={`cb-strip-map${m.winner ? " is-played" : ""}`}>{m.game ? `G${m.game} ` : ""}{m.map}<small>{m.by === "admin" ? "admin" : m.by === "random" ? "random" : m.by === side ? "ours" : "theirs"}</small></span>)}
         {(sheet.mapBans.ours.length > 0 || sheet.mapBans.theirs.length > 0) && <span className="cb-strip-ban">banned {[...sheet.mapBans.ours, ...sheet.mapBans.theirs].join(", ")}</span>}
       </div>
       <div className="cb-strip-civs">

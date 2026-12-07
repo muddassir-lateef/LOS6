@@ -104,6 +104,8 @@ export const MAP_TIPS: Record<string, MapTips> = {
   "tres-leches": {
     tips: [
       { b: "Your forward player scouts straight away.", t: "Facing their water player? Go scouts and build a stable and a tower in the middle to stop him crossing." },
+      { b: "Extra elephants in the middle.", t: "The mangrove strip down the centre has neutral elephants on top of your own hunt: extra food for whoever lures them first, so send a villager or scout for them early." },
+      { b: "Flanks: wall with your dock.", t: "On the flanks your base runs down to the sea, so build the dock into the wall line to close the wall on that side." },
       { b: "Win the water early:", t: "Berbers are brutal there. Once their ships get on top of yours, the water is gone." },
       { b: "Read the sneak.", t: "Villagers walking forward, or a lured elephant left untaken, mean hidden archery ranges: wall up and get towers ready, and scout the front for ranges early." },
       { b: "Tiger Cavalry (Wei) wreck archers:", t: "your archer player needs camels from a teammate. Georgians can always drop churches to stay safe." },

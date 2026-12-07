@@ -612,6 +612,8 @@ export function useAutomationEngine(ctx: { obs: Obs; hub: Hub; config: HubConfig
 
         const action = live.current.catalog.find((x) => x.id === step.do);
         if (!action) { notes.push(`${step.do}: not available`); failed = true; continue; }
+        // the simulator's "Predictions off": no polls or predictions while it plays sets through
+        if (step.do === "poll.open" && live.current.hub.state.show.simNoPolls) { notes.push(`${action.label}: skipped (predictions are off in the simulator)`); continue; }
         const missing: string[] = [];
         const vars = { ...liveVars(), ...ev.vars };
         const args = Object.fromEntries(Object.entries(step.args ?? {}).map(([k, v]) => [k, fill(v, vars, missing)]));

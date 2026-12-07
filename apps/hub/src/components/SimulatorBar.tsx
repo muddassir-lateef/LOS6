@@ -69,6 +69,7 @@ export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me
         <button className="btn btn-danger" disabled={!!busy} onClick={() => run("end", async () => {
           if (!(await ask("End the simulation?\n\nEvery result, draft, timer, prediction (and its coins) and schedule time goes back to how it was when you started, and so do the Crowd scouting and fantasy league switches. The test crowd is deleted with everything it did. Clips saved during it are removed from the list."))) return null;
           const r = await endSim(); resetPlans();
+          if (hub.state.show.simNoPolls) hub.patch({ show: { simNoPolls: false } });
           return `Simulation ended: the event is back as it was${r?.test_spectators_removed ? `, ${r.test_spectators_removed} test spectators removed` : ""}${r?.clips_removed ? ` (${r.clips_removed} clip${r.clips_removed === 1 ? "" : "s"} from the simulation removed)` : ""}.`;
         })}><RotateCcw size={15} /> End and put everything back</button>
       </div>
@@ -115,6 +116,9 @@ export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me
         </label>
         <label className="sim-check" title="Each step moves the clock by its length, so the Timing card sees real durations">
           <input type="checkbox" checked={o.realistic} onChange={(e) => set({ realistic: e.target.checked })} /> Realistic time
+        </label>
+        <label className="sim-check" title="Off: the automations don't open who-wins predictions or polls while the simulation runs, so sets play straight through. Turn it back on any time; ending the simulation turns it back on.">
+          <input type="checkbox" checked={!hub.state.show.simNoPolls} onChange={(e) => hub.patch({ show: { simNoPolls: !e.target.checked } })} /> Predictions and polls
         </label>
       </div>
 

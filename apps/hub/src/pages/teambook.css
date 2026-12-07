@@ -202,7 +202,7 @@ html:has(.bk), html:has(.bk) body { background: #4a3a2c; margin: 0; }
 .bk-mp-ours { margin-left: 2.5mm; }
 .bk-mp-sub small { margin-left: 1.5mm; }
 .bk-l3 { height: 18.6mm; }
-.bk-qrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.bk-qrs { display: grid; grid-template-columns: 1fr; gap: 4mm; }
 .bk-qr { display: grid; grid-template-columns: 21mm 1fr; align-items: center; gap: 2.5mm; padding: 2mm; border-radius: 2mm; border: .3mm solid var(--line); background: rgba(255, 252, 244, .6); }
 .bk-qr img, .bk-qr > i { width: 21mm; height: 21mm; }
 .bk-qr b { display: block; font-family: var(--font-display); font-size: 9.5pt; color: var(--ox); }
@@ -310,3 +310,4 @@ li.is-locked::marker { color: transparent; }
 .bk-setpage .bk-vs-mid em { font-size: 9pt; }
 .bk-setpage .bk-vs-mid small { font-size: 5.6pt; white-space: nowrap; }
 .bk-setpage .bk-order { margin-top: .8mm; font-size: 6.2pt; }
+.bk-plan-g1 { display: block; margin-top: .6mm; font-size: 5.6pt; font-style: italic; font-weight: 400; color: var(--ink-2); }

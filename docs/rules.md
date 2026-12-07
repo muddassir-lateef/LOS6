@@ -11,15 +11,15 @@
 - If your draft isn't done by the time your setup window starts, it is done then, at the venue.
 
 ## The draft (LOS6 Captains Mode)
-- **Map draft, once per match.** Game 1 is always **Arabia** (the admin map). Best of 3: Team A bans, Team B bans, Team B picks, Team A picks. Best of 5 (Grand Final): Team A bans, Team B bans, Team B picks, Team A picks, Team A picks, Team B picks.
-- **Civ draft, once per match.** Two bans each, then three picks each, in a snake (bans A B B A, picks A B B A A B). Bans and picks are **global**: a civ banned or taken by one team is gone for both. **No mirror civs.**
+- **Map draft, once per match: all ten maps, no admin map.** Best of 3: Team A bans, Team B bans, Team B picks, Team A picks, then Team A bans, Team B bans, Team B bans, Team A bans (three bans and one pick each). Best of 5 (Grand Final): Team A bans, Team B bans, Team B picks, Team A picks, Team A picks, Team B picks, Team A bans, Team B bans (two bans and two picks each). The draft then picks **game 1 at random** from the last two maps. After each game, the team that lost picks the next map from the drafted maps not played yet.
+- **Civ draft, once per match.** Two bans each, then a civ for every player in every game (nine each in a best of 3, fifteen in the Grand Final), in a snake (bans A B B A, picks A B B A A B B A …). Bans and picks are **global**: a civ banned or taken by one team is gone for both. **No mirror civs.**
 - **Every turn has 30 seconds.** When the time runs out, aoe2cm picks at random, and that pick stands.
 - **A pick is final.** A wrong click, a random civ or a timed-out turn is not redone, even if the other team agrees: you had the time. Plan before the draft starts.
 - A draft is only restarted by an admin for a technical failure (the site goes down, a captain is disconnected by the site itself).
 - Before each game, each team tells the crew **who plays which of its drafted civs and who is pocket**; that line-up goes on stream.
 
 ## Game settings
-- Random Map from the draft order (game 1 Arabia), Dark Age start, standard resources, 200 population.
+- The map from the draft (game 1: the map the draft drew at random; then the loser's pick), Dark Age start, standard resources, 200 population.
 - Normal speed, map reveal Normal, team positions on, lock teams on, lock speed on.
 - Each player plays one of their team's drafted civs, once per match.
 - A player from either team hosts the lobby; nobody launches until the admin says so.

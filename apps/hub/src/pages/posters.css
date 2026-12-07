@@ -572,3 +572,6 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-post .ps-rl-name small { font-size: 15px; }
 .ps-post .ps-rl-row em { font-size: 36px; }
 .ps-post .ps-rl ~ .ps-note { margin-top: 14px; font-size: 20px; }
+/* ten maps, no admin map */
+.ps-maps.is-ten { grid-template-columns: repeat(5, 1fr); }
+.ps-story .ps-maps.is-ten { grid-template-columns: repeat(2, 1fr); }

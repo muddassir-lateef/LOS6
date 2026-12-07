@@ -175,7 +175,7 @@
    aoe2cm's layout in LOS6 colours: title, every turn in a row, the two captains facing each other
    with their picks and bans as square tiles, one line saying whose turn it is, then the pool. */
 .rm { --w: 1560px; --team: var(--a); display: flex; flex-direction: column; min-height: 100dvh; }
-.rm.captain { height: 100dvh; overflow: hidden; }
+/* the whole page scrolls; only a tall, wide screen holds the draft in one view (see "one view" below) */
 .rm > .cm-reset { margin: 8px auto 0; width: calc(100% - 32px); }
 .rm > * { flex: none; }
 
@@ -268,7 +268,7 @@
 
 /* the pool: a box of tiles, like aoe2cm's */
 .rm-pool { width: 100%; max-width: var(--w); margin: 0 auto; padding: 4px 16px 16px; }
-.rm.captain .rm-pool { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.rm.captain .rm-pool { flex: 1 1 auto; }
 .rm-grid { --s: max(50px, min(4.9vw, 7vh, 84px)); display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--s), 1fr)); gap: 8px; padding: 10px 12px; border-radius: 14px; justify-items: center; }
 .rm.maps .rm-grid { --s: max(84px, min(9vw, 14.5vh, 140px)); }
 .rm-opt { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; display: block; }
@@ -311,12 +311,6 @@
 .rm-maps-wait { font-size: 12px; color: var(--dim); font-style: italic; }
 
 /* archer / cavalry labels on civ tiles, and each team's count */
-.tl-roles { position: absolute; top: 3px; right: 3px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; }
-.tl-roles i { font-style: normal; font-size: clamp(7.5px, calc(var(--s) * .12), 10px); font-weight: 900; letter-spacing: .04em; text-transform: uppercase; line-height: 1; padding: 2px 4px; border-radius: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
-.tl-roles .arb, .rm-rc .arb b { background: #3f9b5a; color: #fff; }
-.tl-roles .cav, .rm-rc .cav b { background: #3d78c9; color: #fff; }
-.tl-roles .pal, .rm-rc .pal b { background: linear-gradient(135deg, #f6dc98, #d7a94f); color: #2b1d12; }
-.tl-roles.sm i { font-size: clamp(6.5px, calc(var(--s) * .14), 9px); padding: 1px 3px; }
 .rm-pickhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .rm-cap.a .rm-pickhead { flex-direction: row-reverse; }
 .rm-rc { display: inline-flex; gap: 6px; margin: 6px 0 2px; }
@@ -338,9 +332,6 @@
 .rm-clear { border: 0; background: rgba(255, 255, 255, .08); color: var(--ink); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .rm-roles-f { display: flex; gap: 6px; }
 .rm-rf { font: inherit; font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px; cursor: pointer; color: var(--ink); background: rgba(0, 0, 0, .3); border: 1px solid var(--edge); transition: background .2s, border-color .2s, color .2s; }
-.rm-rf.archer.on { background: #3f9b5a; border-color: #3f9b5a; }
-.rm-rf.cav.on { background: #3d78c9; border-color: #3d78c9; }
-.rm-rf.paladin.on { background: linear-gradient(135deg, #f6dc98, #d7a94f); border-color: #d7a94f; color: #2b1d12; }
 .rm-find-hint { font-size: 12.5px; color: var(--dim); }
 .rm-find-hint b { color: var(--gold-2); text-transform: capitalize; }
 .rm-opt { transition: opacity .28s ease, filter .28s ease, transform .28s cubic-bezier(.2, .9, .3, 1.2); }
@@ -386,3 +377,277 @@
   .rm-map img { width: 24px; height: 18px; }
 }
 @media (max-width: 520px) { .rm-maps-h { display: none; } .rm-map { padding-right: 8px; } .rm-map b { font-size: 11.5px; } }
+
+/* ---------------------------------------------------------------- lock-in moments (Dota-style)
+   The turn that just landed: a pick slams into its slot with a gold flash; a ban drains to grey as a red slash
+   cuts across it; the same tile in the pool gets stamped. Only the new turn moves, never the whole board. */
+.tl.fresh { z-index: 4; }
+.tl.pick.fresh { animation: rm-lock-pick .7s cubic-bezier(.2, 1.4, .35, 1) both; }
+.tl.pick.fresh::after { content: ""; position: absolute; inset: -40%; z-index: 3; pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 236, 180, .85) 50%, transparent 62%); animation: rm-sweep .8s .12s ease-out both; }
+.tl.ban.fresh { animation: rm-lock-ban .55s ease-out both; }
+.tl.ban.fresh .tl-img { animation: rm-drain .7s ease-out both; }
+.tl.ban.fresh::after { transform-origin: 0 50%; animation: rm-slash .32s .18s cubic-bezier(.6, 0, .3, 1) both; }
+@keyframes rm-lock-pick {
+  0% { transform: scale(1.45); opacity: 0; filter: brightness(2.2); }
+  45% { transform: scale(.94); opacity: 1; filter: brightness(1.5); box-shadow: 0 0 0 3px var(--gold-2), 0 0 40px 6px rgba(240, 212, 143, .8); }
+  100% { transform: scale(1); filter: none; box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; }
+}
+@keyframes rm-sweep { from { transform: translateX(-60%); opacity: 1; } to { transform: translateX(60%); opacity: 0; } }
+@keyframes rm-lock-ban {
+  0% { transform: scale(1.15); box-shadow: 0 0 0 3px var(--ban), 0 0 36px 4px rgba(224, 71, 63, .85); }
+  30% { transform: scale(.97) translateX(-2px); }
+  45% { transform: scale(.98) translateX(2px); }
+  100% { transform: none; box-shadow: none; }
+}
+@keyframes rm-drain { from { filter: none; } to { filter: grayscale(.85) brightness(.75); } }
+@keyframes rm-slash { from { transform: rotate(-35deg) scaleX(0); } to { transform: rotate(-35deg) scaleX(1); } }
+.rm-opt.fresh .tl { animation: rm-stamp .6s ease-out both; }
+@keyframes rm-stamp { 0% { opacity: 1; transform: scale(1.12); } 100% { opacity: .4; transform: none; } }
+.rm-step.fresh { animation: rm-chip .7s ease-out both; }
+@keyframes rm-chip { 0% { transform: scale(1.25); filter: brightness(1.8); } 100% { transform: none; filter: none; } }
+/* the last five seconds: the clock beats */
+.cm-clock.crit { animation: rm-beat 1s ease-in-out infinite; }
+.cm-clock.crit b { color: #ff6b5c !important; }
+@keyframes rm-beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.14); box-shadow: 0 0 22px rgba(224, 71, 63, .7); } 35% { transform: scale(1); } }
+
+/* ---------------------------------------------------------------- one link, both stages */
+.rm-stage { display: flex; align-items: center; }
+.rm-stage button, .rm-stage:not(:has(button)) { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 999px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+  border: 1px dashed rgba(240, 212, 143, .3); background: transparent; }
+.rm-stage.done button, .rm-stage.done:not(:has(button)) { border-style: solid; border-color: rgba(240, 212, 143, .45); color: var(--gold-2); background: rgba(240, 212, 143, .07); }
+.rm-stage button { cursor: pointer; }
+.rm-stage button:hover { background: rgba(240, 212, 143, .16); }
+/* arriving from the map draft: the panels and the pool rise in */
+.rm.entering .rm-head { animation: rm-rise .5s ease-out both; }
+.rm.entering .rm-panels { animation: rm-rise .55s .08s ease-out both; }
+.rm.entering .rm-bar { animation: rm-rise .55s .16s ease-out both; }
+.rm.entering .rm-pool { animation: rm-rise .6s .22s ease-out both; }
+.rm.entering .rm-maps { animation: rm-glow 1.6s .4s ease-out both; }
+@keyframes rm-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes rm-glow { 0% { box-shadow: 0 0 0 0 rgba(240, 212, 143, 0); } 30% { box-shadow: 0 0 0 2px rgba(240, 212, 143, .6), 0 0 30px rgba(240, 212, 143, .35); } 100% { box-shadow: 0 0 0 0 rgba(240, 212, 143, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tl.fresh, .tl.fresh::after, .tl.fresh .tl-img, .rm-opt.fresh .tl, .rm-step.fresh, .cm-clock.crit,
+  .rm.entering .rm-head, .rm.entering .rm-panels, .rm.entering .rm-bar, .rm.entering .rm-pool, .rm.entering .rm-maps { animation: none !important; }
+  .tl.pick.fresh::after { display: none; }
+}
+
+/* ---------------------------------------------------------------- the captain's own categories (pages/DraftCats.tsx)
+   In the draft: a dot per category on each civ (top-left, clear of the name and the random dice), the same colour
+   on the filter chips and on the counts over each team's picks. */
+.tl-dots { position: absolute; top: 4px; left: 4px; z-index: 3; display: flex; gap: 3px; pointer-events: none; }
+.tl-dots i { width: clamp(6px, calc(var(--s) * .1), 9px); height: clamp(6px, calc(var(--s) * .1), 9px); border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(10, 6, 4, .85); }
+.tl:has(.tl-dots) .tl-rand { top: auto; bottom: 22%; }
+.rm-rc i b { background: var(--cc, var(--gold)); color: #120b07; }
+.rm-rf { display: inline-flex; align-items: center; gap: 6px; }
+.rm-rf i { width: 8px; height: 8px; border-radius: 50%; background: var(--cc); }
+.rm-rf.on { background: color-mix(in srgb, var(--cc) 28%, transparent); border-color: var(--cc); }
+.rm-rf.edit { color: var(--gold-2); border-style: dashed; }
+
+
+/* ===================================================================== quiet pass (2026-12-07)
+   One warm-dark surface, hairlines instead of frames, one accent (gold) for "now / yours", red only for bans.
+   Team colours are no longer on chips, borders or glows: the crests say who's who. Nothing pulses. */
+.cm:has(.rm) { --ink: #ece5d8; --dim: rgba(236, 229, 216, .55); --line: rgba(255, 255, 255, .08); --surface: #17130f; --surface-2: #1d1813; --accent: #d9b46c; --ban: #cf5f4e; --pick: rgba(255, 255, 255, .22); background: #100d0a; }
+.cm:has(.rm) .cm-bg { background: #100d0a; }
+.cm:has(.rm) .cm-bg::after { display: none; }
+.cm:has(.rm) .cm-top { background: #100d0a; border-bottom-color: var(--line); padding-block: 8px; }
+.cm:has(.rm) .cm-brand img { width: 28px; height: 28px; }
+.cm:has(.rm) .cm-brand b { font-size: 15px; color: var(--ink); }
+.cm:has(.rm) .cm-chip { background: transparent; border-color: var(--line); min-height: 30px; padding: 4px 10px; }
+.cm:has(.rm) .cm-chip.you.a, .cm:has(.rm) .cm-chip.you.b { border-color: rgba(217, 180, 108, .5); }
+.rm .orn::before, .rm .orn::after { display: none; }
+.rm .cm-btn.gold, .cb-sheet .cm-btn.gold { background: var(--accent); color: #17110b; box-shadow: none; border-radius: 10px; }
+.rm .cm-btn.gold:hover, .cb-sheet .cm-btn.gold:hover { background: #e6c47f; }
+.rm .cm-btn.big { padding: 9px 18px; min-height: 38px; font-size: 14.5px; }
+
+/* title and turns */
+.rm-head { padding-top: 8px; }
+.rm-title > span { font-size: clamp(16px, 1.5vw, 20px); color: var(--ink); letter-spacing: .02em; }
+.rm-title small { font-size: 12.5px; }
+.rm-title small b { color: var(--ink) !important; font-weight: 600; }
+.rm-title small i { color: var(--dim); }
+.rm-step { background: transparent; border: 1px solid var(--line); color: var(--dim); padding: 4px 4px; border-radius: 5px; }
+.rm-step::before { display: none; }
+.rm-step.ban { background: transparent; color: rgba(207, 95, 78, .85); }
+.rm-step b { background: none; color: var(--ink); padding: 0; }
+.rm-step.done { opacity: .32; }
+.rm-step.now { border-color: var(--accent); background: rgba(217, 180, 108, .1); box-shadow: none; transform: none; color: var(--ink); }
+.rm-end { color: rgba(236, 229, 216, .35); }
+.rm-stage button, .rm-stage:not(:has(button)) { border-color: var(--line); padding: 3px 9px; }
+.rm-stage.done button, .rm-stage.done:not(:has(button)) { border-style: solid; border-color: var(--line); background: transparent; color: var(--ink); }
+.rm-stage.done svg { color: var(--accent); }
+.rm-maps { margin-top: 2px; }
+.rm-maps-h { color: rgba(236, 229, 216, .4); }
+.rm-map { background: transparent; border: 1px solid var(--line); }
+.rm-map em { color: var(--dim) !important; }
+
+/* the captains */
+.rm-cap { background: var(--surface); border: 1px solid var(--line); box-shadow: none; border-radius: 12px; }
+.rm-cap.active { border-color: rgba(217, 180, 108, .55); box-shadow: none; }
+.rm-cap-name { color: var(--ink); font-size: clamp(15px, 1.5vw, 20px); }
+.rm-crest { width: 30px; height: 30px; filter: none; }
+.rm-cap-who, .rm-lbl { letter-spacing: .1em; color: rgba(236, 229, 216, .45); }
+.rm-lbl i { color: var(--dim); }
+.rm-dot.ready { box-shadow: none; background: #8fbf8a; }
+
+/* tiles: a hairline edge, grey and a thin red line for a ban */
+.tl { background: #1b1611; box-shadow: none; border-radius: 5px; }
+.tl::before { box-shadow: inset 0 0 0 1px var(--edge-c); }
+.tl.pick.tl-full { --edge-c: rgba(255, 255, 255, .2); }
+.tl.ban.tl-full { --edge-c: rgba(207, 95, 78, .6); }
+.tl.ban.tl-full::after { height: 2px; box-shadow: none; }
+.tl.tl-empty { background: transparent; border: 1px dashed var(--line); }
+.tl.tl-empty.next { border: 1px solid var(--accent); animation: none; }
+.tl-q { color: rgba(255, 255, 255, .08); }
+.tl-sub { background: rgba(0, 0, 0, .6); color: var(--ink); }
+.tl-name { font-weight: 600; }
+
+/* the pool */
+.rm-grid { background: var(--surface); border: 1px solid var(--line); box-shadow: none; border-radius: 12px; }
+.rm-pool:not(.armed) .rm-opt:not(.taken):not(.admin) .tl { filter: none; }
+.rm-opt.taken .tl { opacity: .3; }
+.rm-pool.armed .rm-opt:not(:disabled):hover .tl, .rm-pool.armed .rm-opt:not(:disabled):focus-visible .tl { --edge-c: var(--accent); box-shadow: none; }
+.rm-pool.armed.act-ban .rm-opt:not(:disabled):hover .tl, .rm-pool.armed.act-ban .rm-opt:not(:disabled):focus-visible .tl { --edge-c: var(--ban); box-shadow: none; }
+.rm-act { background: var(--accent); }
+.rm-opt.admin .tl { --edge-c: rgba(217, 180, 108, .5); }
+.rm-opt.hl .tl { --edge-c: var(--accent); box-shadow: 0 0 0 2px var(--accent) !important; }
+.rm-pool.act-ban .rm-opt.hl .tl { box-shadow: 0 0 0 2px var(--ban) !important; }
+.rm-opt.hl::after { display: none; }
+.rm-pool.filtering .rm-opt.hit:not(.taken) .tl { box-shadow: none; }
+
+/* whose turn: one compact line (the clock, what to do), with the search beside it */
+.rm-msg { min-height: 0; gap: 12px; padding: 6px 16px; }
+.rm-msg b { font-family: var(--font-body); font-size: clamp(15px, 1.3vw, 18px); font-weight: 800; letter-spacing: 0; }
+.rm-msg span { font-size: 13px; }
+.rm-msg.mine b { color: var(--accent); animation: none; }
+.rm-msg.mine.ban b { color: #e58a7b; }
+.rm-msg.done b { color: var(--ink); }
+.rm-msg.done b svg { color: #8fbf8a; }
+.rm-msg.ready b { color: var(--ink); }
+.rm-ready { animation: none; }
+.rm-msg .cm-clock { width: 42px; height: 42px; background: radial-gradient(closest-side, #100d0a 86%, transparent 87%), conic-gradient(var(--accent) var(--p), rgba(255, 255, 255, .08) 0); }
+.rm-msg .cm-clock.low { background: radial-gradient(closest-side, #100d0a 86%, transparent 87%), conic-gradient(var(--ban) var(--p), rgba(255, 255, 255, .08) 0); }
+.rm-msg .cm-clock b { font-size: 17px; }
+.rm-search { background: transparent; border-color: var(--line); height: 32px; }
+.rm-search:focus-within { border-color: var(--accent); box-shadow: none; color: var(--ink); }
+.rm-search input { font-size: 14px; font-weight: 500; }
+.rm-rf { background: transparent; border-color: var(--line); font-weight: 600; padding: 4px 11px; }
+.rm-rf.on { background: rgba(255, 255, 255, .06); }
+.rm-rf.edit { color: var(--dim); }
+.rm-find-hint b { color: var(--ink); }
+.rm-rc i b { color: #120d09; }
+
+/* the categories stage: the message is a slim strip, Ready on the right; the board gets the room */
+.rm.prep .rm-bar { max-width: none; padding: 0 16px; }
+.rm.prep .rm-msg { max-width: none; justify-content: space-between; padding: 8px 0; flex-wrap: nowrap; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.rm.prep .rm-msg > div { flex-direction: row; align-items: baseline; gap: 12px; flex-wrap: wrap; max-width: none; }
+.rm.prep .rm-head { padding-bottom: 0; }
+
+.cb-build { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 30vw, 470px); gap: 12px; margin: 0 16px 14px; }
+.cb-board, .cb-civs { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); position: relative; }
+.cb-board-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cb-new { display: flex; gap: 6px; flex: 0 1 280px; }
+.cb-new input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; outline: 0; }
+.cb-new input:focus { border-color: var(--accent); }
+.cb-add { width: 32px; height: 32px; border-radius: 8px; border: 0; display: grid; place-items: center; background: var(--accent); color: #17110b; cursor: pointer; }
+.cb-add:disabled { background: rgba(255, 255, 255, .06); color: var(--dim); cursor: default; }
+.cb-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
+.cb-ideas button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.cb-ideas button:hover { color: var(--ink); border-color: rgba(255, 255, 255, .2); }
+.cb-ideas .tech { color: var(--accent); border-color: rgba(217, 180, 108, .35); }
+.cb-cards { list-style: none; margin: 0; padding: 0 2px 0 0; flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-content: start; }
+.cb-card { border-radius: 10px; padding: 10px 12px 12px; cursor: pointer; background: var(--surface-2); border: 1px solid var(--line); transition: border-color .15s, background .15s; min-height: 92px; }
+.cb-card:hover { border-color: rgba(255, 255, 255, .16); }
+.cb-card.on { border-color: color-mix(in srgb, var(--cc) 75%, transparent); background: color-mix(in srgb, var(--cc) 6%, var(--surface-2)); }
+.cb-card.over { border-color: var(--cc); background: color-mix(in srgb, var(--cc) 12%, var(--surface-2)); }
+.cb-card-h { display: flex; align-items: center; gap: 8px; }
+.cb-sw { width: 9px; height: 9px; border-radius: 50%; background: var(--cc); flex: none; }
+.cb-card-h b { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-card-h input { flex: 1; min-width: 0; height: 26px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; outline: 0; }
+.cb-card-h em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--dim); }
+.cb-x { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 0; background: none; color: rgba(236, 229, 216, .35); cursor: pointer; }
+.cb-x:hover { color: #e58a7b; }
+.cb-faces { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.cb-face { position: relative; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; cursor: pointer; background: #120e0a; }
+.cb-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; display: block; }
+.cb-face svg { position: absolute; inset: 0; margin: auto; color: #fff; opacity: 0; transition: opacity .12s; }
+.cb-face:hover img { filter: brightness(.35); }
+.cb-face:hover svg { opacity: 1; }
+.cb-face.gone img { filter: grayscale(1) brightness(.5); }
+.cb-empty-cat { margin: 10px 0 0; font-size: 12.5px; color: rgba(236, 229, 216, .4); }
+.cb-start { flex: 1; display: grid; place-items: center; }
+.cb-start ol { margin: 0; padding-left: 20px; display: grid; gap: 10px; max-width: 420px; color: var(--dim); font-size: 14px; line-height: 1.45; }
+.cb-start b { color: var(--ink); }
+.cb-undo { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 9px; background: #241d16; border: 1px solid var(--line); font-size: 13px; }
+.cb-undo button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+
+.cb-civs .rm-search { width: auto; }
+.cb-hint { margin: 0; font-size: 12.5px; color: var(--dim); min-height: 18px; }
+.cb-hint b { font-weight: 700; }
+.cb-grid { --cs: 60px; flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, var(--cs)); grid-auto-rows: var(--cs); justify-content: space-between; gap: 6px; align-content: start; padding: 2px; }
+.cb-grid.idle .cb-civ { opacity: .55; cursor: default; }
+.cb-civ { position: relative; width: var(--cs); height: var(--cs); border-radius: 6px; overflow: hidden; padding: 0; cursor: pointer; border: 0; background: #120e0a; transition: opacity .2s, transform .2s; }
+.cb-civ img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; pointer-events: none; }
+.cb-civ::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); pointer-events: none; }
+.cb-civ:hover::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.cb-civ.in::after { box-shadow: inset 0 0 0 2px var(--cc); }
+.cb-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 2px 2px; font-size: 9.5px; font-weight: 600; line-height: 1.1; color: #fff; text-align: center; background: linear-gradient(transparent, rgba(0, 0, 0, .85) 55%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-n { position: absolute; top: 3px; left: 3px; min-width: 15px; height: 15px; display: grid; place-items: center; font-style: normal; font-size: 9.5px; font-weight: 800; border-radius: 999px; background: rgba(10, 8, 6, .85); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.cb-tick { position: absolute; top: 3px; right: 3px; padding: 2px; border-radius: 50%; background: var(--cc); color: #120d09; }
+.cb-civ.gone img { filter: grayscale(.9) brightness(.55); }
+.cb-grid.filtering .cb-civ.dim { opacity: .18; transform: scale(.92); }
+.cb-grid.filtering .cb-civ.hit { transform: translateY(-2px); }
+.cb-civ.hl::after { box-shadow: inset 0 0 0 2px var(--accent) !important; }
+
+
+@media (max-width: 860px) {
+  .cb-build { grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 1fr); margin: 0 8px 10px; }
+  .cb-civs { order: -1; max-height: 46vh; }
+  .rm.prep.captain { height: auto; min-height: 100dvh; overflow: visible; }
+  .rm.prep .rm-msg { flex-wrap: wrap; }
+  .cb-cards { grid-template-columns: 1fr; overflow: visible; }
+  .cb-grid { --cs: 54px; }
+}
+@media (prefers-reduced-motion: reduce) { .cb-civ { transition: none; } }
+.rm-step.ban { box-shadow: inset 0 -2px 0 rgba(207, 95, 78, .75); }
+.rm-step.ban.now { box-shadow: inset 0 -2px 0 rgba(207, 95, 78, .9); }
+.rm-stage button, .rm-stage:not(:has(button)) { font-family: var(--font-body); font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------- one view or scroll
+   A tall, wide screen holds the whole draft in one view (only the pool scrolls, and it still shows several rows).
+   Anything shorter, a laptop at 125% zoom, a tablet or a phone, scrolls the page instead, and the turn line
+   (clock, whose turn, search, filters) sticks to the top so it is always in sight. */
+.rm-bar { position: sticky; top: 0; z-index: 6; background: #100d0a; box-shadow: 0 0 0 100vmax #100d0a; clip-path: inset(0 -100vmax); }
+.rm-bar:has(+ *) { border-bottom: 1px solid transparent; }
+.rm.prep .rm-bar { position: static; }
+.cb-build { min-height: 560px; }
+@media (min-height: 900px) and (min-width: 1200px) {
+  .rm.captain { height: 100dvh; overflow: hidden; }
+  .rm.captain .rm-pool { min-height: 0; overflow: auto; }
+  .rm.captain .rm-bar { position: static; }
+}
+@media (min-height: 700px) and (min-width: 861px) {
+  .rm.prep.captain { height: 100dvh; overflow: hidden; }
+  .rm.prep .cb-build { min-height: 0; }
+}
+.cm:has(.rm) { overflow-x: clip; }
+@media (max-width: 760px) { .rm-bar .rm-msg span { display: none; } .rm-bar .rm-msg { padding-block: 6px; } }
+/* big monitors (1440p, 4K): the board widens and the tiles grow with it */
+@media (min-width: 2000px) {
+  .rm { --w: 2200px; }
+  .rm-opt .tl { --s: max(60px, min(4.6vw, 8vh, 112px)); }
+  .rm-grid { --s: max(60px, min(4.6vw, 8vh, 112px)); }
+  .rm-cap-in { --tl: max(34px, min(calc((100cqw - (var(--per) - 1) * 8px - 2px) / var(--per)), 10vh, 124px)); }
+  .cb-grid { --cs: 72px; }
+}
+/* the set's maps: just the list */
+.rm-map { padding: 3px 12px 3px 5px; gap: 7px; }
+.rm-map b { font-size: 13px; font-weight: 600; }
+/* the search hint sits in the bar beside the search (the sticky bar clips anything hanging below it) */
+.rm-find.on .rm-find-hint { position: static; white-space: nowrap; padding: 0; background: none; }
+.rm-find { flex-wrap: nowrap; }
+@media (max-width: 760px) { .rm-find { flex-wrap: wrap; } .rm-find.on .rm-find-hint { white-space: normal; } }
+/* the tournament map draft's random game 1: picked by the draft, marked in gold */
+.rm-opt.taken.game1 .tl { opacity: 1; --edge-c: var(--accent); }

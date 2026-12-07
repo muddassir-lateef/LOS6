@@ -1,17 +1,17 @@
-// The LOS6 map pool (December 2026): Arabia is the admin pick (game 1); the other nine are drafted on aoe2cm
-// (bans, then picks). The maps players load come from the LOS6 Map Pack mod (mods/build_los6_map_pack.py): the
+// The LOS6 map pool (December 2026): ten maps, all drafted on our draft page (aoe2cm): bans and picks, then the
+// draft picks game 1 at random from the last two (lib/cmPresets.ts). No admin map (the show match keeps Arabia as one). The maps players load come from the LOS6 Map Pack mod (mods/build_los6_map_pack.py): the
 // game's own Arabia, Arena, Black Forest, Hideout and Land Nomad, plus Front Line, Grand Bara, Menindee, Team
 // Acropolis and Tres Leches from The League 2026 map pack, standard 3-villager versions.
 // Icons in /brand/maps/: the in-game map previews (AoE2 wiki) for the older maps; the new four are the map pack's
 // own minimaps. Facts for the older maps from ageofempires.fandom.com; for the new four, from their map scripts.
 
-export type MapKind = "admin" | "closed" | "nomad" | "open";
+export type MapKind = "closed" | "nomad" | "open";
 export type PoolMap = { slug: string; name: string; kind: MapKind; hook: string; facts: string[] };
 
-export const KIND_LABEL: Record<MapKind, string> = { admin: "Admin pick", closed: "Closed", nomad: "Nomad", open: "Open" };
+export const KIND_LABEL: Record<MapKind, string> = { closed: "Closed", nomad: "Nomad", open: "Open" };
 
 export const MAP_POOL: PoolMap[] = [
-  { slug: "arabia", name: "Arabia", kind: "admin", hook: "Open desert with hills and cliffs. Nowhere to hide.", facts: ["The classic competitive map", "Your own gold and stone close by, smaller piles further out", "Small woodlines: aggression from the Feudal Age"] },
+  { slug: "arabia", name: "Arabia", kind: "open", hook: "Open desert with hills and cliffs. Nowhere to hide.", facts: ["The classic competitive map", "Your own gold and stone close by, smaller piles further out", "Small woodlines: aggression from the Feudal Age"] },
   { slug: "arena", name: "Arena", kind: "closed", hook: "Stone-walled bases around a wide open centre.", facts: ["Safe start: fast Castle Age and booms", "Relics always in the middle"] },
   { slug: "black-forest", name: "Black Forest", kind: "closed", hook: "A sea of trees. Narrow paths, huge late fights.", facts: ["Chokepoints are easy to wall", "Clearings hide gold, stone and relics"] },
   { slug: "front-line", name: "Front Line", kind: "open", hook: "Teams packed in the middle, face to face.", facts: ["Pine forest walls on both edges", "Fighting from the first minutes"] },
@@ -34,8 +34,8 @@ export const SHOW_ONLY_MAPS: PoolMap[] = [
 const ALL_MAPS = [...MAP_POOL, ...SHOW_ONLY_MAPS];
 
 export const mapIcon = (slug: string) => `/brand/maps/${slug}.webp`;
-/** How many maps are drafted (all but the admin pick), in words: "nine". */
-export const DRAFTED_WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][MAP_POOL.length - 1] ?? String(MAP_POOL.length - 1);
+/** How many maps are in the pool (all drafted), in words: "ten". */
+export const DRAFTED_WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][MAP_POOL.length] ?? String(MAP_POOL.length);
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
 /** Our pool map for a name from aoe2cm ("Black Forest", "FrontLine", "black_forest"...). */
 export const findMap = (name: string | null | undefined) => (name ? ALL_MAPS.find((m) => norm(m.name) === norm(name) || norm(m.slug) === norm(name)) : undefined);

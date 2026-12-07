@@ -12,7 +12,8 @@ import { ask } from "../lib/confirm";
 import { Coins, Crown, Eraser, Lock, Play, Save, ScrollText, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { dropRecordDraft, readRecordDraft, saveRecordDraft } from "../lib/resume";
-import { ADMIN_MAP, CIVS, draftMaps } from "../lib/cmPresets";
+import { adminMap, CIVS, draftMaps } from "../lib/cmPresets";
+import { game1Map } from "../lib/draft";
 import { coinFmt, pot } from "../lib/coins";
 import { sideName, sideTeam, usePolls, useSeries, useTeamsOrPlaceholders, type Poll, type Series, teamAt, teamSize } from "../lib/series";
 import {
@@ -45,6 +46,10 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
   const sel = series?.find((s) => s.id === pick) ?? live ?? series?.find((s) => s.status === "upcoming") ?? null;
   const games = useSeriesGames(sel?.id ?? null);
   const pair = useSeriesDraftPair(sel?.id ?? null);
+  // game 1: the map draft's random pick (the show match: its admin map, Arabia)
+  const admin = sel ? adminMap(teamSize(sel)) : null;
+  const g1 = game1Map(pair.maps, admin);
+  const g1Label = g1 ? `${g1} (${admin ? "admin pick" : "random pick"})` : null;
   const clock = useSeriesClock(sel?.id ?? null);
   const notes = useGameNotes(sel?.id ?? null);
   const [open, setOpen] = useState<number | null>(null);
@@ -111,7 +116,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
               <li key={n} className={`gl-game${isOpen ? " is-open" : ""}${g?.winner ? " is-done" : ""}`}>
                 <button className="gl-row" onClick={() => setOpen(isOpen ? null : n)} aria-expanded={isOpen}>
                   <b className="mono">G{n}</b>
-                  <span>{g?.map ?? (n === 1 ? `${ADMIN_MAP} (admin pick)` : "Map not set")}</span>
+                  <span>{g?.map ?? (n === 1 && g1Label ? g1Label : "Map not set")}</span>
                   <span className="gl-res">{g?.winner ? <><Crown size={14} /> {names[g.winner]}</> : timer.some((r) => r.game === n && !r.ended_at) ? <><span className="dot dot-pulse" /> Playing</> : timer.some((r) => r.game === n) ? "Over · record the result" : n === next ? (g?.civs.length ? "Line-up saved · up next" : "Up next") : ""}</span>
                   <span className="gl-civs muted xs">{g?.civs.length ? `${g.civs.filter((c) => c.side === "a").map((c) => c.civ).join(", ")} vs ${g.civs.filter((c) => c.side === "b").map((c) => c.civ).join(", ")}` : ""}</span>
                   <span className="btn btn-sm">{isOpen ? "Close" : g?.winner ? "Edit" : "Record"}</span>
@@ -120,7 +125,7 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
                   <GameEditor key={`${sel.id}-${n}-${pair.civs?.done ? "drafted" : ""}`} s={sel} n={n} g={g} names={names} roster={roster}
                     prev={[...mine].filter((x) => x.game < n && x.civs.length).sort((x, y) => y.game - x.game)[0] ?? null}
                     playedCivs={new Set(mine.filter((x) => x.game < n && x.winner).flatMap((x) => x.civs.map((c) => `${c.side}:${c.civ}`)))}
-                    maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
+                    maps={[...draftPicks(pair.maps, "a"), ...draftPicks(pair.maps, "b")]} game1={g1} game1Label={g1Label} civPicks={{ a: draftPicks(pair.civs, "a"), b: draftPicks(pair.civs, "b") }}
                     polls={polls} onDone={() => setOpen(null)} startable={startable(n)} tc={tc}
                     draftBlock={n === 1 && canStartBase(1) ? draftBlock : null} />
                 )}
@@ -134,9 +139,10 @@ export function GameLog({ open: ask, tc }: { open?: { series: string; game: numb
   );
 }
 
-function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, prev, playedCivs, startable, tc, draftBlock }: {
+function GameEditor({ s, n, g, names, roster, maps, game1, game1Label, civPicks, polls, onDone, prev, playedCivs, startable, tc, draftBlock }: {
   s: Series; n: number; g: SeriesGame | null; names: Record<Side, string>; roster: (side: Side) => string[];
-  maps: string[]; civPicks: Record<Side, string[]>; polls: Poll[]; onDone: () => void;
+  /** the set's game 1 map (the draft's random pick, or the show match's admin map) and its label */
+  maps: string[]; game1: string | null; game1Label: string | null; civPicks: Record<Side, string[]>; polls: Poll[]; onDone: () => void;
   /** Game n hasn't started and can: saving its line-up starts it (Save line-up only = later). */
   startable?: boolean; tc?: () => Promise<string | null>;
   /** Game 1 only: why it can't start yet (the drafts aren't done). Its line-up can still be saved. */
@@ -178,7 +184,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
     return have.length ? [...have, ...blank(side).map((c) => ({ ...c, civ: "" }))].slice(0, teamSize(s)) : blank(side);
   };
   // what the form starts with; unsaved changes are kept in this browser, so a reload fills them back in
-  const base = useRef({ map: g?.map ?? (n === 1 ? ADMIN_MAP : ""), winner: g?.winner ?? null, civs: { a: fromSaved("a"), b: fromSaved("b") } as Record<Side, GameCiv[]> }).current;
+  const base = useRef({ map: g?.map ?? (n === 1 ? game1 ?? "" : ""), winner: g?.winner ?? null, civs: { a: fromSaved("a"), b: fromSaved("b") } as Record<Side, GameCiv[]> }).current;
   const [kept] = useState(() => { const d = readRecordDraft(s.id, n); return d && (!g || d.at > Date.parse(g.updated_at)) ? d : null; });
   const [restored, setRestored] = useState(!!kept);
   const [map, setMap] = useState(kept?.map ?? base.map);
@@ -250,7 +256,7 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
     setBusy(false);
   };
 
-  const drafted = [...new Set(maps)];
+  const drafted = [...new Set(maps)].filter((m) => m !== game1);
   const need = (bad: boolean) => (tried && winner && bad ? " is-missing" : "");
   return (
     <div className="gl-edit">
@@ -258,9 +264,9 @@ function GameEditor({ s, n, g, names, roster, maps, civPicks, polls, onDone, pre
         <label className="field">Map
           <select className={`select${need(!map)}`} value={map} onChange={(e) => setMap(e.target.value)}>
             <option value="">Pick the map…</option>
-            <option value={ADMIN_MAP}>{ADMIN_MAP} (admin pick)</option>
+            {game1 && <option value={game1}>{game1Label}</option>}
             {drafted.length > 0 && <optgroup label="Drafted for this series">{drafted.map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>}
-            <optgroup label="All maps">{draftMaps(teamSize(s)).filter((m) => !drafted.includes(m)).map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>
+            <optgroup label="All maps">{draftMaps(teamSize(s)).filter((m) => !drafted.includes(m) && m !== game1).map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>
           </select>
         </label>
         <div className="field">Who won

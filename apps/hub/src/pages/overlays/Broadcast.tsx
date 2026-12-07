@@ -16,10 +16,10 @@ import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Crown } from "lucide-react";
-import { draftId, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
+import { draftId, game1Map, type DraftAction, type DraftEntry, type LiveDraft } from "../../lib/draft";
 import { mapPoolStat, useMapPoolStats, useStats, winRate, type MapPoolStat, type MapPoolStats, type Stats, minutes } from "../../lib/stats";
 import { played, tally, useSeriesDraftPair, useSeriesGames, type GameCiv, type PlayedCiv, type PlayedMap, type SeriesGame } from "../../lib/seriesGames";
-import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, draftMaps } from "../../lib/cmPresets";
+import { ADMIN_MAP, adminMap, CIVS, civEmblem, civPicks, civPortrait, cmPreset, draftMaps } from "../../lib/cmPresets";
 import { currentSeries, headToHead, lahoreTime, nextSeries, pollLeft, pollOpen, pollTotal, sideTeam, STAGE_LABEL, standings, usePolls, useSeries, useStreamDonors, useTeamsOrPlaceholders, winnerOf, FINALISTS, type Poll, type Series, type StandingRow, teamAt, teamSize } from "../../lib/series";
 import { usePublishedTeams, type PublishedTeam } from "../../lib/publishedTeams";
 import { photoByName } from "../../lib/people";
@@ -522,14 +522,14 @@ export function DraftOverlay() {
         <div className="bc-scrim" />
         <header className="bc-draft-head">
           <Kicker>Draft{live ? ` · ${live.label}` : ""} · Bo{bestOf}</Kicker>
-          <p className="bc-draft-sub">{ADMIN_MAP} is game 1 · civ bans and picks are global, no mirrors</p>
+          <p className="bc-draft-sub">{adminMap(size) ? `${ADMIN_MAP} is game 1` : "Game 1 is drawn from the last two maps"} · civ bans and picks are global, no mirrors</p>
         </header>
         <div className="bc-dcam" aria-hidden />
         {(["a", "b"] as const).map((side) => (
           <DraftSide key={side} side={side} name={names[side]} maps={maps} civs={civs} bestOf={bestOf} size={size} active={active}
             playedIn={playedIn} winnerName={(w) => names[w]} />
         ))}
-        <DraftCentre active={active} maps={maps} civs={civs} games={games} bestOf={bestOf} names={names} message={message} />
+        <DraftCentre active={active} maps={maps} civs={civs} games={games} bestOf={bestOf} names={names} message={message} admin={adminMap(size)} />
       </div>
     </Stage>
   );
@@ -567,7 +567,8 @@ function DraftSide({ side, name, maps, civs, bestOf, size, active, playedIn, win
   side: "a" | "b"; name: string; maps: LiveDraft | null; civs: LiveDraft | null; bestOf: number; size: number; active: LiveDraft | null;
   playedIn: ReturnType<typeof played>; winnerName: (s: "a" | "b") => string;
 }) {
-  const m = slots(maps, side, { picks: bestOf >= 5 ? 2 : 1, bans: 1 }, active);
+  // before the map draft starts: the show match's 1 ban each; the tournament's 3 (Bo5: 2)
+  const m = slots(maps, side, { picks: bestOf >= 5 ? 2 : 1, bans: adminMap(size) ? 1 : bestOf >= 5 ? 2 : 3 }, active);
   const c = slots(civs, side, { picks: civPicks(bestOf, size), bans: 2 }, active);
   // a pick per player per game: 3 big portraits (old drafts), else a tighter grid (9, 12 or 15)
   const grid = c.nPicks <= 3 ? "" : c.nPicks <= 10 ? " g5" : c.nPicks <= 12 ? " g6" : " g5 rows3";
@@ -672,9 +673,11 @@ function CivBan({ e }: { e: DraftEntry }) {
 /** a team name's font size so it fits the 520px centre column on one line (48px for short names, down to 28) */
 const fitName = (name: string) => Math.max(28, Math.min(48, Math.floor(500 / (Math.max(name.length, 1) * 0.62))));
 
-function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
+function DraftCentre({ active, maps, civs, games, bestOf, names, message, admin }: {
   active: LiveDraft | null; maps: LiveDraft | null; civs: LiveDraft | null; games: SeriesGame[]; bestOf: number;
   names: { a: string; b: string }; message?: string;
+  /** the show match's admin map (game 1); the tournament's game 1 is the map draft's random pick */
+  admin: string | null;
 }) {
   const now = active?.turns[active.next];
   const doneBoth = !!maps?.done && !!civs?.done;
@@ -693,6 +696,7 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
                 <b className="bc-dc-who" style={{ fontSize: fitName(names[sideOf(now.side as "host" | "guest")]) }}>{names[sideOf(now.side as "host" | "guest")]}</b>
                 <span className={`bc-dc-act ${isPick(now.action) ? "pick" : "ban"}`}>{isPick(now.action) ? "picks" : "bans"} a {active.isMaps ? "map" : "civ"}</span>
               </>
+              : active && active.isMaps && !now ? <><small>Map draft · the teams are done</small><b className="bc-dc-msg">Drawing game 1…</b></>
               : doneBoth ? (decided
                 // the winner's name on its own line (a long one would run over the team columns otherwise)
                 ? <><small>Drafts complete</small><b className="bc-dc-who" style={{ fontSize: fitName(a > b ? names.a : names.b) }}>{a > b ? names.a : names.b}</b><span className="bc-dc-act pick">win the series</span></>
@@ -723,7 +727,7 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
           {Array.from({ length: bestOf }, (_, i) => {
             const n = i + 1;
             const g = games.find((x) => x.game === n);
-            const map = g?.map ?? (n === 1 ? ADMIN_MAP : null);
+            const map = g?.map ?? (n === 1 ? game1Map(maps, admin) : null);
             const fm = map ? findMap(map) : undefined;
             const isNext = !decided && n === nextGame && !g?.winner;
             if (decided && !g) return null;
@@ -744,7 +748,7 @@ function DraftCentre({ active, maps, civs, games, bestOf, names, message }: {
 /** A made-up set for previews: map draft, then civ draft, then two games logged. */
 function useDemoSet(on: boolean, step: string | null, bo = 3, size = 3) {
   const fixed = step === null ? null : Number(step);
-  const nMaps = cmPreset("maps", bo, size).turns.length, nCivs = cmPreset("civs", bo, size).turns.length;
+  const nMaps = cmPreset("maps", bo, size).turns.length + (size >= 4 ? 0 : 1), nCivs = cmPreset("civs", bo, size).turns.length;
   const end = nMaps + nCivs + 4;
   const [n, setN] = useState(fixed ?? 0);
   useEffect(() => {
@@ -755,12 +759,17 @@ function useDemoSet(on: boolean, step: string | null, bo = 3, size = 3) {
   if (!on) return null;
   const k = fixed ?? n;
   const make = (kind: "maps" | "civs", count: number, sample: string[]): LiveDraft => {
-    const turns: LiveDraft["turns"] = cmPreset(kind, bo, size).turns.map((t) => ({ side: t.player === "HOST" ? "host" : "guest", action: t.action === "BAN" ? "ban" : "pick", hidden: false }));
+    const all = cmPreset(kind, bo, size).turns;
+    const turns: LiveDraft["turns"] = all.filter((t) => t.player !== "NONE").map((t) => ({ side: t.player === "HOST" ? "host" : "guest", action: t.action === "BAN" ? "ban" : "pick", hidden: false }));
     const c = Math.max(0, Math.min(count, turns.length));
     const entries: DraftEntry[] = turns.slice(0, c).map((t, i) => ({ side: t.side as "host" | "guest", action: t.action, option: sample[i], name: sample[i], image: null, random: kind === "civs" && i === 5 }));
-    return { title: "Demo", host: "Falcons", guest: "Lions", entries, turns, next: c, done: c >= turns.length, isMaps: kind === "maps" };
+    // the tournament map draft's own last turn: game 1 at random from the two maps left
+    const g1 = all.some((t) => t.player === "NONE") && count > turns.length ? sample[turns.length] : null;
+    return { title: "Demo", host: "Falcons", guest: "Lions", entries, turns, next: c, done: c >= turns.length && (!all.some((t) => t.player === "NONE") || !!g1), isMaps: kind === "maps", game1: g1 ? { option: g1, name: g1, image: null } : null };
   };
-  const maps = make("maps", k, ["Hideout", "Black Forest", "Menindee", "Arena", "Grand Bara", "Front Line"]);
+  // the show match: its own pool and order; the tournament: the ten maps, game 1 drawn last
+  const maps = make("maps", k, size >= 4 ? ["Hideout", "Black Forest", "Lombardia", "Arena", "Chaos Pit", "Front Line"] : ["Hideout", "Black Forest", "Menindee", "Arena", "Grand Bara", "Front Line", "Tres Leches", "Team Acropolis", "Arabia", "Land Nomad"]);
+  const g1Map = maps.game1?.name ?? ADMIN_MAP;
   // bans first, then picks: game 1's civs (below) are the first picks of each team
   const civOrder = ["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines",
     ...CIVS.filter((c) => !["Franks", "Mongols", "Britons", "Aztecs", "Lithuanians", "Mayans", "Huns", "Persians", "Chinese", "Byzantines"].includes(c))];
@@ -768,7 +777,7 @@ function useDemoSet(on: boolean, step: string | null, bo = 3, size = 3) {
   const g1 = nMaps + nCivs + 1;
   const team = (side: "a" | "b", list: string[], players: string[]): GameCiv[] => list.map((civ, i) => ({ side, civ, player: players[i], position: i === 1 ? "pocket" : "flank" }));
   const games: SeriesGame[] = [];
-  if (k >= g1) games.push({ series_id: "demo", game: 1, map: "Arabia", winner: "a", updated_at: "", civs: [...team("a", ["Lithuanians", "Persians", "Chinese"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Mayans", "Huns", "Byzantines"], ["Zain", "Omar", "Saad"])] });
+  if (k >= g1) games.push({ series_id: "demo", game: 1, map: g1Map, winner: "a", updated_at: "", civs: [...team("a", ["Lithuanians", "Persians", "Chinese"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Mayans", "Huns", "Byzantines"], ["Zain", "Omar", "Saad"])] });
   if (k >= g1 + 1) games.push({ series_id: "demo", game: 2, map: "Menindee", winner: "b", updated_at: "", civs: [...team("a", ["Chinese", "Lithuanians", "Persians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Huns", "Byzantines", "Mayans"], ["Zain", "Omar", "Saad"])] });
   if (k >= g1 + 2) games.push({ series_id: "demo", game: 3, map: "Arena", winner: "b", updated_at: "", civs: [...team("a", ["Persians", "Chinese", "Lithuanians"], ["Ali", "Bilal", "Hamza"]), ...team("b", ["Byzantines", "Mayans", "Huns"], ["Zain", "Omar", "Saad"])] });
   return { maps, civs, games };
@@ -950,7 +959,7 @@ function DonorTicker({ names }: { names: string[] }) {
 // ---------------------------------------------------------------- map pool
 
 /**
- * The map pool: Arabia (admin pick) plus the nine drafted maps. During the map draft
+ * The map pool: the tournament's ten maps, all drafted (the show match: its admin Arabia, then its eight). During the map draft
  * of the series on air, bans and picks show live on the cards (?draft= checks another).
  * Each card also has the event so far: picked, banned and played, and by which teams
  * (finished official map drafts and the game log; lib/stats mapPoolStats). ?demo fakes both.
@@ -967,7 +976,7 @@ export function MapPoolOverlay() {
   const pair = useSeriesDraftPair(live?.status === "live" ? live.id : null, draftId(new URLSearchParams(location.search).get("draft") ?? ""));
   const draft = pair.maps;
   const left = "host"; // the draft's host is Team A
-  const marks = new Map<string, { action: "pick" | "ban"; team: string; color: string }>();
+  const marks = new Map<string, { action: "pick" | "ban" | "game1"; team: string; color: string }>();
   // ?demo shows a made-up ban and pick, to check the stamps without a live draft
   if (new URLSearchParams(location.search).has("demo")) {
     marks.set("hideout", { action: "ban", team: s.teamA, color: s.colorA });
@@ -983,13 +992,15 @@ export function MapPoolOverlay() {
     }
   }
   // the pool of the set on air: the show match keeps its own (cmPresets draftMaps)
-  const pool = [ADMIN_MAP, ...draftMaps(teamSize(live))].map((n) => findMap(n)).filter((m): m is PoolMap => !!m);
-  const admin = pool[0] ?? MAP_POOL[0];
-  const drafted = pool.slice(1);
+  const adminName = adminMap(teamSize(live));
+  if (draft?.game1) { const m = findMap(draft.game1.name); if (m) marks.set(m.slug, { action: "game1", team: "Random", color: "#d4ac5a" }); }
+  const pool = [...(adminName ? [adminName] : []), ...draftMaps(teamSize(live))].map((n) => findMap(n)).filter((m): m is PoolMap => !!m);
+  const admin = adminName ? pool[0] ?? MAP_POOL[0] : null;
+  const drafted = adminName ? pool.slice(1) : pool;
   const card = (m: PoolMap, i: number) => {
     const mk = marks.get(m.slug);
     return (
-      <motion.div key={m.slug} className={`bc-mp-card k-${m.kind}${mk ? ` is-${mk.action}` : ""}${stats?.drafts ? " has-stats" : ""}`} style={{ ["--c" as any]: mk?.color }}
+      <motion.div key={m.slug} className={`bc-mp-card k-${m.kind}${mk ? ` is-${mk.action === "game1" ? "pick is-game1" : mk.action}` : ""}${stats?.drafts ? " has-stats" : ""}`} style={{ ["--c" as any]: mk?.color }}
         initial={{ opacity: 0, y: 40, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.5 + i * 0.08, type: "spring", stiffness: 120, damping: 16 }}>
         <span className="bc-mp-kind">{KIND_LABEL[m.kind]}</span>
         <img className="bc-mp-icon" src={mapIcon(m.slug)} alt="" />
@@ -998,7 +1009,7 @@ export function MapPoolOverlay() {
         <AnimatePresence>
           {mk && (
             <motion.div key={mk.action} className="bc-mp-stamp" initial={{ opacity: 0, scale: 2.2, rotate: -18 }} animate={{ opacity: 1, scale: 1, rotate: -8 }} transition={{ type: "spring", stiffness: 260, damping: 15 }}>
-              <b>{mk.action === "ban" ? "Banned" : "Picked"}</b><span>{mk.team}</span>
+              <b>{mk.action === "ban" ? "Banned" : mk.action === "game1" ? "Game 1" : "Picked"}</b><span>{mk.team}</span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1015,16 +1026,16 @@ export function MapPoolOverlay() {
         </header>
         <Torch n={2} flip style={{ left: 300, top: 34, height: 200 }} />
         <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
-        <motion.section className={`bc-mp-admin${stats?.drafts ? " has-stats" : ""}`} initial={{ opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }}>
+        {admin && <motion.section className={`bc-mp-admin${stats?.drafts ? " has-stats" : ""}`} initial={{ opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }}>
           <span className="bc-mp-kind">Admin pick</span>
           <img className="bc-mp-icon big" src={mapIcon(admin.slug)} alt="" />
           <div className="bc-mp-name big">{admin.name}</div>
           <div className="bc-mp-hook">{admin.hook}</div>
           <ul className="bc-mp-facts">{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>
           {stats?.drafts ? <div className="bc-mp-adminstat"><b>{mapPoolStat(stats, admin.name)?.played ?? 0}</b> game{mapPoolStat(stats, admin.name)?.played === 1 ? "" : "s"} played so far</div> : null}
-        </motion.section>
-        <section className="bc-mp-grid">{drafted.map(card)}</section>
-        <div className="bc-mp-foot">{stats?.drafts ? "Picked · banned · played, over the whole event. The other maps are drafted on aoe2cm: bans first, then picks" : "The other maps are drafted on aoe2cm: bans first, then picks"}</div>
+        </motion.section>}
+        <section className={`bc-mp-grid${admin ? "" : " is-full"}`}>{drafted.map(card)}</section>
+        <div className="bc-mp-foot">{((stats?.drafts ? "Picked · banned · played over the whole event · " : "") + (admin ? "the other maps are drafted: bans first, then picks" : "game 1 is drawn at random from the last two maps")).replace(/^./, (c) => c.toUpperCase())}</div>
       </div>
     </Stage>
   );
@@ -1060,7 +1071,7 @@ const DEMO_POOL_STATS: MapPoolStats = (() => {
   const set = (name: string, picks: [string, number][], bans: [string, number][], played: number) => byMap.set(name.toLowerCase().replace(/[^a-z]/g, ""), {
     picks: picks.map(([team, n]) => ({ team, n })), bans: bans.map(([team, n]) => ({ team, n })),
     picked: picks.reduce((a, [, n]) => a + n, 0), banned: bans.reduce((a, [, n]) => a + n, 0), played });
-  set("Arabia", [], [], 9);
+  set("Arabia", [["Multan Mamelukes", 1]], [["Peshawar Huskarls", 1], ["Lahore Samurai", 1]], 4);
   set("Hideout", [["Lahore Samurai", 2], ["Karachi Berserkers", 1]], [["Quetta Kipchaks", 1]], 3);
   set("Arena", [["Peshawar Huskarls", 1]], [["Lahore Samurai", 2], ["Multan Mamelukes", 1]], 1);
   set("Black Forest", [], [["Islamabad Tarkans", 2], ["Karachi Berserkers", 1], ["Peshawar Huskarls", 1]], 0);

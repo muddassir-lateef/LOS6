@@ -493,26 +493,13 @@ function MatchesTab({ series, teams }: { series: Series[]; teams: Teams }) {
 // ------------------------------------------------------------------ map pool
 
 function MapsTab() {
-  const admin = MAP_POOL[0];
   const [open, setOpen] = useState<string | null>(null);
   return (
     <>
       {open && <MapDetailView slug={open} onClose={() => setOpen(null)} />}
-      <Title kicker="Arabia is the admin pick · the rest are drafted on aoe2cm" title="The Map Pool" />
-      <article className="pub-map-hero">
-        <img className="pub-map-orn tl" src="/brand/ornament-top-left.svg" alt="" />
-        <img className="pub-map-orn tr" src="/brand/ornament-top-right.svg" alt="" />
-        <img className="pub-map-icon big" src={mapIcon(admin.slug)} alt="" />
-        <div className="pub-map-text">
-          <span className="pub-map-kind k-admin">Admin pick</span>
-          <h3>{admin.name}</h3>
-          <p>{admin.hook}</p>
-          <ul>{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>
-          <button className="pub-map-more" onClick={() => setOpen(admin.slug)}>Full details: resources, fish, relics</button>
-        </div>
-      </article>
-      <p className="pub-maps-note"><Swords size={15} /> Before each series, captains ban and then pick from these {DRAFTED_WORD} on <a href="https://aoe2cm.net" target="_blank" rel="noreferrer">aoe2cm</a>.</p>
-      <div className="pub-maps-grid">{MAP_POOL.slice(1).map((m) => <MapCard key={m.slug} m={m} onOpen={() => setOpen(m.slug)} />)}</div>
+      <Title kicker={`${DRAFTED_WORD[0].toUpperCase() + DRAFTED_WORD.slice(1)} maps, all drafted`} title="The Map Pool" />
+      <p className="pub-maps-note"><Swords size={15} /> Before each series, the captains ban and pick from these {DRAFTED_WORD} maps, then game 1 is drawn at random from the last two. After each game, the loser picks the next map.</p>
+      <div className="pub-maps-grid is-ten">{MAP_POOL.map((m) => <MapCard key={m.slug} m={m} onOpen={() => setOpen(m.slug)} />)}</div>
     </>
   );
 }

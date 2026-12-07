@@ -53,7 +53,7 @@ Someone who signed up before but can't sign in again (forgot which Discord, new 
 **Control → Printouts → Team Books** (**{site}/teambook**, free for everyone): a 20-page A5 book for each team, to read, print or download as a PDF. A cover with the team's badge, name and players' photos; inside, whose book it is, their sets (day, time, cabin), how the book works and the station rules. Then:
 - **The map guide**, a page per map: the labelled map, an at-a-glance strip, what's yours and what's nobody's, how the LOS6 version differs, the exclusive tips with positions, and lines for the team's own strategy.
 - **Know your opponents**, one page: all six teams (theirs marked "You"), who to target, what they're strong on, what to push for.
-- **A page per set**: what to look out for, QR codes to the set's map and civ drafts with live intel on the opponent ({site}/cabin?series=…&t=…&draft=…), and the plan (a civ for each player on each map, flank or pocket, what they open with).
+- **A page per set**: what to look out for, one QR code to the set's map and civ drafts with live intel on the opponent ({site}/cabin?series=…&t=…&draft=set), following the map draft and then the civ draft, and the plan (a civ for each player on each map, flank or pocket, what they open with).
 The show match's two teams get an 8-page book with their own map pool. To print: start the dev server, then **node scripts/print-teambooks.mjs** (from apps/hub): the PDFs land in printouts/team-books, small copies in public/teambooks (the Download PDF buttons; deployed with the site). The posters: printouts/teambook-poster, **node render.mjs**.
 
 ## What each person should read

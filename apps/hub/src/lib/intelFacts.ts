@@ -6,7 +6,7 @@
 //   BRIEF_PROMPT / cleanBrief()   what the AI is asked for, and its answer checked against the real civs and maps
 // No browser or React imports.
 
-import { ADMIN_MAP, CIVS, draftMaps } from "./cmPresets";
+import { adminMap, CIVS, draftMaps } from "./cmPresets";
 import type { LiveDraft } from "./draft";
 import { type LadderData, type LadderPlayer, pct, tallyText } from "./ladder";
 import { findMap, KIND_LABEL } from "./maps";
@@ -165,7 +165,7 @@ export function civHeat(r: TeamRead) {
 
 /** Every free map scored for us against them: above 0 suits us, below 0 suits them, with the reasons. */
 export function mapScores(us: TeamRead, them: TeamRead, pool: string[], gone: string[] = []) {
-  return pool.filter((m) => m !== ADMIN_MAP && !gone.includes(m)).map((m) => {
+  return pool.filter((m) => !gone.includes(m)).map((m) => {
     const why: string[] = [], pros: string[] = [], cons: string[] = []; let score = 0;
     const add = (n: number, t: string) => { score += n; why.push(t); (n >= 0 ? pros : cons).push(t); };
     const rec = (r: TeamRead) => r.maps.get(m) ?? { w: 0, l: 0 };
@@ -263,7 +263,12 @@ export function factsText(s: Series, us: number, them: number, rows: IntelRows, 
   const md = finished(rows.drafts, s.id, "maps"), cd = finished(rows.drafts, s.id, "civs");
   const L: string[] = [];
   L.push(`# ${s.code} (${s.label}), best of ${s.best_of}${size === 4 ? ", 4v4 show match" : ", 3v3"}. Brief for ${usR.name} against ${themR.name}. Phase: ${setPhase(s, rows)}. Score ${side === "a" ? s.score_a : s.score_b}–${side === "a" ? s.score_b : s.score_a}.`);
-  L.push(`Game 1 is always ${ADMIN_MAP}. Drafted maps: ${pool.map((m) => `${m} (${KIND_LABEL[findMap(m)?.kind ?? "open"]})`).join(", ")}. The loser of each game picks the next map from the drafted ones not played yet.`);
+  const admin = adminMap(size);
+  const kinds = pool.map((m) => `${m} (${KIND_LABEL[findMap(m)?.kind ?? "open"]})`).join(", ");
+  L.push(admin
+    ? `Game 1 is always ${admin} (the show match's admin map). Drafted maps: ${kinds}. The loser of each game picks the next map from the drafted ones not played yet.`
+    : `No admin map: all ${pool.length} maps are drafted (${kinds}). Each team bans and picks (Bo3: 3 bans and 1 pick each; Bo5: 2 and 2), then the draft picks game 1 at random from the last two maps. The loser of each game picks the next map from the set's maps not played yet.`);
+  if (md?.game1) L.push(`This set's game 1 (the draft's random pick): ${md.game1.name}.`);
   if (md) L.push(`This set's map draft: ${usR.name} picked ${picksOf(md, side).join(", ") || "-"}, banned ${bansOf(md, side).join(", ") || "-"}; ${themR.name} picked ${picksOf(md, otherSide(side)).join(", ") || "-"}, banned ${bansOf(md, otherSide(side)).join(", ") || "-"}.`);
   if (cd) L.push(`This set's civ draft: ${usR.name} has ${picksOf(cd, side).join(", ")}; ${themR.name} has ${picksOf(cd, otherSide(side)).join(", ")}. Bans: ${[...bansOf(cd, "a"), ...bansOf(cd, "b")].join(", ")}.`);
   const here = rows.games.filter((g) => g.series_id === s.id && g.winner).sort((a, b) => a.game - b.game);
@@ -271,13 +276,13 @@ export function factsText(s: Series, us: number, them: number, rows: IntelRows, 
   for (const g of here) for (const n of notesOf(rows, s.id, g.game)) L.push(`Crew note on this set's G${g.game} (won by ${g.winner === side ? usR.name : themR.name}): ${n}`);
   L.push("", teamBlock(themR, rows, "THEM"), "", teamBlock(usR, rows, "US"));
   L.push("", "## Map by map (them | us)");
-  for (const m of [ADMIN_MAP, ...pool]) L.push(`- ${m}: THEM ${mapText(themR, m)} | US ${mapText(usR, m)}`);
+  for (const m of [...(admin ? [admin] : []), ...pool]) L.push(`- ${m}: THEM ${mapText(themR, m)} | US ${mapText(usR, m)}`);
   // the event's meta
   const allPicks: string[] = [], allBans: string[] = [];
   for (const x of rows.all) { const d = finished(rows.drafts, x.id, "civs"); if (d && x.stage !== "show") { allPicks.push(...picksOf(d, "a"), ...picksOf(d, "b")); allBans.push(...bansOf(d, "a"), ...bansOf(d, "b")); } }
   if (allPicks.length) L.push("", `Event meta: most picked ${tally(allPicks).slice(0, 8).map((x) => `${x.name} ×${x.n}`).join(", ")}; most banned ${tally(allBans).slice(0, 6).map((x) => `${x.name} ×${x.n}`).join(", ")}.`);
   L.push("", "## Map tips (the organisers' team book)");
-  for (const m of [ADMIN_MAP, ...pool]) {
+  for (const m of [...(admin ? [admin] : []), ...pool]) {
     const t = MAP_TIPS[findMap(m)?.slug ?? ""];
     if (t) L.push(`- ${m}: ${t.tips.map((x) => `${x.b} ${x.t}`).join(" ")}${t.positions ? ` Positions: ${t.positions}` : ""}`);
   }

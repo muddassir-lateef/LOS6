@@ -8,12 +8,12 @@
 //   civInfo()       a civ's bonuses, unique units / techs, team bonus and what it lacks (lib/civRef.json)
 
 import REF from "./civRef.json";
-import { ADMIN_MAP } from "./cmPresets";
-import type { LiveDraft } from "./draft";
+import { adminMap } from "./cmPresets";
+import { game1Map, type LiveDraft } from "./draft";
 import { draftPicks } from "./seriesDrafts";
 import type { SeriesDraft } from "./seriesDrafts";
 import { played, type SeriesGame, type Side } from "./seriesGames";
-import type { Series } from "./series";
+import { teamSize, type Series } from "./series";
 
 export type CivInfo = { type: string; bonuses: string[]; units: string; techs: string[]; team: string; lacks: string[] };
 const CIVS = (REF as { civs: Record<string, CivInfo> }).civs;
@@ -25,7 +25,8 @@ export const other = (s: Side): Side => (s === "a" ? "b" : "a");
 const hostSide = (e: { side: "host" | "guest" }): Side => (e.side === "host" ? "a" : "b");
 
 export type SheetCiv = { civ: string; game: number | null; player: string | null; position: string | null; won: boolean | null };
-export type SheetMap = { game: number | null; map: string; by: Side | "admin"; winner: Side | null };
+/** by: the team that picked it, "admin" (the show match's Arabia) or "random" (the tournament's game 1, the draft's random pick) */
+export type SheetMap = { game: number | null; map: string; by: Side | "admin" | "random"; winner: Side | null };
 
 /** One set from one side's point of view. */
 export function seriesSheet(s: Series, side: Side, maps: LiveDraft | null, civs: LiveDraft | null, games: SeriesGame[]) {
@@ -40,7 +41,8 @@ export function seriesSheet(s: Series, side: Side, maps: LiveDraft | null, civs:
   const need = Math.floor(s.best_of / 2) + 1;
   const over = score.a >= need || score.b >= need;
   const nextGame = over ? null : Math.min(s.best_of, done.length + 1);
-  // the maps: Arabia (game 1, the admin's), then the drafted ones in pick order, each marked with its game once played
+  // the maps: game 1 (the draft's random pick; the show match's admin Arabia), then the picks in order, each marked with
+  // its game once played
   const mapPicks = (maps?.entries ?? []).filter((e) => e.action === "pick" || e.action === "steal");
   const playedMap = (name: string) => p.map(name)[0] ?? null;
   // after each game the team that lost picks the next map from the drafted ones left (migration 0093); the last one
@@ -48,13 +50,15 @@ export function seriesSheet(s: Series, side: Side, maps: LiveDraft | null, civs:
   const setMaps = new Set(mine.map((g) => (g.map ?? "").toLowerCase()).filter(Boolean));
   const left = mapPicks.map((e) => e.name).filter((m) => !setMaps.has(m.toLowerCase()));
   const nextRow = nextGame ? mine.find((g) => g.game === nextGame) : undefined;
-  const nextMap = nextGame ? nextRow?.map ?? (nextGame === 1 ? ADMIN_MAP : left.length === 1 ? left[0] : null) : null;
+  const admin = adminMap(teamSize(s));
+  const first = game1Map(maps, admin);
+  const nextMap = nextGame ? nextRow?.map ?? (nextGame === 1 ? first : left.length === 1 ? left[0] : null) : null;
   const prev = nextGame && nextGame > 1 ? done.find((g) => g.game === nextGame - 1) : undefined;
   const pick = nextGame && nextGame > 1 && prev && !nextRow?.map && left.length > 1
     ? { game: nextGame, side: (prev.winner === "a" ? "b" : "a") as Side, since: prev.updated_at, options: left }
     : null;
   const mapList: SheetMap[] = [
-    { game: 1, map: ADMIN_MAP, by: "admin", winner: playedMap(ADMIN_MAP)?.winner ?? null },
+    ...(first ? [{ game: 1, map: first, by: admin ? "admin" as const : "random" as const, winner: playedMap(first)?.winner ?? null }] : []),
     ...mapPicks.map((e) => ({ game: playedMap(e.name)?.game ?? null, map: e.name, by: hostSide(e), winner: playedMap(e.name)?.winner ?? null })),
   ];
   const bans = (d: LiveDraft | null, who: Side) => (d?.entries ?? []).filter((e) => (e.action === "ban" || e.action === "snipe") && hostSide(e) === who).map((e) => e.name);

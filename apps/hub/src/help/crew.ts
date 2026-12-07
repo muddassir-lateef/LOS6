@@ -254,7 +254,7 @@ The bin deletes a checkpoint (the event isn't changed). Copilot can list, save, 
 **Next** does the next thing for the set on air (or puts the next set on air), the way the crew would:
 1. Put the next set on air.
 2. Drafts: finished with random bans and picks.
-3. Game N: a valid line-up (Arabia for game 1, then drafted maps; drafted civs not played yet; game 1's players and positions dealt at random, then kept) is saved and the game starts. The who-wins prediction opens by itself, as in the real show.
+3. Game N: a valid line-up (game 1 on the map draft's random map, then drafted maps; drafted civs not played yet; game 1's players and positions dealt at random, then kept) is saved and the game starts. The who-wins prediction opens by itself, as in the real show.
 4. The game is over (the flow asks for the winner).
 5. The winner is saved: the score moves, the prediction pays out and its result goes on stream.
 6. Once a team has won: End series. Then Next puts the next set on air.
@@ -265,6 +265,7 @@ Watch Show flow, the overlays and phones between steps. **Play out this set** ru
 - **Who wins the set**: Team A, Team B or Random. **How close**: 2–0 (3–0 in the Grand Final), **Goes the distance** (2–1 / 3–2, in a random order), or Random (every game a coin flip).
 - **Game length**, **Changeover**, **Drafts**: how long each part takes.
 - **Realistic time** (on by default): each step moves the clock by its length, so a 40-minute game passes in a second and the Timing card, the schedule and the Break screen see real durations. Off: the steps happen in real time.
+- **Predictions and polls** (on by default): untick it and the automations stop opening who-wins predictions and polls while the simulation runs, so **Play them** (5 sets, every set left…) goes straight through. Tick it again at any point to try the predictions; ending the simulation turns it back on. Only the simulation: the real show is never affected.
 
 ## Time and the schedule
 - **Time passes** (+5 min to +2 h): every series timer, prediction and countdown moves that far into the past, as if that much time had gone by. Try a game running past its usual length, a break countdown running out, a prediction closing.
@@ -291,7 +292,7 @@ Under the controls, **Checkpoints** saves the event (or the simulation) at a mom
     summary: "Before game 1, each game, after the set and end of day: the order of buttons.",
     keywords: "series match scoreboard draft start game end game record game log result civs players flank pocket end series mvp recap crew note notes strat",
     body: `
-A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. The map and civ drafts happen **once per set**, before game 1. Arabia is always game 1.
+A set is a **Bo3** in the round robin (15 of them) or the **Bo5** Grand Final. The map and civ drafts happen **once per set**, before game 1. All ten maps are drafted (no admin map): each team bans and picks, then the draft picks **game 1 at random** from the last two maps; after each game the loser picks the next map. The 4v4 show match keeps Arabia as its game 1.
 
 The easy way is **Live → Show flow**, which walks you through these steps one button at a time ([Running a set with Show flow](/help/show-flow)). This page is the same set done by hand, in On air and Match.
 

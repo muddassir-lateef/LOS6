@@ -219,7 +219,7 @@ export const GUIDE = {
 - The **draft happens before that**, during the previous match. When it's ready, it shows on **Home** in the app for everyone on both teams: the captain opens it.
 
 ## The draft (captains)
-- Open **your own** team's draft (not the other captain's). **Map draft** first: game 1 is always Arabia; ban, then pick. Then the **civ draft**: two bans each, then a pick for every player in every game (9 each in a best of 3, 15 in the final, 12 in the 4v4 show match), in a snake.
+- Open **your own** team's draft (not the other captain's). **Map draft** first: all ten maps, bans and picks (three bans and one pick each in a best of 3), then the draft picks game 1 at random from the last two (the show match: Arabia is game 1, one ban and one pick each). Then the **civ draft**: two bans each, then a pick for every player in every game (9 each in a best of 3, 15 in the final, 12 in the 4v4 show match), in a snake.
 - **30 seconds a turn.** If time runs out, the site picks at random and it stands.
 - **No redo** for a wrong click or a random civ, even if the other team agrees. Plan with your team before you start.
 - Before each game, tell the crew who plays which civ and who is pocket.

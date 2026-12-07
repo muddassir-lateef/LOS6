@@ -101,6 +101,9 @@ export type Show = {
   look: "v1" | "v2";
   /** The casters muted themselves (phone remote / dashboard): scene audio presets keep them muted until unmuted. */
   castersMuted: boolean;
+  /** The simulator's "Predictions off": automations don't open polls or predictions while a simulation runs, so
+   *  "Play 5 sets" goes straight through (components/SimulatorBar.tsx; ending the simulation turns it back on). */
+  simNoPolls?: boolean;
   /** Highlights and replays play with their own sound (off by default: the casters talk over them). */
   replaySound: boolean;
   /** What the Prizes scene shows (prize ceremony, lib/prizeCeremony.ts): the awards, the draft board or the wheel. */

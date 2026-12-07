@@ -765,3 +765,5 @@
 .bc-still::before { content: ""; position: absolute; inset: -24px; background: url(/brand/v2/stone-still.webp) center / cover no-repeat; filter: blur(6px) brightness(.38) saturate(.85); }
 .bc-still::after { content: ""; position: absolute; inset: 0; background: radial-gradient(1250px 720px at 50% 60%, rgba(10,6,4,.62), rgba(10,6,4,.25) 70%, rgba(10,6,4,.5)); }
 .bc-avatar-photo { object-position: 50% 6%; }
+/* the tournament's map pool: ten maps, no admin panel, so the grid takes the full width */
+.bc-mp-grid.is-full { left: 110px; }

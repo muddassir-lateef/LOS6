@@ -57,12 +57,12 @@ export const TEAM_INTEL: TeamIntel[] = [
   },
   {
     team: "Karachi Berserkers", players: "Combo (captain) · Captain Alex · Alamdar",
-    target: "Alamdar first", strong: "Closed maps (Alex on Arena)", push: "Hit Alamdar early",
+    target: "The pocket", strong: "Closed maps (Alex on Arena)", push: "Open maps",
     points: [
       { b: "Don't underestimate them:", t: "they may not look strong on paper." },
       { b: "Captain Alex", t: "is very versatile: creative strategies done well, and excellent at re-booming. He does some funky stuff, especially on closed maps like Arena." },
       { b: "Combo", t: "is one of the better all-round players." },
-      { b: "Don't ignore Alamdar.", t: "Most teams will skip him to attack the others, and he'll punish them. Damage Alamdar first, then go for the pocket." },
+      { b: "Alamdar", t: "can punish teams that leave him alone." },
       { b: "Maps:", t: "they're strong on closed maps." },
     ],
   },
@@ -74,6 +74,7 @@ export const TEAM_INTEL: TeamIntel[] = [
       { b: "Their weak spot is roles:", t: "all of them like to be the pocket, and on the flanks their level drops a bit." },
       { b: "Play the meta against them, and hit lolzking early:", t: "his recovery is the weak point. Careful, though: he's good at going 3–4 archery ranges for a big army." },
       { b: "The Ruler", t: "tends to ignore the flank next to him and go straight for your pocket. Be ready." },
+      { b: "Dark", t: "is a very well-rounded player overall." },
       { b: "Maps:", t: "expect them to want Land Nomad, and they're strong on closed maps too." },
     ],
   },

@@ -795,17 +795,15 @@ const POSTERS: Poster[] = [
   {
     id: "maps", name: "Map pool", group: "Maps",
     render: () => {
-      const [admin, ...rest] = MAP_POOL;
       return (
         <>
-          <Head kicker={`Arabia is the admin pick · ${DRAFTED_WORD} more are drafted`} title="The Map Pool" />
-          <div className="ps-maps-hero"><img src={mapIcon(admin.slug)} alt="" /><div><span className="ps-kicker">Admin pick</span><b>{admin.name}</b><i>{admin.hook}</i></div></div>
-          <div className="ps-maps">
-            {rest.map((m) => (
+          <Head kicker={`${DRAFTED_WORD[0].toUpperCase() + DRAFTED_WORD.slice(1)} maps, all drafted · game 1 drawn at random`} title="The Map Pool" />
+          <div className="ps-maps is-ten">
+            {MAP_POOL.map((m) => (
               <div key={m.slug} className={`ps-map k-${m.kind}`}><img src={mapIcon(m.slug)} alt="" /><b>{m.name}</b><span>{KIND_LABEL[m.kind]}</span></div>
             ))}
           </div>
-          <p className="ps-note">Captains ban and pick on aoe2cm before every match</p>
+          <p className="ps-note">Captains ban and pick before every match; game 1 is drawn from the last two</p>
         </>
       );
     },

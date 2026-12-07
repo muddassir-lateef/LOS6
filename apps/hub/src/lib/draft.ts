@@ -27,7 +27,12 @@ export type LiveDraft = {
   next: number; // index of the turn being played
   done: boolean;
   isMaps: boolean;
+  /** the tournament's map draft: the map the draft picked at random from the last two, game 1 (lib/cmPresets.ts) */
+  game1?: { option: string | null; name: string; image: string | null } | null;
 };
+
+/** A set's game 1: the show match's admin map, else the map draft's random pick (null until it's made). */
+export const game1Map = (maps: LiveDraft | null | undefined, admin: string | null): string | null => admin ?? maps?.game1?.name ?? null;
 
 const act = (a: string): DraftAction => {
   const x = a.toLowerCase();
@@ -49,6 +54,10 @@ export function parse(d: any): LiveDraft {
   const turns: DraftTurn[] = (preset.turns ?? [])
     .map((t: any) => ({ side: sideOf(t.player), action: act(t.action ?? ""), hidden: !!t.hidden }))
     .filter((t: DraftTurn) => t.side !== "none" && t.action !== "other");
+  // the draft's own turn (aoe2cm's admin pick): one of the last two maps at random, game 1
+  const wantsGame1 = (preset.turns ?? []).some((t: any) => t.player === "NONE" && act(t.action ?? "") === "pick");
+  const g1 = (d.events ?? []).find((e: any) => e.player === "NONE" && act(e.actionType ?? "") === "pick" && e.chosenOptionId);
+  const game1 = g1 ? { option: g1.chosenOptionId as string, name: options.get(g1.chosenOptionId)?.name ?? pretty(g1.chosenOptionId), image: options.get(g1.chosenOptionId)?.image ?? null } : null;
   const entries: DraftEntry[] = (d.events ?? [])
     .filter((e: any) => e.actionType && act(e.actionType) !== "other" && (e.player === "HOST" || e.player === "GUEST"))
     .map((e: any) => {
@@ -71,8 +80,9 @@ export function parse(d: any): LiveDraft {
     entries,
     turns,
     next: entries.length,
-    done: entries.length >= turns.length && turns.length > 0,
+    done: entries.length >= turns.length && turns.length > 0 && (!wantsGame1 || !!game1),
     isMaps,
+    game1,
   };
 }
 

@@ -5,8 +5,8 @@
 //   · inside cover: whose book it is, the team's sets (day, time, cabin), how the book works, the rules at the station
 //   · the map guide: a page per map (lib/mapDetails.ts): the labelled picture, what's yours and what's nobody's, the
 //     LOS6 version, the organisers' tips, and lines for the team's own strategy on it
-//   · a page per set: what to look out for (free lines), QR codes to the set's map draft and civ draft with this
-//     team's competitive intelligence (pages/Cabin.tsx ?series=&t=&draft=), the plan (who plays what, flank or
+//   · a page per set: what to look out for (free lines), one QR code to the set's map and civ drafts with this
+//     team's competitive intelligence (pages/Cabin.tsx ?series=&t=&ti=&draft=set), the plan (who plays what, flank or
 //     pocket, on each map, and what to open with), free lines
 //   · notes pages only if needed to make the book a multiple of 4 pages (for folding), and a back cover
 // Little to fill in: lines to write on. Public data only (teams, schedule, maps).
@@ -269,18 +269,19 @@ function Inside({ t, sets, vs, cabin, n, show }: { t: T; sets: Series[]; vs: (s:
 function MapPage({ t, slug, n, open }: { t: T; slug: string; n: number; open?: string[] }) {
   const m = mapDetail(slug), pool = MAP_POOL.find((x) => x.slug === slug);
   if (!m || !pool) return null;
-  const admin = pool.name === ADMIN_MAP;
+  // the map guide's first page carries its introduction (the tournament has no admin map: all ten are drafted)
+  const first = MAP_POOL[0]?.slug === slug;
   return (
     <Page t={t} title="The map guide" n={n} cls="bk-mappage">
       <div className="bk-mp-head">
-        <span className={`bk-kind k-${pool.kind}`}>{admin ? "Game 1 · admin map" : KIND_LABEL[pool.kind]}</span>
+        <span className={`bk-kind k-${pool.kind}`}>{KIND_LABEL[pool.kind]}</span>
         <h2>{m.name}</h2>
-        {admin && <p className="bk-mp-intro"><b>Exclusive intel.</b> {TIPS_INTRO}</p>}
+        {first && <p className="bk-mp-intro"><b>Exclusive intel.</b> {TIPS_INTRO}</p>}
         <p>{pool.hook}{m.start !== STD_START ? ` · Start: ${m.start.replace(STD_START + "; ", "standard, plus ")}` : ""}</p>
       </div>
       {m.glance && (
         <div className="bk-glance">
-          <span><Compass /><small>Type</small><b>{admin ? "Open · admin" : KIND_LABEL[pool.kind]}</b></span>
+          <span><Compass /><small>Type</small><b>{KIND_LABEL[pool.kind]}</b></span>
           <span><Shield /><small>Walls</small><b>{m.glance.walls}</b></span>
           <span><Waves /><small>Water</small><b>{m.glance.water}</b></span>
           <span><Gem /><small>Relics</small><b>{m.glance.relics}</b></span>
@@ -310,10 +311,15 @@ function VsHead({ s, opp, t }: { s: Series; opp: T | null; t: T }) {
 const Circles = ({ opts }: { opts: string[] }) => <span className="bk-circles">{opts.map((o) => <i key={o}>{o}</i>)}</span>;
 
 /**
- * The draft order for each side of a set (lib/cmPresets.ts): Team A is aoe2cm's host. Map draft: A bans, B bans,
- * B picks, A picks. Civ draft: bans A B B A, then picks in a snake starting with A.
+ * The draft order for each side of a set (lib/cmPresets.ts): Team A is aoe2cm's host. Map draft (the tournament):
+ * A bans, B bans, B picks, A picks, then bans A B B A (Bo5: picks A B, bans A B), and game 1 is drawn at random from
+ * the last two. The show match: A bans, B bans, B picks, A picks. Civ draft: bans A B B A, then picks in a snake from A.
  */
 const DRAFT_ORDER: Record<"a" | "b", string> = {
+  a: "You're Team A: you ban first in both drafts, make the last map ban and pick the first civ; they pick the first map. Game 1 is drawn at random from the last two maps.",
+  b: "You're Team B: they ban first in both drafts, make the last map ban and pick the first civ; you pick the first map. Game 1 is drawn at random from the last two maps.",
+};
+const SHOW_DRAFT_ORDER: Record<"a" | "b", string> = {
   a: "You're Team A: you ban first in both drafts and pick the first civ; they pick the first map.",
   b: "You're Team B: they ban first in both drafts and pick the first civ; you pick the first map.",
 };
@@ -327,15 +333,19 @@ function useQr(url: string) {
   return src;
 }
 
-/** A set's QR code: its map or civ draft with this team's competitive intelligence (pages/Cabin.tsx). */
+/** A set's QR code: both its drafts with this team's competitive intelligence (pages/Cabin.tsx). ?draft=set follows
+ *  the set: the maps during the map draft, then the civs, on one code. */
 /** The address is final once printed: the set code and the team (its name and, if it's renamed later, its number),
  *  never a draft id, so the page finds whatever official draft the set has when it's scanned. */
-function DraftQr({ s, t, ti, kind }: { s: Series; t: T; ti: number; kind: "maps" | "civs" }) {
-  const qr = useQr(`${PUBLIC_SITE}/cabin?series=${s.code}&t=${teamSlug(t.name)}&ti=${ti}&draft=${kind}`);
+function DraftQr({ s, t, ti }: { s: Series; t: T; ti: number }) {
+  const qr = useQr(`${PUBLIC_SITE}/cabin?series=${s.code}&t=${teamSlug(t.name)}&ti=${ti}&draft=set`);
   return (
     <div className="bk-qr">
       {qr ? <img src={qr} alt="" /> : <i />}
-      <span><b>{kind === "maps" ? "Map draft" : "Civ draft"}</b><small>{kind === "maps" ? "Each map: their picks and bans, both records" : "Their favourite civs, their bans, what their picks lack"}</small></span>
+      <span>
+        <b>Map and civ drafts</b>
+        <small>One code for both, live as the set goes. Map draft: each map, their picks and bans, both records. Civ draft: their favourite civs, their bans, what their picks lack.</small>
+      </span>
     </div>
   );
 }
@@ -346,11 +356,11 @@ function SetPage({ t, ti, s, opp, side, games, n, sample }: { t: T; ti: number; 
   return (
     <Page t={t} title={s.code} n={n} cls={`bk-setpage${s.best_of > 3 ? " is-bo5" : ""}`}>
       <VsHead s={s} opp={opp} t={t} />
-      {side && <p className="bk-order">{DRAFT_ORDER[side]}</p>}
+      {side && <p className="bk-order">{(isShowMatch(s) ? SHOW_DRAFT_ORDER : DRAFT_ORDER)[side]}</p>}
       <Sub title="Before the draft" when="what to look out for" />
       <div className="bk-lines bk-l3" />
       <Sub title="The drafts" when="scan on your phone: live, with their habits" />
-      <div className={`bk-qrs${sample ? " is-locked" : ""}`}><DraftQr s={s} t={t} ti={ti} kind="maps" /><DraftQr s={s} t={t} ti={ti} kind="civs" /></div>
+      <div className={`bk-qrs${sample ? " is-locked" : ""}`}><DraftQr s={s} t={t} ti={ti} /></div>
       <Sub title="The plan" when="a civ for each player on each map · circle F (flank) or P (pocket)" />
       <table className="bk-plan">
         <thead>
@@ -359,7 +369,7 @@ function SetPage({ t, ti, s, opp, side, games, n, sample }: { t: T; ti: number; 
         <tbody>
           {games.map((g) => (
             <tr key={g}>
-              <th><em>G{g}</em>{g === 1 ? <b>Arabia</b> : <i className="bk-plan-map" />}</th>
+              <th><em>G{g}</em>{g === 1 && isShowMatch(s) ? <b>{ADMIN_MAP}</b> : <i className="bk-plan-map" />}{g === 1 && !isShowMatch(s) && <small className="bk-plan-g1">drawn at random</small>}</th>
               {players.map((p) => <td key={p.user_id}><i className="bk-plan-civ" /><Circles opts={["F", "P"]} /></td>)}
               <td className="bk-plan-opp"><i className="bk-plan-civ" /></td>
             </tr>

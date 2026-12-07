@@ -126,7 +126,7 @@ ok("dashboard clock 30 s fast: start comes back to now, recording the winner sti
     const dc = await D.draftedCivs(r0.id);
     ok("…9 civs a team, all different", dc?.a.length === 9 && dc.b.length === 9 && new Set([...dc.a, ...dc.b]).size === 18, JSON.stringify(dc));
     const md = (await supabase.from("series_drafts").select("result").eq("series_id", r0.id).eq("kind", "maps").is("voided_at", null).single()).data?.result;
-    ok("…the map draft: 2 bans, 2 picks, finished, no Arabia", md?.done && md.entries.filter((e) => e.action === "ban").length === 2 && md.entries.filter((e) => e.action === "pick").length === 2 && !md.entries.some((e) => e.name === "Arabia"));
+    ok("…the map draft: 6 bans, 2 picks, finished, game 1 drawn from the two left", md?.done && md.entries.filter((e) => e.action === "ban").length === 6 && md.entries.filter((e) => e.action === "pick").length === 2 && !!md.game1 && !md.entries.some((e) => e.name === md.game1.name));
     await r.undo();
     const left = (await supabase.from("series_drafts").select("draft_id, voided_at").eq("series_id", r0.id)).data ?? [];
     ok("Undo: the random drafts are gone, the unfinished civ draft is back", left.length === 1 && left[0].draft_id.startsWith("FNrun") && !left[0].voided_at, JSON.stringify(left));

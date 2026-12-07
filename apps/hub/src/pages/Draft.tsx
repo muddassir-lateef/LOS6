@@ -15,15 +15,16 @@ import QRCode from "qrcode";
 import { Check, ChevronLeft, ChevronRight, Copy, Crown, Dices, Eye, Link2, Loader2, Lock, Map as MapIcon, Plus, RotateCcw, Search, Shield, Swords, Timer, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
-import { ADMIN_MAP, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
+import { ADMIN_MAP, adminMap, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
 import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSetDraft, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
-import { useAoeDraft, type LiveDraft } from "../lib/draft";
-import { civRole, roleCounts } from "../lib/civRoles";
+import { game1Map, useAoeDraft, type LiveDraft } from "../lib/draft";
+import { catsOf, useCivCats, type CivCat } from "../lib/civCats";
+import { CatBuilder, CatCount } from "./DraftCats";
 import "./draft.css";
 import { SITE_URL } from "../lib/site";
 
@@ -40,10 +41,21 @@ export function DraftPage() {
   const id = q.get("d") ?? "";
   const as = q.get("as");
   const role: Role = as === "a" ? "HOST" : as === "b" ? "GUEST" : "SPEC";
+  // One link, both stages: the address stays the set's link while the page moves from the map draft to the civ
+  // draft in place (no reload). `peek` looks back at the finished map draft from the civ draft, read-only.
+  const [stage, setStage] = useState<{ cur: string; maps: string | null; moved: boolean }>({ cur: id, maps: null, moved: false });
+  const [peek, setPeek] = useState(false);
+  const toCivs = (civId: string) => {
+    setPeek(false);
+    setStage((s) => ({ cur: civId, maps: s.cur, moved: true }));
+  };
+  const room = peek && stage.maps
+    ? <Room key={`peek-${stage.maps}`} id={stage.maps} want="SPEC" peek onBack={() => setPeek(false)} />
+    : <Room key={stage.cur} id={stage.cur} want={role} onNext={toCivs} entered={stage.moved} onPeekMaps={(maps) => { setStage((s) => ({ ...s, maps })); setPeek(true); }} />;
   return (
     <div className="cm">
       <div className="cm-bg" aria-hidden />
-      {id || q.get("demo") ? <Room id={id} want={role} /> : <Lobby />}
+      {id || q.get("demo") ? room : <Lobby />}
     </div>
   );
 }
@@ -148,8 +160,11 @@ function Lobby() {
         <div className="cm-kinds stages" aria-label="The two stages of a set's draft">
           <div className="cm-kind orn">
             <b><i className="cm-stage-n">1</i> Map draft</b>
-            <span>Once per set. Arabia is game 1, then each team bans one map and picks one (two in the Bo5 Grand Final).</span>
-            <em><Shield size={13} /> 1 ban · <Crown size={13} /> 1 pick each</em>
+            {sel && teamSize(sel.s) >= 4
+              ? <><span>Once per set. {ADMIN_MAP} is game 1 (the admin map), then each team bans one map and picks one.</span><em><Shield size={13} /> 1 ban · <Crown size={13} /> 1 pick each</em></>
+              : sel && sel.s.best_of >= 5
+                ? <><span>Once per set, all ten maps. Each team bans two and picks two, then the draft picks game 1 at random from the last two maps.</span><em><Shield size={13} /> 2 bans · <Crown size={13} /> 2 picks each · <Dices size={13} /> random game 1</em></>
+                : <><span>Once per set, all ten maps. Each team bans three and picks one (two each in the Bo5 final), then the draft picks game 1 at random from the last two maps.</span><em><Shield size={13} /> 3 bans · <Crown size={13} /> 1 pick each · <Dices size={13} /> random game 1</em></>}
           </div>
           <ChevronRight className="cm-stage-arrow" aria-hidden />
           <div className="cm-kind orn">
@@ -299,7 +314,9 @@ const CIV_OPTS: Opt[] = CIVS.map((c) => ({ id: c, name: c, img: civPortrait(c), 
 const optOf = (isMaps: boolean, id: string): Opt =>
   (isMaps ? ALL_MAP_OPTS : CIV_OPTS).find((o) => o.id === id) ?? { id, name: id, img: isMaps ? "" : civPortrait(id), badge: isMaps ? undefined : civEmblem(id) };
 
-const sideOf = (p: string) => (p === "HOST" ? "a" : "b");
+/** a turn's team: a (host), b (guest), or n: the draft's own turn (the tournament map draft's random game 1) */
+const sideOf = (p: string) => (p === "HOST" ? "a" : p === "GUEST" ? "b" : "n");
+const nameOf = (names: { a: string; b: string }, p: string) => (sideOf(p) === "n" ? "The draft" : names[sideOf(p) as "a" | "b"]);
 const verb = (a?: string) => ((a ?? "").toLowerCase() === "ban" ? "ban" : "pick");
 
 /** A long name (Burgundians, Lithuanians) is set a little smaller so it fits on its tile instead of being cut. */
@@ -317,7 +334,19 @@ function demoState(): CmState | null {
   return { nameHost: "Lahore Samurai", nameGuest: "Peshawar Huskarls", hostConnected: true, guestConnected: true, hostReady: true, guestReady: true, events, preset };
 }
 
-function Room({ id, want }: { id: string; want: Role }) {
+type RoomProps = {
+  id: string; want: Role;
+  /** the map draft is done: carry on to its civ draft on this page */
+  onNext?: (civId: string) => void;
+  /** arrived here from the map draft (plays the stage's entrance) */
+  entered?: boolean;
+  /** the civ draft: look back at its finished map draft */
+  onPeekMaps?: (mapId: string) => void;
+  /** looking back at the map draft from the civ draft */
+  peek?: boolean; onBack?: () => void;
+};
+
+function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps) {
   const demoBase = useMemo(demoState, []);
   const [demoReady, setDemoReady] = useState(false);
   // ?demo&ready=0: before the start, the other captain not ready yet
@@ -344,36 +373,47 @@ function Room({ id, want }: { id: string; want: Role }) {
   const color = (name?: string) => [...teams, ...showTeams].find((t) => t.name === name)?.color;
   const allDrafts = useSeriesDrafts();
 
-  // One link for the set: a finished map draft moves on to the civ draft. Captains always go; watchers go
-  // when they saw the map draft finish (someone opening an old map draft later stays to look at it).
-  const nextId = isMaps && rec ? rec.next_draft ?? (!rec.practice ? officialDraft(allDrafts, rec.series_id, "civs")?.draft_id ?? null : null) : null;
+  // One link for the set: a finished map draft carries on to the civ draft on this same page. Watching it finish,
+  // everyone gets a few seconds on the maps first; opening the link later goes straight to the civ draft.
+  const nextId = isMaps && rec && !peek ? rec.next_draft ?? (!rec.practice ? officialDraft(allDrafts, rec.series_id, "civs")?.draft_id ?? null : null) : null;
   const sawRunning = useRef(false);
   if (state && !done) sawRunning.current = true;
-  const nextUrl = nextId ? `/draft?d=${nextId}${want === "HOST" ? "&as=a" : want === "GUEST" ? "&as=b" : ""}` : "";
   const [goIn, setGoIn] = useState<number | null>(null);
   useEffect(() => {
-    if (!done || !nextUrl || (want === "SPEC" && !sawRunning.current)) return;
-    let n = 5;
+    if (!done || !nextId || !onNext) return;
+    if (!sawRunning.current) { onNext(nextId); return; }
+    let n = 4;
     setGoIn(n);
-    const t = setInterval(() => { n -= 1; setGoIn(n); if (n <= 0) { clearInterval(t); location.replace(nextUrl); } }, 1000);
+    const t = setInterval(() => { n -= 1; setGoIn(n); if (n <= 0) { clearInterval(t); onNext(nextId); } }, 1000);
     return () => clearInterval(t);
-  }, [done, nextUrl, want]);
+  }, [done, nextId, onNext]);
+
+  // lock-in: the turn that just landed gets its moment (not the ones already there when the page opened)
+  const seen = useRef<number | null>(null);
+  const nEvents = state?.events.length ?? 0;
+  if (state && seen.current === null) seen.current = nEvents;
+  const fresh = seen.current !== null && nEvents > seen.current ? nEvents - 1 : -1;
 
   // The civ draft shows the set's maps: from the map draft that leads here (or the set's official one).
   const mapRow = !isMaps && state && rec ? allDrafts?.find((r) => r.next_draft === id) ?? (!rec.practice ? officialDraft(allDrafts, rec.series_id, "maps") : null) : null;
   const savedMaps = (mapRow?.result ?? null) as LiveDraft | null;
   const liveMaps = useAoeDraft(savedMaps || demoBase ? "" : mapRow?.draft_id ?? "");
-  const mapDraft = demoBase && !isMaps ? DEMO_MAPS : savedMaps ?? liveMaps.draft;
+  const mapDraft = demoBase && !isMaps ? (q.get("size") === "4" ? DEMO_SHOW_MAPS : DEMO_MAPS) : savedMaps ?? liveMaps.draft;
+  // the set's admin map: the show match's Arabia; the tournament has none (game 1 is the map draft's random pick)
+  const setSeries = rec ? allSeries.find((x) => x.id === rec.series_id) : undefined;
+  const admin = adminMap(setSeries ? teamSize(setSeries) : Number(q.get("size")) || 3);
+  const firstMap = game1Map(mapDraft, admin);
 
-  // Dota-style civ search: type anywhere to filter; the grid stays put, the rest fades.
+  // Dota-style search (civs and maps): type anywhere to filter; the grid stays put, the rest fades.
   const [query, setQuery] = useState("");
-  const [role, setRole] = useState<RoleFilter>("all");
+  // the captain's own categories (pages/DraftCats.tsx): built before the civ draft, its filters and dots
+  const [role, setRole] = useState<string>("all");
+  const [cats, setCats] = useCivCats(captain && state && !isMaps ? (me === "HOST" ? state.nameHost : state.nameGuest) : null);
   const [hl, setHl] = useState(0);
   const [primed, setPrimed] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => { setHl(0); setPrimed(false); }, [query, role]);
   useEffect(() => {
-    if (isMaps) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey || t === search.current || t?.closest("input, textarea, select")) return;
@@ -381,27 +421,28 @@ function Room({ id, want }: { id: string; want: Role }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isMaps]);
+  }, []);
 
   if (!state) return (<><TopBar /><div className="cm-wait">{conn === "lost" ? <><WifiOff /> Can't reach aoe2cm.net. Retrying…</> : <><Loader2 className="spin" /> Joining the draft…</>}</div></>);
 
   const taken = new Map<string, CmEvent>();
   state.events.forEach((e) => e.chosenOptionId && taken.set(e.chosenOptionId, e));
   const names = { a: state.nameHost, b: state.nameGuest };
-  const whoTurn = turn ? names[sideOf(turn.player)] : "";
+  const whoTurn = turn ? nameOf(names, turn.player) : "";
+  const randomTurn = !!turn && sideOf(turn.player) === "n";
+  const g1Event = state.events.find((e) => sideOf(e.player) === "n" && e.chosenOptionId);
+  const randomG1 = g1Event ? optOf(true, g1Event.chosenOptionId!).name : null;
+  const hasRandom = state.preset.turns.some((t) => sideOf(t.player) === "n");
   const as = want === "HOST" ? "&as=a" : want === "GUEST" ? "&as=b" : "";
   // the civ pool, with what the search matches (in the pool's own order)
   const pool = isMaps ? poolOpts(state) : CIV_OPTS;
   const qn = query.trim().toLowerCase();
   const matchOf = (o: Opt) => {
-    if (isMaps) return true;
-    const r = civRole(o.name);
-    if (role === "archer" && !r.archer) return false;
-    if (role === "cav" && !r.cav) return false;
-    if (role === "paladin" && r.cav !== "paladin") return false;
-    return !qn || o.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(qn)) || o.name.toLowerCase().includes(qn);
+    const cat = isMaps || role === "all" ? null : cats.find((c) => c.id === role);
+    if (cat && !cat.civs.includes(o.name)) return false;
+    return !qn || o.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(qn)) || o.name.toLowerCase().includes(qn) || (isMaps && !!o.sub && o.sub.toLowerCase().startsWith(qn));
   };
-  const filtering = !isMaps && (!!qn || role !== "all");
+  const filtering = !!qn || (!isMaps && cats.some((c) => c.id === role));
   const hits = filtering ? pool.filter((o) => matchOf(o) && !taken.has(o.id)) : [];
   const hlOpt = hits.length ? hits[Math.min(hl, hits.length - 1)] : null;
   const teamPicks = (side: "a" | "b") => state.events.filter((e) => e.chosenOptionId && verb(e.actionType) === "pick" && sideOf(e.player) === side).map((e) => optOf(false, e.chosenOptionId!).name);
@@ -419,6 +460,7 @@ function Room({ id, want }: { id: string; want: Role }) {
     setSending(null);
   }
 
+  const prep = !isMaps && captain && !started && !state.events.length && !done;
   const thing = isMaps ? "map" : "civ";
   // a captain's own count: "pick 4 of 9"
   const mine = (k: "ban" | "pick") => {
@@ -426,25 +468,27 @@ function Room({ id, want }: { id: string; want: Role }) {
     return { n: all.filter(({ i }) => i < state.events.length).length + 1, of: all.length };
   };
   const myNext = captain && turn ? state.preset.turns.findIndex((t, i) => i >= state.events.length && t.player === me) : -1;
-  const active = turn && started && !done ? sideOf(turn.player) : null;
+  const active = turn && started && !done && !randomTurn ? (sideOf(turn.player) as "a" | "b") : null;
   const act = turn ? verb(turn.action) : "pick";
   const title = state.preset.name.replace(/^LOS6 /, "").split(" · ").slice(0, 2).join(" · ");
 
   // the line under the captains (aoe2cm's message): whose turn it is and what a click does
   const msg = done
-    ? { tone: "done", big: isMaps && nextUrl ? "Maps drafted" : "Draft complete", small: isMaps ? nextUrl ? (goIn !== null ? `On to the civ draft in ${Math.max(0, goIn)}…` : "The civ draft is next, on this same link.") : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
+    ? { tone: "done", big: peek ? "The map draft" : isMaps && nextId ? "Maps drafted" : "Draft complete", small: peek ? "Finished: the maps this set's civ draft is for." : isMaps ? nextId ? (goIn !== null ? `The civ draft starts here in ${Math.max(0, goIn)}…` : "The civ draft is next, right here.") : hasRandom ? `Game 1 is ${randomG1 ?? "the random map"}, picked at random from the last two. After each game, the loser picks the next map from the picks above.` : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
     : !started && captain && !state.events.length
       ? iAmReady
-        ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}. The draft starts as soon as they're ready too.` }
-        : { tone: "ready", big: "Ready to draft?", small: `${others.length ? `${others.join(" and ")} isn't ready yet.` : `${names[mySide === "a" ? "b" : "a"]} is ready.`} Press when your team is set: the draft starts once both captains are ready, and each turn has 30 seconds.` }
+        ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}.${prep ? " You can still change your categories." : " The draft starts when they're ready too."}` }
+        : { tone: "ready", big: prep ? "Make your categories" : "Ready to draft?", small: `${others.length ? `${others.join(" and ")} isn't ready yet` : `${names[mySide === "a" ? "b" : "a"]} is ready`} · the draft starts when both captains are ready${prep ? "" : ", 30 seconds a turn"}.` }
     : !started
       ? { tone: "wait", big: state.events.length ? "Paused" : "Waiting for the captains", small: `Waiting for ${missing.map((s) => names[s]).join(" and ")}. It starts by itself.` }
+      : randomTurn
+        ? { tone: "theirs", big: "Picking game 1 at random…", small: "The draft picks one of the last two maps." }
       : myTurn
         ? { tone: `mine ${act}`, big: `Your turn: ${act.toUpperCase()} a ${thing}`, small: act === "ban" ? `Ban ${mine("ban").n} of ${mine("ban").of}. A banned ${thing} is gone for both teams.` : isMaps ? `Pick ${mine("pick").n} of ${mine("pick").of}: your team's map for a game.` : `Pick ${mine("pick").n} of ${mine("pick").of}: a civ for one of your players. A taken civ is gone for the other team.` }
         : { tone: "theirs", big: `${whoTurn} ${act === "ban" ? "is banning" : "is picking"} a ${thing}`, small: !captain ? "" : myNext < 0 ? "You have no turns left." : myNext === state.events.length + 1 ? `You're next: ${verb(state.preset.turns[myNext].action)}.` : `Your next turn (${verb(state.preset.turns[myNext].action)}) is in ${myNext - state.events.length} turns.` };
 
   return (
-    <div className={`rm ${captain && !done ? "captain" : "watch"} ${isMaps ? "maps" : "civs"}`}>
+    <div className={`rm${prep ? " prep" : ""} ${captain && !done ? "captain" : "watch"} ${isMaps ? "maps" : "civs"}${entered ? " entering" : ""}`}>
       <TopBar back={!captain}>
         <span className={`cm-conn ${conn}`}>{conn === "live" || conn === "final" ? <Wifi size={14} /> : <WifiOff size={14} />}{conn === "live" ? "Live" : conn === "final" ? "Final" : conn === "lost" ? "Reconnecting" : "Connecting"}</span>
         {captain ? <span className={`cm-chip you ${sideOf(me)}`}><Crown size={14} /> {me === "HOST" ? names.a : names.b} captain</span> : <span className="cm-chip"><Eye size={14} /> Watching</span>}
@@ -463,27 +507,30 @@ function Room({ id, want }: { id: string; want: Role }) {
           <span>{title}{rec?.practice && <span className="cm-practice-tag">Practice</span>}</span>
           <small><b style={{ color: color(names.a) }}>{names.a}</b> <i>vs</i> <b style={{ color: color(names.b) }}>{names.b}</b></small>
         </h1>
-        <Timeline state={state} names={names} me={captain ? me : null} />
-        {!isMaps && <SetMaps draft={mapDraft} names={names} color={color} />}
+        <Timeline state={state} names={names} me={captain ? me : null} fresh={fresh}
+          before={!isMaps && (mapRow || demoBase) ? { label: "Maps", done: true, onClick: mapRow && onPeekMaps ? () => onPeekMaps(mapRow.draft_id) : undefined } : undefined}
+          after={isMaps && (nextId || peek || demoBase) ? { label: "Civs", done: !!peek, onClick: peek ? onBack : undefined } : undefined} />
+        {!isMaps && <SetMaps draft={mapDraft} first={firstMap} />}
       </header>
 
-      <section className="rm-panels">
-        <Captain side="a" name={names.a} color={color(names.a)} state={state} isMaps={isMaps} active={active === "a"} you={captain && me === "HOST"} picks={isMaps ? null : teamPicks("a")} />
-        <Captain side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={active === "b"} you={captain && me === "GUEST"} picks={isMaps ? null : teamPicks("b")} />
-      </section>
+      {!prep && <section className="rm-panels">
+        <Captain side="a" name={names.a} color={color(names.a)} state={state} isMaps={isMaps} active={active === "a"} you={captain && me === "HOST"} picks={isMaps ? null : teamPicks("a")} fresh={fresh} cats={cats} />
+        <Captain side="b" name={names.b} color={color(names.b)} state={state} isMaps={isMaps} active={active === "b"} you={captain && me === "GUEST"} picks={isMaps ? null : teamPicks("b")} fresh={fresh} cats={cats} />
+      </section>}
 
-      <div className={`rm-bar${isMaps ? "" : " with-find"}`}>
+      <div className={`rm-bar${prep ? "" : " with-find"}`}>
       <div className={`rm-msg ${msg.tone}`} role="status" aria-live="polite">
         {started && !done && <Clock value={clock} />}
         <div><b>{msg.tone === "done" && <Check size={20} />}{msg.big}</b>{msg.small && <span>{msg.small}</span>}</div>
         {msg.tone === "ready" && <button className="cm-btn gold big rm-ready" onClick={pressReady}><Check size={18} /> I'm ready</button>}
-        {done && nextUrl && <a className="cm-btn gold rm-ready" href={nextUrl}>Civ draft <ChevronRight size={18} /></a>}
+        {done && nextId && onNext && <button className="cm-btn gold rm-ready" onClick={() => onNext(nextId)}>Civ draft <ChevronRight size={18} /></button>}
+        {peek && onBack && <button className="cm-btn gold rm-ready" onClick={onBack}>Back to the civ draft <ChevronRight size={18} /></button>}
       </div>
-        {!isMaps && (
+        {!prep && (
           <div className={`rm-find${filtering ? " on" : ""}`}>
             <label className="rm-search">
               <Search size={16} aria-hidden />
-              <input ref={search} value={query} placeholder="Type to find a civ" aria-label="Find a civ" spellCheck={false} autoComplete="off"
+              <input ref={search} value={query} placeholder={`Type to find a ${thing}`} aria-label={`Find a ${thing}`} spellCheck={false} autoComplete="off"
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") { setQuery(""); setRole("all"); (e.target as HTMLInputElement).blur(); }
@@ -493,11 +540,13 @@ function Room({ id, want }: { id: string; want: Role }) {
                 }} />
               {query && <button className="rm-clear" aria-label="Clear" onClick={() => { setQuery(""); search.current?.focus(); }}><X size={14} /></button>}
             </label>
-            <div className="rm-roles-f" role="group" aria-label="Show">
-              {ROLE_FILTERS.map((f) => <button key={f.id} className={`rm-rf ${f.id}${role === f.id ? " on" : ""}`} aria-pressed={role === f.id} onClick={() => setRole(role === f.id ? "all" : f.id)}>{f.label}</button>)}
-            </div>
+            {captain && !isMaps && cats.length > 0 && (
+              <div className="rm-roles-f" role="group" aria-label="Your categories">
+                {cats.map((c) => <button key={c.id} className={`rm-rf${role === c.id ? " on" : ""}`} style={{ ["--cc" as string]: c.color }} aria-pressed={role === c.id} onClick={() => setRole(role === c.id ? "all" : c.id)}><i />{c.name}</button>)}
+              </div>
+            )}
             <span className="rm-find-hint" aria-live="polite">
-              {filtering ? (hlOpt ? (myTurn ? (primed ? <>Enter again to <b>{act}</b> {hlOpt.name}</> : <>{hits.length} found · Enter to choose <b>{hlOpt.name}</b></>) : <>{hits.length} found</>) : "No free civ matches") : ""}
+              {filtering ? (hlOpt ? (myTurn ? (primed ? <>Enter again to <b>{act}</b> {hlOpt.name}</> : <>{hits.length} found · Enter to choose <b>{hlOpt.name}</b></>) : <>{hits.length} found</>) : `No free ${thing} matches`) : ""}
             </span>
           </div>
         )}
@@ -513,9 +562,10 @@ function Room({ id, want }: { id: string; want: Role }) {
         </div>
       )}
 
-      <section className={`rm-pool${myTurn ? ` armed act-${act}` : ""}${filtering ? " filtering" : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
+      {prep && <CatBuilder cats={cats} setCats={setCats} suggest={[...(firstMap ? [firstMap] : []), ...(mapDraft?.entries ?? []).filter((e) => e.action === "pick").map((e) => e.name)]} />}
+      {!prep && <section className={`rm-pool${myTurn ? ` armed act-${act}` : ""}${filtering ? " filtering" : ""}`} aria-label={isMaps ? "Maps" : "Civilisations"}>
         <div className="rm-grid">
-          {isMaps && (
+          {isMaps && !hasRandom && (
             <span className="rm-opt admin" aria-disabled title={`${ADMIN_MAP}: game 1, chosen by the admins`}>
               <Tile o={{ id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia"), sub: "Game 1" }} isMaps />
               <Lock className="rm-lock" size={14} />
@@ -524,18 +574,19 @@ function Room({ id, want }: { id: string; want: Role }) {
           {pool.map((o) => {
             const t = taken.get(o.id);
             const hit = filtering && matchOf(o);
+            const stamp = !!t && fresh >= 0 && state.events[fresh]?.chosenOptionId === o.id;
             return (
-              <button key={o.id} className={`rm-opt${t ? ` taken ${verb(t.actionType)} ${sideOf(t.player)}` : ""}${sending === o.id ? " sending" : ""}${filtering ? (hit ? " hit" : " dim") : ""}${hlOpt?.id === o.id ? ` hl${primed ? " primed" : ""}` : ""}`}
+              <button key={o.id} className={`rm-opt${t ? ` taken ${sideOf(t.player) === "n" ? "game1" : verb(t.actionType)} ${sideOf(t.player)}` : ""}${stamp ? " fresh" : ""}${sending === o.id ? " sending" : ""}${filtering ? (hit ? " hit" : " dim") : ""}${hlOpt?.id === o.id ? ` hl${primed ? " primed" : ""}` : ""}`}
                 disabled={!!t || !myTurn || !!sending} onClick={() => choose(o.id)}
-                aria-label={t ? `${o.name}: ${verb(t.actionType) === "ban" ? "banned" : "picked"} by ${names[sideOf(t.player)]}` : myTurn ? `${act === "ban" ? "Ban" : "Pick"} ${o.name}` : o.name}>
-                <Tile o={o} isMaps={isMaps} kind={t ? verb(t.actionType) : undefined} roles />
+                aria-label={t ? (sideOf(t.player) === "n" ? `${o.name}: game 1, picked at random` : `${o.name}: ${verb(t.actionType) === "ban" ? "banned" : "picked"} by ${nameOf(names, t.player)}`) : myTurn ? `${act === "ban" ? "Ban" : "Pick"} ${o.name}` : o.name}>
+                <Tile o={t && sideOf(t.player) === "n" ? { ...o, sub: "Game 1 · random" } : o} isMaps={isMaps} kind={t ? verb(t.actionType) : undefined} dots={isMaps ? undefined : catsOf(cats, o.name)} />
                 {myTurn && !t && <span className="rm-act">{act === "ban" ? "Ban" : "Pick"}</span>}
                 {sending === o.id && <Loader2 className="spin rm-spin" size={22} />}
               </button>
             );
           })}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }
@@ -543,32 +594,25 @@ function Room({ id, want }: { id: string; want: Role }) {
 function Clock({ value }: { value: number | null }) {
   const v = value ?? 30;
   return (
-    <div className={`cm-clock ${v <= 10 ? "low" : ""}`} style={{ "--p": `${(v / 30) * 100}%` } as React.CSSProperties} aria-label={`${v} seconds left`}>
+    <div className={`cm-clock${v <= 10 ? " low" : ""}${value !== null && v <= 5 ? " crit" : ""}`} style={{ "--p": `${(v / 30) * 100}%` } as React.CSSProperties} aria-label={`${v} seconds left`}>
       <Timer size={13} /><b>{value ?? "–"}</b>
     </div>
   );
 }
 
-type RoleFilter = "all" | "archer" | "cav" | "paladin";
-const ROLE_FILTERS: { id: Exclude<RoleFilter, "all">; label: string }[] = [
-  { id: "archer", label: "Archer" }, { id: "cav", label: "Cavalry" }, { id: "paladin", label: "Paladin" },
-];
-
-/** A team's picks as archer / cavalry civs (lib/civRoles: full Arbalester; full Cavalier, Paladin the best). */
-function RoleCount({ picks }: { picks: string[] }) {
-  const c = roleCounts(picks);
-  return (
-    <span className="rm-rc" title="Archer: full Arbalester. Cavalry: full Cavalier (Paladin civs counted too).">
-      <i className="arb"><b>{c.archer}</b> Archer</i>
-      <i className="cav"><b>{c.cav}</b> Cavalry</i>
-      {c.paladin > 0 && <i className="pal"><b>{c.paladin}</b> Paladin</i>}
-    </span>
-  );
-}
-
-/** The made-up map draft the civ demo shows on top. */
-const DEMO_MAPS: LiveDraft = {
+/** The made-up map drafts the civ demo shows on top: the tournament's (random game 1) and the show match's. */
+const DEMO_SHOW_MAPS: LiveDraft = {
   title: "demo", host: "Lahore Samurai", guest: "Peshawar Huskarls", next: 4, done: true, isMaps: true, turns: [],
+  entries: [
+    { side: "host", action: "ban", option: "arena", name: "Arena", image: null, random: false },
+    { side: "guest", action: "ban", option: "black_forest", name: "Black Forest", image: null, random: false },
+    { side: "guest", action: "pick", option: mapId("Lombardia"), name: "Lombardia", image: null, random: false },
+    { side: "host", action: "pick", option: mapId("Hideout"), name: "Hideout", image: null, random: false },
+  ],
+} as LiveDraft;
+const DEMO_MAPS: LiveDraft = {
+  title: "demo", host: "Lahore Samurai", guest: "Peshawar Huskarls", next: 8, done: true, isMaps: true, turns: [],
+  game1: { option: "menindee", name: "Menindee", image: null },
   entries: [
     { side: "host", action: "ban", option: "arena", name: "Arena", image: null, random: false },
     { side: "guest", action: "ban", option: "black_forest", name: "Black Forest", image: null, random: false },
@@ -577,21 +621,14 @@ const DEMO_MAPS: LiveDraft = {
   ],
 } as LiveDraft;
 
-/** The set's maps over the civ draft, so captains see what they're drafting for: Arabia (game 1), then each team's picks. */
-function SetMaps({ draft, names, color }: { draft: LiveDraft | null; names: { a: string; b: string }; color: (n?: string) => string | undefined }) {
+/** The set's maps over the civ draft (and the categories stage), just the list: game 1 (the draft's random pick, or
+ *  the show match's Arabia), then the picks. */
+function SetMaps({ draft, first }: { draft: LiveDraft | null; first: string | null }) {
   if (!draft) return null;
-  const picks = draft.entries.filter((e) => e.action === "pick").map((e) => ({ o: optOf(true, e.option ?? mapId(e.name)), side: e.side === "host" ? "a" as const : "b" as const }));
-  const all = [{ o: { id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia") } as Opt, by: "Game 1", c: undefined as string | undefined },
-    ...picks.map((p) => ({ o: p.o, by: `${abbr(names[p.side])} pick`, c: color(names[p.side]) }))];
+  const maps: Opt[] = [...(first ? [optOf(true, mapId(first))] : []), ...draft.entries.filter((e) => e.action === "pick").map((e) => optOf(true, e.option ?? mapId(e.name)))];
   return (
     <div className="rm-maps" aria-label="This set's maps">
-      <span className="rm-maps-h">Drafting for</span>
-      {all.map(({ o, by, c }) => (
-        <span key={o.id} className="rm-map" style={c ? { "--mc": c } as React.CSSProperties : undefined}>
-          {o.img && <img src={o.img} alt="" />}
-          <span><b>{o.name}</b><em>{by}</em></span>
-        </span>
-      ))}
+      {maps.map((o) => <span key={o.id} className="rm-map">{o.img && <img src={o.img} alt="" />}<b>{o.name}</b></span>)}
       {!draft.done && <span className="rm-maps-wait">Map draft still running</span>}
     </div>
   );
@@ -601,7 +638,14 @@ function SetMaps({ draft, names, color }: { draft: LiveDraft | null; names: { a:
 const abbr = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
 
 /** Every turn in a row, like aoe2cm's: who (team or "You") and ban or pick; done, now, still to come. */
-function Timeline({ state, names, me }: { state: CmState; names: { a: string; b: string }; me: Role | null }) {
+type StageChip = { label: string; done: boolean; onClick?: () => void };
+/** The set's other stage at the end of the line: the finished map draft before the civ turns, the civ draft after the map turns. */
+function Stage({ c }: { c: StageChip }) {
+  const inner = <>{c.done && <Check size={12} />}{c.label}</>;
+  return <li className={`rm-end rm-stage${c.done ? " done" : ""}`}>{c.onClick ? <button onClick={c.onClick} title={c.done ? `Look at the ${c.label.toLowerCase()} draft` : undefined}>{inner}</button> : inner}</li>;
+}
+
+function Timeline({ state, names, me, fresh, before, after }: { state: CmState; names: { a: string; b: string }; me: Role | null; fresh: number; before?: StageChip; after?: StageChip }) {
   const at = state.events.length, all = state.preset.turns;
   const line = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -612,33 +656,27 @@ function Timeline({ state, names, me }: { state: CmState; names: { a: string; b:
   }, [at]);
   return (
     <ol ref={line} className={`rm-line${all.length > 24 ? " long" : ""}`} aria-label={at >= all.length ? `All ${all.length} turns done` : `Turn ${at + 1} of ${all.length}`}>
-      <li className="rm-end">Start</li>
+      {before ? <Stage c={before} /> : <li className="rm-end">Start</li>}
       {all.map((t, i) => {
         const side = t.player === "HOST" ? "a" : t.player === "GUEST" ? "b" : "n";
         const v = verb(t.action);
-        const who = side === "n" ? "Admin" : names[side];
+        const who = side === "n" ? "The draft" : names[side];
         return (
-          <li key={i} className={`rm-step ${side} ${v}${i < at ? " done" : i === at ? " now" : ""}`} title={`Turn ${i + 1}: ${who} ${v === "ban" ? "bans" : "picks"}`}>
-            <b>{me && t.player === me ? "You" : side === "n" ? "–" : abbr(who)}</b><span>{v === "ban" ? "Ban" : "Pick"}</span>
+          <li key={i} className={`rm-step ${side} ${v}${i < at ? " done" : i === at ? " now" : ""}${i === fresh ? " fresh" : ""}`} title={side === "n" ? `Turn ${i + 1}: the draft picks game 1 at random from the last two maps` : `Turn ${i + 1}: ${who} ${v === "ban" ? "bans" : "picks"}`}>
+            <b>{me && t.player === me ? "You" : side === "n" ? "G1" : abbr(who)}</b><span>{side === "n" ? "Random" : v === "ban" ? "Ban" : "Pick"}</span>
           </li>
         );
       })}
-      <li className="rm-end">End</li>
+      {after ? <Stage c={after} /> : <li className="rm-end">End</li>}
     </ol>
   );
 }
 
 /** A square portrait (civ) or map tile with its name across the bottom, like aoe2cm's; gold edge for a pick, red for a ban. */
-function Tile({ o, isMaps, kind, random, next, roles }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; random?: boolean; next?: boolean; roles?: boolean }) {
-  const r = o && !isMaps ? civRole(o.name) : null;
+function Tile({ o, isMaps, kind, random, next, dots, fresh }: { o: Opt | null; isMaps: boolean; kind?: "ban" | "pick"; random?: boolean; next?: boolean; dots?: CivCat[]; fresh?: boolean }) {
   return (
-    <span className={`tl ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "tl-full" : "tl-empty"}${next ? " next" : ""}`} title={o ? `${kind === "ban" ? "Banned: " : ""}${o.name}${random ? " (random)" : ""}${r?.notes.length ? `\n${r.notes.join("\n")}` : ""}` : undefined}>
-      {r && kind !== "ban" && (r.archer || r.cav) && (
-        <span className={`tl-roles${roles ? "" : " sm"}`}>
-          {r.archer && <i className="arb">Arb</i>}
-          {r.cav && <i className={r.cav === "paladin" ? "pal" : "cav"}>{r.cav === "paladin" ? "Pal" : "Cav"}</i>}
-        </span>
-      )}
+    <span className={`tl ${isMaps ? "map" : "civ"} ${kind ?? ""} ${o ? "tl-full" : "tl-empty"}${next ? " next" : ""}${fresh ? " fresh" : ""}`} title={o ? `${kind === "ban" ? "Banned: " : ""}${o.name}${random ? " (random)" : ""}${dots?.length ? `\nYours: ${dots.map((c) => c.name).join(", ")}` : ""}` : undefined}>
+      {o && kind !== "ban" && !!dots?.length && <span className="tl-dots" aria-hidden>{dots.slice(0, 5).map((c) => <i key={c.id} style={{ background: c.color }} />)}</span>}
       {o ? <img className="tl-img" src={o.img} alt="" loading="lazy" /> : kind === "ban" ? <Shield className="tl-q" /> : <Crown className="tl-q" />}
       {o?.sub && <i className="tl-sub">{o.sub}</i>}
       {random && o && <Dices className="tl-rand" aria-label="random" />}
@@ -648,7 +686,7 @@ function Tile({ o, isMaps, kind, random, next, roles }: { o: Opt | null; isMaps:
 }
 
 /** One captain's side: status, team name, then its picks and bans as tiles (empty slots dashed, the one on turn glowing). */
-function Captain({ side, name, color, state, isMaps, active, you, picks }: { side: "a" | "b"; name: string; color?: string; state: CmState; isMaps: boolean; active: boolean; you: boolean; picks: string[] | null }) {
+function Captain({ side, name, color, state, isMaps, active, you, picks, fresh, cats }: { side: "a" | "b"; name: string; color?: string; state: CmState; isMaps: boolean; active: boolean; you: boolean; picks: string[] | null; fresh: number; cats: CivCat[] }) {
   const player = side === "a" ? "HOST" : "GUEST";
   const at = state.events.length;
   const slots = state.preset.turns.map((t, i) => ({ t, i, e: state.events[i] })).filter(({ t }) => t.player === player);
@@ -656,7 +694,7 @@ function Captain({ side, name, color, state, isMaps, active, you, picks }: { sid
   const online = side === "a" ? state.hostConnected : state.guestConnected;
   const of = (k: "ban" | "pick") => slots.filter(({ t }) => verb(t.action) === k);
   const row = (k: "ban" | "pick") => of(k).map(({ e, i }) => (
-    <Tile key={i} o={e?.chosenOptionId ? optOf(isMaps, e.chosenOptionId) : null} isMaps={isMaps} kind={k} random={e?.isRandomlyChosen} next={active && i === at} />
+    <Tile key={i} o={e?.chosenOptionId ? optOf(isMaps, e.chosenOptionId) : null} isMaps={isMaps} kind={k} random={e?.isRandomlyChosen} next={active && i === at} fresh={i === fresh} dots={isMaps || !e?.chosenOptionId ? undefined : catsOf(cats, optOf(false, e.chosenOptionId).name)} />
   ));
   const count = (k: "ban" | "pick") => `${of(k).filter(({ e }) => e).length}/${of(k).length}`;
   // picks in one row (two once there are more than 9, the Bo5 final), sized to the panel and the screen height
@@ -668,7 +706,7 @@ function Captain({ side, name, color, state, isMaps, active, you, picks }: { sid
       <h2 className="rm-cap-name"><TeamCrest name={name} className="rm-crest" /><span>{name}</span></h2>
       <div className="rm-pickhead">
         <p className="rm-lbl">Picks <i>{count("pick")}</i></p>
-        {picks && <RoleCount picks={picks} />}
+        {picks && <CatCount cats={cats} picks={picks} />}
       </div>
       <div className="rm-tiles picks">{row("pick")}</div>
       {of("ban").length > 0 && <><p className="rm-lbl">Bans <i>{count("ban")}</i></p><div className="rm-tiles bans">{row("ban")}</div></>}

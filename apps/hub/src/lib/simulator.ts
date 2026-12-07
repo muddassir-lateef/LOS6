@@ -8,7 +8,8 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./auth";
-import { ADMIN_MAP, CIVS, cmPreset, DRAFT_MAPS, draftMaps, mapId } from "./cmPresets";
+import { adminMap, CIVS, cmPreset, DRAFT_MAPS, draftMaps, mapId } from "./cmPresets";
+import { game1Map } from "./draft";
 import type { DraftEntry, LiveDraft } from "./draft";
 import type { PublishedTeam } from "./publishedTeams";
 import { planAt, seriesOf, type PlanItem } from "./runOfShow";
@@ -139,8 +140,11 @@ function chooseFor(kind: "maps" | "civs", action: DraftEntry["action"], mine: st
 /** Plays a draft's turns from where it is up to `upto` turns (the real preset's order), each side by its style. */
 export function simDraftTurns(kind: "maps" | "civs", host: string, guest: string, code: string, bestOf: number, size: number, from: LiveDraft | null, upto: number): LiveDraft {
   const preset = cmPreset(kind, bestOf, size);
-  const turns = preset.turns.map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
+  // the teams' turns; the draft's own turn (the tournament map draft's random game 1) comes after them
+  const turns = preset.turns.filter((t) => t.player !== "NONE").map((t) => ({ side: (t.player === "HOST" ? "host" : "guest") as "host" | "guest", action: t.action.toLowerCase() as DraftEntry["action"], hidden: false }));
+  const wantsGame1 = preset.turns.some((t) => t.player === "NONE");
   const entries: DraftEntry[] = [...(from?.entries ?? [])];
+  let game1 = from?.game1 ?? null;
   const pool = kind === "maps" ? draftMaps(size) : CIVS;
   for (let i = entries.length; i < Math.min(upto, turns.length); i++) {
     const t = turns[i];
@@ -151,7 +155,11 @@ export function simDraftTurns(kind: "maps" | "civs", host: string, guest: string
       image: kind === "maps" ? `https://aoe2cm.net/images/maps/${mapId(name)}.png` : `https://aoe2cm.net/images/civemblems/${name.toLowerCase()}.png`,
     });
   }
-  return { title: `LOS6 ${code} · ${kind === "maps" ? "Map" : "Civ"} draft · simulated`, host, guest, entries, turns, next: entries.length, done: entries.length >= turns.length, isMaps: kind === "maps" };
+  if (wantsGame1 && !game1 && entries.length >= turns.length) {
+    const g = pick(pool.filter((x) => !entries.some((e) => e.name === x)))!;
+    game1 = { option: mapId(g), name: g, image: `https://aoe2cm.net/images/maps/${mapId(g)}.png` };
+  }
+  return { title: `LOS6 ${code} · ${kind === "maps" ? "Map" : "Civ"} draft · simulated`, host, guest, entries, turns, next: entries.length, done: entries.length >= turns.length && (!wantsGame1 || !!game1), isMaps: kind === "maps", game1 };
 }
 
 /**
@@ -186,17 +194,21 @@ async function simDraftStep(s: Series, host: string, guest: string, by: string |
 // ---------------------------------------------------------------- a line-up
 
 /**
- * A valid line-up for game n: game 1 on Arabia, later games on a drafted map not played yet; each
+ * A valid line-up for game n: game 1 on the set's game 1 map (the draft's random pick; the show match's Arabia),
+ * later games on a drafted map not played yet; each
  * team's drafted civs not played yet (never the same civ on both sides); players and flank/pocket
  * dealt at random for game 1 (one pocket; two in 4v4), copied from the game before after that.
  */
 export function simLineup(x: {
   n: number; size: number; maps: string[]; civs: Record<Side, string[]>; rosters: Record<Side, string[]>; before: SeriesGame[];
+  /** the set's game 1 map (game1Map); without it game 1 is the admin map, else a drafted one */
+  game1?: string | null;
   /** team names: each team's usual pocket player takes the pocket most of the time */
   teams?: Record<Side, string>;
 }): { map: string; civs: GameCiv[] } {
   const playedMaps = new Set(x.before.map((g) => g.map).filter(Boolean));
-  const map = x.n === 1 ? ADMIN_MAP : pick(x.maps.filter((m) => !playedMaps.has(m) && m !== ADMIN_MAP)) ?? pick(draftMaps(x.size).filter((m) => !playedMaps.has(m))) ?? ADMIN_MAP;
+  const map = (x.n === 1 ? x.game1 ?? adminMap(x.size) : null)
+    ?? pick(x.maps.filter((m) => !playedMaps.has(m))) ?? pick(draftMaps(x.size).filter((m) => !playedMaps.has(m))) ?? DRAFT_MAPS[0];
   const prev = [...x.before].sort((a, b) => b.game - a.game).find((g) => g.civs.length);
   const out: GameCiv[] = [];
   const taken = new Set<string>();
@@ -312,7 +324,7 @@ export async function simNext(w: SimWorld, o: SimOptions): Promise<string> {
   }
   const roster = (side: Side) => teamAt(w.teams, sideTeam(s, side, d.series, w.teams.length))?.players.map((p) => p.name) ?? [];
   const lu = simLineup({
-    n: nGame, size: teamSize(s), maps: [...draftPicks(mapDraft, "a"), ...draftPicks(mapDraft, "b")],
+    n: nGame, size: teamSize(s), maps: [...draftPicks(mapDraft, "a"), ...draftPicks(mapDraft, "b")], game1: game1Map(mapDraft, adminMap(teamSize(s))),
     civs: { a: draftPicks(civDraft, "a"), b: draftPicks(civDraft, "b") }, rosters: { a: roster("a"), b: roster("b") }, before: recorded,
     teams: { a: n.a, b: n.b },
   });

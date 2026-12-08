@@ -30,6 +30,10 @@ export const ROLE_LABEL: Record<Role, string> = { spectator: "Spectator", caster
 export const isStaff = (p: { role: Role } | null | undefined) => p?.role === "crew" || p?.role === "admin";
 /** Admins only: users, event fund, food & stay. */
 export const isFullAdmin = (p: { role: Role } | null | undefined) => p?.role === "admin";
+/** The two organisers who keep the event fund (Aqeel and Decade): only they see the Event fund tab and Copilot's
+ *  fund tools. Other admins don't. */
+export const FUND_KEEPERS: readonly string[] = ["b48173a0-b484-4b18-ab5a-61defa1b2db4", "c8e7f4d3-2fcf-4e09-ac73-9945dbd5aac8"];
+export const isFundKeeper = (p: { id?: string | null } | null | undefined) => !!p?.id && FUND_KEEPERS.includes(p.id);
 
 export type Profile = {
   id: string;

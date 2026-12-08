@@ -1,6 +1,6 @@
 // LOS6 test suite "ui4": Dashboard flows: record form prefill, undo, palette.
 // Run with: npm run test:ui -- ui4   (see tests/README.md). Never touches the real OBS; test rows are named FN… and removed.
-// Event fund → Money in / Money out in headless Chrome as a temp admin: screenshots, then types a
+// (The Event fund is for its two keepers only, so it is not opened here.) Money in / Money out in headless Chrome as a temp admin: screenshots, then types a
 // one-off purchase and a deal with a first payment through the real UI (Tab / Enter), and checks
 // they landed. Only touches rows named "FN …" (the runner deletes those afterwards).
 import { at } from "../lib/site.mjs";

@@ -15,7 +15,7 @@ import { holdCasters } from "../lib/sceneProfiles";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
-import { displayName, isFullAdmin, supabase, type Auth } from "../lib/auth";
+import { displayName, isFullAdmin, isFundKeeper, supabase, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
 import { camerasByRoom, camInputName, CASTER_MIC_INPUT, effectiveCameras, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
 import { useSeats } from "../lib/seats";
@@ -184,7 +184,9 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   // event-day mode: this dashboard hides the tabs only needed while setting up
   const [eventDay, setEventDayState] = useState(() => { try { return localStorage.getItem("los6.eventDay") === "1"; } catch { return false; } });
   const setEventDay = (v: boolean) => { setEventDayState(v); try { localStorage.setItem("los6.eventDay", v ? "1" : "0"); } catch {} };
-  const allNav = NAV.filter((n) => (admin || !n.adminOnly) && !(eventDay && n.setupOnly));
+  // the Event fund tab: only its two keepers (lib/auth FUND_KEEPERS), not every admin
+  const fundKeeper = isFundKeeper(auth.profile);
+  const allNav = NAV.filter((n) => (admin || !n.adminOnly) && !(eventDay && n.setupOnly) && (n.id !== "donations" || fundKeeper));
   useEffect(() => { setActivityUser(auth.profile?.id ?? null, displayName(auth.profile)); }, [auth.profile]);
   const [activity, setActivity] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -384,7 +386,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "prizes" && <PrizeCeremony hub={hub} />}
             {tab === "foodstay" && <FoodStay />}
             {tab === "venue" && <Venue />}
-            {tab === "donations" && <Donations auth={auth} />}
+            {tab === "donations" && fundKeeper && <Donations auth={auth} />}
             {tab === "checklist" && <Checklist auth={auth} />}
             {tab === "info" && <InfoEditor auth={auth} />}
             {tab === "users" && <Users auth={auth} />}

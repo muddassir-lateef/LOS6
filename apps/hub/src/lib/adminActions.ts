@@ -5,7 +5,7 @@
 // Every call runs as the signed-in admin, so the database's own rules still apply.
 
 import type { BroadcastAction } from "./actions";
-import { displayName, supabase } from "./auth";
+import { displayName, isFundKeeper, supabase } from "./auth";
 import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, nightlyFor, nightsBetween, parseAmount, typeOf, type Booking, type Expense } from "./expenses";
 import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
@@ -40,7 +40,9 @@ const bookingById = (id: string, bookings: Booking[]) => {
 };
 
 export function adminActions(me: { id: string | null }): BroadcastAction[] {
-  return [
+  // the event fund is for its two keepers only (lib/auth FUND_KEEPERS): the others get no fund tools or totals
+  const keeper = isFundKeeper(me);
+  const all: BroadcastAction[] = [
     // ------------------------------------------------------------ reads
     {
       id: "signups.read", label: "Look up sign-ups", risk: "safe",
@@ -179,7 +181,7 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       ],
       run: async (a) => {
         const { rows, budget, bookings } = await loadExpenses();
-        const fund = must(await supabase.from("donations").select("amount, rate_to_pkr, status")) as { amount: number; rate_to_pkr: number | null; status: string }[];
+        const fund = keeper ? must(await supabase.from("donations").select("amount, rate_to_pkr, status")) as { amount: number; rate_to_pkr: number | null; status: string }[] : [];
         const pkr = (s: string) => Math.round(fund.filter((d) => d.status === s).reduce((t, d) => t + Number(d.amount) * Number(d.rate_to_pkr ?? 1), 0));
         const spent = Math.round(rows.reduce((t, e) => t + e.amount, 0));
         const owed = Math.round(bookings.reduce((t, b) => t + Math.max(b.left ?? 0, 0), 0));
@@ -192,7 +194,7 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
           .filter((b) => inCat(b.category) && has([b.label, b.who, b.notes], text))
           .map((b) => ({ kind: b.kind, id: b.id, name: b.label, who: b.who, type: b.category, agreed: b.agreed, paid: Math.round(b.paid), left: b.left == null ? null : Math.round(b.left), status: b.status, notes: b.notes }));
         return out("Expenses (PKR)", payments, {
-          spentPKR: spent, stillOwedPKR: owed, receivedPKR: pkr("received"), pledgedPKR: pkr("pledged"), freeAfterPayingEverythingPKR: pkr("received") - spent - owed,
+          spentPKR: spent, stillOwedPKR: owed, ...(keeper ? { receivedPKR: pkr("received"), pledgedPKR: pkr("pledged"), freeAfterPayingEverythingPKR: pkr("received") - spent - owed } : {}),
           byType: byCategory(rows, budget, bookings).map((c) => ({ type: c.category, paid: Math.round(c.spent), agreed: Math.round(c.agreed), budget: c.budget })),
           bookings: owedTo,
         });
@@ -492,4 +494,5 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
   ];
+  return keeper ? all : all.filter((x) => !x.id.startsWith("fund."));
 }

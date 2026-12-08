@@ -225,10 +225,12 @@ await step("phone remote on the crew's phone", { url: "/remote", wait: 5000, act
 who = "org"; await use("desktop");
 await as("org", `localStorage.setItem("los6.tour.v1." + ${JSON.stringify(P.org.id)}, "done")`);
 await step("dashboard", { url: "/los6/", ready: "document.querySelector('.dash-top')", wait: 10000 });
-for (const tab of ["Sign-ups", "Teams", "Schedule", "Event fund", "Checklist", "Users"]) {
+for (const tab of ["Sign-ups", "Teams", "Schedule", "Checklist", "Users"]) {
   await click(byText(".dash-nav-item", `/^\\s*${tab}/`));
   await step(`tab ${tab}`, { wait: 3000 });
 }
+// the Event fund tab is only for its two keepers (lib/auth FUND_KEEPERS): this test admin is not one
+if (await ev(`!!${byText(".dash-nav-item", "/^\\s*Event fund/")}`)) errors.push("Event fund tab shown to an admin who is not a fund keeper");
 
 // ================= the venue TV =================
 who = "tv"; await use("desktop");

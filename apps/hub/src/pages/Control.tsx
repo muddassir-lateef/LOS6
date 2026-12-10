@@ -60,7 +60,6 @@ import { useSim } from "../lib/simulator";
 import { SimulatorBar } from "../components/SimulatorBar";
 import { VenueTvs } from "../components/VenueTvs";
 import { CabinScreens } from "../components/CabinScreens";
-import { SeededFinal } from "../components/SeededFinal";
 import { useTvsOnline } from "../lib/tvPresence";
 import { screensOf } from "../lib/tvScreens";
 import { CommandPalette } from "../components/CommandPalette";
@@ -400,7 +399,6 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
       <ErrorBoundary mode="silent" name="Command palette"><CommandPalette open={palette} onClose={() => setPalette(false)} obs={obs} hub={hub} config={config} hl={hl}
         tabs={nav.map((n) => ({ id: n.id, label: n.label, go: () => setTab(n.id) }))} /></ErrorBoundary>
       <ErrorBoundary mode="silent" name="Shortcuts"><ShortcutSheet /></ErrorBoundary>
-      {hub.canEdit && <ErrorBoundary mode="silent" name="Seeded final"><SeededFinal /></ErrorBoundary>}
       <ErrorBoundary mode="silent" name="Help"><HelpDrawer /></ErrorBoundary>
       <ErrorBoundary mode="silent" name="Tour"><Tour uid={auth.profile?.id ?? null} go={(part) => { setTab("live"); setTimeout(() => dispatchEvent(new CustomEvent("los6:go", { detail: { part } })), 0); }} /></ErrorBoundary>
       <ErrorBoundary mode="silent" name="Settings"><SettingsSheet open={settings} onClose={() => setSettings(false)} hub={hub} config={config} setConfig={setConfig}

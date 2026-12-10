@@ -17,9 +17,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
 import { ADMIN_MAP, adminMap, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
-import { sideTeam, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
+import { sideTeam, updateSeries, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
-import { officialDraft, redraft, startSetDraft, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
+import { officialDraft, redraft, startSetDraft, tossFlips, tossLine, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
 import "../styles/theme.css";
 import { game1Map, useAoeDraft, type LiveDraft } from "../lib/draft";
@@ -110,7 +110,17 @@ function Lobby() {
     if (!sel?.a || !sel.b) return;
     setBusy(true); setErr(null);
     try {
-      const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host: sel.a, guest: sel.b, practice, by: auth.profile?.id ?? null }, drafts);
+      // A fresh set (or a practice run): a coin toss decides the sides. The winner is the host (Team A: first ban, first
+      // civ). The set's sides are swapped to match once its drafts are recorded, so score, stream, cabins and intel
+      // (which all take the host as Team A) follow it; a set with a draft already keeps its sides.
+      const toss = practice || (!offMaps && !offCivs);
+      const flip = toss && tossFlips();
+      const [host, guest] = flip ? [sel.b, sel.a] : [sel.a, sel.b];
+      const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host, guest, practice, by: auth.profile?.id ?? null, toss: toss ? host : null }, drafts);
+      if (flip && !practice && series) {
+        const a = sideTeam(sel.s, "a", series, teams.length), b = sideTeam(sel.s, "b", series, teams.length);
+        if (a !== null && b !== null) await updateSeries(sel.s.id, { team_a: b, team_b: a });
+      }
       setMade(row);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -200,7 +210,7 @@ function Lobby() {
         )}
 
         <div className="cm-start">
-          {sel && <p>{sel.a} drafts as <b>Team A</b> (first ban), {sel.b} as <b>Team B</b>.</p>}
+          {sel && (!official || practice) && <p><Dices size={15} /> A <b>coin toss</b> at Start decides the sides: the winner is the <b>host</b> (Team A: bans first, picks the first civ), the other team picks the first map.</p>}
           <label className="cm-practice">
             <input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} />
             <span><b>Practice draft</b> · a test run: never counts, never on stream</span>
@@ -283,6 +293,7 @@ function Share({ d, onBack }: { d: SeriesDraft; onBack: () => void }) {
       <button className="cm-back" onClick={onBack}><ChevronLeft size={16} /> All sets</button>
       <p className="cm-kicker">{d.next_draft ? "Map draft, then civ draft" : d.kind === "maps" ? "Map draft" : "Civ draft"}{d.practice ? " · practice" : ""}{d.voided_at ? " · reset (replaced)" : " ready"}</p>
       <h1 className="cm-vs-h">{d.host} <img className="cm-vs" src="/brand/vs.webp" alt="versus" /> {d.guest}</h1>
+      {d.coin_toss && <p className="cm-toss"><Dices size={18} /> <span><b>Coin toss: {d.coin_toss} won.</b> {tossLine(d.host, d.guest, d.kind === "maps")}</span></p>}
       <p className="cm-lead">Each captain opens their own link (or scans it) and presses I'm ready. Each turn has 30 seconds, then aoe2cm picks at random.{d.next_draft ? " When the map draft is finished, the same link goes straight on to the civ draft." : ""}</p>
       <div className="cm-links">
         <LinkCard tone="a" title="Team A captain" who={d.host} url={`${base}&as=a`} />
@@ -475,6 +486,17 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
   const act = turn ? verb(turn.action) : "pick";
   const title = state.preset.name.replace(/^LOS6 /, "").split(" · ").slice(0, 2).join(" · ");
 
+  // before the start: who won the coin toss at Start draft (the host, Team A) and what that means for each side
+  const youHost = captain && me === "HOST";
+  const toss = !started && !done && rec?.coin_toss
+    ? captain
+      ? (youHost ? "You won the coin toss: you're the host. " : `${names.a} won the coin toss and is the host. `)
+        + (isMaps
+          ? (youHost ? "You ban first in both drafts and pick the first civ; they pick the first map." : "They ban first in both drafts and pick the first civ; you pick the first map.")
+          : (youHost ? "You ban first and pick the first civ." : "They ban first and pick the first civ."))
+      : tossLine(names.a, names.b, isMaps)
+    : null;
+
   // the line under the captains (aoe2cm's message): whose turn it is and what a click does
   const msg = done
     ? { tone: "done", big: peek ? "The map draft" : isMaps && nextId ? "Maps drafted" : "Draft complete", small: peek ? "Finished: the maps this set's civ draft is for." : isMaps ? nextId ? `${randomG1 ? `Game 1 is ${randomG1}. ` : ""}${goIn !== null ? `The civ draft starts here in ${Math.max(0, goIn)}…` : "The civ draft is next, right here."}` : hasRandom ? `Game 1 is ${randomG1 ?? "the random map"}, picked at random from the last two. After each game, the loser picks the next map from the picks above.` : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
@@ -526,7 +548,7 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
       <div className={`rm-bar${prep ? "" : " with-find"}`}>
       <div className={`rm-msg ${msg.tone}`} role="status" aria-live="polite">
         {started && !done && <Clock value={clock} />}
-        <div><b>{msg.tone === "done" && <Check size={20} />}{msg.big}</b>{msg.small && <span>{msg.small}</span>}</div>
+        <div><b>{msg.tone === "done" && <Check size={20} />}{msg.big}</b>{msg.small && <span>{msg.small}</span>}{toss && <span className="rm-toss"><Dices size={14} /> {toss}</span>}</div>
         {msg.tone === "ready" && <button className="cm-btn gold big rm-ready" onClick={pressReady}><Check size={18} /> I'm ready</button>}
         {done && nextId && onNext && <button className="cm-btn gold rm-ready" onClick={() => onNext(nextId)}>Civ draft <ChevronRight size={18} /></button>}
         {peek && onBack && <button className="cm-btn gold rm-ready" onClick={onBack}>Back to the civ draft <ChevronRight size={18} /></button>}

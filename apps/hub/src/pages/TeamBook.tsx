@@ -98,7 +98,7 @@ function Book({ team, teams, series, sample }: { team: number; teams: T[]; serie
   const showMaps = [ADMIN_MAP, ...SHOW_DRAFT_MAPS];
   // pages in order (numbers after the cover), padded with notes to a multiple of 4 for a folded booklet
   const body: ((n: number) => React.ReactNode)[] = [
-    (n) => <Inside key="in" t={t} sets={sets} vs={vs} cabin={(x) => (sideIn(x) === "a" ? "A" : sideIn(x) === "b" ? "B" : "A/B")} n={n} show={show} />,
+    (n) => <Inside key="in" t={t} sets={sets} vs={vs} cabin={() => "A/B"} n={n} show={show} />,
     ...(show
       ? Array.from({ length: Math.ceil(showMaps.length / 5) }, (_, k) => (n: number) => <ShowMapsPage key={"sm" + k} t={t} maps={showMaps.slice(k * 5, k * 5 + 5)} n={n} />)
       : MAP_POOL.map((m) => (n: number) => <MapPage key={"m" + m.slug} t={t} slug={m.slug} n={n} open={sample ? SAMPLE_OPEN[m.slug] ?? [] : undefined} />)),
@@ -113,7 +113,7 @@ function Book({ team, teams, series, sample }: { team: number; teams: T[]; serie
     body.push((n) => <SetPage key={x.id} t={t} ti={team} s={x} opp={opp} side={sideIn(x)} games={games} n={n} sample={sample} />);
   }
   let notes = 0;
-  while ((body.length + notes + 2) % 4) notes++; // + cover and back
+  if (!show) while ((body.length + notes + 2) % 4) notes++; // + cover and back (the show match book: no notes pages)
   for (let k = 0; k < notes; k++) body.push((n) => <NotesPage key={"n" + k} t={t} n={n} />);
   return (
     <>
@@ -316,12 +316,12 @@ const Circles = ({ opts }: { opts: string[] }) => <span className="bk-circles">{
  * the last two. The show match: A bans, B bans, B picks, A picks. Civ draft: bans A B B A, then picks in a snake from A.
  */
 const DRAFT_ORDER: Record<"a" | "b", string> = {
-  a: "You're Team A: you ban first in both drafts, make the last map ban and pick the first civ; they pick the first map. Game 1 is drawn at random from the last two maps.",
-  b: "You're Team B: they ban first in both drafts, make the last map ban and pick the first civ; you pick the first map. Game 1 is drawn at random from the last two maps.",
+  a: "A coin toss at the draft decides the sides. The winner is the host: it bans first in both drafts, makes the last map ban and picks the first civ; the other team picks the first map. Game 1 is drawn at random from the last two maps.",
+  b: "A coin toss at the draft decides the sides. The winner is the host: it bans first in both drafts, makes the last map ban and picks the first civ; the other team picks the first map. Game 1 is drawn at random from the last two maps.",
 };
 const SHOW_DRAFT_ORDER: Record<"a" | "b", string> = {
-  a: "You're Team A: you ban first in both drafts and pick the first civ; they pick the first map.",
-  b: "You're Team B: they ban first in both drafts and pick the first civ; you pick the first map.",
+  a: "A coin toss at the draft decides the sides. The winner is the host: it bans first in both drafts and picks the first civ; the other team picks the first map.",
+  b: "A coin toss at the draft decides the sides. The winner is the host: it bans first in both drafts and picks the first civ; the other team picks the first map.",
 };
 
 const Sub = ({ title, when }: { title: string; when?: string }) => <h2 className="bk-h">{title}{when && <small className="bk-h-sub">{when}</small>}</h2>;

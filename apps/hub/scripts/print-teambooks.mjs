@@ -25,6 +25,13 @@ const WEB = join(HERE, "..", "public", "teambooks");
 mkdirSync(WEB, { recursive: true });
 const webName = (file) => file.replace(/[^A-Za-z0-9]+/g, "-") + ".pdf";
 const py = (script, a, b) => { const r = spawnSync("uv", ["run", "--with", "pymupdf", "python", join(HERE, script), a, b], { encoding: "utf8" }); if (r.status) throw new Error(`${script}: ${r.stderr}`); };
+// the print copies are CMYK for the print shop (Ghostscript; its default CMYK profile). The site copies stay RGB.
+const GS = process.env.GS ?? "C:/Program Files/gs/gs10.08.1/bin/gswin64c.exe";
+const cmyk = (from, to) => {
+  const r = spawnSync(GS, ["-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=pdfwrite", "-dPDFSETTINGS=/prepress",
+    "-sColorConversionStrategy=CMYK", "-sProcessColorModel=DeviceCMYK", `-sOutputFile=${to}`, from], { encoding: "utf8" });
+  if (r.status) throw new Error(`Ghostscript: ${r.stderr || r.error}`);
+};
 mkdirSync(OUT, { recursive: true });
 
 const PORT = 9481, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +58,8 @@ try {
     const tmp = join(mkdtempSync(join(tmpdir(), "tbw-")), "a.pdf");
     py("shrink-pdf.py", file, tmp);
     py("web-pdf.py", tmp, join(WEB, webName(b.file)));
-    console.log(`${b.name}: ${pages} pages -> ${file} (and public/teambooks/${webName(b.file)})`);
+    const rgb = join(dirname(tmp), "rgb.pdf"); writeFileSync(rgb, readFileSync(file)); cmyk(rgb, file);
+    console.log(`${b.name}: ${pages} pages -> ${file} in CMYK (and public/teambooks/${webName(b.file)}, RGB)`);
   }
 } finally { chrome.kill(); }
 process.exit(0);

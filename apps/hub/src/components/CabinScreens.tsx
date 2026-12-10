@@ -5,14 +5,12 @@
 // long a map pick takes before it flashes, picking a map for a team that can't, messages, and the draft sides from
 // the crowd scouting seeds.
 
-import { Copy, ExternalLink, KeyRound, Map as MapIcon, MonitorSmartphone, Send, Shuffle, X } from "lucide-react";
+import { Copy, ExternalLink, KeyRound, Map as MapIcon, MonitorSmartphone, Send, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ask } from "../lib/confirm";
-import { applySeedSides, cabinSetOf, crewMapPick, DEFAULT_PICK_FLASH, sidesFromSeeds, useCabinKeys, type CabinTeam } from "../lib/cabin";
+import { cabinSetOf, crewMapPick, DEFAULT_PICK_FLASH, useCabinKeys, type CabinTeam } from "../lib/cabin";
 import { fit } from "../lib/limits";
-import { crowdTeamOrder, useScoutResults } from "../lib/scout";
 import { sideName, useSeries, useTeamsOrPlaceholders } from "../lib/series";
-import { useSeriesDrafts } from "../lib/seriesDrafts";
 import { clearGame, useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
 import { SITE_URL } from "../lib/site";
 import type { useHubState } from "../lib/state";
@@ -30,8 +28,6 @@ export function CabinScreens({ hub }: { hub: Hub }) {
   const series = useSeries() ?? [];
   const teams = useTeamsOrPlaceholders();
   const games = useSeriesGames() ?? [];
-  const drafts = useSeriesDrafts() ?? [];
-  const scout = useScoutResults();
   const { keys, error: keyErr, reset } = useCabinKeys(true);
   const s = cabinSetOf(series, show.cabinSet);
   const pair = useSeriesDraftPair(s?.id ?? null);
@@ -50,11 +46,6 @@ export function CabinScreens({ hub }: { hub: Hub }) {
   };
   const link = (t: CabinTeam, action: boolean) => `${SITE_URL}/cabin?team=${t}${action ? `&screen=action${keys?.[t] ? `&key=${keys[t]}` : ""}` : ""}`;
 
-  // sides from the crowd scouting seeds: the lower seed is Team A (bans first, first civ)
-  const started = useMemo(() => new Set([...drafts.filter((d) => !d.voided_at && !d.practice).map((d) => d.series_id), ...games.map((g) => g.series_id)]), [drafts, games]);
-  const order = scout ? crowdTeamOrder(scout).map((t) => t.team) : [];
-  const flips = order.length ? sidesFromSeeds(series, order, started) : [];
-
   // the map pick going on now (and how long it's taken)
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 5000); return () => clearInterval(t); }, []);
@@ -64,7 +55,7 @@ export function CabinScreens({ hub }: { hub: Hub }) {
   return (
     <div className="ov-card tvs">
       <header><MonitorSmartphone size={16} /> Cabin screens</header>
-      <p className="muted xs">Two spare screens per cabin. <b>Intel</b>: competitive intelligence all set long (the opponent, the maps, their civ habits, their civs left, the next map), with the set's draft along the bottom. <b>Action</b>: the captain drafts on it; after each game the team that lost picks the next map on it (it flashes if it takes too long); otherwise the next game, the score, the result. Cabin A holds the set's Team A.</p>
+      <p className="muted xs">Two spare screens per cabin. <b>Intel</b>: competitive intelligence all set long (the opponent, the maps, their civ habits, their civs left, the next map), with the set's draft along the bottom. <b>Action</b>: the captain drafts on it; after each game the team that lost picks the next map on it (it flashes if it takes too long); otherwise the next game, the score, the result. Cabin A holds the set's Team A (the host: a coin toss at Start draft decides it, so seat the teams after the draft is started).</p>
 
       <div className="row" style={{ gap: 10, flexWrap: "wrap", marginTop: 6 }}>
         <label className="small">Follow
@@ -118,23 +109,6 @@ export function CabinScreens({ hub }: { hub: Hub }) {
       </div>
 
       <details className="tvs-more" style={{ marginTop: 8 }}>
-        <summary className="small"><Shuffle size={13} /> Draft sides from the crowd scouting seeds</summary>
-        <p className="muted xs">In each set the lower crowd-scouting seed is Team A: it bans first in both drafts and takes the first civ; Team B picks the first map. A small edge for the underdog. Sets already drafting or played keep their sides. The Grand Final follows by itself: as soon as the group stage is over, the lower seed of the two finalists becomes Team A.</p>
-        {!order.length ? <p className="muted xs">No crowd scouting results yet.</p> : (
-          <>
-            <p className="small">Seeds: {order.map((t, i) => `${i + 1}. ${teams[t]?.name ?? "?"}`).join(" · ")}</p>
-            {flips.length ? (
-              <button className="btn btn-sm" onClick={async () => {
-                if (!(await ask(`Swap sides in ${flips.length} set${flips.length === 1 ? "" : "s"} (${flips.map((f) => f.code).join(", ")}) so the lower seed is Team A?`))) return;
-                const undo = await applySeedSides(flips);
-                offerUndo(`Sides swapped in ${flips.map((f) => f.code).join(", ")}`, undo);
-                setNote(`Done: ${flips.map((f) => f.code).join(", ")} swapped.`);
-              }}><Shuffle size={13} /> Swap sides in {flips.map((f) => f.code).join(", ")}</button>
-            ) : <p className="muted xs">Every set to come already has the lower seed as Team A.</p>}
-          </>
-        )}
-      </details>
-      <details className="tvs-more">
         <summary className="small"><KeyRound size={13} /> The Action screens' keys</summary>
         <p className="muted xs">Each Action link carries its cabin's key, so only that screen can pick its map. Lost a link or a PC? New keys make the old links stop working.</p>
         {keyErr ? <p className="muted xs">{keyErr}</p> : <button className="btn btn-sm btn-ghost" onClick={async () => { if (await ask("Make new keys? The Action screens' old links stop working; open the new ones on the cabin PCs.")) reset().then(() => setNote("New keys: open the new Action links on the cabin PCs."), (e) => setNote((e as Error).message)); }}>New keys</button>}

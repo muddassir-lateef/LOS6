@@ -16,6 +16,8 @@ export type SeriesDraft = {
   next_draft?: string | null;
   /** The finished draft's picks and bans (lib/draft.ts LiveDraft), saved by the dashboard. */
   result?: unknown | null;
+  /** The coin toss at Start draft: the team that won it (the host, Team A). Null: no toss (older drafts). */
+  coin_toss?: string | null;
 };
 
 /** Live list of drafts, newest first. */
@@ -56,7 +58,7 @@ export const officialDraft = (rows: SeriesDraft[] | null, seriesId: string, kind
   rows?.find((r) => r.series_id === seriesId && r.kind === kind && !r.practice && !r.voided_at) ?? null;
 
 /** size: players per team (3; 4 in the show match). */
-type Start = { seriesId: string; code: string; kind: CmKind; bestOf: number; size?: number; host: string; guest: string; practice: boolean; by: string | null };
+type Start = { seriesId: string; code: string; kind: CmKind; bestOf: number; size?: number; host: string; guest: string; practice: boolean; by: string | null; toss?: string | null };
 
 const title = (s: Start) =>
   `LOS6 ${s.code} · ${s.kind === "maps" ? "Map draft" : "Civ draft"}${s.practice ? " (practice)" : ""} · ${s.host} vs ${s.guest}`;
@@ -66,7 +68,7 @@ export async function startSeriesDraft(s: Start & { next?: string | null }): Pro
   const draftId = await createDraft(s.kind, s.host, s.guest, title(s), s.bestOf, s.size ?? 3);
   const { data, error } = await supabase.from("series_drafts").insert({
     series_id: s.seriesId, kind: s.kind, game: 0, draft_id: draftId,
-    host: s.host, guest: s.guest, practice: s.practice, created_by: s.by, next_draft: s.next ?? null,
+    host: s.host, guest: s.guest, practice: s.practice, created_by: s.by, next_draft: s.next ?? null, coin_toss: s.toss ?? null,
   }).select().single();
   if (error) throw new Error(/series_drafts_official/.test(error.message) ? "This one is already drafted. Use Redraft to replace it." : error.message);
   return data as SeriesDraft;
@@ -98,13 +100,24 @@ export async function redraft(old: SeriesDraft, s: Omit<Start, "practice">): Pro
   if (voided.error) throw new Error(voided.error.message);
   const { data, error } = await supabase.from("series_drafts").insert({
     series_id: s.seriesId, kind: s.kind, game: 0, draft_id: draftId,
-    host: s.host, guest: s.guest, practice: false, created_by: s.by, next_draft: s.kind === "maps" ? old.next_draft ?? null : null,
+    host: s.host, guest: s.guest, practice: false, created_by: s.by, next_draft: s.kind === "maps" ? old.next_draft ?? null : null, coin_toss: old.coin_toss ?? null,
   }).select().single();
   if (error) throw new Error(error.message);
   // a fresh civ draft: the set's map draft now leads into it
   if (s.kind === "civs") await supabase.from("series_drafts").update({ next_draft: draftId }).eq("series_id", s.seriesId).eq("kind", "maps").eq("practice", false).is("voided_at", null);
   return data as SeriesDraft;
 }
+
+// ---------------------------------------------------------------- the coin toss
+
+/** A fair coin: true = Team B wins the toss (so the set's sides are swapped: the winner is the host, Team A). */
+export const tossFlips = () => crypto.getRandomValues(new Uint8Array(1))[0] < 128;
+
+/** What the toss means, in one line (the presets' turn order, lib/cmPresets.ts). */
+export const tossLine = (host: string, guest: string, isMaps: boolean) =>
+  isMaps
+    ? `${host} won the coin toss and is the host: ${host} bans first in both drafts and picks the first civ; ${guest} picks the first map.`
+    : `${host} won the coin toss and is the host: ${host} bans first and picks the first civ.`;
 
 // ---------------------------------------------------------------- random drafts (testing)
 

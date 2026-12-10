@@ -675,3 +675,10 @@
 @media (max-width: 760px) { .rm-g1-name { width: 100%; text-align: center; margin-top: 8px; } }
 /* the drafted badges sit under the team names (pinned to the corner they ran over long names) */
 .cm-ser-done { position: static; grid-column: 2; justify-self: start; margin-top: -2px; }
+
+/* the coin toss at Start draft: who's the host (Team A) */
+.cm-toss { display: flex; gap: 10px; align-items: flex-start; max-width: 560px; margin: 12px auto 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--gold, #d4a64a) 12%, transparent); line-height: 1.45; text-align: left; }
+.cm-toss svg { flex: none; margin-top: 2px; color: var(--gold, #d4a64a); }
+.rm-msg span.rm-toss { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--gold, #d4a64a); }
+.rm-toss svg { flex: none; margin-top: 2px; }
+@media (max-width: 760px) { .rm-bar .rm-msg span.rm-toss { display: flex; } }

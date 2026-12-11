@@ -322,7 +322,7 @@ function FormatPage({ series, teams }: { series: Series[]; teams: Teams }) {
       <div className="hb-steps">
         <div className="hb-step"><span className="hb-step-n">I</span><b>Group stage</b><span>Every team plays every other team once: 15 matches, each a best of 3 with map and civ drafts.</span></div>
         <div className="hb-step"><span className="hb-step-n">II</span><b>Points table</b><span>Wins and close losses both count. The table decides who reaches Sunday night.</span></div>
-        <div className="hb-step gold"><span className="hb-step-n">III</span><b>Grand Final</b><span>The top 2 play a best of 5 on Sunday at 10 pm. 1st place gets the first map ban and picks sides.</span></div>
+        <div className="hb-step gold"><span className="hb-step-n">III</span><b>Grand Final</b><span>The top 2 play a best of 5 on Sunday at 10 pm. 1st place is Team A: the first ban and the first civ.</span></div>
       </div>
       <div className="hb-points">
         {[["2–0", "3", "Clean win"], ["2–1", "2", "Win"], ["1–2", "1", "Close loss"], ["0–2", "0", "Loss"]].map(([r, p, l]) => (
@@ -375,7 +375,7 @@ function MapsPage() {
       </div>
       <h3 className="hb-maps-how">How the map draft works</h3>
       <div className="hb-steps four">
-        <div className="hb-step"><span className="hb-step-n">I</span><b>Ban</b><span>Each team bans a map, Team A first.</span></div>
+        <div className="hb-step"><span className="hb-step-n">I</span><b>Ban</b><span>A coin toss at the draft makes one team Team A (in the final, 1st place). Each team bans a map, Team A first.</span></div>
         <div className="hb-step"><span className="hb-step-n">II</span><b>Pick</b><span>Team B picks a map, then Team A. In the Grand Final, two each: B, A, A, B.</span></div>
         <div className="hb-step"><span className="hb-step-n">III</span><b>Ban to two</b><span>A, B, B, A ban until two maps are left (A, B in the final). Equal bans for both teams.</span></div>
         <div className="hb-step gold"><span className="hb-step-n">IV</span><b>Game 1 drawn</b><span>The draft picks game 1 at random from the last two. After each game, the loser picks the next map.</span></div>

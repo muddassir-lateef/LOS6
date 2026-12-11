@@ -113,7 +113,8 @@ function Lobby() {
       // A fresh set (or a practice run): a coin toss decides the sides. The winner is the host (Team A: first ban, first
       // civ). The set's sides are swapped to match once its drafts are recorded, so score, stream, cabins and intel
       // (which all take the host as Team A) follow it; a set with a draft already keeps its sides.
-      const toss = practice || (!offMaps && !offCivs);
+      // The Grand Final has no toss: 1st place is Team A (seed "1st"), so the host. Its practice drafts toss as usual.
+      const toss = practice || (!offMaps && !offCivs && sel.s.stage !== "final");
       const flip = toss && tossFlips();
       const [host, guest] = flip ? [sel.b, sel.a] : [sel.a, sel.b];
       const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host, guest, practice, by: auth.profile?.id ?? null, toss: toss ? host : null }, drafts);
@@ -210,7 +211,9 @@ function Lobby() {
         )}
 
         <div className="cm-start">
-          {sel && (!official || practice) && <p><Dices size={15} /> A <b>coin toss</b> at Start decides the sides: the winner is the <b>host</b> (Team A: bans first, picks the first civ), the other team picks the first map.</p>}
+          {sel && (!official || practice) && (sel.s.stage === "final" && !practice
+            ? <p><Crown size={15} /> Grand Final: no coin toss. 1st place, {sel.a}, is the <b>host</b> (Team A: bans first, picks the first civ); {sel.b} picks the first map.</p>
+            : <p><Dices size={15} /> A <b>coin toss</b> at Start decides the sides: the winner is the <b>host</b> (Team A: bans first, picks the first civ), the other team picks the first map.</p>)}
           <label className="cm-practice">
             <input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} />
             <span><b>Practice draft</b> · a test run: never counts, never on stream</span>

@@ -215,3 +215,19 @@
 .cb-saw { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; padding-left: 12px; border-left: 3px solid rgba(212, 172, 90, .55); }
 .cb-saw p { margin: 0; white-space: pre-line; line-height: 1.35; }
 .cb-saw small { display: block; font-size: .78em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); opacity: .85; }
+
+/* the team books' QR code: a chooser first (BookChooser in Cabin.tsx), made for phones */
+.cbk { position: fixed; inset: 0; overflow-y: auto; box-sizing: border-box; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #f6ecd8; background: radial-gradient(ellipse at top, #2a1d14, #120c08 70%); font-family: var(--body, system-ui, sans-serif); }
+.cbk-logo { width: 56px; height: 56px; }
+.cbk-kick { margin: 0; letter-spacing: .18em; text-transform: uppercase; font-size: 12px; color: #d4a64a; }
+.cbk h1 { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: var(--display, serif); font-size: 28px; }
+.cbk h1 small { font-size: 15px; font-family: var(--body, system-ui, sans-serif); color: rgba(246, 236, 216, .7); }
+.cbk-crest { width: 72px; height: 72px; object-fit: contain; }
+.cbk-note { max-width: 420px; margin: 4px 0 0; color: #e8a27a; }
+.cbk-opts { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.cbk-opt { display: flex; flex-direction: column; gap: 3px; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(212, 166, 74, .55); background: rgba(212, 166, 74, .1); color: inherit; text-decoration: none; text-align: left; }
+.cbk-opt b { font-size: 18px; }
+.cbk-opt em { font-style: normal; font-size: 14px; color: rgba(246, 236, 216, .72); }
+a.cbk-opt:active, a.cbk-opt:hover { background: rgba(212, 166, 74, .22); }
+.cbk-opt.off { opacity: .5; border-style: dashed; }
+.cbk-foot { max-width: 420px; margin-top: 12px; font-size: 13px; color: rgba(246, 236, 216, .6); }

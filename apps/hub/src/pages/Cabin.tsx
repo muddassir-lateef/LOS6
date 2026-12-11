@@ -82,6 +82,8 @@ export function CabinScreen() {
   const team: Team = wantTeam ? (bookSide === "b" ? "B" : "A") : q.get("team")?.toUpperCase() === "B" ? "B" : "A";
   const side: Side = team === "A" ? "a" : "b";
   const action = !wantTeam && q.get("screen") === "action";
+  // the team books' QR code (?draft=set) opens a chooser first: the map draft, the civ draft, or this screen (&view=intel)
+  const chooser = !!wantTeam && q.get("draft") === "set" && !q.has("view");
   const pair = useSeriesDraftPair(s?.id ?? null);
   const clock = useSeriesClock(s?.id ?? null);
   const now = useClock();
@@ -117,13 +119,19 @@ export function CabinScreen() {
   const sug = usR && themR ? suggest(usR, themR, pool, taken, gone) : null;
   // anything that changes the facts: a game recorded, a draft finished, a set's status, a new ladder build
   const version = `${allGames.filter((g) => g.winner).length}|${drafts.filter((d) => (d.result as { done?: boolean } | null)?.done).length}|${series.map((x) => x.status[0]).join("")}|${ladder?.built ?? ""}`;
-  const ai = useBrief(s && !action ? s.id : null, usI, themI, side, version);
+  const ai = useBrief(s && !action && !chooser ? s.id : null, usI, themI, side, version);
   // what the crew saw in their games: this set's first, then their other sets, newest first
   const saw = [
     ...(s ? notes.filter((n) => n.series_id === s.id).map((n) => ({ label: `This set · G${n.game}`, text: n.body, tags: n.tags, at: n.created_at })) : []),
     ...[...(themR?.results ?? [])].reverse().flatMap((r) => notes.filter((n) => series.find((x) => x.code === r.code)?.id === n.series_id).map((n) => ({ label: `${r.code} · G${n.game}`, text: n.body, tags: n.tags, at: n.created_at }))),
   ].slice(0, 2);
   const intel: Intel = { themR, sug, brief: ai.brief, builtAt: ai.builtAt, building: ai.building, live: view !== "game", saw };
+
+  if (chooser) return (
+    <BookChooser s={s} team={bookSide ? us.name : bookName ?? null} them={bookSide ? them.name : null} inSet={!!bookSide}
+      maps={pair.rows.maps?.draft_id ?? null} civs={pair.rows.civs?.draft_id ?? null} mapsDone={!!pair.maps?.done} civsDone={!!pair.civs?.done}
+      intel={`${location.pathname}${location.search}&view=intel`} />
+  );
 
   return (
     <Stage solid>
@@ -637,5 +645,35 @@ function PickBoard({ team, side, s, sheet, them, opp, ours, flashSecs, keyParam 
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * What the team books' QR code opens (?series=&t=&ti=&draft=set): a choice of the set's map draft, its civ draft (both
+ * to watch: the captain drafts from the crew's link or the cabin's Action screen) or the competitive intelligence
+ * (the same URL with &view=intel, the screen these codes opened before). Made for phones.
+ */
+function BookChooser({ s, team, them, inSet, maps, civs, mapsDone, civsDone, intel }: {
+  s: Series | null; team: string | null; them: string | null; inSet: boolean;
+  maps: string | null; civs: string | null; mapsDone: boolean; civsDone: boolean; intel: string;
+}) {
+  useEffect(() => { document.title = `LOS6 · ${s?.code ?? "Your set"}${team ? ` · ${team}` : ""}`; }, [s?.code, team]);
+  const state = (id: string | null, done: boolean) => (!id ? "Not started yet" : done ? "Finished: see the result" : "Open: watch it live");
+  const Opt = ({ href, title, sub, off }: { href: string; title: string; sub: string; off?: boolean }) =>
+    off ? <span className="cbk-opt off"><b>{title}</b><em>{sub}</em></span>
+      : <a className="cbk-opt" href={href}><b>{title}</b><em>{sub}</em></a>;
+  return (
+    <main className="cbk">
+      <img className="cbk-logo" src="/brand/logo-icon-96.webp" alt="" />
+      <p className="cbk-kick">{s ? `${s.code} · ${s.label}` : "League of Shaheens VI"}</p>
+      <h1>{team && <TeamCrest name={team} className="cbk-crest" />}{team ?? "Your set"}{them && <small>vs {them}</small>}</h1>
+      {s && !inSet && <p className="cbk-note">{team ? `${team} isn't in ${s.code}${s.stage === "final" ? " (yet): the Grand Final's teams are set when the group stage ends" : ""}.` : "This link's team isn't in LOS6."}</p>}
+      <nav className="cbk-opts">
+        <Opt href={page(`/draft?d=${encodeURIComponent(maps ?? "")}`)} title="Map draft" sub={state(maps, mapsDone)} off={!maps} />
+        <Opt href={page(`/draft?d=${encodeURIComponent(civs ?? "")}`)} title="Civ draft" sub={state(civs, civsDone)} off={!civs} />
+        <Opt href={intel} title="Competitive intelligence" sub="The opponent, the maps, their civ habits, the next map" />
+      </nav>
+      <p className="cbk-foot">Your captain drafts from the crew's link or the cabin screen. These are to follow along.</p>
+    </main>
   );
 }

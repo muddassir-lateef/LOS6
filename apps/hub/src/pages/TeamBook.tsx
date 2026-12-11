@@ -316,8 +316,8 @@ const Circles = ({ opts }: { opts: string[] }) => <span className="bk-circles">{
  * the last two. The show match: A bans, B bans, B picks, A picks. Civ draft: bans A B B A, then picks in a snake from A.
  */
 const DRAFT_ORDER: Record<"a" | "b", string> = {
-  a: "A coin toss at the draft decides the sides. The winner is the host: it bans first in both drafts, makes the last map ban and picks the first civ; the other team picks the first map. Game 1 is drawn at random from the last two maps.",
-  b: "A coin toss at the draft decides the sides. The winner is the host: it bans first in both drafts, makes the last map ban and picks the first civ; the other team picks the first map. Game 1 is drawn at random from the last two maps.",
+  a: "A coin toss at the draft decides the sides (the Grand Final: 1st place). The winner is the host: it bans first in both drafts, makes the last map ban and picks the first civ; the other team picks the first map. Game 1 is drawn at random from the last two maps.",
+  b: "A coin toss at the draft decides the sides (the Grand Final: 1st place). The winner is the host: it bans first in both drafts, makes the last map ban and picks the first civ; the other team picks the first map. Game 1 is drawn at random from the last two maps.",
 };
 const SHOW_DRAFT_ORDER: Record<"a" | "b", string> = {
   a: "A coin toss at the draft decides the sides. The winner is the host: it bans first in both drafts and picks the first civ; the other team picks the first map.",

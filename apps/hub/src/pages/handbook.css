@@ -357,9 +357,9 @@ a.hb-qr-link { color: inherit; text-decoration: none; }
 .hb-maps.is-ten { grid-template-columns: repeat(2, 1fr); }
 /* ten maps in two columns: each card sideways, the picture left of its text, so the page breathes */
 .hb-maps.is-ten { flex: 0 1 auto; gap: 2.2mm; margin-top: 2mm; }
-.hb-maps.is-ten .hb-map { display: grid; grid-template-columns: 21mm 1fr; grid-template-areas: "icon kind" "icon name" "icon hook" "icon facts"; column-gap: 3mm; row-gap: .3mm; align-items: center; justify-items: start; text-align: left; padding: 2.4mm 3mm; }
+.hb-maps.is-ten .hb-map { display: grid; grid-template-columns: 32mm 1fr; grid-template-areas: "icon kind" "icon name" "icon hook" "icon facts"; column-gap: 3mm; row-gap: .3mm; align-items: center; justify-items: start; text-align: left; padding: 2.4mm 3mm; }
 .hb-maps.is-ten .hb-map > .hb-map-kind { grid-area: kind; }
-.hb-maps.is-ten .hb-map .hb-map-icon { grid-area: icon; width: 21mm; }
+.hb-maps.is-ten .hb-map .hb-map-icon { grid-area: icon; width: 32mm; }
 .hb-maps.is-ten .hb-map h3 { grid-area: name; }
 .hb-maps.is-ten .hb-map p { grid-area: hook; margin: 0 0 .8mm; }
 .hb-maps.is-ten .hb-map ul { grid-area: facts; }

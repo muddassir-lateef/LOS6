@@ -205,12 +205,12 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-maps-hero i { font-style: normal; font-size: 24px; margin-top: 8px; }
 .ps-maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
 .ps-map { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 8px 10px; }
-.ps-map img { width: 120px; filter: drop-shadow(0 8px 12px rgba(0,0,0,.6)); }
+.ps-map img { width: 170px; filter: drop-shadow(0 8px 12px rgba(0,0,0,.6)); }
 .ps-map b { font-family: var(--font-display); font-size: 25px; line-height: 1.1; margin-top: 4px; }
 .ps-map span { font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-top: 4px; }
 .ps-map.k-closed span { color: #e3a27a; } .ps-map.k-nomad span { color: #a8d28f; } .ps-map.k-open span { color: #9cc3e6; }
 .ps-story .ps-maps { grid-template-columns: repeat(2, 1fr); }
-.ps-story .ps-map img { width: 230px; }
+.ps-story .ps-map img { width: 300px; }
 .ps-story .ps-maps-hero img { width: 340px; }
 .ps-pl-text span i { font-style: normal; font-family: var(--font-body); font-size: 17px; color: rgba(246,236,216,.7); }
 
@@ -228,7 +228,7 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-maps-hero img { width: 170px; }
 .ps-maps-hero b { font-size: 58px; }
 .ps-maps-hero { margin-bottom: 12px; }
-.ps-map img { width: 104px; }
+.ps-map img { width: 150px; }
 .ps-map b { font-size: 21px; }
 .ps-prize-total { margin-bottom: 18px; padding: 10px 40px; }
 .ps-prize-total b { font-size: 62px; }
@@ -239,10 +239,10 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-pl-img img { height: 62px; width: auto; max-width: 92%; max-height: none; }
 .ps-story .ps-pl-img img { height: 84px; }
 .ps-story .ps-team-badge { height: 260px; }
-.ps-story .ps-map img { width: 200px; }
+.ps-story .ps-map img { width: 270px; }
 .ps-story .ps-maps { grid-template-columns: repeat(3, 1fr); }
 .ps-story .ps-map { padding: 18px 8px 22px; }
-.ps-story .ps-map img { width: 170px; }
+.ps-story .ps-map img { width: 230px; }
 .ps-story .ps-maps-hero { flex-direction: column; text-align: center; padding: 24px; }
 .ps-story .ps-maps-hero div { align-items: center; text-align: center; }
 .ps-story .ps-maps-hero img { width: 420px; }
@@ -345,7 +345,7 @@ html:has(.psp), html:has(.psp) body { margin: 0; background: #120b08; }
 .ps-wide .ps-maps-hero b { font-size: 60px; }
 .ps-wide .ps-maps { grid-template-columns: repeat(5, 1fr); gap: 12px; }
 .ps-wide .ps-map { padding: 6px 8px 10px; }
-.ps-wide .ps-map img { width: 110px; }
+.ps-wide .ps-map img { width: 160px; }
 .ps-wide .ps-note { margin-top: 14px; }
 /* a match day: the timeline in two columns, read down then across */
 .ps-wide .ps-day { display: block; columns: 2; column-gap: 24px; }

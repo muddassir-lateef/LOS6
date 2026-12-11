@@ -12,7 +12,7 @@ import { PaperBackdrop } from "../components/Paper";
 import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
-import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../lib/maps";
+import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon, mapPic, type PoolMap } from "../lib/maps";
 import { MapDetailView } from "../components/MapDetailView";
 import { FINALISTS, isShowMatch, sideTeam, standings, useSeries, useTeamsOrPlaceholders, winnerOf, type Series, teamAt } from "../lib/series";
 import { SHOW_BASE, useShowTeams } from "../lib/showTeams";
@@ -535,7 +535,7 @@ function MapCard({ m, onOpen }: { m: PoolMap; onOpen: () => void }) {
   return (
     <article className={`pub-map k-${m.kind}`}>
       <span className={`pub-map-kind k-${m.kind}`}>{KIND_LABEL[m.kind]}</span>
-      <img className="pub-map-icon" src={mapIcon(m.slug)} alt="" />
+      <img className="pub-map-icon" src={mapPic(m.slug)} alt="" />
       <h3>{m.name}</h3>
       <p>{m.hook}</p>
       <ul>{m.facts.map((f) => <li key={f}>{f}</li>)}</ul>

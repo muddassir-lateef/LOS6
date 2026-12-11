@@ -16,7 +16,7 @@ import { Check, ChevronLeft, ChevronRight, Copy, Crown, Dices, Eye, Link2, Loade
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, type Role } from "../lib/cm";
 import { ADMIN_MAP, adminMap, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
-import { findMap, KIND_LABEL, mapIcon } from "../lib/maps";
+import { findMap, KIND_LABEL, mapIcon, mapPic } from "../lib/maps";
 import { sideTeam, updateSeries, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
 import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSetDraft, tossFlips, tossLine, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
@@ -315,7 +315,7 @@ function Share({ d, onBack }: { d: SeriesDraft; onBack: () => void }) {
 // one screen, sized to the window; one click locks a choice in.
 
 type Opt = { id: string; name: string; img: string; badge?: string; sub?: string };
-const mapOpt = (n: string): Opt => { const m = findMap(n); return { id: mapId(n), name: n, img: m ? mapIcon(m.slug) : "", sub: m ? KIND_LABEL[m.kind] : "" }; };
+const mapOpt = (n: string): Opt => { const m = findMap(n); return { id: mapId(n), name: n, img: m ? mapPic(m.slug) : "", sub: m ? KIND_LABEL[m.kind] : "" }; };
 const MAP_OPTS: Opt[] = DRAFT_MAPS.map(mapOpt);
 /** Every map either pool uses (the show match keeps the older one), so any draft's choices can be shown. */
 const ALL_MAP_OPTS: Opt[] = [...new Set([...DRAFT_MAPS, ...SHOW_DRAFT_MAPS])].map(mapOpt);
@@ -597,7 +597,7 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
         <div className="rm-grid">
           {isMaps && !hasRandom && (
             <span className="rm-opt admin" aria-disabled title={`${ADMIN_MAP}: game 1, chosen by the admins`}>
-              <Tile o={{ id: "arabia", name: ADMIN_MAP, img: mapIcon("arabia"), sub: "Game 1" }} isMaps />
+              <Tile o={{ id: "arabia", name: ADMIN_MAP, img: mapPic("arabia"), sub: "Game 1" }} isMaps />
               <Lock className="rm-lock" size={14} />
             </span>
           )}

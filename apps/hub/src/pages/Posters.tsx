@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
-import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
+import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon, mapPic } from "../lib/maps";
 import { cad, PRIZES, prizeImage, prizeTotals, prizeUnits, prizeValue, type PrizePool } from "../lib/prizes";
 import { castersOf, runOrder, useSeriesCasters, type CasterRow } from "../lib/casting";
 import { usePrizePools } from "../lib/prizePools";
@@ -800,7 +800,7 @@ const POSTERS: Poster[] = [
           <Head kicker={`${DRAFTED_WORD[0].toUpperCase() + DRAFTED_WORD.slice(1)} maps, all drafted · game 1 drawn at random`} title="The Map Pool" />
           <div className="ps-maps is-ten">
             {MAP_POOL.map((m) => (
-              <div key={m.slug} className={`ps-map k-${m.kind}`}><img src={mapIcon(m.slug)} alt="" /><b>{m.name}</b><span>{KIND_LABEL[m.kind]}</span></div>
+              <div key={m.slug} className={`ps-map k-${m.kind}`}><img src={mapPic(m.slug)} alt="" /><b>{m.name}</b><span>{KIND_LABEL[m.kind]}</span></div>
             ))}
           </div>
           <p className="ps-note">Captains ban and pick before every match; game 1 is drawn from the last two</p>

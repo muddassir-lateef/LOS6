@@ -34,6 +34,9 @@ export const SHOW_ONLY_MAPS: PoolMap[] = [
 const ALL_MAPS = [...MAP_POOL, ...SHOW_ONLY_MAPS];
 
 export const mapIcon = (slug: string) => `/brand/maps/${slug}.webp`;
+/** The in-game picture of a pool map, the same as the team book's (a 2:1 picture; the show-only maps fall back to their icon). */
+const PICS = new Set(["arabia", "arena", "black-forest", "front-line", "grand-bara", "hideout", "land-nomad", "menindee", "team-acropolis", "tres-leches"]);
+export const mapPic = (slug: string) => (PICS.has(slug) ? `/brand/maps/detail/${slug}.webp` : mapIcon(slug));
 /** How many maps are in the pool (all drafted), in words: "ten". */
 export const DRAFTED_WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][MAP_POOL.length] ?? String(MAP_POOL.length);
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");

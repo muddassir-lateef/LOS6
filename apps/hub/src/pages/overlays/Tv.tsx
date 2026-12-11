@@ -36,7 +36,7 @@ import { TV_PANELS, useHubState, type HubState, type TvPanel } from "../../lib/s
 import { clampTiming } from "../../lib/limits";
 import { TeamCrest } from "../../lib/teamLogos";
 import { civEmblem } from "../../lib/cmPresets";
-import { findMap, mapIcon } from "../../lib/maps";
+import { findMap, mapIcon, mapPic } from "../../lib/maps";
 import { useOnAirDrafts, useSeriesGames } from "../../lib/seriesGames";
 import type { DraftEntry, LiveDraft } from "../../lib/draft";
 import { StatsBoard } from "./Broadcast";
@@ -308,7 +308,7 @@ function PhotosPanel({ photos, url }: { photos: Photo[]; url: string }) {
 /** The draft running right now: each team's picks and bans, and whose turn it is. */
 function DraftPanel({ d, names }: { d: LiveDraft; names: { host: string; guest: string } }) {
   const now = d.turns[d.next];
-  const art = (e: DraftEntry) => (d.isMaps ? (findMap(e.name) ? mapIcon(findMap(e.name)!.slug) : null) : civEmblem(e.name));
+  const art = (e: DraftEntry) => (d.isMaps ? (findMap(e.name) ? mapPic(findMap(e.name)!.slug) : null) : civEmblem(e.name));
   const side = (who: "host" | "guest") => {
     const mine = d.entries.filter((e) => e.side === who);
     const picks = mine.filter((e) => e.action === "pick" || e.action === "steal");

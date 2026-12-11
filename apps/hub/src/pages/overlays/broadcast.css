@@ -327,7 +327,7 @@
 }
 .bc-mp-kind { font-size: 16px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); }
 .bc-mp-icon { width: 100%; height: auto; filter: drop-shadow(0 14px 22px rgba(0,0,0,.6)); }
-.bc-mp-icon.big { width: 350px; margin: 12px 0 4px; }
+.bc-mp-icon.big { width: 440px; margin: 16px 0 8px; }
 .bc-mp-name { font-family: var(--display); font-size: 30px; font-weight: 800; letter-spacing: .03em; line-height: 1.1; }
 .bc-mp-name.big { font-size: 54px; }
 .bc-mp-hook { margin-top: 6px; font-size: 18px; line-height: 1.35; color: rgba(246,236,216,.82); text-wrap: balance; }
@@ -339,7 +339,7 @@
   position: relative; padding: 16px 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; overflow: hidden;
   background: var(--panel-flat); box-shadow: var(--trim), 0 18px 40px rgba(0,0,0,.45); transition: filter .4s, opacity .4s;
 }
-.bc-mp-card .bc-mp-icon { width: 180px; margin: 6px 0 4px; }
+.bc-mp-card .bc-mp-icon { width: 290px; margin: 14px 0 10px; }
 .bc-mp-card .bc-mp-name { font-size: 23px; white-space: nowrap; }
 .bc-mp-card .bc-mp-kind { font-size: 13px; }
 .bc-mp-card.k-closed .bc-mp-kind { color: #d9a07a; }
@@ -622,7 +622,7 @@
 .bc-dc-track.is-long li img { width: 22px; height: 22px; }
 
 /* map pool: the event so far on each card (picked / banned / played, and by which teams) */
-.bc-mp-card.has-stats .bc-mp-icon { width: 128px; margin: 0; }
+.bc-mp-card.has-stats .bc-mp-icon { width: 220px; margin: 4px 0; }
 .bc-mp-card.has-stats .bc-mp-name { font-size: 23px; }
 .bc-mp-card.has-stats .bc-mp-stamp { top: 52px; }
 .bc-mp-stats { width: 100%; margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
@@ -638,7 +638,7 @@
 .bc-mp-team { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .bc-mp-team i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
 .bc-mp-team em { font-style: normal; color: rgba(246,236,216,.6); }
-.bc-mp-admin.has-stats .bc-mp-icon.big { width: 290px; margin: 6px 0 0; }
+.bc-mp-admin.has-stats .bc-mp-icon.big { width: 380px; margin: 6px 0 0; }
 .bc-mp-adminstat { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(212,172,90,.35); font-size: 18px; color: rgba(246,236,216,.8); }
 .bc-mp-adminstat b { font-family: var(--display); font-size: 34px; color: var(--gold-hi); margin-right: 4px; }
 

@@ -25,7 +25,7 @@ import { usePublishedTeams, type PublishedTeam } from "../../lib/publishedTeams"
 import { photoByName } from "../../lib/people";
 import { useFace } from "../../lib/faces";
 import { TeamCrest, teamLogo } from "../../lib/teamLogos";
-import { findMap, KIND_LABEL, MAP_POOL, mapIcon, type PoolMap } from "../../lib/maps";
+import { findMap, KIND_LABEL, MAP_POOL, mapIcon, mapPic, type PoolMap } from "../../lib/maps";
 import { useHubState, type HubState } from "../../lib/state";
 import { featureOn } from "../../lib/features";
 import { coinFmt, lastSettled, oddsFor, oddsLabel, pot, useLeaderboard, usePollWinners, type LeaderRow } from "../../lib/coins";
@@ -540,7 +540,7 @@ const sideOf = (side: "host" | "guest"): "a" | "b" => (side === "host" ? "a" : "
 /** Art for a drafted option: our own civ portraits and map icons, else aoe2cm's image. */
 function optionArt(name: string, image: string | null = null) {
   const m = findMap(name);
-  if (m) return { src: mapIcon(m.slug), emblem: null as string | null };
+  if (m) return { src: mapPic(m.slug), emblem: null as string | null };
   const civ = CIVS.find((c) => c.toLowerCase() === name.toLowerCase());
   if (civ) return { src: civPortrait(civ), emblem: civEmblem(civ) };
   return { src: image, emblem: null as string | null };
@@ -1003,7 +1003,7 @@ export function MapPoolOverlay() {
       <motion.div key={m.slug} className={`bc-mp-card k-${m.kind}${mk ? ` is-${mk.action === "game1" ? "pick is-game1" : mk.action}` : ""}${stats?.drafts ? " has-stats" : ""}`} style={{ ["--c" as any]: mk?.color }}
         initial={{ opacity: 0, y: 40, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.5 + i * 0.08, type: "spring", stiffness: 120, damping: 16 }}>
         <span className="bc-mp-kind">{KIND_LABEL[m.kind]}</span>
-        <img className="bc-mp-icon" src={mapIcon(m.slug)} alt="" />
+        <img className="bc-mp-icon" src={mapPic(m.slug)} alt="" />
         <div className="bc-mp-name">{m.name}</div>
         {stats?.drafts ? <PoolStat st={mapPoolStat(stats, m.name)} colorOf={colorOf} /> : <div className="bc-mp-hook">{m.hook}</div>}
         <AnimatePresence>
@@ -1028,7 +1028,7 @@ export function MapPoolOverlay() {
         <Torch n={2} style={{ left: 1549, top: 34, height: 200 }} />
         {admin && <motion.section className={`bc-mp-admin${stats?.drafts ? " has-stats" : ""}`} initial={{ opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }}>
           <span className="bc-mp-kind">Admin pick</span>
-          <img className="bc-mp-icon big" src={mapIcon(admin.slug)} alt="" />
+          <img className="bc-mp-icon big" src={mapPic(admin.slug)} alt="" />
           <div className="bc-mp-name big">{admin.name}</div>
           <div className="bc-mp-hook">{admin.hook}</div>
           <ul className="bc-mp-facts">{admin.facts.map((f) => <li key={f}>{f}</li>)}</ul>

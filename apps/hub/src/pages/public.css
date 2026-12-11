@@ -172,8 +172,8 @@
 .pub-map-orn { position: absolute; top: 10px; width: 54px; opacity: .55; }
 .pub-map-orn.tl { left: 10px; }
 .pub-map-orn.tr { right: 10px; }
-.pub-map-icon { width: 100%; max-width: 170px; height: auto; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .6)); }
-.pub-map-icon.big { max-width: 300px; }
+.pub-map-icon { width: 100%; max-width: 240px; height: auto; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .6)); }
+.pub-map-icon.big { max-width: 380px; }
 .pub-map-text h3 { margin: 4px 0 0; font-family: var(--font-display); font-size: 34px; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pub-map-text p { margin: 4px 0 0; color: var(--text-2, var(--text)); }
 .pub-map-text ul, .pub-map ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: #e2bb67; }

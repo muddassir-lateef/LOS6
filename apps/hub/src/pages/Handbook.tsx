@@ -10,7 +10,7 @@ import { installPaper } from "../components/Paper";
 import { supabase } from "../lib/auth";
 import { readFailed } from "../lib/net";
 import { EVENT } from "../lib/event";
-import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon } from "../lib/maps";
+import { DRAFTED_WORD, KIND_LABEL, MAP_POOL, mapIcon, mapPic } from "../lib/maps";
 import { cad, KIND_NAME, PRIZES, prizeImage, prizeTotals, prizeValue, type Prize } from "../lib/prizes";
 import { useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
 import { teamLogo } from "../lib/teamLogos";
@@ -366,7 +366,7 @@ function MapsPage() {
         {MAP_POOL.map((m) => (
           <article key={m.slug} className={`hb-map k-${m.kind}`}>
             <span className={`hb-map-kind k-${m.kind}`}>{KIND_LABEL[m.kind]}</span>
-            <img className="hb-map-icon" src={mapIcon(m.slug)} alt="" />
+            <img className="hb-map-icon" src={mapPic(m.slug)} alt="" />
             <h3>{m.name}</h3>
             <p>{m.hook}</p>
             <ul>{m.facts.slice(0, 1).map((f) => <li key={f}>{f}</li>)}</ul>

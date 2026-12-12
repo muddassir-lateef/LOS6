@@ -11,7 +11,7 @@ import { MAX_ROLLBACK, RollbackSession } from "../../game/fight/rollback";
 import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId } from "../../game/fight/types";
 import { BASE, page } from "../../lib/site";
-import { LandscapeButton, Touch, VsScreen } from "./ui";
+import { LandscapeButton, Settings, Touch, VsScreen } from "./ui";
 
 const ROSTER: FighterId[] = [...FIGHTER_ROSTER];
 type Start = Extract<Ctl, { t: "start" }>;
@@ -180,6 +180,8 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
   const [gone, setGone] = useState(false);
   // the VS screen while the match counts in (online the game doesn't wait for it: both sides start together)
   const [vs, setVs] = useState(true);
+  // the move list and settings: online the match can't pause, so this sits over the fight while it keeps going
+  const [menu, setMenu] = useState(false);
   useEffect(() => { const t = setTimeout(() => setVs(false), 2400); return () => clearTimeout(t); }, []);
   const [wantRematch, setWantRematch] = useState<{ me: boolean; them: boolean }>({ me: false, them: false });
   const [info, setInfo] = useState("");
@@ -241,7 +243,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
           if (e.kind === "flash") audio.crowd("ooh");
         }
         { const rw = s.roundWinner; if (s.phase === "roundEnd" && s.phaseT === 20 && (rw === 0 || rw === 1) && s.p[rw].hp >= MAX_HP) audio.announce("perfect"); }
-        if (s.phase === "matchEnd" && s.phaseT === 2) { audio.announce(`win-${s.p[s.matchWinner!].def}`); audio.victory(); }
+        if (s.phase === "matchEnd" && s.phaseT === 2) { audio.announce(`win-${s.p[s.matchWinner!].def}`); audio.victory(s.p[s.matchWinner!].def); }
         absorb(view, s, events, audio.length);
         if (s.phase === "matchEnd" && s.phaseT > 120 && !ended) { ended = true; setOver(true); }
       }
@@ -267,7 +269,12 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
   return (
     <div className="ww-arena">
       <canvas ref={canvas} width={W} height={H} className="ww-canvas" />
-      <div className="ww-topbar"><span className="ww-conn-pill">{info}</span><LandscapeButton /></div>
+      <div className="ww-topbar">
+        <span className="ww-conn-pill">{info}</span>
+        <LandscapeButton />
+        <button className="ww-icon" onClick={() => setMenu((m) => !m)} title="Move list and settings (the match keeps going)">☰</button>
+      </div>
+      {menu && <div className="ww-pause ww-pause-live"><Settings audio={audio} fighter={(link.host ? start.p1 : start.p2) as FighterId} onClose={() => setMenu(false)} /></div>}
       <Touch controls={controls.current} />
       {vs && <VsScreen p1={start.p1 as FighterId} p2={start.p2 as FighterId} onSkip={() => setVs(false)} />}
       {waiting && !over && !gone && <div className="ww-waiting">Waiting for your opponent…</div>}

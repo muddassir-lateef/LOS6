@@ -8,7 +8,8 @@ import {
 } from "./types";
 
 const GRAVITY = 0.85;
-const BUFFER = 6; // frames a button press is remembered
+const BUFFER = 9; // frames a button press is remembered
+const DIR_MEMORY = 10; // frames a direction tapped before Special still counts (↓ then D is enough, no need to hold it)
 const INTRO_FRAMES = 170;
 const READY_FRAMES = 110;
 const KO_FRAMES = 110;
@@ -35,7 +36,7 @@ function fighter(id: FighterId, x: number, facing: 1 | -1, wins = 0, reviveUsed 
     def: id, x, y: GROUND, vx: 0, vy: 0, facing, hp: MAX_HP, meter: 0, state: "idle", moveId: null, t: 0, stun: 0,
     crouching: false, lastHitT: -99, hitsThisMove: 0, stored: 0, absorbed: 0, reviveUsed, lowHpSaid: false,
     tapF: 0, tapB: 0, jumpDir: 0, throwDir: 1,
-    prev: NO_INPUT, buf: { light: 0, heavy: 0, special: 0 }, pressDown: false, pressFwd: false, pressBack: false, rage: 0, combo: 0, wins,
+    prev: NO_INPUT, buf: { light: 0, heavy: 0, special: 0 }, pressDown: false, pressFwd: false, pressBack: false, dirDown: 0, dirFwd: 0, dirBack: 0, rage: 0, combo: 0, wins,
   };
 }
 
@@ -127,7 +128,17 @@ function remember(f: FighterState, i: Input, paused = false) {
     if (i[b] && !f.prev[b]) { f.buf[b] = BUFFER; pressed = true; }
     else if (f.buf[b] > 0 && !paused) f.buf[b]--;
   }
-  if (pressed) { f.pressDown = i.down; f.pressFwd = f.facing === 1 ? i.right : i.left; f.pressBack = f.facing === 1 ? i.left : i.right; }
+  const fwdNow = f.facing === 1 ? i.right : i.left, backNow = f.facing === 1 ? i.left : i.right;
+  f.dirDown = i.down ? DIR_MEMORY : Math.max(0, f.dirDown - 1);
+  f.dirFwd = fwdNow ? DIR_MEMORY : Math.max(0, f.dirFwd - 1);
+  f.dirBack = backNow ? DIR_MEMORY : Math.max(0, f.dirBack - 1);
+  if (pressed) {
+    // the direction held now, or the last one tapped just before (down wins over a side)
+    const down = i.down || (!fwdNow && !backNow && f.dirDown > 0);
+    f.pressDown = down;
+    f.pressFwd = !down && (fwdNow || (!backNow && f.dirFwd > 0 && f.dirFwd >= f.dirBack));
+    f.pressBack = !down && !f.pressFwd && (backNow || f.dirBack > 0);
+  }
   else if (!f.buf.light && !f.buf.heavy && !f.buf.special) { f.pressDown = false; f.pressFwd = false; f.pressBack = false; }
 }
 
@@ -138,6 +149,8 @@ function start(s: GameState, k: 0 | 1, f: FighterState, id: string) {
   const m = GEN[id] ?? def(f).moves[id];
   if (!m) return;
   if (m.cost && f.meter < m.cost) return;
+  // one projectile on screen at a time per fighter (supers excepted): no endless coin or goat spam
+  if (m.projectile && !m.cost && s.proj.some((p) => p.owner === k && p.hitsLeft > 0)) return;
   if (m.cost) f.meter -= m.cost;
   f.state = "move"; f.moveId = id; f.t = 0; f.hitsThisMove = 0; f.lastHitT = -99; f.stored = 0; f.absorbed = 0;
   if (!m.air) f.vx = 0;

@@ -40,7 +40,7 @@ export const MALIK: FighterDef = {
       hit: hit({ box: { x: 10, y: -90, w: 110, h: 80 }, damage: 120, level: "overhead", knockdown: true, blockstun: 18, push: 14 }) },
     // Special + down: the mosquito cloud. Slow, lingers, hits 4 times for chip damage.
     machar: { id: "machar", anim: "special3", frames: 40, throwAt: 16, line: "malik-machar", sfx: "buzz",
-      projectile: { kind: "mosquito", x: 70, y: -140, vx: 2.4, life: 260, hits: 4, w: 110, h: 90,
+      projectile: { kind: "mosquito", x: 70, y: -140, vx: 2.4, life: 200, hits: 4, w: 110, h: 90,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 28, hitstun: 14, blockstun: 8, push: 2, rehitEvery: 30 }) } },
     // Super: "Mera naam badal dena!" He roars and summons a giant flaming spirit goat that charges across the screen.
     super: { id: "super", anim: "super", frames: 80, throwAt: 34, cost: 1000, line: "malik-super", invuln: [0, 34], sfx: "stampede",
@@ -62,7 +62,7 @@ export const INDY: FighterDef = {
   moves: {
     ...normals({ reach: 85, heavyReach: 110, dmg: 42 }),
     // Special: the Indy Coin toss. Two coins bouncing along the floor: low, block crouching.
-    coins: { id: "coins", anim: "special1", frames: 36, throwAt: 12, line: "indy-coins", sfx: "coin",
+    coins: { id: "coins", anim: "special1", frames: 46, throwAt: 12, line: "indy-coins", sfx: "coin",
       projectile: [
         { kind: "coin", x: 50, y: -60, vx: 8, vy: -6, gravity: 0.5, bounce: 0.6, life: 140, hits: 1, w: 30, h: 30,
           hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 40, level: "low", hitstun: 16, blockstun: 10, push: 4 }) },
@@ -183,6 +183,10 @@ export const IRTAZA: FighterDef = {
 
 export const FIGHTERS = { malik: MALIK, indy: INDY, zaryab: ZARYAB, msultanr: MSULTANR, irtaza: IRTAZA } as const;
 export const ROSTER = ["malik", "indy", "zaryab", "msultanr", "irtaza"] as const;
+
+/** Song stings that play under a voice line (a file in /fight/music): e.g. an ISPR song under Sir Irtaza's entrance and win.
+ *  Only list files that exist: the game loads every one before it starts. */
+export const STINGS: Record<string, string> = { "irtaza-intro": "irtaza-intro-song", "irtaza-win": "irtaza-win-song" };
 
 /** Captions for every voice line: Roman Urdu, and the English meaning. */
 export const LINES: Record<string, { ur: string; en: string }> = {

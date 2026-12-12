@@ -218,7 +218,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
           if (e.kind === "flash") audio.crowd("ooh");
         }
         { const rw = s.roundWinner; if (s.phase === "roundEnd" && s.phaseT === 20 && (rw === 0 || rw === 1) && s.p[rw].hp >= MAX_HP) audio.announce("perfect"); }
-        if (s.phase === "matchEnd" && s.phaseT === 2) { audio.announce(`win-${s.p[s.matchWinner!].def}`); audio.victory(); }
+        if (s.phase === "matchEnd" && s.phaseT === 2) { audio.announce(`win-${s.p[s.matchWinner!].def}`); audio.victory(s.p[s.matchWinner!].def); }
         absorb(view, s, s.events, audio.length);
         if (s.phase === "matchEnd" && s.phaseT > 120 && !ended) { ended = true; setOver(true); }
       }

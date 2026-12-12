@@ -188,6 +188,10 @@ export interface FighterState {
   pressDown: boolean;
   pressFwd: boolean;
   pressBack: boolean;
+  /** frames since each direction was last held (for specials: a tap just before the button counts) */
+  dirDown: number;
+  dirFwd: number;
+  dirBack: number;
   /** MSultanr's rage ("Rola"): frames left of extra damage and speed */
   rage: number;
   /** double-tap timers (frames left to tap again): forward runs, back backsteps */

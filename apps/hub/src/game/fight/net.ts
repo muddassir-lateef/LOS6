@@ -13,7 +13,27 @@ export const myId = (() => {
   return id;
 })();
 
-const ICE: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+// STUN finds each player's public address; a TURN server relays the direct link when the networks won't connect
+// (carrier-grade NAT, common on mobile). Set VITE_TURN_URL / VITE_TURN_USER / VITE_TURN_PASS to add one.
+const STUN: RTCIceServer[] = [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun2.l.google.com:19302", "stun:stun.cloudflare.com:3478"] },
+  ...(import.meta.env.VITE_TURN_URL
+    ? [{ urls: String(import.meta.env.VITE_TURN_URL).split(","), username: import.meta.env.VITE_TURN_USER, credential: import.meta.env.VITE_TURN_PASS }]
+    : []),
+];
+
+/** Short-lived TURN credentials from /api/turn (Cloudflare), fetched once per page and reused for a few hours. */
+let turnCache: { at: number; list: Promise<RTCIceServer[]> } | null = null;
+function turnServers(): Promise<RTCIceServer[]> {
+  if (turnCache && Date.now() - turnCache.at < 3 * 3600_000) return turnCache.list;
+  const list = fetch(`${BASE_API}/api/turn`, { method: "POST" })
+    .then((r) => (r.ok ? r.json() : { iceServers: [] }))
+    .then((d: { iceServers?: RTCIceServer[] }) => d.iceServers ?? [])
+    .catch(() => [] as RTCIceServer[]);
+  turnCache = { at: Date.now(), list };
+  return list;
+}
+const BASE_API = "";
 
 export interface Peer { id: string; name: string; at: number }
 
@@ -86,6 +106,8 @@ export interface InputMsg { t: "i"; f: number; b: number[]; cf: number; ck?: [nu
 export class Link {
   private ch: RealtimeChannel | null = null;
   private pc: RTCPeerConnection | null = null;
+  private restarted = false;
+  private early: Extract<Ctl, { t: "sig" }>[] = [];
   private dc: RTCDataChannel | null = null;
   private candQueue: RTCIceCandidateInit[] = [];
   private pingTimer = 0;
@@ -166,11 +188,23 @@ export class Link {
   private connect() {
     this.closePeer();
     this.mode = "connecting";
-    const pc = new RTCPeerConnection({ iceServers: ICE });
+    void turnServers().then((turn) => this.openPeer([...STUN, ...turn]));
+  }
+
+  private openPeer(iceServers: RTCIceServer[]) {
+    if (this.mode !== "connecting" || this.pc) return;
+    const pc = new RTCPeerConnection({ iceServers });
     this.pc = pc;
     pc.onicecandidate = (e) => { if (e.candidate && this.opponent) this.send({ t: "sig", to: this.opponent.id, cand: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "failed" || pc.connectionState === "disconnected") { this.mode = "relay"; this.onChange(); }
+      const st = pc.connectionState;
+      if (st === "failed" || st === "disconnected") {
+        this.mode = "relay"; this.onChange();
+        // try once more to find a direct route (networks change, e.g. Wi-Fi to mobile)
+        if (st === "failed" && !this.restarted && this.host) { this.restarted = true; pc.restartIce(); void pc.createOffer({ iceRestart: true }).then((o) => pc.setLocalDescription(o)).then(() => { if (this.opponent && pc.localDescription) this.send({ t: "sig", to: this.opponent.id, sdp: pc.localDescription.toJSON() }); }); }
+      }
+      // a blip that recovered: back on the direct link
+      if (st === "connected" && this.dc?.readyState === "open" && this.mode !== "direct") { this.mode = "direct"; this.epoch++; this.ping(); this.onChange(); }
     };
     const wire = (dc: RTCDataChannel) => {
       this.dc = dc;
@@ -190,11 +224,13 @@ export class Link {
     } else pc.ondatachannel = (e) => wire(e.channel);
     // no direct link within 6 s: play over the relay
     window.setTimeout(() => { if (this.pc === pc && this.mode === "connecting") { this.mode = "relay"; this.onChange(); } }, 6000);
+    for (const m of this.early.splice(0)) void this.signal(m);
   }
 
   private async signal(m: Extract<Ctl, { t: "sig" }>) {
     const pc = this.pc;
-    if (!pc) return;
+    // still fetching the TURN credentials: keep it until the connection exists
+    if (!pc) { if (this.mode === "connecting") this.early.push(m); return; }
     try {
       if (m.sdp) {
         await pc.setRemoteDescription(m.sdp);
@@ -212,7 +248,7 @@ export class Link {
   private closePeer() {
     try { this.dc?.close(); } catch { /* closed */ }
     try { this.pc?.close(); } catch { /* closed */ }
-    this.dc = null; this.pc = null; this.candQueue = [];
+    this.dc = null; this.pc = null; this.candQueue = []; this.early = [];
   }
 
   close() {

@@ -2,7 +2,7 @@
 // with ElevenLabs by videos/fighter/tools/sfx.mjs and announcer.mjs), the stage's loops (crowd, torches, dhol), and
 // the music (/fight/music: menu theme, fight theme, victory sting, made with ElevenLabs Music by tools/music.mjs).
 // If a sound file is missing, a synthesised stand-in plays. One voice line per fighter at a time.
-import { LINES } from "./fighters";
+import { FIGHTERS, LINES, STINGS } from "./fighters";
 import type { Sfx } from "./types";
 
 /** Sound files fetched ahead by the loading screen (preload.ts), by URL; decoded when sound starts. */
@@ -12,7 +12,7 @@ export const audioCache = new Map<string, ArrayBuffer>();
 export function audioUrls(base: string) {
   const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...FightAudio.OTHER] as string[];
   return [
-    ...["menu", "fight", "victory"].map((id) => `${base}/fight/music/${id}.mp3`),
+    ...["menu", "fight", "victory", ...Object.values(STINGS)].map((id) => `${base}/fight/music/${id}.mp3`),
     ...Object.keys(LINES).map((id) => `${base}/fight/audio/${id}.mp3`),
     ...sfx.map((id) => `${base}/fight/sfx/${id}.mp3`),
   ];
@@ -79,7 +79,7 @@ export class FightAudio {
     };
     const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...FightAudio.OTHER] as string[];
     // the music first (the menu theme is wanted at once), then everything else
-    const music = Promise.all(["menu", "fight", "victory"].map((id) => load(`${this.base}/fight/music/${id}.mp3`, this.tracks, id)));
+    const music = Promise.all(["menu", "fight", "victory", ...Object.values(STINGS)].map((id) => load(`${this.base}/fight/music/${id}.mp3`, this.tracks, id)));
     void music.then(() => { if (this.want) this.scene(this.want); });
     await Promise.all([
       music,
@@ -133,9 +133,12 @@ export class FightAudio {
   }
 
   /** The match is won: the fight theme stops and the victory sting plays. */
-  victory() {
+  victory(winner?: string) {
     this.want = null;
     this.stopMusic(0.4);
+    // a winner with their own song (an ISPR song for Sir Irtaza) plays that with their win line instead
+    const win = winner ? FIGHTERS[winner as keyof typeof FIGHTERS]?.lines.win : undefined;
+    if (win && STINGS[win]) return;
     const ctx = this.ctx, buf = this.tracks.get("victory");
     if (!ctx || !buf || this.muted) return;
     const src = ctx.createBufferSource(); src.buffer = buf;
@@ -209,7 +212,19 @@ export class FightAudio {
   /** Seconds a clip lasts (for how long its caption stays up). */
   length = (id: string) => this.clips.get(id)?.duration ?? 2;
 
+  /** A song sting under a voice line (STINGS): the fight music dips while it plays. */
+  private sting(id: string) {
+    const ctx = this.ctx, buf = this.tracks.get(id);
+    if (!ctx || !buf || this.muted) return;
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = 0.7;
+    src.connect(g).connect(this.bus.music); src.start();
+    const now = this.now;
+    if (now) { now.gain.gain.setTargetAtTime(0.03, ctx.currentTime, 0.2); now.gain.gain.setTargetAtTime(FightAudio.MUSIC[now.id as "menu" | "fight"].volume, ctx.currentTime + buf.duration, 0.6); }
+  }
+
   line(id: string, who: 0 | 1) {
+    if (STINGS[id]) this.sting(STINGS[id]);
     const ctx = this.ctx, buf = this.clips.get(id);
     if (!ctx || !buf || this.muted) return;
     try { this.voice[who]?.stop(); } catch { /* already ended */ }

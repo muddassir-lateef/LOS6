@@ -183,3 +183,4 @@ html, body, #root { margin: 0; height: 100%; background: #0d0a12; }
 .ww-moves-ul li { margin: 6px 0; }
 .ww-menu > .ww-pause { position: fixed; inset: 0; z-index: 50; }
 .ww-select .ww-card-name { font-size: clamp(15px, 1.6vw, 22px); white-space: nowrap; }
+.ww-pause-live { background: rgba(10, 6, 16, 0.55); backdrop-filter: none; z-index: 20; }

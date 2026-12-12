@@ -37,6 +37,8 @@ function assistantApi(mode: string): Plugin {
       route("/api/community-sync", "/server/communitySync.ts", "handleCommunitySync");
       // the cabin screens' ladder data and AI briefs (server/intel.ts): same key, plus FIREWORKS_API_KEY
       route("/api/intel", "/server/intel.ts", "handleIntel");
+      // the fighting game's TURN credentials (server/turn.ts): CLOUDFLARE_TURN_KEY_ID / _API_TOKEN
+      route("/api/turn", "/server/turn.ts", "handleTurn");
     },
   };
 }

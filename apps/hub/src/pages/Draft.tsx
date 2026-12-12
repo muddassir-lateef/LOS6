@@ -21,6 +21,7 @@ import { sideTeam, updateSeries, useSeries, useTeamsOrPlaceholders, type Series,
 import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSetDraft, tossFlips, tossLine, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
+import { settleTossFight, startTossFight, tossFightLinks, tossResult, useTossFight, voidTossFight, type TossFight } from "../lib/tossFights";
 import "../styles/theme.css";
 import { game1Map, useAoeDraft, type LiveDraft } from "../lib/draft";
 import { catsOf, useCivCats, type CivCat } from "../lib/civCats";
@@ -79,6 +80,60 @@ function TopBar({ children, back }: { children?: React.ReactNode; back?: boolean
 
 const draftLabel = (kind: CmKind) => (kind === "maps" ? "map draft" : "civ draft");
 
+/** The toss fight on the draft page: the fighters' links, the watch link for the stream, its progress, and the
+ *  crew's fallbacks (settle it by hand, cancel it, or a plain coin toss). */
+function TossPanel({ fight, won, busy, onFight, onCoin, onDraft, onErr }: {
+  fight: TossFight | null; won: ReturnType<typeof tossResult>; busy: boolean;
+  onFight: () => void; onCoin: () => void; onDraft: () => void; onErr: (e: string | null) => void;
+}) {
+  const [links, setLinks] = useState<{ linkA: string; linkB: string; watch: string } | null>(null);
+  const [settle, setSettle] = useState(false);
+  useEffect(() => { setLinks(null); if (fight) void tossFightLinks(fight).then(setLinks); }, [fight?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!fight) {
+    return (
+      <div className="cm-toss-panel">
+        <button className="cm-btn gold big" disabled={busy} onClick={onFight}>{busy ? <Loader2 className="spin" size={18} /> : <Swords size={18} />} Start the toss fight</button>
+        <button className="cm-chip" disabled={busy} onClick={onCoin}><Dices size={14} /> Coin toss instead</button>
+      </div>
+    );
+  }
+  const copy = (t: string) => void navigator.clipboard?.writeText(t);
+  const row = (label: string, url: string) => (
+    <div className="cm-toss-link"><b>{label}</b><input readOnly value={url} onFocus={(e) => e.currentTarget.select()} /><button className="cm-chip" onClick={() => copy(url)}><Copy size={13} /> Copy</button></div>
+  );
+  const winner = fight.winner ? (fight.winner === "a" ? fight.team_a : fight.team_b) : null;
+  return (
+    <div className="cm-toss-panel">
+      {fight.status === "waiting" && <p><Swords size={15} /> <b>Toss fight: {fight.team_a} vs {fight.team_b}.</b> Send each team its link; one player each opens it, picks a fighter and plays.</p>}
+      {fight.status === "decided" && <p><Crown size={15} /> <b>{winner} won the toss fight.</b> Waiting for them to choose host or guest…{fight.disputed ? " (the two fighters reported different winners: settle it below)" : ""}</p>}
+      {won && <p><Crown size={15} /> <b>{won.winnerName} won the toss fight</b> and chose to be the <b>{fight.choice}</b>: {won.host} hosts (bans first, first civ), {won.guest} picks the first map.{fight.disputed ? " (disputed: check it)" : ""}</p>}
+      {links && fight.status !== "chosen" && (
+        <div className="cm-toss-links">
+          {row(fight.team_a, links.linkA)}
+          {row(fight.team_b, links.linkB)}
+          {row("Watch (stream)", links.watch)}
+        </div>
+      )}
+      <div className="cm-link-act">
+        {won && <button className="cm-btn gold big" disabled={busy} onClick={onDraft}>{busy ? <Loader2 className="spin" size={18} /> : <Plus size={18} />} Start draft: {won.host} hosts</button>}
+        <button className="cm-chip" onClick={() => setSettle((v) => !v)}><Shield size={13} /> Settle by hand</button>
+        <button className="cm-chip" disabled={busy} onClick={async () => { if (await ask("Cancel this toss fight? Its links stop working; you can start a new one or use the coin toss.")) { try { await voidTossFight(fight.id); } catch (e) { onErr((e as Error).message); } } }}><X size={13} /> Cancel it</button>
+        <button className="cm-chip" disabled={busy} onClick={onCoin}><Dices size={14} /> Coin toss instead</button>
+      </div>
+      {settle && (
+        <div className="cm-toss-settle">
+          <span>Winner, and their choice:</span>
+          {(["a", "b"] as const).flatMap((w) => (["host", "guest"] as const).map((c) => (
+            <button key={w + c} className="cm-chip" onClick={async () => { try { await settleTossFight(fight.id, w, c); setSettle(false); } catch (e) { onErr((e as Error).message); } }}>
+              {w === "a" ? fight.team_a : fight.team_b} · {c}
+            </button>
+          )))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Lobby() {
   const auth = useAuth();
   const isAdmin = isStaff(auth.profile);
@@ -105,16 +160,36 @@ function Lobby() {
   const offMaps = sel ? officialDraft(drafts, sel.s.id, "maps") : null;
   const offCivs = sel ? officialDraft(drafts, sel.s.id, "civs") : null;
   const official = offMaps && offCivs && offMaps.next_draft === offCivs.draft_id ? offMaps : null;
+  // the toss fight: a fresh set (the Grand Final too) or a practice run decides its sides with a Wehle Warriors match
+  const needsToss = !!sel && (practice || (!offMaps && !offCivs));
+  const toss = useTossFight(needsToss ? sel!.s.id : null, practice);
+  const tossWon = toss ? tossResult(toss) : null;
 
-  async function start() {
+  async function startFight() {
+    if (!sel?.a || !sel.b) return;
+    setBusy(true); setErr(null);
+    try { await startTossFight(sel.s.id, sel.a, sel.b, practice); } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }
+
+  async function start(fromFight?: { host: string; guest: string; winner: string }) {
     if (!sel?.a || !sel.b) return;
     setBusy(true); setErr(null);
     try {
+      if (fromFight) {
+        // the toss fight decided it: its winner chose host or guest
+        const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host: fromFight.host, guest: fromFight.guest, practice, by: auth.profile?.id ?? null, toss: fromFight.winner }, drafts);
+        if (fromFight.host === sel.b && !practice && series) {
+          const a = sideTeam(sel.s, "a", series, teams.length), b = sideTeam(sel.s, "b", series, teams.length);
+          if (a !== null && b !== null) await updateSeries(sel.s.id, { team_a: b, team_b: a });
+        }
+        setMade(row); setBusy(false); return;
+      }
       // A fresh set (or a practice run): a coin toss decides the sides. The winner is the host (Team A: first ban, first
       // civ). The set's sides are swapped to match once its drafts are recorded, so score, stream, cabins and intel
       // (which all take the host as Team A) follow it; a set with a draft already keeps its sides.
-      // The Grand Final has no toss: 1st place is Team A (seed "1st"), so the host. Its practice drafts toss as usual.
-      const toss = practice || (!offMaps && !offCivs && sel.s.stage !== "final");
+      // The Grand Final tosses too (the toss fight, or this coin as its fallback).
+      const toss = practice || (!offMaps && !offCivs);
       const flip = toss && tossFlips();
       const [host, guest] = flip ? [sel.b, sel.a] : [sel.a, sel.b];
       const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host, guest, practice, by: auth.profile?.id ?? null, toss: toss ? host : null }, drafts);
@@ -211,9 +286,7 @@ function Lobby() {
         )}
 
         <div className="cm-start">
-          {sel && (!official || practice) && (sel.s.stage === "final" && !practice
-            ? <p><Crown size={15} /> Grand Final: no coin toss. 1st place, {sel.a}, is the <b>host</b> (Team A: bans first, picks the first civ); {sel.b} picks the first map.</p>
-            : <p><Dices size={15} /> A <b>coin toss</b> at Start decides the sides: the winner is the <b>host</b> (Team A: bans first, picks the first civ), the other team picks the first map.</p>)}
+          {sel && (!official || practice) && (<p><Swords size={15} /> A <b>toss fight</b> decides the sides: one player from each team plays a Wehle Warriors match, and the winner chooses to be the <b>host</b> (Team A: bans first, picks the first civ) or the <b>guest</b> (picks the first map). The coin toss is still there if the fight can't happen.</p>)}
           <label className="cm-practice">
             <input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} />
             <span><b>Practice draft</b> · a test run: never counts, never on stream</span>
@@ -231,8 +304,12 @@ function Lobby() {
                 ))}
               </div>
             </div>
+          ) : needsToss && ready ? (
+            <TossPanel fight={toss} won={tossWon} busy={busy} onFight={startFight} onCoin={() => start()}
+              onDraft={() => tossWon && start({ host: tossWon.host, guest: tossWon.guest, winner: tossWon.winnerName })}
+              onErr={setErr} />
           ) : (
-            <button className="cm-btn gold big" disabled={!ready || busy} onClick={start}>
+            <button className="cm-btn gold big" disabled={!ready || busy} onClick={() => start()}>
               {busy ? <Loader2 className="spin" size={18} /> : <Plus size={18} />} Start {practice ? "practice " : ""}draft{!practice && offMaps && offCivs ? " (joins its two drafts)" : !practice && (offMaps || offCivs) ? ` (makes the ${offMaps ? "civ" : "map"} draft)` : ""}
             </button>
           )}
@@ -296,7 +373,7 @@ function Share({ d, onBack }: { d: SeriesDraft; onBack: () => void }) {
       <button className="cm-back" onClick={onBack}><ChevronLeft size={16} /> All sets</button>
       <p className="cm-kicker">{d.next_draft ? "Map draft, then civ draft" : d.kind === "maps" ? "Map draft" : "Civ draft"}{d.practice ? " · practice" : ""}{d.voided_at ? " · reset (replaced)" : " ready"}</p>
       <h1 className="cm-vs-h">{d.host} <img className="cm-vs" src="/brand/vs.webp" alt="versus" /> {d.guest}</h1>
-      {d.coin_toss && <p className="cm-toss"><Dices size={18} /> <span><b>Coin toss: {d.coin_toss} won.</b> {tossLine(d.host, d.guest, d.kind === "maps")}</span></p>}
+      {d.coin_toss && <p className="cm-toss"><Dices size={18} /> <span><b>{d.coin_toss} won the toss.</b> {tossLine(d.host, d.guest, d.kind === "maps")}</span></p>}
       <p className="cm-lead">Each captain opens their own link (or scans it) and presses I'm ready. Each turn has 30 seconds, then aoe2cm picks at random.{d.next_draft ? " When the map draft is finished, the same link goes straight on to the civ draft." : ""}</p>
       <div className="cm-links">
         <LinkCard tone="a" title="Team A captain" who={d.host} url={`${base}&as=a`} />
@@ -489,11 +566,11 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
   const act = turn ? verb(turn.action) : "pick";
   const title = state.preset.name.replace(/^LOS6 /, "").split(" · ").slice(0, 2).join(" · ");
 
-  // before the start: who won the coin toss at Start draft (the host, Team A) and what that means for each side
+  // before the start: who won the toss (the toss fight, or the coin) and what that means for each side
   const youHost = captain && me === "HOST";
   const toss = !started && !done && rec?.coin_toss
     ? captain
-      ? (youHost ? "You won the coin toss: you're the host. " : `${names.a} won the coin toss and is the host. `)
+      ? `${rec!.coin_toss} won the toss. ` + (youHost ? "You're the host. " : `${names.a} is the host. `)
         + (isMaps
           ? (youHost ? "You ban first in both drafts and pick the first civ; they pick the first map." : "They ban first in both drafts and pick the first civ; you pick the first map.")
           : (youHost ? "You ban first and pick the first civ." : "They ban first and pick the first civ."))

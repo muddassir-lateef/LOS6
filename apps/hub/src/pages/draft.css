@@ -682,3 +682,10 @@
 .rm-msg span.rm-toss { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--gold, #d4a64a); }
 .rm-toss svg { flex: none; margin-top: 2px; }
 @media (max-width: 760px) { .rm-bar .rm-msg span.rm-toss { display: flex; } }
+/* the toss fight on the draft page */
+.cm-toss-panel { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; max-width: 720px; margin: 0 auto; }
+.cm-toss-panel > p { margin: 0; line-height: 1.45; text-align: left; display: flex; gap: 8px; align-items: flex-start; }
+.cm-toss-links { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.cm-toss-link { display: grid; grid-template-columns: 150px 1fr auto; gap: 8px; align-items: center; }
+.cm-toss-link input { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); background: rgba(0,0,0,0.25); color: inherit; }
+.cm-toss-settle { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

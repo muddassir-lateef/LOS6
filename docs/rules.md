@@ -11,7 +11,7 @@
 - If your draft isn't done by the time your setup window starts, it is done then, at the venue.
 
 ## The draft (LOS6 Captains Mode)
-- **Sides: a coin toss.** When the crew start a match's draft, a coin toss decides the sides: the winner is **Team A** (bans first in both drafts and picks the first civ), and Team B picks the first map. The Grand Final has no toss: the 1st-placed team is Team A.
+- **Sides: a toss fight.** Before each match's draft, one player from each team plays a match of Wehle Warriors (the LOS6 fighting game), shown live on stream. The winner chooses to be **Team A** (the host: bans first in both drafts and picks the first civ) or **Team B** (picks the first map). If the fight can't happen, the crew decide it with a coin toss. The Grand Final is decided the same way.
 - **Map draft, once per match: all ten maps, no admin map.** Best of 3: Team A bans, Team B bans, Team B picks, Team A picks, then Team A bans, Team B bans, Team B bans, Team A bans (three bans and one pick each). Best of 5 (Grand Final): Team A bans, Team B bans, Team B picks, Team A picks, Team A picks, Team B picks, Team A bans, Team B bans (two bans and two picks each). The draft then picks **game 1 at random** from the last two maps. After each game, the team that lost picks the next map from the drafted maps not played yet.
 - **Civ draft, once per match.** Two bans each, then a civ for every player in every game (nine each in a best of 3, fifteen in the Grand Final), in a snake (bans A B B A, picks A B B A A B B A …). Bans and picks are **global**: a civ banned or taken by one team is gone for both. **No mirror civs.**
 - **Every turn has 30 seconds.** When the time runs out, aoe2cm picks at random, and that pick stands.

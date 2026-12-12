@@ -1,9 +1,10 @@
-import { ROSTER as FIGHTER_ROSTER } from "../../game/fight/fighters";
 // Online play: the lobby (quick match, or a room code to play a friend), the room (both pick a fighter, the host
 // picks the stage), and the fight itself over rollback netcode (src/game/fight/rollback.ts, net.ts).
 import { useEffect, useRef, useState } from "react";
 import type { FightAudio } from "../../game/fight/audio";
-import { FIGHTERS } from "../../game/fight/fighters";
+import { FIGHTERS, ROSTER as FIGHTER_ROSTER } from "../../game/fight/fighters";
+import { WatchFeed } from "../../game/fight/watch";
+import { chooseSide, getTicket, reportWinner, type TossTicket } from "../../lib/tossFights";
 import { Controls } from "../../game/fight/input";
 import { Link, Matchmaker, newRoomCode, type Ctl } from "../../game/fight/net";
 import { absorb, draw, H, newView, spriteUrl, W } from "../../game/fight/render";
@@ -63,7 +64,7 @@ export function Online({ audio, onExit }: { audio: FightAudio; onExit: () => voi
 }
 
 // The room: picking fighters and the stage, then the fight, then rematches.
-function Room({ audio, roomId, code, name, onLeave }: { audio: FightAudio; roomId: string; code?: string; name: string; onLeave: () => void }) {
+function Room({ audio, roomId, code, name, onLeave, toss }: { audio: FightAudio; roomId: string; code?: string; name: string; onLeave: () => void; toss?: TossCtx }) {
   const link = useRef<Link | null>(null);
   const [, redraw] = useState(0);
   const [mine, setMine] = useState<{ fighter: FighterId; ready: boolean }>({ fighter: "malik", ready: false });
@@ -107,14 +108,16 @@ function Room({ audio, roomId, code, name, onLeave }: { audio: FightAudio; roomI
     const oneWay = l.rtt / 2 / (1000 / FPS);
     const delay = Math.max(1, Math.min(7, Math.ceil(oneWay) - (MAX_ROLLBACK - 4)));
     const st = stage === "random" ? randomStage().id : stage;
-    const m: Start = { t: "start", p1: mine.fighter, p2: theirs.fighter, stage: st, delay: Math.max(2, delay), in: 1200 };
+    // the input delay: as low as the connection allows (1 frame on the same router / local network)
+    const lan = l.mode === "direct" && l.rtt < 15;
+    const m: Start = { t: "start", p1: mine.fighter, p2: theirs.fighter, stage: st, delay: lan ? 1 : Math.max(2, delay), in: 1200 };
     l.send(m);
     setStart(m);
   }, [mine, theirs, stage, start]);
 
   const l = link.current;
   if (start && l) {
-    return <OnlineFight key={JSON.stringify(start)} audio={audio} link={l} start={start} name={name}
+    return <OnlineFight key={JSON.stringify(start)} audio={audio} link={l} start={start} name={name} toss={toss}
       onRematch={() => { setStart(null); setMine((p) => ({ ...p, ready: false })); setTheirs((t) => (t ? { ...t, ready: false } : t)); }}
       onLeave={onLeave} />;
   }
@@ -122,7 +125,9 @@ function Room({ audio, roomId, code, name, onLeave }: { audio: FightAudio; roomI
   const share = code ? `${location.origin}${page("/fight")}?room=${code}` : "";
   return (
     <div className="ww-select">
-      <h2>{code ? `Room ${code}` : "Match found"}</h2>
+      <h2>{toss ? "Toss fight" : code ? `Room ${code}` : "Match found"}</h2>
+      {toss && <p className="ww-toss-banner">You fight for <b>{toss.team}</b> vs {toss.other}</p>}
+      {toss && <p className="ww-status">The winner chooses to be the <b>host</b> (bans first, first civ) or the <b>guest</b> (picks the first map).</p>}
       {l?.full && <p className="ww-status">This room already has two players.</p>}
       {left && <p className="ww-status">Your opponent left.</p>}
       {!l?.opponent ? (
@@ -174,7 +179,12 @@ function Conn({ link }: { link: Link }) {
 }
 
 // The fight, over rollback netcode.
-function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: FightAudio; link: Link; start: Start; name: string; onRematch: () => void; onLeave: () => void }) {
+/** A toss fight's fighter: their link's token and which team they fight for. */
+export interface TossCtx { token: string; side: "a" | "b"; team?: string; other?: string }
+
+function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { audio: FightAudio; link: Link; start: Start; name: string; onRematch: () => void; onLeave: () => void; toss?: TossCtx }) {
+  const [tossWon, setTossWon] = useState<boolean | null>(null);
+  const [ticket, setTicket] = useState<TossTicket | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [over, setOver] = useState(false);
   const [gone, setGone] = useState(false);
@@ -194,6 +204,9 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
     const ses = new RollbackSession(start.p1 as FighterId, start.p2 as FighterId, me, start.delay);
     if (import.meta.env.DEV) (window as unknown as { __wwo: RollbackSession }).__wwo = ses; // for testing
     const names: [string, string] = link.host ? [name, link.opponent?.name ?? "Opponent"] : [link.opponent?.name ?? "Opponent", name];
+    // the host feeds spectators (the stream's watch view) every frame's final inputs
+    const feed = link.host ? new WatchFeed(link.room, { p1: start.p1, p2: start.p2, stage: start.stage, names, id: Math.floor(performance.timeOrigin + performance.now()) }, () => ses.history) : null;
+    let fedAt = 0;
     const st = stageById(start.stage);
     audio.setStageLoops(st.loops);
     const view = newView(BASE, names, subs, st);
@@ -245,8 +258,18 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
         { const rw = s.roundWinner; if (s.phase === "roundEnd" && s.phaseT === 20 && (rw === 0 || rw === 1) && s.p[rw].hp >= MAX_HP) audio.announce("perfect"); }
         if (s.phase === "matchEnd" && s.phaseT === 2) { audio.announce(`win-${s.p[s.matchWinner!].def}`); audio.victory(s.p[s.matchWinner!].def); }
         absorb(view, s, events, audio.length);
-        if (s.phase === "matchEnd" && s.phaseT > 120 && !ended) { ended = true; setOver(true); }
+        if (s.phase === "matchEnd" && s.phaseT > 120 && !ended) {
+          ended = true; setOver(true);
+          // a toss fight: tell the draft who won (both fighters report; the first report counts)
+          if (toss && s.matchWinner !== null && s.matchWinner !== undefined) {
+            const won = s.matchWinner === me;
+            const side = won ? toss.side : toss.side === "a" ? "b" : "a";
+            void reportWinner(toss.token, side).then((t) => t && setTicket(t));
+            setTossWon(won);
+          }
+        }
       }
+      if (feed && now - fedAt > 100) { fedAt = now; feed.tick(); }
       draw(ctx, ses.state, view);
       if (now - lastInfo > 500) {
         lastInfo = now;
@@ -260,8 +283,8 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
     raf = requestAnimationFrame(loop);
     audio.startLoops();
     audio.scene("fight");
-    return () => { cancelAnimationFrame(raf); c.detach(); audio.stopLoops(); audio.scene("menu"); link.onInput = () => {}; };
-  }, [audio, link, start, name, subs]);
+    return () => { cancelAnimationFrame(raf); c.detach(); audio.stopLoops(); audio.scene("menu"); link.onInput = () => {}; feed?.close(); };
+  }, [audio, link, start, name, subs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // both asked for a rematch: back to the room to pick again (the host starts it)
   useEffect(() => { if (wantRematch.me && wantRematch.them) onRematch(); }, [wantRematch, onRematch]);
@@ -280,8 +303,9 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
       {waiting && !over && !gone && <div className="ww-waiting">Waiting for your opponent…</div>}
       {(over || gone) && (
         <div className="ww-pause">
-          <h2>{gone ? "Opponent left" : "Match over"}</h2>
-          {!gone && (
+          <h2>{gone ? "Opponent left" : toss ? (tossWon ? "You won the toss fight!" : "You lost the toss fight") : "Match over"}</h2>
+          {toss && !gone && <TossChoice toss={toss} won={!!tossWon} ticket={ticket} onTicket={setTicket} />}
+          {!gone && !toss && (
             <button className="ww-btn ww-btn-big" disabled={wantRematch.me} onClick={() => { setWantRematch((w) => ({ ...w, me: true })); link.send({ t: "rematch" }); }}>
               {wantRematch.me ? (wantRematch.them ? "Starting…" : "Waiting for them…") : wantRematch.them ? "They want a rematch! Accept" : "Rematch"}
             </button>
@@ -290,5 +314,45 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
         </div>
       )}
     </div>
+  );
+}
+
+/** After a toss fight: the winner chooses host or guest; the loser sees what they chose. */
+function TossChoice({ toss, won, ticket, onTicket }: { toss: TossCtx; won: boolean; ticket: TossTicket | null; onTicket: (t: TossTicket) => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  // keep up with the result (the other side chooses, or the crew settle it)
+  useEffect(() => {
+    const t = window.setInterval(() => void getTicket(toss.token).then((x) => x && onTicket(x)), 2500);
+    return () => window.clearInterval(t);
+  }, [toss.token, onTicket]);
+  const mine = toss.side === "a" ? ticket?.team_a : ticket?.team_b;
+  const winner = ticket?.winner ? (ticket.winner === "a" ? ticket.team_a : ticket.team_b) : null;
+  if (ticket?.status === "chosen") {
+    const winnerHosts = ticket.choice === "host";
+    const host = winnerHosts ? winner : winner === ticket.team_a ? ticket.team_b : ticket.team_a;
+    return <p className="ww-status"><b>{winner}</b> chose to be the <b>{ticket.choice}</b>: {host} hosts the draft{host === mine ? " (that's you)" : ""}. The crew will start the draft now.</p>;
+  }
+  if (!won) return <p className="ww-status">{winner ?? "They"} won and is choosing host or guest…</p>;
+  const pick = async (c: "host" | "guest") => { try { onTicket(await chooseSide(toss.token, c)); } catch (e) { setErr((e as Error).message); } };
+  return (
+    <div className="ww-modes">
+      <p className="ww-status">Choose your side for the draft:</p>
+      <button className="ww-btn ww-btn-big" onClick={() => pick("host")}>Host: ban first, pick the first civ</button>
+      <button className="ww-btn ww-btn-big" onClick={() => pick("guest")}>Guest: pick the first map</button>
+      {err && <p className="ww-status">{err}</p>}
+    </div>
+  );
+}
+
+/** /fight?toss=<token>: a team's fighter in a toss fight goes straight into its room. */
+export function TossEntry({ audio, token, onExit }: { audio: FightAudio; token: string; onExit: () => void }) {
+  const [t, setT] = useState<TossTicket | null | "missing">(null);
+  useEffect(() => { void getTicket(token).then((x) => setT(x ?? "missing")); }, [token]);
+  if (t === null) return <div className="ww-select"><p className="ww-status">Opening the toss fight…</p></div>;
+  if (t === "missing" || t.status === "void") return <div className="ww-select"><h2>Toss fight</h2><p className="ww-status">This link isn't valid any more. Ask the crew for a new one.</p><button className="ww-btn" onClick={onExit}>Main menu</button></div>;
+  const team = t.side === "a" ? t.team_a : t.team_b, other = t.side === "a" ? t.team_b : t.team_a;
+  if (t.status !== "waiting") return <div className="ww-select"><h2>Toss fight</h2><p className="ww-status">This toss fight is over: {(t.winner === "a" ? t.team_a : t.team_b)} won{t.choice ? ` and chose ${t.choice}` : ""}.</p><button className="ww-btn" onClick={onExit}>Main menu</button></div>;
+  return (
+    <Room audio={audio} roomId={t.room} name={team} onLeave={onExit} toss={{ token, side: t.side, team, other }} />
   );
 }

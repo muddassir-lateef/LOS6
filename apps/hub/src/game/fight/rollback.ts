@@ -26,6 +26,9 @@ export class RollbackSession {
   /** the opponent's current frame, as last reported */
   remoteFrame = 0;
   rollbacks = 0;
+  /** Spectators: every frame's final inputs for both players, in order (p0, p1, p0, p1, …). Replayed by the watch view
+   *  (the fight is deterministic, so it plays out exactly the same). */
+  history: number[] = [];
   private checks = new Map<number, number>();
   desync: number | null = null;
 
@@ -102,6 +105,11 @@ export class RollbackSession {
     this.sim(this.frame);
     this.frame++;
     this.checkpoint();
+    // the frames whose inputs are now final go into the spectators' record
+    for (let f = this.history.length / 2; f <= this.confirmed && f < this.frame; f++) {
+      const mine = f < this.delay ? 0 : this.local.get(f) ?? 0, theirs = f < this.delay ? 0 : this.remote.get(f) ?? 0;
+      this.history.push(this.me === 0 ? mine : theirs, this.me === 0 ? theirs : mine);
+    }
     // forget what can no longer be rewound
     const keep = this.confirmed - 2;
     for (const k of this.snaps.keys()) if (k < keep) this.snaps.delete(k);

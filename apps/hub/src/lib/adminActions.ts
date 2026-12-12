@@ -10,6 +10,8 @@ import { byCategory, cleanExpense, linkFields, linkOf, loadExpenses, nightlyFor,
 import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
 import { setAlias } from "./people";
+import { restoreTossFight, settleTossFight, type TossFight } from "./tossFights";
+import { offerUndo } from "./undo";
 import { showTeamsNow } from "./showTeams";
 import { INVITE_HOURS, INVITE_ROLE, inviteUrl, makeInvite, type InviteRole } from "./invites";
 
@@ -79,6 +81,30 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
         const r1 = must(await supabase.rpc("best_caster_results", { p_round: 1 })) as { user_id: string; name: string; votes: number }[];
         const r2 = st?.round === 2 ? must(await supabase.rpc("best_caster_results", { p_round: 2 })) as unknown[] : [];
         return out("Caster votes", [{ round: 1, count: r1 }, { round: 2, count: r2 }], { round: st?.round ?? 1, status: st?.status ?? "closed", best_caster: r1.find((x) => x.user_id === st?.best)?.name ?? null });
+      },
+    },
+    {
+      id: "tossfights.read", label: "Look up the toss fights", risk: "safe", description: "The toss fights (the Wehle Warriors match before a set's draft; the winner chooses host or guest): set, teams, status (waiting, decided, chosen, void), winner, choice, disputed, practice. Newest first. Read-only.",
+      run: async () => {
+        const rows = must(await supabase.from("toss_fights").select("id, series_id, practice, team_a, team_b, status, winner, choice, disputed, created_at").order("created_at", { ascending: false }).limit(20)) as TossFight[];
+        const codes = new Map(((must(await supabase.from("series").select("id, code")) as { id: string; code: string }[]) ?? []).map((r) => [r.id, r.code]));
+        return out("Toss fights", rows.map((r) => ({ id: r.id, set: codes.get(r.series_id), practice: r.practice || undefined, a: r.team_a, b: r.team_b, status: r.status, winner: r.winner ? (r.winner === "a" ? r.team_a : r.team_b) : undefined, choice: r.choice ?? undefined, disputed: r.disputed || undefined })));
+      },
+    },
+    {
+      id: "tossfights.settle", label: "Settle a toss fight by hand", risk: "sensitive", description: "For a no-show, a dispute or a technical problem: sets the toss fight's winner (a or b, from tossfights.read) and their choice (host or guest). The crew then start the draft from it.",
+      params: [
+        { name: "id", type: "string", description: "The toss fight's id (tossfights.read)" },
+        { name: "winner", type: "string", description: "Which team won", enum: ["a", "b"] },
+        { name: "choice", type: "string", description: "What the winner chose", enum: ["host", "guest"] },
+      ],
+      run: async (a) => {
+        const old = must(await supabase.from("toss_fights").select("*").eq("id", String(a?.id)).maybeSingle()) as TossFight | null;
+        if (!old) return "No toss fight with that id.";
+        const w = a?.winner === "b" ? "b" : "a", c = a?.choice === "guest" ? "guest" : "host";
+        await settleTossFight(old.id, w, c);
+        offerUndo(`Toss fight settled: ${w === "a" ? old.team_a : old.team_b} won, chose ${c}`, () => restoreTossFight(old));
+        return `Settled: ${w === "a" ? old.team_a : old.team_b} won the toss fight and chose ${c}.`;
       },
     },
     {

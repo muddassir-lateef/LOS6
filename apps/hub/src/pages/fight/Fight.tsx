@@ -10,18 +10,25 @@ import { newGame, step } from "../../game/fight/sim";
 import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId, type GameState, type Input } from "../../game/fight/types";
 import { BASE } from "../../lib/site";
-import { Online } from "./Online";
+import { Online, TossEntry } from "./Online";
+import { Watch } from "./Watch";
 import { LandscapeButton, Settings, Touch, VsScreen } from "./ui";
 import "./fight.css";
 
 type Mode = { kind: "bot"; level: Level };
-type Screen = { at: "menu" } | { at: "online" } | { at: "select"; mode: Mode } | { at: "fight"; mode: Mode; p1: FighterId; p2: FighterId; stage: string };
+type Screen = { at: "menu" } | { at: "online" } | { at: "toss"; token: string } | { at: "watch"; room: string } | { at: "select"; mode: Mode } | { at: "fight"; mode: Mode; p1: FighterId; p2: FighterId; stage: string };
 
 const ROSTER: FighterId[] = [...FIGHTER_ROSTER];
 
 export function FightPage() {
   // a shared room link (?room=CODE) opens straight into online play
-  const [screen, setScreen] = useState<Screen>(() => (new URLSearchParams(location.search).has("room") ? { at: "online" } : { at: "menu" }));
+  const [screen, setScreen] = useState<Screen>(() => {
+    const q = new URLSearchParams(location.search);
+    // ?toss=<token>: a team's fighter in a toss fight; ?watch=<room>: the stream's spectator view
+    if (q.get("toss")) return { at: "toss", token: q.get("toss")! };
+    if (q.get("watch")) return { at: "watch", room: q.get("watch")! };
+    return q.has("room") ? { at: "online" } : { at: "menu" };
+  });
   const audio = useRef<FightAudio | null>(null);
   if (!audio.current) audio.current = new FightAudio(BASE);
   useEffect(() => { document.title = "Wehle Warriors · LOS6"; }, []);
@@ -52,6 +59,8 @@ export function FightPage() {
     <div className="ww">
       {screen.at === "menu" && <Menu audio={audio.current} onPick={(mode) => go({ at: "select", mode })} onOnline={() => go({ at: "online" })} />}
       {screen.at === "online" && <Online audio={audio.current} onExit={() => go({ at: "menu" })} />}
+      {screen.at === "toss" && <TossEntry audio={audio.current} token={screen.token} onExit={() => go({ at: "menu" })} />}
+      {screen.at === "watch" && <Watch audio={audio.current} room={screen.room} />}
       {screen.at === "select" && (
         <Select mode={screen.mode} onBack={() => go({ at: "menu" })}
           onPick={(p1, stage) => { const others = ROSTER.filter((r) => r !== p1); go({ at: "fight", mode: screen.mode, p1, p2: others[Math.floor(Math.random() * others.length)], stage }); }} />

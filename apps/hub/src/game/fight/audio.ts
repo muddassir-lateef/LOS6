@@ -18,11 +18,25 @@ export function audioUrls(base: string) {
   ];
 }
 
+export type MixBus = "music" | "sfx" | "voice";
+function loadMix(): Record<MixBus, number> {
+  const d = { music: 0.8, sfx: 0.9, voice: 1 };
+  try { return { ...d, ...JSON.parse(localStorage.getItem("ww-mix") || "{}") }; } catch { return d; }
+}
+
 export class FightAudio {
   ctx: AudioContext | null = null;
   private clips = new Map<string, AudioBuffer>();
   private voice: [AudioBufferSourceNode | null, AudioBufferSourceNode | null] = [null, null];
   private master!: GainNode;
+  /** The mixer: one volume each for music, sound effects and voices (0..1), saved in the browser. */
+  private bus!: Record<MixBus, GainNode>;
+  mix: Record<MixBus, number> = loadMix();
+  setVolume(b: MixBus, v: number) {
+    this.mix[b] = Math.max(0, Math.min(1, v));
+    try { localStorage.setItem("ww-mix", JSON.stringify(this.mix)); } catch { /* private mode */ }
+    if (this.bus) this.bus[b].gain.value = this.mix[b];
+  }
   muted = false;
   private files = new Map<string, AudioBuffer>();
   private loops: AudioBufferSourceNode[] = [];
@@ -36,6 +50,9 @@ export class FightAudio {
     goat: ["goat-1", "goat-2"], buzz: ["mosquitoes"], coin: ["coins"], ko: ["ko"], bell: ["bell"], stampede: ["stampede"],
     slam: ["slam"], absorb: ["absorb"], jump: ["jump"], land: ["land"], grab: ["grab"], vine: ["vine"], super: ["super"],
     release: ["release"], handshake: ["handshake"],
+    gallop: ["polo-gallop"], lance: ["polo-swing"], whistle: ["polo-whistle"], chord: ["guitar-chord"], riff: ["guitar-riff"],
+    guitarSmash: ["guitar-smash"], bugle: ["bugle"], drumroll: ["drumroll"], march: ["march"], salute: ["salute"], radio: ["radio"],
+    trebuchet: ["trebuchet"], cannon: ["heavy-2"],
   };
   static readonly OTHER = ["crowd-loop", "torch-loop", "dhol-loop", "forest-loop", "desert-loop", "coast-loop", "cheer", "ooh", "roar", "pigeons",
     "ann-round-1", "ann-round-2", "ann-round-final", "ann-laro", "ann-ko", "ann-time", "ann-perfect", "ann-win-malik", "ann-win-indy", "ann-title"];
@@ -47,6 +64,8 @@ export class FightAudio {
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.9;
     this.master.connect(this.ctx.destination);
+    this.bus = { music: this.ctx.createGain(), sfx: this.ctx.createGain(), voice: this.ctx.createGain() };
+    for (const b of ["music", "sfx", "voice"] as const) { this.bus[b].gain.value = this.mix[b]; this.bus[b].connect(this.master); }
     const load = async (url: string, into: Map<string, AudioBuffer>, id: string) => {
       try {
         let data = audioCache.get(url)?.slice(0);
@@ -99,7 +118,7 @@ export class FightAudio {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + 1.2);
-    src.connect(gain).connect(this.master); src.start();
+    src.connect(gain).connect(this.bus.music); src.start();
     this.now = { id, src, gain };
   }
 
@@ -121,16 +140,25 @@ export class FightAudio {
     if (!ctx || !buf || this.muted) return;
     const src = ctx.createBufferSource(); src.buffer = buf;
     const g = ctx.createGain(); g.gain.value = 0.5;
-    src.connect(g).connect(this.master); src.start(ctx.currentTime + 0.3);
+    src.connect(g).connect(this.bus.music); src.start(ctx.currentTime + 0.3);
   }
 
+  /** The longest each long recording is allowed to ring (seconds); it fades out at the end. */
+  static readonly MAX_LEN: Record<string, number> = { "guitar-riff": 0.9, "guitar-chord": 1.1, "guitar-smash": 1.6, "polo-gallop": 1.8, bugle: 1.8, march: 1.2, radio: 0.8, trebuchet: 2.2, salute: 0.7, "polo-swing": 0.5, drumroll: 1.5 };
   /** Play a sound file once. */
   play(id: string, gain = 1, rate = 1) {
     const ctx = this.ctx, buf = this.files.get(id);
     if (!ctx || !buf || this.muted) return false;
     const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
     const g = ctx.createGain(); g.gain.value = gain;
-    src.connect(g).connect(this.master); src.start();
+    src.connect(g).connect(id.startsWith("ann-") ? this.bus.voice : this.bus.sfx); src.start();
+    const max = FightAudio.MAX_LEN[id];
+    if (max && buf.duration > max) {
+      const t = ctx.currentTime;
+      g.gain.setValueAtTime(gain, t + max - 0.25);
+      g.gain.linearRampToValueAtTime(0, t + max);
+      src.stop(t + max + 0.02);
+    }
     return true;
   }
 
@@ -158,7 +186,7 @@ export class FightAudio {
       if (!buf) continue;
       const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
       const g = ctx.createGain(); g.gain.value = gain;
-      src.connect(g).connect(this.master); src.start(0, Math.random() * buf.duration);
+      src.connect(g).connect(this.bus.sfx); src.start(0, Math.random() * buf.duration);
       this.loops.push(src);
     }
   }
@@ -188,7 +216,7 @@ export class FightAudio {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const g = ctx.createGain(); g.gain.value = 1.15;
-    src.connect(g).connect(this.master);
+    src.connect(g).connect(this.bus.voice);
     src.start();
     this.voice[who] = src;
   }
@@ -210,7 +238,7 @@ export class FightAudio {
       return;
     }
     const t = ctx.currentTime;
-    const out = this.master;
+    const out = this.bus.sfx;
     const noise = (dur: number, from: number, to: number, gain: number, type: BiquadFilterType = "bandpass") => {
       const len = Math.ceil(ctx.sampleRate * dur);
       const b = ctx.createBuffer(1, len, ctx.sampleRate);

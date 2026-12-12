@@ -15,10 +15,11 @@ export interface Input {
   light: boolean;
   heavy: boolean;
   special: boolean;
+  taunt: boolean;
 }
-export const NO_INPUT: Input = { left: false, right: false, up: false, down: false, light: false, heavy: false, special: false };
+export const NO_INPUT: Input = { left: false, right: false, up: false, down: false, light: false, heavy: false, special: false, taunt: false };
 
-export type FighterId = "malik" | "indy";
+export type FighterId = "malik" | "indy" | "zaryab" | "msultanr" | "irtaza";
 
 /** How a hit must be blocked: high (standing or crouching), low (crouching only), overhead (standing only), or not at all. */
 export type HitLevel = "mid" | "low" | "overhead" | "grab";
@@ -47,7 +48,9 @@ export interface HitDef {
 }
 
 export interface ProjectileDef {
-  kind: "goat" | "mosquito" | "coin" | "stampede";
+  kind: "goat" | "mosquito" | "coin" | "stampede" | "spirit" | "peg" | "chord" | "shout" | "cannonball" | "boulder";
+  /** drops from the sky onto the opponent's position instead of flying from the thrower */
+  fromSky?: boolean;
   /** spawn point in front of the fighter */
   x: number;
   y: number;
@@ -87,7 +90,7 @@ export interface MoveDef {
   /** super meter spent */
   cost?: number;
   /** special behaviour handled in sim.ts */
-  kind?: "absorb" | "grab" | "rush" | "taunt" | "tarzan";
+  kind?: "absorb" | "grab" | "rush" | "taunt" | "tarzan" | "rage";
   /** frames that can't be hit (passes through attacks) */
   invuln?: [number, number];
 }
@@ -95,10 +98,12 @@ export interface MoveDef {
 export type Anim =
   | "idle" | "walk" | "jump" | "crouch" | "light" | "heavy" | "crouchLight" | "crouchHeavy" | "airLight" | "airHeavy"
   | "block" | "crouchBlock" | "hurt" | "knockdown" | "getup" | "victory" | "defeat" | "intro" | "taunt"
-  | "special1" | "special2" | "special3" | "super" | "superHit" | "grabbed" | "grabSlam";
+  | "special1" | "special2" | "special3" | "special4" | "super" | "superHit" | "grabbed" | "grabSlam"
+  | "run" | "backstep" | "roll" | "throw" | "dare";
 
 export type Sfx = "whoosh" | "hit" | "heavyHit" | "block" | "goat" | "buzz" | "coin" | "ko" | "bell" | "stampede" | "slam" | "absorb"
-  | "jump" | "land" | "grab" | "vine" | "super" | "release" | "handshake";
+  | "jump" | "land" | "grab" | "vine" | "super" | "release" | "handshake"
+  | "gallop" | "lance" | "whistle" | "chord" | "riff" | "guitarSmash" | "bugle" | "drumroll" | "march" | "salute" | "radio" | "trebuchet" | "cannon";
 
 export interface FighterDef {
   id: FighterId;
@@ -125,10 +130,12 @@ export interface FighterDef {
     special: string;
     specialFwd: string;
     specialDown: string;
+    /** back + Special (only some fighters) */
+    specialBack?: string;
     super: string;
     taunt: string;
   };
-  lines: { intro: string; round: string; win: string; lose?: string; lowHp?: string; revive?: string };
+  lines: { intro?: string; round?: string; win?: string; lose?: string; lowHp?: string; revive?: string };
 }
 
 export interface Projectile {
@@ -157,7 +164,7 @@ export interface FighterState {
   hp: number;
   meter: number;
   /** what the fighter is doing */
-  state: "idle" | "walk" | "jump" | "crouch" | "move" | "hitstun" | "blockstun" | "knockdown" | "getup" | "grabbed" | "ko" | "victory" | "defeat" | "intro";
+  state: "idle" | "walk" | "run" | "prejump" | "jump" | "crouch" | "move" | "hitstun" | "blockstun" | "knockdown" | "getup" | "grabbed" | "ko" | "victory" | "defeat" | "intro";
   moveId: string | null;
   /** frames into the current state or move */
   t: number;
@@ -180,6 +187,16 @@ export interface FighterState {
   /** the direction held when the buffered button was pressed (a quick tap of down/forward + button still counts) */
   pressDown: boolean;
   pressFwd: boolean;
+  pressBack: boolean;
+  /** MSultanr's rage ("Rola"): frames left of extra damage and speed */
+  rage: number;
+  /** double-tap timers (frames left to tap again): forward runs, back backsteps */
+  tapF: number;
+  tapB: number;
+  /** the jump's direction, chosen as it starts (-1, 0, 1) */
+  jumpDir: number;
+  /** a throw: +1 forward, -1 over the shoulder */
+  throwDir: number;
   combo: number;
   wins: number;
 }
@@ -193,7 +210,9 @@ export interface Line {
 }
 
 export interface GameEvent {
-  kind: "sfx" | "line" | "hit" | "block" | "ko" | "round" | "fight" | "shake" | "flash";
+  kind: "sfx" | "line" | "hit" | "block" | "ko" | "round" | "fight" | "shake" | "flash" | "focus";
+  /** focus: the move being performed */
+  move?: string;
   sfx?: Sfx;
   line?: string;
   who?: 0 | 1;
@@ -219,9 +238,13 @@ export interface GameState {
   /** effects for the renderer and the sound, collected each frame */
   events: GameEvent[];
   rng: number;
+  /** slow motion (the KO): frames left; the fight moves one frame in three */
+  slow: number;
 }
 
 export const ROUND_SECONDS = 60;
 export const MAX_HP = 1000;
+/** one super stock; the meter holds up to three */
 export const MAX_METER = 1000;
+export const METER_CAP = 3000;
 export const ROUNDS_TO_WIN = 2;

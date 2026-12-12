@@ -5,7 +5,7 @@ import { FIGHTERS, LINES } from "./fighters";
 import { drawCrowd, drawMotes, drawSky, newAmbience, tickAmbience, type Ambience } from "./ambience";
 import { animOf, moveOf } from "./sim";
 import type { StageDef } from "./stages";
-import { GROUND, MAX_HP, MAX_METER, ROUNDS_TO_WIN, STAGE_W, type FighterState, type GameEvent, type GameState, type Projectile } from "./types";
+import { GROUND, MAX_HP, MAX_METER, METER_CAP, ROUNDS_TO_WIN, STAGE_W, type FighterState, type GameEvent, type GameState, type Projectile } from "./types";
 
 export const W = STAGE_W;
 export const H = 720;
@@ -49,7 +49,7 @@ export function loadSprites(id: string, base: string): Promise<string[]> {
   }));
 }
 /** The fighter's picture for menus, if their sprites exist. */
-export const spriteUrl = (id: string, base: string, anim: "card" | "portrait") => `${base}/fight/sprites/${id}/${anim}.webp`;
+export const spriteUrl = (id: string, base: string, anim: "card" | "portrait" | "vs" | "face") => `${base}/fight/sprites/${id}/${anim}.webp`;
 
 // ---------- effects that live a few frames ----------
 interface Fx { kind: "spark" | "block" | "dust" | "text"; x: number; y: number; age: number; life: number; big?: boolean; text?: string }
@@ -64,6 +64,12 @@ export interface View {
   base: string;
   names: [string, string];
   amb: Ambience;
+  /** the camera: where it looks (world x, y) and how close (1 = the whole stage) */
+  cam: { x: number; y: number; z: number };
+  /** a special's or super's focus: who, how long ago, and the super's cut-in */
+  focus: { who: 0 | 1; big: boolean; move: string; age: number } | null;
+  /** the combo counter: which side's combo, how many hits, how long since the last */
+  combo: { side: 0 | 1; n: number; age: number } | null;
   /** show the voice lines as subtitles at the bottom */
   subtitles: boolean;
   stage: StageDef | null;
@@ -71,7 +77,8 @@ export interface View {
 
 export const newView = (base: string, names: [string, string], subtitles = true, stage: StageDef | null = null): View => {
   if (stage) img(`${base}/fight/stages/${stage.id}.webp`); // start loading the painting
-  return { fx: [], captions: [], shake: 0, flash: null, banner: null, base, names, amb: newAmbience(base, stage), subtitles, stage };
+  return { fx: [], captions: [], shake: 0, flash: null, banner: null, base, names, amb: newAmbience(base, stage), subtitles, stage,
+    cam: { x: W / 2, y: H / 2, z: 1 }, focus: null, combo: null };
 };
 
 /** Feed one frame's events into the view's effects (called once per simulated frame). */
@@ -81,6 +88,11 @@ export function absorb(v: View, s: GameState, events: GameEvent[], clipLength: (
     if (e.kind === "block") v.fx.push({ kind: "block", x: e.x!, y: e.y!, age: 0, life: 12 });
     if (e.kind === "shake") v.shake = Math.max(v.shake, e.big ? 18 : 8);
     if (e.kind === "flash") v.flash = { who: e.who ?? 0, age: 0 };
+    if (e.kind === "focus") v.focus = { who: e.who ?? 0, big: !!e.big, move: e.move ?? "", age: 0 };
+    if (e.kind === "hit" && e.who !== undefined) {
+      const n = s.p[e.who].combo;
+      if (n >= 2) v.combo = { side: (1 - e.who) as 0 | 1, n, age: 0 };
+    }
     if (e.kind === "line" && e.line) {
       v.captions = v.captions.filter((c) => c.who !== e.who);
       v.captions.push({ who: e.who ?? 0, id: e.line, age: 0, life: Math.round(Math.max(1.6, clipLength(e.line) + 0.6) * 60) });
@@ -90,6 +102,9 @@ export function absorb(v: View, s: GameState, events: GameEvent[], clipLength: (
     if (e.kind === "ko") v.banner = { text: e.who === undefined ? "Time!" : "K.O.", age: 0, life: 100 };
   }
   tickAmbience(v.amb, events);
+  if (v.focus && ++v.focus.age > (v.focus.big ? 48 : 14)) v.focus = null;
+  if (v.combo && ++v.combo.age > 70) v.combo = null;
+  camera(v, s);
   for (const f of v.fx) f.age++;
   v.fx = v.fx.filter((f) => f.age < f.life);
   for (const c of v.captions) c.age++;
@@ -104,9 +119,39 @@ export function absorb(v: View, s: GameState, events: GameEvent[], clipLength: (
 }
 
 // ---------- the frame ----------
+// The camera, like the old arcade fighters: it follows the pair and leans in when they're close; on a super it
+// rushes in on the fighter, and on the KO it settles on the one going down.
+function camera(v: View, s: GameState) {
+  const [a, b] = s.p;
+  let x = (a.x + b.x) / 2, y = 0, z = 1 + 0.16 * Math.max(0, Math.min(1, (620 - Math.abs(a.x - b.x)) / 420)), rate = 0.08;
+  const f = v.focus;
+  if (f) {
+    const p = s.p[f.who];
+    x = p.x + p.facing * 40; z = f.big ? 1.55 : 1.12; y = GROUND - 150; rate = f.big ? 0.22 : 0.18;
+  } else if (s.slow > 0) {
+    const loser = a.hp <= 0 ? a : b;
+    x = loser.x; z = 1.3; y = GROUND - 110; rate = 0.06;
+  }
+  v.cam.z += (z - v.cam.z) * rate;
+  const zz = v.cam.z;
+  // keep the ground where it is on screen unless focusing higher, and never show past the stage's edges
+  const yy = y ? y : GROUND - (GROUND - H / 2) / zz;
+  const half = W / (2 * zz), halfH = H / (2 * zz);
+  v.cam.x += (Math.max(half, Math.min(W - half, x)) - v.cam.x) * rate * 1.4;
+  v.cam.y += (Math.max(halfH, Math.min(H - halfH, yy)) - v.cam.y) * rate * 1.4;
+}
+
+const MOVE_NAMES: Record<string, string> = {
+  "malik:super": "Mera Naam Badal Dena!", "indy:super": "You Poor Person!",
+};
+
 export function draw(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
   ctx.save();
   if (v.shake) ctx.translate((Math.random() - 0.5) * v.shake, (Math.random() - 0.5) * v.shake * 0.6);
+  // the world through the camera
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(v.cam.z, v.cam.z);
+  ctx.translate(-v.cam.x, -v.cam.y);
   stage(ctx, s, v);
   // the super's darkening
   if (v.flash && v.flash.age < 30) {
@@ -121,7 +166,9 @@ export function draw(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
   for (const f of v.fx) effect(ctx, f);
   drawMotes(ctx, v.amb, true);
   ctx.restore();
+  if (v.focus?.big) cutIn(ctx, s, v);
   hud(ctx, s, v);
+  combo(ctx, v);
   if (v.subtitles && v.captions.length) subtitle(ctx, v.captions[v.captions.length - 1]);
   banner(ctx, v);
 }
@@ -131,12 +178,13 @@ function stage(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
   if (v.stage && bg) {
     ctx.drawImage(bg, -10, -6, W + 20, H + 12);
     drawSky(ctx, v.amb);
-    if (v.stage.crowd) {
-      // the crowd stands behind the painted wall: draw them, then the wall and floor again over their legs
+    if (v.stage.crowd && v.stage.fenceY) drawCrowd(ctx, v.amb);
+    else if (v.stage.crowd) {
+      // the crowd stands behind the painted railing: draw them, then the railing sections and the floor again on top
+      // (a cut-out of the painting: the gaps between the railing stay open, so people there show in full)
       drawCrowd(ctx, v.amb);
-      const y = (v.stage.wallY ?? 0.76) * (H + 12) - 6;
-      const sy = ((y + 6) / (H + 12)) * bg.naturalHeight;
-      ctx.drawImage(bg, 0, sy, bg.naturalWidth, bg.naturalHeight - sy, -10, y, W + 20, H + 6 - y);
+      const fg = img(`${v.base}/fight/stages/${v.stage.id}-fg.webp`);
+      if (fg) ctx.drawImage(fg, -10, -6, W + 20, H + 12);
     }
     drawMotes(ctx, v.amb, false);
     return;
@@ -373,9 +421,12 @@ function pickFrame(st: Strip, f: FighterState, t: number, len: number): number {
   return Math.min(st.n - 1, Math.floor((t / Math.max(1, len)) * st.n));
 }
 
+/** An animation a fighter's sprites don't have yet is drawn with the nearest one they do. */
+const FALLBACK: Record<string, string> = { run: "walk", backstep: "walk", roll: "crouch", throw: "heavy", dare: "taunt", special4: "special2", grabSlam: "special2", superHit: "super" };
+
 function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: SpriteSet, glow: boolean, mirror = false): boolean {
   const { anim, t, len } = animOf(f);
-  const name = set.anims[anim] ? anim : "idle";
+  const name = set.anims[anim] ? anim : set.anims[FALLBACK[anim]] ? FALLBACK[anim] : "idle";
   const st = set.anims[name];
   const im = st && img(`${set.base}/${name}.webp${set.v}`);
   if (!st || !im) return false;
@@ -393,6 +444,9 @@ function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: Spri
   return true;
 }
 
+/** How big each projectile's picture is drawn, against its hitbox. */
+const PROP_SIZE: Record<string, number> = { goat: 2.1, spirit: 1.5, chord: 1.4, shout: 1.3, cannonball: 1.4, boulder: 1.3, peg: 1.6 };
+
 /** A projectile from the thrower's own sprites, if they have one for it. */
 function spriteProp(ctx: CanvasRenderingContext2D, p: Projectile, s: GameState): boolean {
   const set = sprites[s.p[p.owner].def];
@@ -400,7 +454,7 @@ function spriteProp(ctx: CanvasRenderingContext2D, p: Projectile, s: GameState):
   const st = set.props[p.def.kind === "mosquito" ? "mosquito" : p.def.kind];
   const im = st && img(`${set.base}/prop-${p.def.kind === "mosquito" ? "mosquito" : p.def.kind}.webp${set.v}`);
   if (!st || !im) return false;
-  const k = (p.def.kind === "stampede" ? 95 : p.def.kind === "coin" ? 40 : Math.max(p.def.w, p.def.h) * (p.def.kind === "goat" ? 2.1 : 1.5)) / Math.max(st.w, st.h);
+  const k = (p.def.kind === "stampede" ? 95 : p.def.kind === "coin" ? 40 : Math.max(p.def.w, p.def.h) * (PROP_SIZE[p.def.kind] ?? 1.5)) / Math.max(st.w, st.h);
   // the stampede is a herd of six
   const herd = p.def.kind === "stampede" ? 6 : 1;
   for (let g = 0; g < herd; g++) {
@@ -522,13 +576,22 @@ function hud(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
     }
     // the super meter, bottom corners
     const mw = 300, mh = 16, my = H - 44, mx = left ? 40 : W - 40 - mw;
-    const m = f.meter / MAX_METER, full = m >= 1;
+    // up to three stocks: the bar fills toward the next one, the number shows how many are banked
+    const stocks = Math.floor(f.meter / MAX_METER), maxed = f.meter >= METER_CAP;
+    const m = maxed ? 1 : (f.meter % MAX_METER) / MAX_METER, full = stocks >= 1;
     ctx.fillStyle = "rgba(15,10,8,0.85)"; ctx.fillRect(mx - 3, my - 3, mw + 6, mh + 6);
-    ctx.fillStyle = full ? `hsl(${45 + Math.sin(s.frame * 0.2) * 10},100%,60%)` : "#5aa9e6";
+    if (stocks > 0 && !maxed) { ctx.fillStyle = "rgba(255,200,80,0.25)"; ctx.fillRect(mx, my, mw, mh); }
+    ctx.fillStyle = maxed ? `hsl(${45 + Math.sin(s.frame * 0.2) * 10},100%,60%)` : "#5aa9e6";
     ctx.fillRect(left ? mx : mx + mw * (1 - m), my, mw * m, mh);
+    // the stock count
+    const sx = left ? mx + mw + 22 : mx - 22;
+    ctx.fillStyle = full ? "#ffd36b" : "rgba(0,0,0,0.55)"; ctx.strokeStyle = "#1a1210"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(sx, my + mh / 2, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = "800 18px Cinzel, Georgia, serif"; ctx.fillStyle = full ? "#1a1210" : "#cfd8e3"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(stocks), sx, my + mh / 2 + 1);
     ctx.font = "700 14px Inter, system-ui, sans-serif"; ctx.fillStyle = full ? "#ffe08a" : "#cfd8e3";
     ctx.textAlign = left ? "left" : "right"; ctx.textBaseline = "bottom";
-    ctx.fillText(full ? "SUPER READY · Special + Heavy" : "SUPER", left ? mx : mx + mw, my - 6);
+    ctx.fillText(full ? "SUPER READY · Special + Heavy" : "POWER", left ? mx : mx + mw, my - 6);
   }
   // the clock
   const secs = Math.ceil(s.clock / 60);
@@ -537,6 +600,78 @@ function hud(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
   ctx.font = "800 44px Cinzel, Georgia, serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillStyle = secs <= 10 && s.phase === "fight" ? "#ff6a4a" : "#fff";
   ctx.fillText(String(Math.max(0, secs)), W / 2, 56);
+}
+
+// The super's cut-in: a gold band sweeps across, the fighter's portrait slides in on it with the move's name.
+function cutIn(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
+  const f = v.focus!;
+  const t = f.age;
+  if (t > 44) return;
+  const p = s.p[f.who];
+  const set = sprites[p.def];
+  const fromLeft = f.who === 0;
+  const inT = Math.min(1, t / 7), outT = Math.max(0, (t - 36) / 8);
+  const ease = (x: number) => 1 - (1 - x) ** 3;
+  const slide = (1 - ease(inT)) * W * (fromLeft ? -1 : 1) + ease(outT) * W * (fromLeft ? 1 : -1);
+  ctx.save();
+  // the world dims behind it
+  ctx.fillStyle = `rgba(8,4,16,${0.5 * (1 - outT)})`;
+  ctx.fillRect(0, 0, W, H);
+  ctx.translate(slide, 0);
+  // the band, slanted
+  const y = 250, h = 190;
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, "#3a1c08"); g.addColorStop(0.5, "#b8741c"); g.addColorStop(1, "#3a1c08");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(-40, y + 30); ctx.lineTo(W + 40, y - 30); ctx.lineTo(W + 40, y + h - 30); ctx.lineTo(-40, y + h + 30); ctx.closePath(); ctx.fill();
+  // speed lines
+  ctx.strokeStyle = "rgba(255,230,160,0.55)"; ctx.lineWidth = 3;
+  for (let k = 0; k < 14; k++) {
+    const ly = y + 12 + ((k * 37 + t * 23) % (h - 20)), lx = ((k * 211 + t * 90 * (fromLeft ? 1 : -1)) % (W + 400) + W + 400) % (W + 400) - 200;
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 160, ly - 8); ctx.stroke();
+  }
+  // the portrait
+  const pic = set && set !== "loading" && set.anims.portrait ? img(`${set.base}/portrait.webp${set.v}`) : null;
+  const px = fromLeft ? 120 : W - 120 - 300;
+  if (pic) {
+    const ph = 300, pw = (pic.naturalWidth / pic.naturalHeight) * ph;
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(-40, y + 30); ctx.lineTo(W + 40, y - 30); ctx.lineTo(W + 40, y + h - 30); ctx.lineTo(-40, y + h + 30); ctx.closePath(); ctx.clip();
+    ctx.drawImage(pic, fromLeft ? px : px + 300 - pw, y - 60, pw, ph);
+    ctx.restore();
+  }
+  // the move's name
+  const name = MOVE_NAMES[`${p.def}:${f.move}`] ?? "Super!";
+  ctx.font = "800 54px Cinzel, Georgia, serif"; ctx.textBaseline = "middle"; ctx.textAlign = fromLeft ? "right" : "left";
+  const tx = fromLeft ? W - 70 : 70, ty = y + h / 2 - 10;
+  ctx.lineWidth = 10; ctx.strokeStyle = "#1a1210"; ctx.strokeText(name, tx, ty);
+  const ng = ctx.createLinearGradient(0, ty - 30, 0, ty + 30); ng.addColorStop(0, "#fff6c8"); ng.addColorStop(1, "#ffcf5a");
+  ctx.fillStyle = ng; ctx.fillText(name, tx, ty);
+  ctx.font = "700 20px Inter, system-ui, sans-serif"; ctx.lineWidth = 6; ctx.strokeText(FIGHTERS[p.def].name.toUpperCase() + " · SUPER", tx, ty + 48);
+  ctx.fillStyle = "#fff"; ctx.fillText(FIGHTERS[p.def].name.toUpperCase() + " · SUPER", tx, ty + 48);
+  ctx.restore();
+}
+
+// "3 HITS" under the attacker's health bar
+function combo(ctx: CanvasRenderingContext2D, v: View) {
+  const c = v.combo;
+  if (!c) return;
+  const left = c.side === 0;
+  const pop = c.age < 6 ? 1 + (6 - c.age) * 0.06 : 1;
+  const alpha = Math.min(1, (70 - c.age) / 15);
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, alpha);
+  ctx.translate(left ? 70 : W - 70, 190);
+  ctx.scale(pop, pop);
+  ctx.textAlign = left ? "left" : "right"; ctx.textBaseline = "alphabetic";
+  ctx.font = "800 64px Cinzel, Georgia, serif"; ctx.lineWidth = 10; ctx.strokeStyle = "#1a1210";
+  ctx.strokeText(String(c.n), 0, 0);
+  ctx.fillStyle = "#ffcf5a"; ctx.fillText(String(c.n), 0, 0);
+  const w = ctx.measureText(String(c.n)).width;
+  ctx.font = "800 26px Cinzel, Georgia, serif"; ctx.lineWidth = 7;
+  const hx = left ? w + 10 : -w - 10;
+  ctx.strokeText("HITS", hx, -6); ctx.fillStyle = "#fff"; ctx.fillText("HITS", hx, -6);
+  ctx.restore();
 }
 
 // The voice line as a film subtitle at the bottom: who's speaking, the Roman Urdu, and the English under it.

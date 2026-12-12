@@ -1,3 +1,4 @@
+import { ROSTER as FIGHTER_ROSTER } from "../../game/fight/fighters";
 // Online play: the lobby (quick match, or a room code to play a friend), the room (both pick a fighter, the host
 // picks the stage), and the fight itself over rollback netcode (src/game/fight/rollback.ts, net.ts).
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +13,7 @@ import { FPS, MAX_HP, type FighterId } from "../../game/fight/types";
 import { BASE, page } from "../../lib/site";
 import { LandscapeButton, Touch } from "./ui";
 
-const ROSTER: FighterId[] = ["malik", "indy"];
+const ROSTER: FighterId[] = [...FIGHTER_ROSTER];
 type Start = Extract<Ctl, { t: "start" }>;
 
 export function Online({ audio, onExit }: { audio: FightAudio; onExit: () => void }) {
@@ -194,6 +195,8 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
     const c = controls.current;
     c.attach();
     link.onInput = (m) => { ses.addRemote(m.f, m.b, m.cf, m.a); ses.compareCheck(m.ck); };
+    // nobody sends inputs while waiting in the room: the clocks start now, or a long wait would look like a disconnect
+    link.lastInput = link.lastHeard = Date.now();
     link.onCtl = (m) => {
       if (m.t === "bye") setGone(true);
       if (m.t === "rematch") setWantRematch((w) => ({ ...w, them: true }));
@@ -245,7 +248,8 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
         setInfo(`${Math.round(link.rtt)} ms · ${link.mode}${ses.desync !== null ? " · out of sync!" : ""}`);
         // their inputs stopped: say so after a second, give up after 15 (or if even their pings stop)
         setWaiting(!!stalledSince && now - stalledSince > 1000);
-        if (Date.now() - link.lastInput > 15000 || Date.now() - link.lastHeard > 8000) setGone(true);
+        // only while the game is actually stuck waiting for them: a running game means they're still there
+        if (stalledSince && (Date.now() - link.lastInput > 15000 || Date.now() - link.lastHeard > 8000)) setGone(true);
       }
     };
     raf = requestAnimationFrame(loop);

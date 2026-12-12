@@ -3,11 +3,12 @@
 // when the browser allows sound).
 import { audioCache, audioUrls } from "./audio";
 import { loadSprites, preloadImg, spriteUrl } from "./render";
+import { ROSTER } from "./fighters";
 import { STAGES } from "./stages";
 
 export interface Progress { done: number; total: number; failed: string[] }
 
-const FIGHTER_IDS = ["malik", "indy"];
+const FIGHTER_IDS = [...ROSTER];
 
 async function fetchAudio(url: string) {
   if (audioCache.has(url)) return true;
@@ -35,6 +36,9 @@ export async function preloadAll(base: string, onProgress: (p: Progress) => void
   lists.forEach((l, k) => (l.status === "fulfilled" ? images.push(...l.value) : failed.push(k < FIGHTER_IDS.length ? `${FIGHTER_IDS[k]} sprites` : "crowd sprites")));
   images.push(...STAGES.map((s) => `${base}/fight/stages/${s.id}.webp`));
   images.push(...FIGHTER_IDS.map((id) => spriteUrl(id, base, "card")));
+  images.push(...["title", "select", "vs"].map((n) => `${base}/fight/menu/bg-${n}.webp`));
+  images.push(`${base}/fight/stages/lahore-fg.webp`);
+  images.push(...["islamabad", "karachi", "lahore", "multan", "peshawar", "quetta"].map((t) => `${base}/fight/crests/${t}.webp`));
   const jobs: [string, () => Promise<boolean>][] = [
     ...images.map((u) => [u, () => preloadImg(u)] as [string, () => Promise<boolean>]),
     ...audioUrls(base).map((u) => [u, () => fetchAudio(u)] as [string, () => Promise<boolean>]),

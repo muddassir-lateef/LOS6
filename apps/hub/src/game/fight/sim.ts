@@ -2,7 +2,7 @@
 // DOM: the same inputs always give the same fight, so it can be replayed or rolled back for online play.
 import { FIGHTERS } from "./fighters";
 import {
-  FPS, GROUND, MAX_HP, MAX_METER, NO_INPUT, ROUND_SECONDS, ROUNDS_TO_WIN, STAGE_W, WALL,
+  FPS, GROUND, MAX_HP, MAX_METER, METER_CAP, NO_INPUT, ROUND_SECONDS, ROUNDS_TO_WIN, STAGE_W, WALL,
   type FighterDef, type FighterId, type FighterState, type GameEvent, type GameState, type HitBox, type HitDef, type Input,
   type MoveDef, type Projectile, type ProjectileDef,
 } from "./types";
@@ -19,14 +19,23 @@ const FLURRY: MoveDef = { id: "flurry", anim: "superHit", frames: 56 };
 const SLAM: MoveDef = { id: "slam", anim: "grabSlam", frames: 40 };
 
 const def = (f: FighterState): FighterDef => FIGHTERS[f.def];
+// King of Fighters movement every fighter has: the backstep (double-tap back), the evasive roll (Light + Heavy,
+// with back to roll away), and the throw (close, toward or back + Heavy)
+const BACKSTEP: MoveDef = { id: "backstep", anim: "backstep", frames: 20, move: { from: 1, to: 11, vx: -9 }, invuln: [0, 7] };
+const ROLL: MoveDef = { id: "roll", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: 8.5 }, invuln: [2, 20] };
+const ROLL_BACK: MoveDef = { id: "rollBack", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: -8.5 }, invuln: [2, 20] };
+const THROW: MoveDef = { id: "throw", anim: "throw", frames: 32 };
+const GEN: Record<string, MoveDef> = { flurry: FLURRY, slam: SLAM, backstep: BACKSTEP, roll: ROLL, rollBack: ROLL_BACK, throw: THROW };
+const NORMALS = new Set(["light", "heavy", "crouchLight", "crouchHeavy"]);
 const moveOf = (f: FighterState): MoveDef | null =>
-  f.moveId === "flurry" ? FLURRY : f.moveId === "slam" ? SLAM : f.moveId ? def(f).moves[f.moveId] ?? null : null;
+  f.moveId ? GEN[f.moveId] ?? def(f).moves[f.moveId] ?? null : null;
 
 function fighter(id: FighterId, x: number, facing: 1 | -1, wins = 0, reviveUsed = false): FighterState {
   return {
     def: id, x, y: GROUND, vx: 0, vy: 0, facing, hp: MAX_HP, meter: 0, state: "idle", moveId: null, t: 0, stun: 0,
     crouching: false, lastHitT: -99, hitsThisMove: 0, stored: 0, absorbed: 0, reviveUsed, lowHpSaid: false,
-    prev: NO_INPUT, buf: { light: 0, heavy: 0, special: 0 }, pressDown: false, pressFwd: false, combo: 0, wins,
+    tapF: 0, tapB: 0, jumpDir: 0, throwDir: 1,
+    prev: NO_INPUT, buf: { light: 0, heavy: 0, special: 0 }, pressDown: false, pressFwd: false, pressBack: false, rage: 0, combo: 0, wins,
   };
 }
 
@@ -34,7 +43,7 @@ export function newGame(a: FighterId, b: FighterId): GameState {
   return {
     frame: 0, phase: "intro", phaseT: 0, round: 1, clock: ROUND_SECONDS * FPS,
     p: [fighter(a, STAGE_W / 2 - 220, 1), fighter(b, STAGE_W / 2 + 220, -1)],
-    proj: [], freeze: 0, roundWinner: null, matchWinner: null, events: [], rng: 1,
+    proj: [], freeze: 0, roundWinner: null, matchWinner: null, events: [], rng: 1, slow: 0,
   };
 }
 
@@ -59,8 +68,10 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
   s.frame++;
   const inputs = [i0, i1] as const;
   // remember presses even during hitstop, so inputs aren't lost
-  for (const k of [0, 1] as const) remember(s.p[k], inputs[k]);
+  for (const k of [0, 1] as const) remember(s.p[k], inputs[k], s.freeze > 0);
   if (s.freeze > 0) { s.freeze--; for (const k of [0, 1] as const) s.p[k].prev = inputs[k]; return s; }
+  // slow motion: the fight moves one frame in three
+  if (s.slow > 0) { s.slow--; if (s.slow % 3 !== 0) { for (const k of [0, 1] as const) s.p[k].prev = inputs[k]; return s; } }
   s.phaseT++;
 
   switch (s.phase) {
@@ -109,59 +120,101 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
   return s;
 }
 
-function remember(f: FighterState, i: Input) {
+// (presses wait out the hit-pause: a special pressed as the punch lands still cancels it)
+function remember(f: FighterState, i: Input, paused = false) {
   let pressed = false;
   for (const b of ["light", "heavy", "special"] as const) {
     if (i[b] && !f.prev[b]) { f.buf[b] = BUFFER; pressed = true; }
-    else if (f.buf[b] > 0) f.buf[b]--;
+    else if (f.buf[b] > 0 && !paused) f.buf[b]--;
   }
-  if (pressed) { f.pressDown = i.down; f.pressFwd = f.facing === 1 ? i.right : i.left; }
-  else if (!f.buf.light && !f.buf.heavy && !f.buf.special) { f.pressDown = false; f.pressFwd = false; }
+  if (pressed) { f.pressDown = i.down; f.pressFwd = f.facing === 1 ? i.right : i.left; f.pressBack = f.facing === 1 ? i.left : i.right; }
+  else if (!f.buf.light && !f.buf.heavy && !f.buf.special) { f.pressDown = false; f.pressFwd = false; f.pressBack = false; }
 }
 
 const grounded = (f: FighterState) => f.y >= GROUND - 0.01;
-const free = (f: FighterState) => f.state === "idle" || f.state === "walk" || f.state === "crouch";
+const free = (f: FighterState) => f.state === "idle" || f.state === "walk" || f.state === "run" || f.state === "crouch";
 
 function start(s: GameState, k: 0 | 1, f: FighterState, id: string) {
-  const m = def(f).moves[id];
+  const m = GEN[id] ?? def(f).moves[id];
   if (!m) return;
   if (m.cost && f.meter < m.cost) return;
   if (m.cost) f.meter -= m.cost;
   f.state = "move"; f.moveId = id; f.t = 0; f.hitsThisMove = 0; f.lastHitT = -99; f.stored = 0; f.absorbed = 0;
   if (!m.air) f.vx = 0;
   f.buf = { light: 0, heavy: 0, special: 0 };
-  f.pressDown = false; f.pressFwd = false;
+  f.pressDown = false; f.pressFwd = false; f.pressBack = false;
+  if (m.kind === "rage") f.rage = RAGE_FRAMES;
   if (m.sfx) ev(s, { kind: "sfx", sfx: m.sfx, who: k });
   line(s, k, m.line);
-  if (m.cost) { ev(s, { kind: "flash", who: k }); ev(s, { kind: "sfx", sfx: "super", who: k }); }
-  if (m.kind === "tarzan") ev(s, { kind: "sfx", sfx: "vine", who: k });
+  // the focus: a super stops the world for its cut-in; a special for a blink
+  const d = def(f);
+  if (m.cost) { ev(s, { kind: "flash", who: k }); ev(s, { kind: "sfx", sfx: "super", who: k }); ev(s, { kind: "focus", who: k, big: true, move: id }); s.freeze = Math.max(s.freeze, 44); }
+  else if ([d.map.special, d.map.specialFwd, d.map.specialDown, d.map.specialBack].includes(id)) { ev(s, { kind: "focus", who: k, move: id }); s.freeze = Math.max(s.freeze, 7); }
+  if (m.kind === "tarzan" && !m.sfx) ev(s, { kind: "sfx", sfx: "vine", who: k });
   if (m.kind === "grab") ev(s, { kind: "sfx", sfx: "grab", who: k });
+}
+
+const RAGE_FRAMES = 600;
+/** Special alone, down + Special, toward + Special, or back + Special (for the fighters that have one). */
+function pickSpecial(d: FighterDef, down: boolean, toward: boolean, back: boolean): string {
+  if (down) return d.map.specialDown;
+  if (toward) return d.map.specialFwd;
+  if (back && d.map.specialBack) return d.map.specialBack;
+  return d.map.special;
 }
 
 function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Input, live: boolean) {
   const d = def(f);
+  if (f.rage > 0) f.rage--;
+  const speed = f.rage > 0 ? 1.2 : 1;
   const fwd = f.facing === 1 ? i.right : i.left;
   const back = f.facing === 1 ? i.left : i.right;
 
   // turn to face the opponent whenever free on the ground
   if (grounded(f) && (free(f) || f.state === "intro")) f.facing = o.x >= f.x ? 1 : -1;
+  if (f.tapF > 0) f.tapF--;
+  if (f.tapB > 0) f.tapB--;
+  const ready = (n: number) => n > 0 && n < BUFFER - 1;
+
+  // a normal that touched (hit or blocked) can be cancelled into a special or the super: the KOF combo
+  if (live && f.state === "move" && f.moveId && NORMALS.has(f.moveId) && f.hitsThisMove > 0 && f.t < (moveOf(f)?.frames ?? 0) - 2) {
+    const b = f.buf;
+    if (b.special && b.heavy && f.meter >= MAX_METER) return start(s, k, f, d.map.super);
+    if (ready(b.special) && !b.heavy) {
+      return start(s, k, f, pickSpecial(d, i.down || f.pressDown, fwd || f.pressFwd, back || f.pressBack));
+    }
+  }
 
   if (live && free(f) && grounded(f)) {
     const b = f.buf;
-    // a press waits 2 frames, so two buttons pressed together (super, taunt) are seen as a pair
-    const ready = (n: number) => n > 0 && n < BUFFER - 1;
+    // a press waits 2 frames, so two buttons pressed together (super, roll) are seen as a pair
     if (b.special && b.heavy && f.meter >= MAX_METER) return start(s, k, f, d.map.super);
-    if (b.light && b.heavy) return start(s, k, f, d.map.taunt);
+    if (b.light && b.heavy) return start(s, k, f, back ? "rollBack" : "roll");
+    if (i.taunt && !f.prev.taunt) return start(s, k, f, d.map.taunt);
     const down = i.down || f.pressDown, toward = fwd || f.pressFwd;
-    if (ready(b.special) && !b.heavy) return start(s, k, f, down ? d.map.specialDown : toward ? d.map.specialFwd : d.map.special);
+    // the throw: close, toward or back + Heavy (can't be blocked; jump or roll out of it)
+    if (ready(b.heavy) && !b.light && !b.special && !down && (toward || back) && canThrow(f, o)) {
+      f.state = "move"; f.moveId = "throw"; f.t = 0; f.vx = 0; f.hitsThisMove = 1; f.throwDir = back && !toward ? -1 : 1;
+      f.buf = { light: 0, heavy: 0, special: 0 };
+      o.state = "grabbed"; o.moveId = null; o.t = 0; o.vx = 0; o.vy = 0;
+      ev(s, { kind: "sfx", sfx: "grab", who: k });
+      return;
+    }
+    if (ready(b.special) && !b.heavy) return start(s, k, f, pickSpecial(d, down, toward, back || f.pressBack));
     if (ready(b.heavy) && !b.light && !b.special) return start(s, k, f, down ? d.map.crouchHeavy : d.map.heavy);
     if (ready(b.light) && !b.heavy) return start(s, k, f, down ? d.map.crouchLight : d.map.light);
+    // double taps: forward runs, back backsteps
+    const fwdTap = fwd && !(f.facing === 1 ? f.prev.right : f.prev.left);
+    const backTap = back && !(f.facing === 1 ? f.prev.left : f.prev.right);
+    if (backTap) { if (f.tapB > 0) { f.tapB = 0; return start(s, k, f, "backstep"); } f.tapB = 12; }
+    if (fwdTap) { if (f.tapF > 0) { f.tapF = 0; f.state = "run"; } else f.tapF = 12; }
     if (i.up) {
-      f.state = "jump"; f.t = 0; f.vy = d.jumpV;
-      f.vx = (i.right ? 1 : i.left ? -1 : 0) * d.jumpX;
-      ev(s, { kind: "sfx", sfx: "jump", who: k });
+      // a short wind-up; let go of up before it ends for a short hop
+      f.state = "prejump"; f.t = 0; f.vx = 0;
+      f.jumpDir = i.right ? 1 : i.left ? -1 : 0;
     } else if (i.down) { f.state = "crouch"; f.vx = 0; }
-    else if (fwd) { f.state = "walk"; f.vx = d.walk * f.facing; }
+    else if (fwd && f.state === "run") { f.vx = d.walk * 2.3 * speed * f.facing; }
+    else if (fwd) { f.state = "walk"; f.vx = d.walk * speed * f.facing; }
     else if (back) { f.state = "walk"; f.vx = -d.backWalk * f.facing; }
     else { f.state = "idle"; f.vx = 0; }
   }
@@ -171,6 +224,15 @@ function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Inp
 
   f.t++;
   switch (f.state) {
+    case "prejump":
+      if (f.t >= 4) {
+        const hop = !i.up;
+        f.state = "jump"; f.t = 0;
+        f.vy = d.jumpV * (hop ? 0.72 : 1);
+        f.vx = f.jumpDir * d.jumpX * (hop ? 1.15 : 1);
+        ev(s, { kind: "sfx", sfx: "jump", who: k });
+      }
+      break;
     case "move": {
       const m = moveOf(f)!;
       if (m.move && f.t >= m.move.from && f.t <= m.move.to) {
@@ -180,9 +242,10 @@ function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Inp
       if (m.throwAt !== undefined && f.t === m.throwAt && m.projectile) {
         for (const p of Array.isArray(m.projectile) ? m.projectile : [m.projectile]) spawn(s, k, f, p);
       }
-      if (m.kind === "taunt" && f.t === m.frames - 1) f.meter = Math.min(MAX_METER, f.meter + 250);
+      if (m.kind === "taunt" && f.t === m.frames - 1) f.meter = Math.min(METER_CAP, f.meter + 250);
       if (f.moveId === "flurry") flurry(s, k, f, o);
       if (f.moveId === "slam") slam(s, k, f, o);
+      if (f.moveId === "throw") throwStep(s, k, f, o);
       // an air attack ends when you land; a jumping special (Tarzan) lands into its recovery
       if (m.air && grounded(f) && f.t > 2) { f.state = "idle"; f.moveId = null; break; }
       if (f.t >= m.frames) { f.moveId = null; f.state = grounded(f) ? "idle" : "jump"; }
@@ -309,7 +372,7 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
   if (v.state === "move" && v.moveId && def(v).moves[v.moveId]?.kind === "absorb" && v.t >= 4 && v.t < 50 && hit.level !== "grab") {
     const dmg = Math.round(hit.damage * 0.5);
     v.hp -= dmg; v.stored += hit.damage; v.absorbed++;
-    v.meter = Math.min(MAX_METER, v.meter + dmg);
+    v.meter = Math.min(METER_CAP, v.meter + dmg);
     ev(s, { kind: "sfx", sfx: "absorb", who: (1 - k) as 0 | 1 });
     ev(s, { kind: "block", x: v.x, y: v.y - 120 });
     s.freeze = 5;
@@ -320,19 +383,19 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
     const chip = Math.round(hit.damage * (weight === "super" ? 0.25 : 0.1));
     v.hp -= chip;
     v.state = "blockstun"; v.stun = hit.blockstun; v.vx = dir * hit.push * 0.6; v.moveId = null;
-    a.meter = Math.min(MAX_METER, a.meter + hit.damage * 0.2);
-    v.meter = Math.min(MAX_METER, v.meter + hit.damage * 0.3);
+    a.meter = Math.min(METER_CAP, a.meter + hit.damage * 0.2);
+    v.meter = Math.min(METER_CAP, v.meter + hit.damage * 0.3);
     ev(s, { kind: "block", x: v.x - dir * 20, y: v.y - 110 });
     ev(s, { kind: "sfx", sfx: "block" });
     s.freeze = 4;
     return false;
   }
-  const scale = Math.max(0.4, 1 - 0.12 * v.combo);
+  const scale = Math.max(0.4, 1 - 0.12 * v.combo) * (a.rage > 0 ? 1.3 : 1);
   const dmg = Math.round(hit.damage * scale);
   v.hp -= dmg;
   v.combo++;
-  a.meter = Math.min(MAX_METER, a.meter + dmg * 0.7);
-  v.meter = Math.min(MAX_METER, v.meter + dmg * 0.5);
+  a.meter = Math.min(METER_CAP, a.meter + dmg * 0.7);
+  v.meter = Math.min(METER_CAP, v.meter + dmg * 0.5);
   v.moveId = null; v.t = 0;
   if (hit.knockdown || !grounded(v)) {
     v.state = "knockdown"; v.stun = 40; v.vy = hit.launch ?? -9; v.vx = dir * Math.max(5, hit.push * 0.6);
@@ -377,17 +440,44 @@ function slam(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
     ev(s, { kind: "hit", x: o.x, y: GROUND - 40, big: true, who: (1 - k) as 0 | 1 });
     ev(s, { kind: "sfx", sfx: "slam" });
     ev(s, { kind: "shake", big: true });
-    f.meter = Math.min(MAX_METER, f.meter + 90);
+    f.meter = Math.min(METER_CAP, f.meter + 90);
+  }
+}
+
+// Who can be thrown: on the ground, not already being hit, knocked down or untouchable.
+function canThrow(f: FighterState, o: FighterState) {
+  if (!grounded(o) || invulnerable(o)) return false;
+  if (o.state === "hitstun" || o.state === "blockstun" || o.state === "knockdown" || o.state === "getup" || o.state === "grabbed" || o.state === "prejump") return false;
+  return Math.abs(o.x - f.x) < (def(f).w + def(o).w) / 2 + 34;
+}
+
+function throwStep(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
+  f.vx = 0;
+  if (f.t < 12) { o.x = f.x + f.facing * 62; o.y = GROUND; }
+  if (f.t === 12) {
+    // over the shoulder: they land behind you
+    if (f.throwDir < 0) o.x = f.x - f.facing * 62;
+    const dir = f.facing * f.throwDir;
+    o.hp -= 110; o.state = "knockdown"; o.stun = 44; o.vy = -8; o.vx = dir * 7; o.y = GROUND - 1;
+    f.meter = Math.min(METER_CAP, f.meter + 80);
+    s.freeze = 9;
+    ev(s, { kind: "hit", x: o.x, y: GROUND - 90, big: true, who: (1 - k) as 0 | 1 });
+    ev(s, { kind: "sfx", sfx: "slam" });
+    ev(s, { kind: "shake", big: true });
   }
 }
 
 function spawn(s: GameState, k: 0 | 1, f: FighterState, p: ProjectileDef) {
+  const o = s.p[1 - k];
   s.proj.push({
-    owner: k, def: p, x: f.x + p.x * f.facing, y: f.y + p.y, vx: p.vx * f.facing, vy: p.vy ?? 0,
+    owner: k, def: p, x: p.fromSky ? o.x + p.x * f.facing : f.x + p.x * f.facing, y: p.fromSky ? p.y : f.y + p.y, vx: p.vx * f.facing, vy: p.vy ?? 0,
     age: 0, hitsLeft: p.hits, facing: f.facing, cool: 0,
   });
   if (p.kind === "goat") ev(s, { kind: "sfx", sfx: "goat", who: k });
   if (p.kind === "coin") ev(s, { kind: "sfx", sfx: "coin", who: k });
+  if (p.kind === "cannonball") ev(s, { kind: "sfx", sfx: "cannon", who: k });
+  if (p.kind === "chord") ev(s, { kind: "sfx", sfx: "chord", who: k });
+  if (p.kind === "boulder") ev(s, { kind: "sfx", sfx: "trebuchet", who: k });
 }
 
 function projectiles(s: GameState) {
@@ -442,7 +532,8 @@ function checkHealth(s: GameState, k: 0 | 1) {
     s.phase = "ko"; s.phaseT = 0;
     s.roundWinner = (1 - k) as 0 | 1;
     s.p[1 - k].wins++;
-    s.freeze = 30;
+    // the KO hangs for a beat, then plays out in slow motion
+    s.freeze = 14; s.slow = 120;
     ev(s, { kind: "ko", who: k });
     ev(s, { kind: "sfx", sfx: "ko" });
     ev(s, { kind: "shake", big: true });
@@ -477,6 +568,8 @@ export function animOf(f: FighterState): { anim: string; t: number; len: number 
   if (f.state === "jump") return { anim: "jump", t: f.t, len: 50 };
   if (f.state === "crouch") return { anim: "crouch", t: f.t, len: 30 };
   if (f.state === "walk") return { anim: "walk", t: f.t, len: 40 };
+  if (f.state === "run") return { anim: "run", t: f.t, len: 40 };
+  if (f.state === "prejump") return { anim: "crouch", t: f.t, len: 4 };
   if (f.state === "hitstun") return { anim: "hurt", t: f.t, len: 20 };
   if (f.state === "blockstun") return { anim: f.crouching ? "crouchBlock" : "block", t: f.t, len: 14 };
   if (f.state === "knockdown" || f.state === "ko") return { anim: "knockdown", t: f.t, len: 60 };

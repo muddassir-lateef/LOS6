@@ -19,13 +19,18 @@ export interface Ambience {
   nextBirds: number;
   hype: number;
   frame: number;
-  crowd: { base: string; strips: CrowdStrip[]; imgs: HTMLImageElement[] } | null | "loading";
+  crowd: { base: string; strips: CrowdStrip[]; imgs: HTMLImageElement[]; teams: string[] } | null | "loading";
+  /** the team crests for the pennants */
+  crests: Record<string, HTMLImageElement>;
 }
 
 const CLOTHES = ["#efe9dc", "#d9cfb8", "#7a2e3a", "#2f6b4f", "#3a4d8f", "#8a6a3a", "#5c5c66", "#b5573a", "#e2b33c", "#4f7a8a"];
 const SKIN = ["#c68b5e", "#b97b52", "#a86d48", "#d29a6c", "#8e5a3a"];
 const FLAGS = ["#01411c", "#e2b33c", "#b3261e", "#3a4d8f"];
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+const CREST_TEAMS = ["islamabad", "karachi", "lahore", "multan", "peshawar", "quetta"];
+/** team colours, for the pennants */
+export const TEAM_COLOURS: Record<string, string> = { islamabad: "#c62828", karachi: "#ef6c00", lahore: "#1e4fd6", multan: "#2e9e3a", peshawar: "#f2c200", quetta: "#d63384", faisal: "#f59e0b", pawa: "#0ea5e9" };
 
 export function newAmbience(base: string, stage: StageDef | null = null): Ambience {
   const people: Person[] = [];
@@ -45,13 +50,19 @@ export function newAmbience(base: string, stage: StageDef | null = null): Ambien
   // one dhol player in the front row, near the middle
   const mid = people.filter((p) => p.row === 1).sort((a, b) => Math.abs(a.x - W * 0.62) - Math.abs(b.x - W * 0.62))[0];
   if (mid) { mid.dhol = true; mid.flag = null; }
-  const a: Ambience = { stage, motes: [], people, birds: [], nextBirds: 300, hype: 0.25, frame: 0, crowd: "loading" };
+  const crests: Record<string, HTMLImageElement> = {};
+  for (const t of CREST_TEAMS) { const i = new Image(); i.src = `${base}/fight/crests/${t}.webp`; crests[t] = i; }
+  // every person in the crowd is a different tournament face, in a random order each fight
+  const order = people.map((_, i) => i).sort(() => Math.random() - 0.5);
+  people.forEach((p, i) => (p.sprite = order[i]));
+  const a: Ambience = { stage, motes: [], people, birds: [], nextBirds: 300, hype: 0.25, frame: 0, crowd: "loading", crests };
   fetch(`${base}/fight/sprites/crowd/manifest.json`, { cache: "no-cache" }).then((r) => (r.ok && r.headers.get("content-type")?.includes("json") ? r.json() : null)).then((m) => {
     if (!m?.props) { a.crowd = null; return; }
     const names = Object.keys(m.props);
     a.crowd = {
       base: `${base}/fight/sprites/crowd`,
       strips: names.map((n) => m.props[n]),
+      teams: names.map((n) => m.teams?.[n] ?? ""),
       imgs: names.map((n) => { const i = new Image(); i.src = `${base}/fight/sprites/crowd/prop-${n}.webp?v=${m.v ?? 0}`; return i; }),
     };
   }).catch(() => { a.crowd = null; });
@@ -142,7 +153,8 @@ export function drawCrowd(ctx: CanvasRenderingContext2D, a: Ambience) {
       if (p.row !== row) continue;
       const painted = !!a.stage;
       const sc = (painted ? 1 : row === 0 ? 0.66 : 0.82) * p.tall;
-      const base = painted ? (a.stage!.wallY ?? 0.76) * H + 52 : GROUND - 48 - (row === 0 ? 26 : 0);
+      // Lahore: standing on the floor behind the railing (0.80 of the painting, which is drawn 12 px taller than the canvas)
+      const base = painted ? (a.stage!.fenceY ? a.stage!.fenceY * H + 26 : (a.stage!.floorY ?? 0.8) * (H + 12) - 6) : GROUND - 48 - (row === 0 ? 26 : 0);
       const ph = a.frame * p.speed * (0.4 + cheer * 0.6) + p.phase;
       const bounce = Math.max(0, Math.sin(ph)) * (1 + cheer * (painted ? 3 : 6)) * sc;
       const armsUp = cheer > 0.45 ? Math.sin(ph * 0.5) > -0.3 : Math.sin(ph * 0.3 + p.phase) > 0.85;
@@ -157,7 +169,7 @@ export function drawCrowd(ctx: CanvasRenderingContext2D, a: Ambience) {
           // the sprite's own frames: faster when the crowd is hyped
           // a few pictures a second, a little quicker when the crowd is hyped
           const i = Math.floor(a.frame * (0.035 + cheer * 0.04) + p.phase * 3) % st.n;
-          const hgt = 120, kk = hgt / st.h;
+          const hgt = a.stage?.fenceY ? 92 : 120, kk = hgt / st.h;
           ctx.drawImage(im, i * st.w, 0, st.w, st.h, -st.w * kk / 2, -hgt, st.w * kk, hgt);
           ctx.restore();
           continue;
@@ -169,6 +181,28 @@ export function drawCrowd(ctx: CanvasRenderingContext2D, a: Ambience) {
   }
   ctx.filter = "none";
   if (!a.stage) railing(ctx);
+  else if (a.stage.fenceY) fence(ctx, a, a.stage.fenceY * H);
+}
+
+/** The other stages: a wooden barrier in front of the crowd, hung with the teams' pennants (their real crests). */
+function fence(ctx: CanvasRenderingContext2D, a: Ambience, y: number) {
+  const bottom = y + 36;
+  ctx.fillStyle = "#6b4a2e"; ctx.strokeStyle = "rgba(30,18,10,0.85)"; ctx.lineWidth = 2;
+  // posts and two rails
+  for (let x = 0; x <= W; x += 80) { ctx.fillRect(x - 5, y - 6, 10, bottom - y + 10); ctx.strokeRect(x - 5, y - 6, 10, bottom - y + 10); }
+  for (const ry of [y + 4, y + 20]) { ctx.fillStyle = "#86603d"; ctx.fillRect(-10, ry, W + 20, 10); ctx.strokeRect(-10, ry, W + 20, 10); }
+  // the pennants: one per team, round the fence
+  const teams = Object.keys(a.crests);
+  const sway = Math.sin(a.frame * 0.05) * 2;
+  teams.forEach((t, i) => {
+    const cx = (W / teams.length) * (i + 0.5);
+    const w = 46, h = 56, top = y + 2;
+    ctx.fillStyle = TEAM_COLOURS[t] ?? "#888"; ctx.strokeStyle = "rgba(20,12,6,0.9)"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(cx - w / 2, top); ctx.lineTo(cx + w / 2, top); ctx.lineTo(cx + w / 2 + sway, top + h - 18); ctx.lineTo(cx + sway, top + h); ctx.lineTo(cx - w / 2 + sway, top + h - 18); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    const im = a.crests[t];
+    if (im.complete && im.naturalWidth) { const s = 34; ctx.drawImage(im, cx - s / 2 + sway * 0.5, top + 5, s, s); }
+  });
 }
 
 function person(ctx: CanvasRenderingContext2D, p: Person, armsUp: boolean, ph: number) {

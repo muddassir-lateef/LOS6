@@ -1,4 +1,6 @@
-# Sprite prompts for Wehle Warriors
+# Sprite prompts for Wehle Warriors (v1)
+
+> **Superseded by [sprite-prompts-v2.md](sprite-prompts-v2.md)**, which works on Nano Banana 2.1 too (at most 3 poses per image, a column layout, plus menu art and the player crowd). Kept for reference.
 
 How to make each fighter's sprite sheets in Nano Banana, so they come out consistent enough for a game. I then cut the frames out, remove the green, line them up on the same baseline and pack them for the game.
 
@@ -258,3 +260,127 @@ Sprite sheet: EXACTLY 4 frames of the same person in ONE horizontal row, a loopi
 Name them `crowd-C01.png` … `crowd-C10.png` and put them in `D:\Projects\LOS6\videos\fighter\crowd\`. More people can be added any time; the more different people, the less you notice the copies.
 
 **Later, a fun extra:** cameos of community members in the crowd (Sultan raging, Coach eating chips, Oxygen booming…), made the same way from their photos.
+
+---
+
+## King of Fighters moves: one pose per image (works with Nano Banana 2.1)
+
+Sheets 20–24 for both fighters, plus two optional ones for Malik. **Every frame is its own image**: one character, centred, with plenty of empty green around him. That avoids the poses touching or being cut off, which happens when a model packs several poses into one image. I join the frames into sheets.
+
+### How to make each frame
+
+1. Start a new image for every frame.
+2. **Attach two pictures:** the fighter's **model sheet** (for the face and clothes), and **the frame you just made** (for the size and style; for frame 1, attach his idle sheet instead).
+3. Paste the **frame prompt** below. Replace `[CHARACTER]` with his block and `[POSE]` with the frame's line from the tables.
+4. Check it before moving on:
+   - one person only, nothing touching the edges;
+   - the same face and clothes;
+   - the same size as the previous frame;
+   - facing right.
+
+   Regenerate if not. It's quicker than fixing it later.
+5. Name it `<fighter>-<sheet number>-<sheet name>-<frame>.png`, e.g. `malik-20-run-1.png`, `malik-20-run-2.png`… and put them all in one folder.
+
+### The frame prompt (paste this, filled in)
+
+```
+Create ONE single game sprite frame.
+
+ART STYLE: 2D fighting game sprite, hand-drawn cartoon style with bold clean black outlines (same thickness as the attached reference images), flat cel shading with one darker shadow tone, bright saturated colours, slightly exaggerated proportions (head a little large, hands and feet chunky). Match the attached reference images exactly in style, line weight, shading, colours and the character's size.
+
+THE CHARACTER: [CHARACTER]
+He must look IDENTICAL to the attached model sheet: same face, same hair, same beard, same clothes, same colours, same accessories. Do not add, remove or change any clothing item.
+
+THE POSE: [POSE]
+Side view, the character FACING RIGHT (his chest and face toward the right side of the image).
+
+COMPOSITION (very important):
+- Exactly ONE character in the image. No second person, no copies, no extra poses, no props unless the pose says so.
+- His WHOLE body is visible: top of the hair, both hands, both feet. Nothing cut off by the image edges.
+- Leave a wide empty margin on ALL four sides: at least 15% of the image width on the left and right, at least 10% of the image height above his head and below his feet.
+- The character is centred horizontally. He is the same size as in the attached reference frame: standing upright he would fill about 70% of the image height.
+- Square image (1:1).
+
+BACKGROUND: one solid flat pure green colour (#00FF00) filling the entire background. No gradient, no floor, no ground line, no shadow on the ground, no motion blur, no speed lines, no dust, no effects, no text, no labels, no numbers, no border, no watermark. Nothing green on the character himself.
+```
+
+(If his clothes ever have green in them, change both `green` and `#00FF00` to `magenta` and `#FF00FF`.)
+
+### The character blocks (paste in place of [CHARACTER])
+
+**Malik:**
+```
+"Malik", a Pakistani man in his thirties with an energetic, expressive face. Short thick dark brown hair, swept back and slightly messy on top. A full, neatly trimmed dark beard and moustache. Thick dark eyebrows. He wears a charcoal grey two-button suit jacket, open, with notched lapels; a black shirt with an open collar (no tie); charcoal grey suit trousers matching the jacket; black leather dress shoes. No hat, no glasses, no jewellery.
+```
+
+**Indy:**
+```
+"Indy", a Pakistani man in his forties with a cheerful, cheeky smile. Grey hair, short at the sides and swept back on top, with darker grey at the temples. A short neat grey goatee beard and moustache. He wears a black two-button suit jacket (open), a white shirt, a dark maroon tie with thin diagonal stripes, a small red-and-white ribbon with a gold medal pinned on the left chest of the jacket, black suit trousers, black leather dress shoes, and a small round brown leather coin pouch hanging from the front of his belt.
+```
+
+### The poses (paste in place of [POSE], one frame at a time)
+
+**20 · run** (6 frames: a full sprinting cycle)
+| Frame | [POSE] |
+|---|---|
+| 1 | Sprinting forward to the right, body leaning well forward, right leg reaching forward with the heel about to touch the ground, left leg pushing off behind, left arm swinging forward with a fist, right arm back. |
+| 2 | Sprinting: the right foot flat on the ground under his body, knee bent taking his weight, left knee coming forward, arms passing his sides. |
+| 3 | Sprinting: pushing off hard with the right foot behind him, left knee driving up high in front, right arm forward, left arm back, body leaning forward. |
+| 4 | Sprinting, both feet OFF the ground for a moment: left leg reaching forward, right leg trailing behind bent, arms wide in mid-swing. |
+| 5 | Sprinting: the left foot flat on the ground under his body, knee bent, right knee coming forward. |
+| 6 | Sprinting: pushing off with the left foot behind him, right knee driving up in front, left arm forward, right arm back. |
+
+**21 · backstep** (3 frames: a quick hop backwards, still facing right)
+| Frame | [POSE] |
+|---|---|
+| 1 | Starting to hop backwards: knees bent, pushing off from the balls of his feet, upper body leaning back slightly, fists up in guard in front of his face. |
+| 2 | In mid-air moving backwards: both feet off the ground, knees bent, leaning back, fists still up in guard. |
+| 3 | Landing from the hop in a low fighting stance: knees bent, feet apart, fists up in guard, still facing right. |
+
+**22 · roll** (6 frames: an evasive forward roll along the floor)
+| Frame | [POSE] |
+|---|---|
+| 1 | Ducking down low and leaning forward, about to dive into a forward roll, arms tucked in. |
+| 2 | Curled into a tight ball rolling forward on the floor: knees to chest, head tucked down, arms wrapped around his shins, his back curved toward the top of the image. |
+| 3 | Still curled into a tight ball, rotated a quarter turn further: now his back is toward the left side of the image, as if mid-somersault. |
+| 4 | Coming out of the roll: uncurling, one foot planted on the floor, the other knee down, hands touching the floor. |
+| 5 | Rising up from one knee, pushing up with his legs, fists coming up. |
+| 6 | Back in his fighting stance: knees slightly bent, fists up in guard. |
+
+**23 · throw** (5 frames; there is no second person: he grabs and throws an invisible opponent)
+| Frame | [POSE] |
+|---|---|
+| 1 | Lunging forward with both hands reaching out at chest height, fingers open, as if grabbing someone's collar in front of him. |
+| 2 | Hands closed into fists at chest height in front of him, pulling them in toward his chest, as if dragging someone close; knees bent, determined face. |
+| 3 | Turning his hip into the throw: body twisted, back half-turned, both fists up over his right shoulder, as if lifting someone over his hip and back. |
+| 4 | Slamming downward: bent forward at the waist, both fists driven down in front of him low near the floor, as if smashing someone onto the ground; fierce shouting face. |
+| 5 | Straightening up from the throw, dusting his hands off, a satisfied smirk. |
+
+**24 · thrown** (3 frames: being thrown by the opponent)
+| Frame | [POSE] |
+|---|---|
+| 1 | Grabbed by the collar and yanked forward off balance: leaning forward, arms flailing, shocked face with mouth open. |
+| 2 | Flipped upside down in mid-air: his body horizontal-to-upside-down, legs up toward the top of the image, arms flailing, shouting. |
+| 3 | Falling flat on his back in mid-air just above the ground, arms and legs up, wincing. |
+
+**Malik only, optional** (they replace frames he currently borrows)
+
+**18 · defeat** (4 frames)
+| Frame | [POSE] |
+|---|---|
+| 1 | Kneeling on both knees, shoulders slumped, staring at the ground in disbelief. |
+| 2 | Kneeling, both hands holding his head, eyes shut, mouth open in a groan. |
+| 3 | Kneeling, looking up to the sky with both arms raised and open in despair. |
+| 4 | Kneeling, head hanging down, arms limp at his sides. |
+
+**19 · taunt** (4 frames)
+| Frame | [POSE] |
+|---|---|
+| 1 | Standing, pointing at the opponent with his right hand, laughing with his head tilted back. |
+| 2 | Bent over laughing, one hand on his belly, the other still pointing forward. |
+| 3 | Standing up straight, wagging his finger, a smug grin. |
+| 4 | Arms crossed over his chest, chin up, smug. |
+
+**Frame budget:** 23 frames per fighter for sheets 20–24, and 8 more for Malik's optional ones. If you're short on generations, do **22 roll** and **23 throw** first: those are the stand-ins that look most wrong in the game now.
+
+Put the frames in one folder and tell me where it is. I'll remove the green, size-match the frames to the rest of the fighter, join them into sheets, and wire them in.

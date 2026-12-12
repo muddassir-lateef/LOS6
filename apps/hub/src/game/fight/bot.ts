@@ -55,13 +55,19 @@ export class Bot {
     if (dist > 380) {
       if (Math.random() < 0.35) { this.press({ special: true }); return; } // goat / coins
       if (f.def === "malik" && Math.random() < 0.15) { this.press({ special: true, down: true }); return; } // mosquitoes
+      if (f.def === "msultanr" && f.rage === 0 && Math.random() < 0.12) { this.press({ special: true, down: true }); return; } // rola
+      if (f.def === "irtaza" && Math.random() < 0.15) { this.press({ special: true, down: true }); return; } // the cannon
+      if (f.def === "zaryab" && Math.random() < 0.12) { this.press({ special: true, [toward]: true }); return; } // horse charge
       this.hold[toward] = true;
       return;
     }
     if (dist > 140) {
       const a = Math.random();
       if (a < AGGRO[this.level] * 0.25) { this.hold.up = true; this.hold[toward] = true; return; } // jump in
-      if (f.def === "malik" && a < AGGRO[this.level] * 0.45) { this.press({ special: true, [toward]: true }); return; } // Tarzan
+      if ((f.def === "malik" || f.def === "msultanr") && a < AGGRO[this.level] * 0.45) { this.press({ special: true, [toward]: true }); return; } // Tarzan / 1650 slam
+      if (f.def === "zaryab" && a < 0.3) { this.press({ special: true }); return; } // lance jabs reach from here
+      if (f.def === "zaryab" && a < 0.4) { this.press({ special: true, [away]: true }); return; } // pole vault
+      if (f.def === "irtaza" && a < AGGRO[this.level] * 0.35) { this.press({ special: true, [toward]: true }); return; } // shoulder charge
       if (a < 0.2) { this.press({ special: true }); return; }
       this.hold[toward] = true;
       return;
@@ -69,6 +75,7 @@ export class Bot {
     // close
     const a = Math.random();
     if (f.def === "indy" && a < 0.18) { this.press({ special: true, [toward]: true }); return; } // the handshake grab
+    if (f.def === "zaryab" && o.state === "jump" && a < 0.4) { this.press({ special: true, down: true }); return; } // whirlwind anti-air
     if (a < 0.3) { this.press({ light: true }); return; }
     if (a < 0.48) { this.press({ heavy: true }); return; }
     if (a < 0.62) { this.press({ heavy: true, down: true }); this.hold.down = true; return; }

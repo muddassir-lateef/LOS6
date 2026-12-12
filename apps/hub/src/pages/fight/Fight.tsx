@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FightAudio } from "../../game/fight/audio";
 import { Bot, type Level } from "../../game/fight/bot";
-import { FIGHTERS } from "../../game/fight/fighters";
+import { FIGHTERS, MOVE_LIST, ROSTER as FIGHTER_ROSTER } from "../../game/fight/fighters";
 import { Controls } from "../../game/fight/input";
 import { preloadAll } from "../../game/fight/preload";
 import { absorb, draw, H, newView, spriteUrl, W, type View } from "../../game/fight/render";
@@ -11,13 +11,13 @@ import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId, type GameState, type Input } from "../../game/fight/types";
 import { BASE } from "../../lib/site";
 import { Online } from "./Online";
-import { ControlsHelp, LandscapeButton, Touch } from "./ui";
+import { LandscapeButton, Settings, Touch } from "./ui";
 import "./fight.css";
 
 type Mode = { kind: "bot"; level: Level };
 type Screen = { at: "menu" } | { at: "online" } | { at: "select"; mode: Mode } | { at: "fight"; mode: Mode; p1: FighterId; p2: FighterId; stage: string };
 
-const ROSTER: FighterId[] = ["malik", "indy"];
+const ROSTER: FighterId[] = [...FIGHTER_ROSTER];
 
 export function FightPage() {
   // a shared room link (?room=CODE) opens straight into online play
@@ -50,11 +50,11 @@ export function FightPage() {
 
   return (
     <div className="ww">
-      {screen.at === "menu" && <Menu onPick={(mode) => go({ at: "select", mode })} onOnline={() => go({ at: "online" })} />}
+      {screen.at === "menu" && <Menu audio={audio.current} onPick={(mode) => go({ at: "select", mode })} onOnline={() => go({ at: "online" })} />}
       {screen.at === "online" && <Online audio={audio.current} onExit={() => go({ at: "menu" })} />}
       {screen.at === "select" && (
         <Select mode={screen.mode} onBack={() => go({ at: "menu" })}
-          onPick={(p1, stage) => go({ at: "fight", mode: screen.mode, p1, p2: ROSTER.find((r) => r !== p1)!, stage })} />
+          onPick={(p1, stage) => { const others = ROSTER.filter((r) => r !== p1); go({ at: "fight", mode: screen.mode, p1, p2: others[Math.floor(Math.random() * others.length)], stage }); }} />
       )}
       {screen.at === "fight" && (
         <Arena key={`${screen.p1}-${screen.p2}-${screen.stage}-${JSON.stringify(screen.mode)}`} audio={audio.current} mode={screen.mode} p1={screen.p1} p2={screen.p2} stage={screen.stage}
@@ -90,10 +90,11 @@ function Loading({ done, total, failed, onRetry }: { done: number; total: number
   );
 }
 
-function Menu({ onPick, onOnline }: { onPick: (m: Mode) => void; onOnline: () => void }) {
+function Menu({ audio, onPick, onOnline }: { audio: FightAudio; onPick: (m: Mode) => void; onOnline: () => void }) {
   const [level, setLevel] = useState<Level>("normal");
+  const [settings, setSettings] = useState(false);
   return (
-    <div className="ww-menu">
+    <div className="ww-menu ww-bg" style={{ backgroundImage: `url(${BASE}/fight/menu/bg-title.webp)` }}>
       <div className="ww-logo">
         <span className="ww-logo-top">League of Shaheens</span>
         <h1>Wehle Warriors</h1>
@@ -109,8 +110,9 @@ function Menu({ onPick, onOnline }: { onPick: (m: Mode) => void; onOnline: () =>
           </div>
         </div>
         <button className="ww-btn ww-btn-big" onClick={onOnline}>Play online</button>
+        <button className="ww-btn" onClick={() => setSettings(true)}>Settings · Move list</button>
       </div>
-      <ControlsHelp />
+      {settings && <div className="ww-pause"><Settings audio={audio} onClose={() => setSettings(false)} /></div>}
     </div>
   );
 }
@@ -121,7 +123,7 @@ function Select({ mode, onPick, onBack }: { mode: Mode; onPick: (p1: FighterId, 
   useEffect(() => { localStorage.setItem("ww-stage", stage); }, [stage]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (["ArrowLeft", "ArrowRight"].includes(e.code)) setHover((h) => (h === "malik" ? "indy" : "malik"));
+      if (["ArrowLeft", "ArrowRight"].includes(e.code)) setHover((h) => ROSTER[(ROSTER.indexOf(h) + (e.code === "ArrowRight" ? 1 : ROSTER.length - 1)) % ROSTER.length]);
       if (["KeyA", "Enter", "Space"].includes(e.code)) onPick(hover, stage);
       if (e.code === "Escape") onBack();
     };
@@ -129,18 +131,15 @@ function Select({ mode, onPick, onBack }: { mode: Mode; onPick: (p1: FighterId, 
     return () => removeEventListener("keydown", k);
   }, [hover, stage, onPick, onBack]);
   const d = FIGHTERS[hover];
-  const moves: [string, string, string][] = hover === "malik"
-    ? [["Special", "Bakri le gaya koi", "throws a goat"], ["→ + Special", "Tarzan swing", "a flying kick from the vine; block it standing"], ["↓ + Special", "Machar", "a cloud of mosquitoes"], ["Super", "Mera naam badal dena!", "a rush; if it lands, a flurry"], ["Passive", "Bimari itni jaldi nahi jaati", "gets back up once a match"]]
-    : [["Special", "Indy Coin", "bouncing coins; block them low"], ["→ + Special", "Haan, tu aa na zara", "a handshake… that's a grab"], ["↓ + Special", "Paida hi is ke liye", "takes 2 hits, pays them back"], ["Super", "You poor person!", "a goat stampede"]];
+  const moves = MOVE_LIST[hover];
   return (
-    <div className="ww-select">
+    <div className="ww-select ww-bg" style={{ backgroundImage: `url(${BASE}/fight/menu/bg-select.webp)` }}>
       <h2>Choose your fighter</h2>
       <div className="ww-cards">
         {ROSTER.map((id) => (
           <button key={id} className={`ww-card${hover === id ? " on" : ""}`} onMouseEnter={() => setHover(id)} onFocus={() => setHover(id)} onClick={() => onPick(id, stage)}>
             <span className="ww-card-name">{FIGHTERS[id].name}</span>
             <span className="ww-card-title">{FIGHTERS[id].title}</span>
-            <span className="ww-card-swatch" style={{ background: `linear-gradient(135deg, ${FIGHTERS[id].colors.body}, ${FIGHTERS[id].colors.trim})` }} />
             <img className="ww-card-img" src={spriteUrl(id, BASE, "card")} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
           </button>
         ))}
@@ -165,6 +164,10 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
   const canvas = useRef<HTMLCanvasElement>(null);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
+  // the VS screen before the fight: the sim waits until it's gone
+  const [vs, setVs] = useState(true);
+  const vsRef = useRef(true);
+  useEffect(() => { vsRef.current = vs; }, [vs]);
   const [muted, setMuted] = useState(false);
   const [subs, setSubs] = useState(() => localStorage.getItem("ww-subs") !== "off");
   const viewRef = useRef<View | null>(null);
@@ -198,7 +201,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
       raf = requestAnimationFrame(frame);
       acc += Math.min(250, now - last);
       last = now;
-      if (pausedRef.current) { acc = 0; draw(ctx, s, view); return; }
+      if (pausedRef.current || vsRef.current) { acc = 0; draw(ctx, s, view); return; }
       while (acc >= 1000 / FPS) {
         acc -= 1000 / FPS;
         const i0 = c.read(0);
@@ -224,7 +227,9 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
     raf = requestAnimationFrame(frame);
     audio.startLoops();
     audio.scene("fight");
-    return () => { cancelAnimationFrame(raf); c.detach(); removeEventListener("keydown", esc); audio.stopLoops(); };
+    setVs(true);
+    const vsTimer = setTimeout(() => setVs(false), 2600);
+    return () => { clearTimeout(vsTimer); cancelAnimationFrame(raf); c.detach(); removeEventListener("keydown", esc); audio.stopLoops(); };
   }, [audio, mode, p1, p2, stage, round]);
 
   const restart = () => { setOver(false); setPaused(false); setRound((r) => r + 1); };
@@ -239,6 +244,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
         <button className={`ww-icon ww-cc${subs ? " on" : ""}`} onClick={() => setSubs((v) => !v)} title="Subtitles">CC</button>
       </div>
       <Touch controls={controls.current} />
+      {vs && <VsScreen p1={p1} p2={p2} onSkip={() => setVs(false)} />}
       {(paused || over) && (
         <div className="ww-pause">
           <h2>{over ? "Match over" : "Paused"}</h2>
@@ -246,9 +252,31 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
           <button className="ww-btn ww-btn-big" onClick={restart}>{over ? "Rematch" : "Restart"}</button>
           <button className="ww-btn" onClick={onSelect}>Change fighter</button>
           <button className="ww-btn" onClick={onExit}>Main menu</button>
-          {!over && <ControlsHelp />}
+          {!over && <Settings audio={audio} fighter={p1} />}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Before each fight: the two fighters' VS poses over the split blue/red background. */
+export function VsScreen({ p1, p2, onSkip }: { p1: FighterId; p2: FighterId; onSkip: () => void }) {
+  useEffect(() => {
+    const k = () => onSkip();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onSkip]);
+  return (
+    <div className="ww-vs" style={{ backgroundImage: `url(${BASE}/fight/menu/bg-vs.webp)` }} onClick={onSkip}>
+      <div className="ww-vs-side l">
+        <img src={spriteUrl(p1, BASE, "vs")} alt="" />
+        <span className="ww-vs-name">{FIGHTERS[p1].name}<small>{FIGHTERS[p1].title}</small></span>
+      </div>
+      <span className="ww-vs-mark">VS</span>
+      <div className="ww-vs-side r">
+        <img src={spriteUrl(p2, BASE, "vs")} alt="" />
+        <span className="ww-vs-name">{FIGHTERS[p2].name}<small>{FIGHTERS[p2].title}</small></span>
+      </div>
     </div>
   );
 }

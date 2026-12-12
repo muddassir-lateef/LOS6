@@ -7,7 +7,7 @@ import { newGame, step } from "./sim";
 import { NO_INPUT, type FighterId, type GameEvent, type GameState, type Input } from "./types";
 
 export const MAX_ROLLBACK = 10; // frames we may run ahead of the opponent's confirmed inputs
-const KEYS: (keyof Input)[] = ["left", "right", "up", "down", "light", "heavy", "special"];
+const KEYS: (keyof Input)[] = ["left", "right", "up", "down", "light", "heavy", "special", "taunt"];
 export const pack = (i: Input) => KEYS.reduce((m, k, b) => (i[k] ? m | (1 << b) : m), 0);
 export const unpack = (m: number): Input => Object.fromEntries(KEYS.map((k, b) => [k, !!(m & (1 << b))])) as unknown as Input;
 

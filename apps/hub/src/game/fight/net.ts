@@ -124,7 +124,7 @@ export class Link {
       this.onChange();
     });
     this.ch.on("broadcast", { event: "c" }, ({ payload }) => this.ctl(payload as Ctl));
-    this.ch.on("broadcast", { event: "i" }, ({ payload }) => { if (this.mode !== "direct") { this.lastHeard = this.lastInput = Date.now(); this.onInput(payload as InputMsg); } });
+    this.ch.on("broadcast", { event: "i" }, ({ payload }) => { this.lastHeard = this.lastInput = Date.now(); this.onInput(payload as InputMsg); });
     this.ch.subscribe((s) => { if (s === "SUBSCRIBED") void this.ch?.track({ id: myId, name: this.name, at }); });
     // measure the lag once a second
     this.pingTimer = window.setInterval(() => this.ping(), 1000);

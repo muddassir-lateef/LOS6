@@ -1,5 +1,4 @@
-// Wehle Warriors: the LOS6 fighting game, at /fight. Practice against the bot, or two players on one screen
-// (one keyboard, or two gamepads). The fight itself runs in src/game/fight; this page is the menus and the loop.
+// Wehle Warriors: the LOS6 fighting game, at /fight. Practice against the bot, or play online (Online.tsx). The fight itself runs in src/game/fight; this page is the menus and the loop.
 import { useEffect, useRef, useState } from "react";
 import { FightAudio } from "../../game/fight/audio";
 import { Bot, type Level } from "../../game/fight/bot";
@@ -10,15 +9,18 @@ import { newGame, step } from "../../game/fight/sim";
 import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId, type GameState, type Input } from "../../game/fight/types";
 import { BASE } from "../../lib/site";
+import { Online } from "./Online";
+import { ControlsHelp, Touch } from "./ui";
 import "./fight.css";
 
-type Mode = { kind: "bot"; level: Level } | { kind: "local" };
-type Screen = { at: "menu" } | { at: "select"; mode: Mode } | { at: "fight"; mode: Mode; p1: FighterId; p2: FighterId; stage: string };
+type Mode = { kind: "bot"; level: Level };
+type Screen = { at: "menu" } | { at: "online" } | { at: "select"; mode: Mode } | { at: "fight"; mode: Mode; p1: FighterId; p2: FighterId; stage: string };
 
 const ROSTER: FighterId[] = ["malik", "indy"];
 
 export function FightPage() {
-  const [screen, setScreen] = useState<Screen>({ at: "menu" });
+  // a shared room link (?room=CODE) opens straight into online play
+  const [screen, setScreen] = useState<Screen>(() => (new URLSearchParams(location.search).has("room") ? { at: "online" } : { at: "menu" }));
   const audio = useRef<FightAudio | null>(null);
   if (!audio.current) audio.current = new FightAudio(BASE);
   useEffect(() => { document.title = "Wehle Warriors · LOS6"; for (const id of ROSTER) loadSprites(id, BASE); }, []);
@@ -34,7 +36,8 @@ export function FightPage() {
 
   return (
     <div className="ww">
-      {screen.at === "menu" && <Menu onPick={(mode) => go({ at: "select", mode })} />}
+      {screen.at === "menu" && <Menu onPick={(mode) => go({ at: "select", mode })} onOnline={() => go({ at: "online" })} />}
+      {screen.at === "online" && <Online audio={audio.current} onExit={() => go({ at: "menu" })} />}
       {screen.at === "select" && (
         <Select mode={screen.mode} onBack={() => go({ at: "menu" })}
           onPick={(p1, stage) => go({ at: "fight", mode: screen.mode, p1, p2: ROSTER.find((r) => r !== p1)!, stage })} />
@@ -47,7 +50,7 @@ export function FightPage() {
   );
 }
 
-function Menu({ onPick }: { onPick: (m: Mode) => void }) {
+function Menu({ onPick, onOnline }: { onPick: (m: Mode) => void; onOnline: () => void }) {
   const [level, setLevel] = useState<Level>("normal");
   return (
     <div className="ww-menu">
@@ -65,31 +68,9 @@ function Menu({ onPick }: { onPick: (m: Mode) => void }) {
             ))}
           </div>
         </div>
-        <button className="ww-btn ww-btn-big" onClick={() => onPick({ kind: "local" })}>Two players, one screen</button>
-        <span className="ww-soon">Online matches and the leaderboard are coming next.</span>
+        <button className="ww-btn ww-btn-big" onClick={onOnline}>Play online</button>
       </div>
       <ControlsHelp />
-    </div>
-  );
-}
-
-function ControlsHelp() {
-  return (
-    <div className="ww-help">
-      <table>
-        <thead><tr><th /><th>Player 1</th><th>Player 2</th><th>Gamepad</th></tr></thead>
-        <tbody>
-          <tr><td>Move · jump · crouch</td><td>W A S D</td><td>Arrow keys</td><td>Stick / D-pad, A to jump</td></tr>
-          <tr><td>Light</td><td>J</td><td>1 or ,</td><td>X</td></tr>
-          <tr><td>Heavy</td><td>K</td><td>2 or .</td><td>Y</td></tr>
-          <tr><td>Special</td><td>L</td><td>3 or /</td><td>B</td></tr>
-        </tbody>
-      </table>
-      <p>
-        <b>Special</b>, <b>forward + Special</b> and <b>down + Special</b> are three different moves. <b>Super</b>: Special + Heavy
-        together when the meter is full. <b>Taunt</b>: Light + Heavy (fills the meter, but you're open). <b>Block</b>: hold back; crouch to
-        block low attacks, stand to block jump-ins.
-      </p>
     </div>
   );
 }
@@ -100,8 +81,8 @@ function Select({ mode, onPick, onBack }: { mode: Mode; onPick: (p1: FighterId, 
   useEffect(() => { localStorage.setItem("ww-stage", stage); }, [stage]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (["KeyA", "KeyD", "ArrowLeft", "ArrowRight"].includes(e.code)) setHover((h) => (h === "malik" ? "indy" : "malik"));
-      if (["KeyJ", "Enter", "Space"].includes(e.code)) onPick(hover, stage);
+      if (["ArrowLeft", "ArrowRight"].includes(e.code)) setHover((h) => (h === "malik" ? "indy" : "malik"));
+      if (["KeyA", "Enter", "Space"].includes(e.code)) onPick(hover, stage);
       if (e.code === "Escape") onBack();
     };
     addEventListener("keydown", k);
@@ -113,7 +94,7 @@ function Select({ mode, onPick, onBack }: { mode: Mode; onPick: (p1: FighterId, 
     : [["Special", "Indy Coin", "bouncing coins; block them low"], ["→ + Special", "Haan, tu aa na zara", "a handshake… that's a grab"], ["↓ + Special", "Paida hi is ke liye", "takes 2 hits, pays them back"], ["Super", "You poor person!", "a goat stampede"]];
   return (
     <div className="ww-select">
-      <h2>{mode.kind === "local" ? "Player 1, choose your fighter" : "Choose your fighter"}</h2>
+      <h2>Choose your fighter</h2>
       <div className="ww-cards">
         {ROSTER.map((id) => (
           <button key={id} className={`ww-card${hover === id ? " on" : ""}`} onMouseEnter={() => setHover(id)} onFocus={() => setHover(id)} onClick={() => onPick(id, stage)}>
@@ -134,7 +115,7 @@ function Select({ mode, onPick, onBack }: { mode: Mode; onPick: (p1: FighterId, 
         <h3>{d.name}: {d.title}</h3>
         <ul>{moves.map(([k, n, w]) => <li key={k}><span className="ww-key">{k}</span><b>{n}</b> <span>{w}</span></li>)}</ul>
       </div>
-      <p className="ww-hint">{mode.kind === "local" ? "Player 2 gets the other fighter. " : ""}A / D to switch, J or Enter to pick, Esc to go back.</p>
+      <p className="ww-hint">← → to switch, A or Enter to pick, Esc to go back.</p>
       <button className="ww-btn" onClick={onBack}>Back</button>
     </div>
   );
@@ -159,12 +140,11 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
 
   useEffect(() => {
     const c = controls.current!;
-    c.solo = mode.kind === "bot";
     c.attach();
     const esc = (e: KeyboardEvent) => { if (e.code === "Escape" || e.code === "KeyP") setPaused((p) => !p); };
     addEventListener("keydown", esc);
-    const bot = mode.kind === "bot" ? new Bot(1, mode.level) : null;
-    const names: [string, string] = mode.kind === "bot" ? ["You", `Bot · ${mode.level}`] : ["Player 1", "Player 2"];
+    const bot = new Bot(1, mode.level);
+    const names: [string, string] = ["You", `Bot · ${mode.level}`];
     // "random" picks a new stage for every match, rematches included
     const st = stage === "random" ? randomStage() : stageById(stage);
     audio.setStageLoops(st.loops);
@@ -182,7 +162,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
       while (acc >= 1000 / FPS) {
         acc -= 1000 / FPS;
         const i0 = c.read(0);
-        const i1: Input = bot ? bot.think(s) : c.read(1);
+        const i1: Input = bot.think(s);
         step(s, i0, i1);
         for (const e of s.events) {
           if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
@@ -227,32 +207,6 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
           {!over && <ControlsHelp />}
         </div>
       )}
-    </div>
-  );
-}
-
-// On a phone: a d-pad on the left, the three buttons on the right (player 1).
-function Touch({ controls }: { controls: Controls }) {
-  const [show] = useState(() => matchMedia("(pointer: coarse)").matches);
-  if (!show) return null;
-  const hold = (k: keyof Input) => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture(e.pointerId); controls.touch[k] = true; },
-    onPointerUp: () => { controls.touch[k] = false; },
-    onPointerCancel: () => { controls.touch[k] = false; },
-  });
-  return (
-    <div className="ww-touch">
-      <div className="ww-dpad">
-        <button {...hold("up")} className="u">▲</button>
-        <button {...hold("left")} className="l">◀</button>
-        <button {...hold("right")} className="r">▶</button>
-        <button {...hold("down")} className="d">▼</button>
-      </div>
-      <div className="ww-abtn">
-        <button {...hold("light")}>L</button>
-        <button {...hold("heavy")}>H</button>
-        <button {...hold("special")} className="sp">S</button>
-      </div>
     </div>
   );
 }

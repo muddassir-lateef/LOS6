@@ -1,0 +1,267 @@
+// Online play: the lobby (quick match, or a room code to play a friend), the room (both pick a fighter, the host
+// picks the stage), and the fight itself over rollback netcode (src/game/fight/rollback.ts, net.ts).
+import { useEffect, useRef, useState } from "react";
+import type { FightAudio } from "../../game/fight/audio";
+import { FIGHTERS } from "../../game/fight/fighters";
+import { Controls } from "../../game/fight/input";
+import { Link, Matchmaker, newRoomCode, type Ctl } from "../../game/fight/net";
+import { absorb, draw, H, newView, spriteUrl, W } from "../../game/fight/render";
+import { MAX_ROLLBACK, RollbackSession } from "../../game/fight/rollback";
+import { randomStage, STAGES, stageById } from "../../game/fight/stages";
+import { FPS, MAX_HP, type FighterId } from "../../game/fight/types";
+import { BASE, page } from "../../lib/site";
+import { Touch } from "./ui";
+
+const ROSTER: FighterId[] = ["malik", "indy"];
+type Start = Extract<Ctl, { t: "start" }>;
+
+export function Online({ audio, onExit }: { audio: FightAudio; onExit: () => void }) {
+  const [name, setName] = useState(() => localStorage.getItem("ww-name") || `Guest ${Math.floor(1000 + Math.random() * 9000)}`);
+  const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
+  const [phase, setPhase] = useState<"home" | "searching" | "room">(code ? "room" : "home");
+  const [room, setRoom] = useState<{ id: string; code?: string } | null>(code ? { id: `ww-r-${code}`, code } : null);
+  const [waiting, setWaiting] = useState(0);
+  const mm = useRef<Matchmaker | null>(null);
+  useEffect(() => { localStorage.setItem("ww-name", name); }, [name]);
+  useEffect(() => () => mm.current?.stop(), []);
+
+  const quick = () => {
+    setPhase("searching");
+    mm.current = new Matchmaker(name, (id) => { setRoom({ id }); setPhase("room"); }, setWaiting);
+    mm.current.start();
+  };
+  const cancel = () => { mm.current?.stop(); mm.current = null; setPhase("home"); };
+  const host = () => { const c = newRoomCode(); setRoom({ id: `ww-r-${c}`, code: c }); setPhase("room"); };
+  const join = () => { const c = code.trim().toUpperCase(); if (c.length === 4) { setRoom({ id: `ww-r-${c}`, code: c }); setPhase("room"); } };
+
+  if (phase === "room" && room) return <Room key={room.id} audio={audio} roomId={room.id} code={room.code} name={name} onLeave={() => { setRoom(null); setPhase("home"); history.replaceState(null, "", location.pathname); }} />;
+
+  return (
+    <div className="ww-menu">
+      <div className="ww-logo"><span className="ww-logo-top">Wehle Warriors</span><h1 style={{ fontSize: "clamp(40px,7vw,72px)" }}>Online</h1></div>
+      {phase === "searching" ? (
+        <div className="ww-modes">
+          <p className="ww-status">Looking for an opponent… <span>{waiting > 1 ? `${waiting} people in the lobby` : "you're the only one waiting"}</span></p>
+          <button className="ww-btn" onClick={cancel}>Cancel</button>
+        </div>
+      ) : (
+        <div className="ww-modes">
+          <label className="ww-field">Your name<input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} /></label>
+          <button className="ww-btn ww-btn-big" onClick={quick}>Quick match</button>
+          <button className="ww-btn ww-btn-big" onClick={host}>Play a friend: make a room</button>
+          <div className="ww-join">
+            <input placeholder="Room code" value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === "Enter" && join()} />
+            <button className="ww-btn" onClick={join} disabled={code.trim().length !== 4}>Join</button>
+          </div>
+          <button className="ww-btn" onClick={onExit}>Back</button>
+          <span className="ww-soon">Works on keyboard, gamepad or phone. A direct connection is made when your networks allow it.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The room: picking fighters and the stage, then the fight, then rematches.
+function Room({ audio, roomId, code, name, onLeave }: { audio: FightAudio; roomId: string; code?: string; name: string; onLeave: () => void }) {
+  const link = useRef<Link | null>(null);
+  const [, redraw] = useState(0);
+  const [mine, setMine] = useState<{ fighter: FighterId; ready: boolean }>({ fighter: "malik", ready: false });
+  const [theirs, setTheirs] = useState<{ fighter: FighterId; ready: boolean } | null>(null);
+  const [stage, setStage] = useState("random");
+  const [start, setStart] = useState<Start | null>(null);
+  const [left, setLeft] = useState(false);
+  const mineRef = useRef(mine); mineRef.current = mine;
+  const stageRef = useRef(stage); stageRef.current = stage;
+
+  // (re)take the link's messages whenever we're in the room (the fight borrows them while it runs)
+  const wire = (l: Link) => {
+    l.onChange = () => {
+      redraw((n) => n + 1);
+      // tell a newcomer what we've picked
+      l.send({ t: "pick", fighter: mineRef.current.fighter, ready: mineRef.current.ready, stage: l.host ? stageRef.current : undefined });
+    };
+    l.onCtl = (m) => {
+      if (m.t === "pick") { setTheirs({ fighter: m.fighter as FighterId, ready: m.ready }); if (m.stage && !l.host) setStage(m.stage); }
+      if (m.t === "start") setStart(m);
+      if (m.t === "bye") setLeft(true);
+      redraw((n) => n + 1);
+    };
+  };
+  useEffect(() => {
+    const l = new Link(roomId, name);
+    link.current = l;
+    wire(l);
+    l.open();
+    return () => l.close();
+  }, [roomId, name]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!start && link.current) wire(link.current); }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // my picks go to the other player as they change
+  useEffect(() => { const l = link.current; if (l) l.send({ t: "pick", fighter: mine.fighter, ready: mine.ready, stage: l.host ? stage : undefined }); }, [mine, stage]);
+
+  // both ready: the host starts the match
+  useEffect(() => {
+    const l = link.current;
+    if (!l?.host || start || !mine.ready || !theirs?.ready || !l.opponent) return;
+    const oneWay = l.rtt / 2 / (1000 / FPS);
+    const delay = Math.max(1, Math.min(7, Math.ceil(oneWay) - (MAX_ROLLBACK - 4)));
+    const st = stage === "random" ? randomStage().id : stage;
+    const m: Start = { t: "start", p1: mine.fighter, p2: theirs.fighter, stage: st, delay: Math.max(2, delay), in: 1200 };
+    l.send(m);
+    setStart(m);
+  }, [mine, theirs, stage, start]);
+
+  const l = link.current;
+  if (start && l) {
+    return <OnlineFight key={JSON.stringify(start)} audio={audio} link={l} start={start} name={name}
+      onRematch={() => { setStart(null); setMine((p) => ({ ...p, ready: false })); setTheirs((t) => (t ? { ...t, ready: false } : t)); }}
+      onLeave={onLeave} />;
+  }
+
+  const share = code ? `${location.origin}${page("/fight")}?room=${code}` : "";
+  return (
+    <div className="ww-select">
+      <h2>{code ? `Room ${code}` : "Match found"}</h2>
+      {l?.full && <p className="ww-status">This room already has two players.</p>}
+      {left && <p className="ww-status">Your opponent left.</p>}
+      {!l?.opponent ? (
+        <div className="ww-modes">
+          <p className="ww-status">Waiting for your opponent to join…</p>
+          {code && (
+            <div className="ww-share">
+              <span>Send them this link, or the code <b>{code}</b>:</span>
+              <input readOnly value={share} onFocus={(e) => e.currentTarget.select()} />
+              <button className="ww-btn" onClick={() => navigator.clipboard?.writeText(share)}>Copy link</button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <p className="ww-status">vs <b>{l.opponent.name}</b> · <Conn link={l} /></p>
+          <div className="ww-cards">
+            {ROSTER.map((id) => (
+              <button key={id} className={`ww-card${mine.fighter === id ? " on" : ""}`} disabled={mine.ready} onClick={() => setMine({ fighter: id, ready: false })}>
+                <span className="ww-card-swatch" style={{ background: `linear-gradient(135deg, ${FIGHTERS[id].colors.body}, ${FIGHTERS[id].colors.trim})` }} />
+                <img className="ww-card-img" src={spriteUrl(id, BASE, "card")} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                <span className="ww-card-name">{FIGHTERS[id].name}</span>
+                <span className="ww-card-title">{FIGHTERS[id].title}{theirs?.fighter === id ? " · their pick" : ""}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ww-stages">
+            <span>Stage</span>
+            {[{ id: "random", name: "Random" }, ...STAGES].map((st) => (
+              <button key={st.id} className={`ww-chip${stage === st.id ? " on" : ""}`} disabled={!l.host || mine.ready} onClick={() => setStage(st.id)}>{st.name}</button>
+            ))}
+            {!l.host && <em className="ww-soon">the host picks the stage</em>}
+          </div>
+          <button className={`ww-btn ww-btn-big${mine.ready ? " ww-ready" : ""}`} disabled={l.mode === "connecting"} onClick={() => setMine((p) => ({ ...p, ready: !p.ready }))}>
+            {l.mode === "connecting" ? "Connecting…" : mine.ready ? (theirs?.ready ? "Starting…" : "Ready! Waiting for them…") : "Ready"}
+          </button>
+          <p className="ww-hint">{theirs?.ready ? `${l.opponent.name} is ready.` : `${l.opponent.name} is choosing.`}</p>
+        </>
+      )}
+      <button className="ww-btn" onClick={onLeave}>Leave</button>
+    </div>
+  );
+}
+
+function Conn({ link }: { link: Link }) {
+  const ms = Math.round(link.rtt);
+  const label = link.mode === "direct" ? "direct" : link.mode === "relay" ? "relay" : "connecting";
+  return <span className={`ww-conn ${ms < 90 ? "good" : ms < 180 ? "ok" : "bad"}`}>{ms} ms · {label}</span>;
+}
+
+// The fight, over rollback netcode.
+function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: FightAudio; link: Link; start: Start; name: string; onRematch: () => void; onLeave: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [over, setOver] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [wantRematch, setWantRematch] = useState<{ me: boolean; them: boolean }>({ me: false, them: false });
+  const [info, setInfo] = useState("");
+  const [subs] = useState(() => localStorage.getItem("ww-subs") !== "off");
+  const controls = useRef(new Controls());
+
+  useEffect(() => {
+    const me: 0 | 1 = link.host ? 0 : 1;
+    const ses = new RollbackSession(start.p1 as FighterId, start.p2 as FighterId, me, start.delay);
+    if (import.meta.env.DEV) (window as unknown as { __wwo: RollbackSession }).__wwo = ses; // for testing
+    const names: [string, string] = link.host ? [name, link.opponent?.name ?? "Opponent"] : [link.opponent?.name ?? "Opponent", name];
+    const st = stageById(start.stage);
+    audio.setStageLoops(st.loops);
+    const view = newView(BASE, names, subs, st);
+    const c = controls.current;
+    c.attach();
+    link.onInput = (m) => { ses.addRemote(m.f, m.b, m.cf); ses.compareCheck(m.ck); };
+    link.onCtl = (m) => {
+      if (m.t === "bye") setGone(true);
+      if (m.t === "rematch") setWantRematch((w) => ({ ...w, them: true }));
+    };
+    const ctx = canvas.current!.getContext("2d")!;
+    // start together: the host waits the full lead time, the guest a little less (the message took half the lag)
+    const t0 = performance.now() + (link.host ? start.in : Math.max(0, start.in - link.rtt / 2));
+    let raf = 0, last = 0, acc = 0, ended = false, skip = 0, lastInfo = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (now < t0) { draw(ctx, ses.state, view); return; }
+      if (!last) last = now;
+      acc += Math.min(250, now - last);
+      last = now;
+      const rttFrames = link.rtt / (1000 / FPS);
+      while (acc >= 1000 / FPS) {
+        acc -= 1000 / FPS;
+        // too far ahead of the opponent: wait for their inputs (or ease off a frame to stay in step)
+        if (!ses.canAdvance()) continue;
+        if (ses.advantage(rttFrames) > 2 && ++skip % 6 === 0) continue;
+        const f = ses.addLocal(c.read(0));
+        link.sendInput({ t: "i", f, b: ses.recentLocal(f), cf: ses.frame, ck: ses.latestCheck() });
+        const events = ses.advance();
+        const s = ses.state;
+        for (const e of events) {
+          if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
+          if (e.kind === "line" && e.line) audio.line(e.line, e.who ?? 0);
+          if (e.kind === "round") audio.announce(s.p[0].wins === 1 && s.p[1].wins === 1 ? "round-final" : s.round === 1 ? "round-1" : "round-2");
+          if (e.kind === "fight") audio.announce("laro");
+          if (e.kind === "ko") { audio.announce(e.who === undefined ? "time" : "ko"); audio.crowd("roar"); }
+          if (e.kind === "hit" && e.big) audio.crowd(Math.random() < 0.5 ? "cheer" : "ooh");
+          if (e.kind === "flash") audio.crowd("ooh");
+        }
+        { const rw = s.roundWinner; if (s.phase === "roundEnd" && s.phaseT === 20 && (rw === 0 || rw === 1) && s.p[rw].hp >= MAX_HP) audio.announce("perfect"); }
+        if (s.phase === "matchEnd" && s.phaseT === 2) audio.announce(`win-${s.p[s.matchWinner!].def}`);
+        absorb(view, s, events, audio.length);
+        if (s.phase === "matchEnd" && s.phaseT > 120 && !ended) { ended = true; setOver(true); }
+      }
+      draw(ctx, ses.state, view);
+      if (now - lastInfo > 500) {
+        lastInfo = now;
+        setInfo(`${Math.round(link.rtt)} ms · ${link.mode}${ses.desync !== null ? " · out of sync!" : ""}`);
+        if (Date.now() - link.lastHeard > 8000) setGone(true);
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    audio.startLoops();
+    return () => { cancelAnimationFrame(raf); c.detach(); audio.stopLoops(); link.onInput = () => {}; };
+  }, [audio, link, start, name, subs]);
+
+  // both asked for a rematch: back to the room to pick again (the host starts it)
+  useEffect(() => { if (wantRematch.me && wantRematch.them) onRematch(); }, [wantRematch, onRematch]);
+
+  return (
+    <div className="ww-arena">
+      <canvas ref={canvas} width={W} height={H} className="ww-canvas" />
+      <div className="ww-topbar"><span className="ww-conn-pill">{info}</span></div>
+      <Touch controls={controls.current} />
+      {(over || gone) && (
+        <div className="ww-pause">
+          <h2>{gone ? "Opponent left" : "Match over"}</h2>
+          {!gone && (
+            <button className="ww-btn ww-btn-big" disabled={wantRematch.me} onClick={() => { setWantRematch((w) => ({ ...w, me: true })); link.send({ t: "rematch" }); }}>
+              {wantRematch.me ? (wantRematch.them ? "Starting…" : "Waiting for them…") : wantRematch.them ? "They want a rematch! Accept" : "Rematch"}
+            </button>
+          )}
+          <button className="ww-btn" onClick={onLeave}>Leave</button>
+        </div>
+      )}
+    </div>
+  );
+}

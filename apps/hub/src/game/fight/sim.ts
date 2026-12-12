@@ -369,7 +369,8 @@ function flurry(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
 // Indy's handshake, once it grabs: a slam.
 function slam(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
   f.vx = 0;
-  if (f.t < 26) { o.x = f.x + f.facing * 70; o.y = GROUND - Math.sin((f.t / 26) * Math.PI) * 90; }
+  // the arc in plain arithmetic: Math.sin can differ between browsers, which would split an online match
+  if (f.t < 26) { o.x = f.x + f.facing * 70; const p = f.t / 26; o.y = GROUND - 4 * p * (1 - p) * 90; }
   if (f.t === 26) {
     o.y = GROUND; o.hp -= 130; o.state = "knockdown"; o.stun = 46; o.vy = -6; o.vx = f.facing * 4; o.y = GROUND - 1;
     s.freeze = 10;

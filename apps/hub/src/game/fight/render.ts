@@ -266,7 +266,7 @@ function poseOf(f: FighterState, s: GameState): Pose {
 function fighter(ctx: CanvasRenderingContext2D, f: FighterState, v: View, k: 0 | 1, s: GameState) {
   const d = FIGHTERS[f.def];
   const set = sprites[f.def];
-  if (set && set !== "loading" && spriteFighter(ctx, f, set, v.flash?.who === k && v.flash.age < 40)) return;
+  if (set && set !== "loading" && spriteFighter(ctx, f, set, v.flash?.who === k && v.flash.age < 40, k === 1 && s.p[0].def === s.p[1].def)) return;
   const c = d.colors;
   const pose = poseOf(f, s);
   const scale = d.h / 190;
@@ -361,7 +361,7 @@ function pickFrame(st: Strip, f: FighterState, t: number, len: number): number {
   return Math.min(st.n - 1, Math.floor((t / Math.max(1, len)) * st.n));
 }
 
-function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: SpriteSet, glow: boolean): boolean {
+function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: SpriteSet, glow: boolean, mirror = false): boolean {
   const { anim, t, len } = animOf(f);
   const name = set.anims[anim] ? anim : "idle";
   const st = set.anims[name];
@@ -374,6 +374,8 @@ function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: Spri
   ctx.translate(f.x, f.y);
   ctx.scale(f.facing * k, k);
   if (glow) { ctx.shadowColor = "#ffcf5a"; ctx.shadowBlur = 40; }
+  // the same fighter on both sides: player 2 gets a different shade, so you can tell them apart
+  if (mirror) ctx.filter = "sepia(0.45) hue-rotate(-25deg) saturate(1.6) brightness(0.92)";
   ctx.drawImage(im, i * st.w, 0, st.w, st.h, -st.ax, -st.ay, st.w, st.h);
   ctx.restore();
   return true;

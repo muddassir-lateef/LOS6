@@ -5,7 +5,6 @@
 A 2D side-view fighting game for the hub: 1v1, best of 3 rounds, two health bars, a super meter. Every fighter is someone from the community whose **real voice clips** we have, and every special move is built around one of those clips: the line plays when the move fires.
 
 - **Online:** 1v1 matches against anyone on the hub, with a central leaderboard and daily Indy Coin rewards.
-- **At the venue:** two players side by side on the big screen, with gamepads or one keyboard.
 - **Practice:** against a bot, any time.
 
 The art is made in Nano Banana from the prompts in [sprite-prompts.md](sprite-prompts.md).
@@ -14,17 +13,25 @@ The art is made in Nano Banana from the prompts in [sprite-prompts.md](sprite-pr
 
 ## 1. Controls
 
-| | Keyboard (player 1) | Keyboard (player 2, venue) | Gamepad | Phone |
-|---|---|---|---|---|
-| Move, jump, crouch | WASD | arrow keys | stick or D-pad | left thumb |
-| Light attack | J | 1 (numpad) | X / Square | button |
-| Heavy attack | K | 2 | Y / Triangle | button |
-| Special | L | 3 | B / Circle | button |
-| Block | hold back | hold back | hold back | hold back |
+One player per device: practice against the bot, or play online. (There's no two-players-on-one-keyboard mode.)
 
-**Specials are simple on purpose:** Special alone, Special + forward, Special + down. No circle motions, so anyone at the venue can play in 10 seconds. The **super** is Special + Heavy together when the meter is full.
+| | Keyboard | Gamepad | Phone |
+|---|---|---|---|
+| Move, jump, crouch | arrow keys | stick or D-pad (A jumps) | left thumb |
+| Light attack | A | X / Square | L |
+| Heavy attack | S | Y / Triangle | H |
+| Special | D | B / Circle | S |
+| Block | hold back | hold back | hold back |
 
----
+**Specials are simple on purpose:** Special alone, Special + forward, Special + down. No circle motions, so anyone at the venue can play in 10 seconds. The **super** is Special + Heavy together when the meter is full; the **taunt** is Light + Heavy.
+
+## 1b. Online play
+
+- **Quick match** pairs you with whoever else is waiting; **Play a friend** makes a room with a 4-letter code and a link (`/fight?room=CODE`) to send them. Each player picks a fighter (the same one is allowed: player 2 gets a different shade), the host picks the stage, both press Ready.
+- **Rollback netcode** (`src/game/fight/rollback.ts`): each side plays on its own inputs at once and guesses the opponent's; when the real ones arrive and the guess was wrong, it rewinds and replays, invisibly. The simulation is deterministic, and both sides compare a fingerprint of the fight every second.
+- **The connection** (`src/game/fight/net.ts`): the two browsers talk directly (WebRTC, using Google's public STUN servers to find each other), introduced through a Supabase realtime channel. If a direct link can't be made, the inputs go through Supabase instead, with more input delay. No login is needed.
+- **Tested:** two browsers, a full match in a room and a quick match, direct link, the same fight on both sides; and a simulated network with lag, jitter and 25% lost packets, where both sides still ended identical.
+- **Not yet:** a leaderboard and Indy Coin rewards (they need the players signed in, so results can't be faked).
 
 ## 2. The roster
 
@@ -163,13 +170,12 @@ The tournament's maps, side-view, as the backgrounds:
 
 ## 5. How it's built
 
-**Built so far (Malik and Indy):** the page is `/fight` on the hub (`apps/hub/src/pages/fight`, the engine in `apps/hub/src/game/fight`). Practice against a bot (dummy, easy, normal, hard) or two players on one screen, keyboard, gamepads or phone buttons. The fighters are drawn in code until the sprite sheets arrive. The voice lines are cut by `videos/fighter/tools/cuts.mjs` from the game kit's clips.
+**Built so far (Malik and Indy):** the page is `/fight` on the hub (`apps/hub/src/pages/fight`, the engine in `apps/hub/src/game/fight`). Practice against a bot (dummy, easy, normal, hard), or play online; keyboard, gamepad or phone buttons. The fighters are drawn in code until the sprite sheets arrive. The voice lines are cut by `videos/fighter/tools/cuts.mjs` from the game kit's clips.
 
 
 - **Where:** the hub, at `/los6/fight`. Same logins and Indy Coin.
 - **The engine:** a fixed 60 frames-a-second simulation in TypeScript, drawn on a canvas. Each move has hitboxes and timings defined per frame, like real fighters.
 - **Online play:** fighting games need very quick reactions, so the two browsers connect **directly to each other** (WebRTC) with **rollback**, the technique modern fighters use: each side guesses the other's inputs and corrects instantly when they arrive. Supabase only handles finding an opponent and introducing the two browsers.
-- **Venue play:** two players on one screen, with gamepads (the browser supports them) or one keyboard.
 - **Data:** `fight_ratings`, `fight_matches` (players, fighters, rounds, result), daily awards.
 - **Sound:** the clips are trimmed to the single line for each move and loudness-matched. The explicit clips are cut around the swearing.
 
@@ -180,7 +186,7 @@ The event is 5 days away. A fighter is a big job, and the art is the slowest par
 **Before the 17th:**
 - 4 fighters (Malik, MSultanr, Indy, Coach);
 - one stage (Lahore Fort);
-- practice against the bot, two players on one screen at the venue.
+- practice against the bot, and online matches.
 
 **During the event:** the other fighters as their art arrives, online play, the leaderboard and rewards.
 

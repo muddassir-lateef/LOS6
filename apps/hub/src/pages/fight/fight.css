@@ -113,3 +113,21 @@ html, body, #root { margin: 0; height: 100%; background: #0d0a12; }
 .ww-cc.on { opacity: 1; border-color: #e9c46a; color: #ffe08a; }
 .ww-stages { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; max-width: 720px; }
 .ww-stages > span { font: 700 14px Cinzel, serif; color: #e9c46a; margin-right: 4px; text-transform: uppercase; letter-spacing: 0.1em; }
+
+/* online */
+.ww-status { font-size: 16px; color: #f4ead6; margin: 0; text-align: center; }
+.ww-status span { display: block; font-size: 13px; color: #a8987e; margin-top: 6px; }
+.ww-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #e9c46a; }
+.ww-field input, .ww-join input, .ww-share input {
+  font: 600 16px "Inter Variable", Inter, sans-serif; color: #f4ead6; background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(233, 196, 106, 0.4); border-radius: 10px; padding: 10px 12px; min-width: 260px; user-select: text;
+}
+.ww-join { display: flex; gap: 8px; }
+.ww-join input { min-width: 0; width: 160px; text-transform: uppercase; letter-spacing: 0.3em; text-align: center; }
+.ww-share { display: flex; flex-direction: column; gap: 8px; align-items: center; font-size: 14px; color: #d8c6a8; }
+.ww-share input { width: min(420px, 86vw); font-size: 13px; }
+.ww-conn { font-size: 13px; font-weight: 700; }
+.ww-conn.good { color: #7ee08a; } .ww-conn.ok { color: #ffd36b; } .ww-conn.bad { color: #ff7a6a; }
+.ww-conn-pill { font: 600 12px Inter, sans-serif; color: #fff; background: rgba(0, 0, 0, 0.5); border-radius: 999px; padding: 6px 10px; }
+.ww-ready { background: linear-gradient(180deg, #9ee89f, #3f9a52) !important; }
+.ww-card:disabled, .ww-chip:disabled { cursor: default; opacity: 0.75; }

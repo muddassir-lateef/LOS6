@@ -82,7 +82,7 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
       break;
     case "ready":
       if (s.phaseT === 1) ev(s, { kind: "round" });
-      if (s.phaseT === 12) { const who = (s.round % 2 === 1 ? 0 : 1) as 0 | 1; line(s, who, def(s.p[who]).lines.round); }
+      if (s.phaseT === 12) { const who = (s.round % 2 === 1 ? 0 : 1) as 0 | 1; const L = def(s.p[who]).lines; line(s, who, s.round > 1 && L.round2 ? L.round2 : L.round); }
       if (s.phaseT >= READY_FRAMES) { s.phase = "fight"; s.phaseT = 0; ev(s, { kind: "fight" }); ev(s, { kind: "sfx", sfx: "bell" }); }
       break;
     case "fight":
@@ -352,6 +352,7 @@ function hits(s: GameState) {
       a.hitsThisMove++; a.lastHitT = a.t;
       v.state = "grabbed"; v.moveId = null; v.t = 0; v.vx = 0; v.vy = 0;
       a.moveId = "slam"; a.t = 0;
+      line(s, k, def(a).lines.slam);
       ev(s, { kind: "sfx", sfx: "handshake", who: k });
       continue;
     }

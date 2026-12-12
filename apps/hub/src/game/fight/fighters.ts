@@ -62,7 +62,7 @@ export const INDY: FighterDef = {
   moves: {
     ...normals({ reach: 85, heavyReach: 110, dmg: 42 }),
     // Special: the Indy Coin toss. Two coins bouncing along the floor: low, block crouching.
-    coins: { id: "coins", anim: "special1", frames: 36, throwAt: 12, line: undefined, sfx: "coin",
+    coins: { id: "coins", anim: "special1", frames: 36, throwAt: 12, line: "indy-coins", sfx: "coin",
       projectile: [
         { kind: "coin", x: 50, y: -60, vx: 8, vy: -6, gravity: 0.5, bounce: 0.6, life: 140, hits: 1, w: 30, h: 30,
           hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 40, level: "low", hitstun: 16, blockstun: 10, push: 4 }) },
@@ -86,7 +86,7 @@ export const INDY: FighterDef = {
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "coins", specialFwd: "handshake", specialDown: "absorb", super: "super", taunt: "taunt" },
-  lines: { intro: "indy-intro", round: "indy-round", win: "indy-win", lose: "indy-lose", lowHp: "indy-lowhp" },
+  lines: { intro: "indy-intro", round: "indy-round", round2: "indy-round2", win: "indy-win", lose: "indy-lose", lowHp: "indy-lowhp", slam: "indy-slam" },
 };
 
 // The staff fighter: long reach with the tent-pegging lance, slower to recover.
@@ -99,7 +99,7 @@ export const ZARYAB: FighterDef = {
   moves: {
     ...normals({ reach: 135, heavyReach: 175, dmg: 40 }),
     // Special: "Maar maar maar!" A burst of lance jabs, up to four hits.
-    neza: { id: "neza", anim: "special1", frames: 44, sfx: "lance", active: [8, 32],
+    neza: { id: "neza", anim: "special1", frames: 44, sfx: "lance", line: "zaryab-neza", active: [8, 32],
       hit: hit({ box: { x: 30, y: -150, w: 175, h: 45 }, damage: 24, hitstun: 14, blockstun: 8, push: 3, rehitEvery: 7 }) },
     // Special + forward: whistles for his horse and charges through with the lance lowered.
     charge: { id: "charge", anim: "special2", frames: 62, sfx: "gallop", move: { from: 10, to: 44, vx: 13 }, active: [12, 44],
@@ -112,13 +112,13 @@ export const ZARYAB: FighterDef = {
       move: { from: 6, to: 30, vx: 8, vy: -12 }, active: [14, 32],
       hit: hit({ box: { x: 10, y: -100, w: 110, h: 90 }, damage: 110, level: "overhead", knockdown: true, blockstun: 16, push: 12 }) },
     // Super: "Chal beta, ghar ja!" On horseback, the full tent-pegging run straight through the opponent.
-    super: { id: "super", anim: "super", frames: 92, cost: 1000, sfx: "gallop", invuln: [0, 22], move: { from: 16, to: 72, vx: 15 }, active: [20, 72],
+    super: { id: "super", anim: "super", frames: 92, cost: 1000, sfx: "gallop", line: "zaryab-super", invuln: [0, 22], move: { from: 16, to: 72, vx: 15 }, active: [20, 72],
       hit: hit({ box: { x: 10, y: -200, w: 170, h: 190 }, damage: 70, hitstun: 26, blockstun: 12, push: 6, rehitEvery: 12 }) },
-    taunt: { id: "taunt", anim: "dare", frames: 90, kind: "taunt" },
+    taunt: { id: "taunt", anim: "dare", frames: 90, kind: "taunt", line: "zaryab-taunt" },
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "neza", specialFwd: "charge", specialDown: "whirl", specialBack: "vault", super: "super", taunt: "taunt" },
-  lines: {},
+  lines: { round: "zaryab-round", win: "zaryab-win" },
 };
 
 // The raging guitarist: a sound-wave projectile, a jumping slam, and a rage that makes him hit harder.
@@ -131,23 +131,23 @@ export const MSULTANR: FighterDef = {
   moves: {
     ...normals({ reach: 88, heavyReach: 112, dmg: 46 }),
     // Special: a power chord. A sound wave flies across the screen.
-    chord: { id: "chord", anim: "special1", frames: 42, throwAt: 14, sfx: "riff",
+    chord: { id: "chord", anim: "special1", frames: 42, throwAt: 14, sfx: "riff", line: "msultanr-chord",
       projectile: { kind: "chord", x: 70, y: -130, vx: 9, life: 120, hits: 1, w: 90, h: 110,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 80, hitstun: 20, blockstun: 12, push: 8 }) } },
     // Special + forward: "Yeh 1650 hai!" A jumping slam: an overhead.
-    slam1650: { id: "slam1650", anim: "special2", frames: 46, kind: "tarzan", sfx: "whoosh",
+    slam1650: { id: "slam1650", anim: "special2", frames: 46, kind: "tarzan", sfx: "whoosh", line: "msultanr-slam",
       move: { from: 4, to: 22, vx: 7, vy: -12 }, active: [16, 40],
       hit: hit({ box: { x: 0, y: -90, w: 120, h: 90 }, damage: 120, level: "overhead", knockdown: true, blockstun: 16, push: 12 }) },
     // Special + down: Rola. Ten seconds of rage: 30% more damage and faster feet.
-    rola: { id: "rola", anim: "special3", frames: 50, kind: "rage", sfx: "chord" },
+    rola: { id: "rola", anim: "special3", frames: 50, kind: "rage", sfx: "chord", line: "msultanr-rola" },
     // Super: "Main nahi khel raha!" Smashes his guitar over the opponent.
-    super: { id: "super", anim: "super", frames: 66, cost: 1000, sfx: "guitarSmash", invuln: [0, 16], move: { from: 4, to: 16, vx: 10 }, active: [16, 26],
+    super: { id: "super", anim: "super", frames: 66, cost: 1000, sfx: "guitarSmash", line: "msultanr-super", invuln: [0, 16], move: { from: 4, to: 16, vx: 10 }, active: [16, 26],
       hit: hit({ box: { x: 10, y: -200, w: 140, h: 200 }, damage: 290, knockdown: true, blockstun: 26, push: 16 }) },
     taunt: { id: "taunt", anim: "taunt", frames: 90, kind: "taunt" },
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "chord", specialFwd: "slam1650", specialDown: "rola", super: "super", taunt: "taunt" },
-  lines: {},
+  lines: { intro: "msultanr-intro", lose: "msultanr-lose" },
 };
 
 // The army man in a suit: a stunning shout, a shoulder charge, the cannon, and a trebuchet strike from the sky.
@@ -160,25 +160,25 @@ export const IRTAZA: FighterDef = {
   moves: {
     ...normals({ reach: 86, heavyReach: 110, dmg: 44 }),
     // Special: "So, Combo is almost dead!" A shout into the mic: a short-range sound wave that stuns.
-    shout: { id: "shout", anim: "special1", frames: 40, throwAt: 12, sfx: "radio",
+    shout: { id: "shout", anim: "special1", frames: 40, throwAt: 12, sfx: "radio", line: "irtaza-shout",
       projectile: { kind: "shout", x: 70, y: -140, vx: 11, life: 60, hits: 1, w: 100, h: 120,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 60, hitstun: 30, blockstun: 12, push: 6 }) } },
     // Special + forward: "Yellow wala pahar tor ke nikal gaya!" A shoulder charge.
-    breakthrough: { id: "breakthrough", anim: "special2", frames: 44, sfx: "march", move: { from: 8, to: 26, vx: 14 }, active: [8, 28],
+    breakthrough: { id: "breakthrough", anim: "special2", frames: 44, sfx: "march", line: "irtaza-breakthrough", move: { from: 8, to: 26, vx: 14 }, active: [8, 28],
       hit: hit({ box: { x: 20, y: -170, w: 90, h: 150 }, damage: 110, knockdown: true, blockstun: 16, push: 14 }) },
     // Special + down: salutes while a field cannon behind him fires a cannonball.
     cannon: { id: "cannon", anim: "special3", frames: 54, throwAt: 26, sfx: "salute",
       projectile: { kind: "cannonball", x: 40, y: -110, vx: 12, life: 120, hits: 1, w: 50, h: 50,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 100, knockdown: true, blockstun: 16, push: 10 }) } },
     // Super: "Tayyari karo!" Calls in a trebuchet: a boulder drops on the opponent from the sky.
-    super: { id: "super", anim: "super", frames: 96, throwAt: 48, cost: 1000, sfx: "bugle", invuln: [0, 48],
+    super: { id: "super", anim: "super", frames: 96, throwAt: 48, cost: 1000, sfx: "bugle", line: "irtaza-super", invuln: [0, 48],
       projectile: { kind: "boulder", fromSky: true, x: 0, y: -760, vx: 0, vy: 15, gravity: 0.35, life: 100, hits: 1, w: 150, h: 150,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 300, knockdown: true, blockstun: 30, push: 6 }) } },
     taunt: { id: "taunt", anim: "taunt", frames: 90, kind: "taunt" },
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "shout", specialFwd: "breakthrough", specialDown: "cannon", super: "super", taunt: "taunt" },
-  lines: {},
+  lines: { intro: "irtaza-intro", win: "irtaza-win", lose: "irtaza-lose" },
 };
 
 export const FIGHTERS = { malik: MALIK, indy: INDY, zaryab: ZARYAB, msultanr: MSULTANR, irtaza: IRTAZA } as const;
@@ -204,7 +204,27 @@ export const LINES: Record<string, { ur: string; en: string }> = {
   "indy-win": { ur: "O bari bakriyan bacha ke rakhi hain.", en: "Oh, saved up lots of goats, have we." },
   "indy-lowhp": { ur: "…bhai score dekhiye, Ndy bhai, Ndy bhai…", en: "…look at the score, Indy bhai, Indy bhai…" },
   "indy-lose": { ur: "Ndy bhai… Ndy bhai… (rota hua)", en: "Indy bhai… Indy bhai… (crying)" },
+  "indy-coins": { ur: "Kang-sang-chuk! Lan-san-pa! Bun-sun-li!", en: "(his secret kung-fu chant)" },
+  "indy-round2": { ur: "Yaar, main boom into GG karta hoon.", en: "Bro, I boom straight into GG." },
+  "indy-slam": { ur: "Balgham Bashir!", en: "Balgham Bashir!" },
   "indy-taunt": { ur: "Kahan ja raha hai, Babloo? Aaja.", en: "Where are you going, Babloo? Come on." },
+  "zaryab-round": { ur: "Idhar idhar ki maar bhai, ye maar.", en: "Hit him here, here, bro, hit him." },
+  "zaryab-neza": { ur: "Maar, maar, maar, maar!", en: "Hit, hit, hit, hit!" },
+  "zaryab-taunt": { ur: "Mujhe maaro, mujhe maaro!", en: "Hit me, hit me!" },
+  "zaryab-super": { ur: "Chal beta, ghar ja.", en: "Go home, kid." },
+  "zaryab-win": { ur: "Udhar se na rone ki awaazein aane lag gayi… bachche rote hue idhar aaye.", en: "Crying started coming from over there… the kids came over here in tears." },
+  "msultanr-intro": { ur: "Ruler ka score dekh le, mera score dekh le, army bhi meri dekh le field mein.", en: "Look at Ruler's score, look at mine, look at my army in the field too." },
+  "msultanr-chord": { ur: "Itna jaldi 2k2 maine zindagi mein nahi dekha kabhi.", en: "Never in my life have I seen a 2k2 that fast." },
+  "msultanr-slam": { ur: "Up time bhi dekh li, ye saadhe solah sau hai, [beep].", en: "Check the up time too, this is a 1650, [beep]." },
+  "msultanr-rola": { ur: "Yaar main kya khelun yaar, [beep]!", en: "What am I supposed to play, [beep]!" },
+  "msultanr-super": { ur: "Main nahi karna [beep], main nahi khelna!", en: "I'm not doing it, [beep], I'm not playing!" },
+  "msultanr-lose": { ur: "O [beep] nahi na… game [beep] wale hain, khelta hai nahi.", en: "No, [beep]… they're [beep] at this game, he doesn't play." },
+  "irtaza-shout": { ur: "So, Combo is almost dead!", en: "So, Combo is almost dead!" },
+  "irtaza-breakthrough": { ur: "Yellow wala pahar pahar tor ke nikal gaya!", en: "The yellow one broke right through the mountain!" },
+  "irtaza-intro": { ur: "Main to Aqeel bhai, Tattoo aur Hera se nahi darta.", en: "I'm not scared of Aqeel bhai, Tattoo and Hera." },
+  "irtaza-win": { ur: "Yard bana hua tha. Room number two, chaar logon ki laashein pari hui thi.", en: "It was a graveyard. Room number two, four bodies lying there." },
+  "irtaza-super": { ur: "Isiliye kehte hain jab tournament hona hota hai to tayyari karo.", en: "That's why they say: when there's a tournament, prepare for it." },
+  "irtaza-lose": { ur: "Dubai se aakar haar gaye hain… gandi team se haar gaye hain.", en: "Came all the way from Dubai and lost… lost to a rubbish team." },
   "game-intro": { ur: "(Malik AoE ki dhun gungunate hue)", en: "(Malik humming the Age of Empires theme)" },
 };
 

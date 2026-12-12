@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import type { FightAudio, MixBus } from "../../game/fight/audio";
 import { FIGHTERS, MOVE_LIST } from "../../game/fight/fighters";
+import { spriteUrl } from "../../game/fight/render";
+import { BASE } from "../../lib/site";
 import { KEYS, PAD, resetControls, setKey, setPad, type Controls, type PadAction } from "../../game/fight/input";
 import type { FighterId, Input } from "../../game/fight/types";
 
@@ -190,6 +192,28 @@ function MoveLists({ first }: { first?: FighterId }) {
       </div>
       <ul className="ww-moves-ul">{MOVE_LIST[who].map(([k, n, w]) => <li key={k}><span className="ww-key">{k}</span><b>{n}</b> <span>{w}</span></li>)}</ul>
       <ControlsHelp />
+    </div>
+  );
+}
+
+/** Before each fight: the two fighters' VS poses over the split blue/red background. */
+export function VsScreen({ p1, p2, onSkip }: { p1: FighterId; p2: FighterId; onSkip: () => void }) {
+  useEffect(() => {
+    const k = () => onSkip();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onSkip]);
+  return (
+    <div className="ww-vs" style={{ backgroundImage: `url(${BASE}/fight/menu/bg-vs.webp)` }} onClick={onSkip}>
+      <div className="ww-vs-side l">
+        <img src={spriteUrl(p1, BASE, "vs")} alt="" />
+        <span className="ww-vs-name">{FIGHTERS[p1].name}<small>{FIGHTERS[p1].title}</small></span>
+      </div>
+      <span className="ww-vs-mark">VS</span>
+      <div className="ww-vs-side r">
+        <img src={spriteUrl(p2, BASE, "vs")} alt="" />
+        <span className="ww-vs-name">{FIGHTERS[p2].name}<small>{FIGHTERS[p2].title}</small></span>
+      </div>
     </div>
   );
 }

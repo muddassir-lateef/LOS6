@@ -11,7 +11,7 @@ import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId, type GameState, type Input } from "../../game/fight/types";
 import { BASE } from "../../lib/site";
 import { Online } from "./Online";
-import { LandscapeButton, Settings, Touch } from "./ui";
+import { LandscapeButton, Settings, Touch, VsScreen } from "./ui";
 import "./fight.css";
 
 type Mode = { kind: "bot"; level: Level };
@@ -259,24 +259,3 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
   );
 }
 
-/** Before each fight: the two fighters' VS poses over the split blue/red background. */
-export function VsScreen({ p1, p2, onSkip }: { p1: FighterId; p2: FighterId; onSkip: () => void }) {
-  useEffect(() => {
-    const k = () => onSkip();
-    addEventListener("keydown", k);
-    return () => removeEventListener("keydown", k);
-  }, [onSkip]);
-  return (
-    <div className="ww-vs" style={{ backgroundImage: `url(${BASE}/fight/menu/bg-vs.webp)` }} onClick={onSkip}>
-      <div className="ww-vs-side l">
-        <img src={spriteUrl(p1, BASE, "vs")} alt="" />
-        <span className="ww-vs-name">{FIGHTERS[p1].name}<small>{FIGHTERS[p1].title}</small></span>
-      </div>
-      <span className="ww-vs-mark">VS</span>
-      <div className="ww-vs-side r">
-        <img src={spriteUrl(p2, BASE, "vs")} alt="" />
-        <span className="ww-vs-name">{FIGHTERS[p2].name}<small>{FIGHTERS[p2].title}</small></span>
-      </div>
-    </div>
-  );
-}

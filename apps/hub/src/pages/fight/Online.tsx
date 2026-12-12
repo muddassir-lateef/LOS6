@@ -11,7 +11,7 @@ import { MAX_ROLLBACK, RollbackSession } from "../../game/fight/rollback";
 import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId } from "../../game/fight/types";
 import { BASE, page } from "../../lib/site";
-import { LandscapeButton, Touch } from "./ui";
+import { LandscapeButton, Touch, VsScreen } from "./ui";
 
 const ROSTER: FighterId[] = [...FIGHTER_ROSTER];
 type Start = Extract<Ctl, { t: "start" }>;
@@ -178,6 +178,9 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
   const canvas = useRef<HTMLCanvasElement>(null);
   const [over, setOver] = useState(false);
   const [gone, setGone] = useState(false);
+  // the VS screen while the match counts in (online the game doesn't wait for it: both sides start together)
+  const [vs, setVs] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setVs(false), 2400); return () => clearTimeout(t); }, []);
   const [wantRematch, setWantRematch] = useState<{ me: boolean; them: boolean }>({ me: false, them: false });
   const [info, setInfo] = useState("");
   const [waiting, setWaiting] = useState(false);
@@ -266,6 +269,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
       <canvas ref={canvas} width={W} height={H} className="ww-canvas" />
       <div className="ww-topbar"><span className="ww-conn-pill">{info}</span><LandscapeButton /></div>
       <Touch controls={controls.current} />
+      {vs && <VsScreen p1={start.p1 as FighterId} p2={start.p2 as FighterId} onSkip={() => setVs(false)} />}
       {waiting && !over && !gone && <div className="ww-waiting">Waiting for your opponent…</div>}
       {(over || gone) && (
         <div className="ww-pause">

@@ -20,7 +20,7 @@ export function audioUrls(base: string) {
 
 export type MixBus = "music" | "sfx" | "voice";
 function loadMix(): Record<MixBus, number> {
-  const d = { music: 0.8, sfx: 0.9, voice: 1 };
+  const d = { music: 0.55, sfx: 0.9, voice: 1 };
   try { return { ...d, ...JSON.parse(localStorage.getItem("ww-mix") || "{}") }; } catch { return d; }
 }
 
@@ -55,7 +55,7 @@ export class FightAudio {
     trebuchet: ["trebuchet"], cannon: ["heavy-2"],
   };
   static readonly OTHER = ["crowd-loop", "torch-loop", "dhol-loop", "forest-loop", "desert-loop", "coast-loop", "cheer", "ooh", "roar", "pigeons",
-    "ann-round-1", "ann-round-2", "ann-round-final", "ann-laro", "ann-ko", "ann-time", "ann-perfect", "ann-win-malik", "ann-win-indy", "ann-title"];
+    "ann-round-1", "ann-round-2", "ann-round-final", "ann-laro", "ann-ko", "ann-time", "ann-perfect", "ann-win-malik", "ann-win-indy", "ann-win-zaryab", "ann-win-msultanr", "ann-win-irtaza", "ann-title"];
 
   /** Call from a click or key press (browsers only allow sound after one). */
   async start() {

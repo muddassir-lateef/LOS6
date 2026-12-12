@@ -26,7 +26,7 @@
       "destination": "https://aoe2cm.net/api/:path*"
     },
     {
-      "source": "/los6/:file((?:brand|assets|aoepak|geo|downloads)/.*|[^/]+\\.[A-Za-z0-9]+)",
+      "source": "/los6/:file((?:brand|assets|aoepak|geo|downloads|fight)/.*|[^/]+\\.[A-Za-z0-9]+)",
       "destination": "/:file"
     },
     {

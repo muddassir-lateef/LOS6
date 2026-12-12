@@ -9,6 +9,8 @@ import {
 
 const GRAVITY = 0.85;
 const BUFFER = 9; // frames a button press is remembered
+/** How fast the power meter fills (a super costs 1000): a share of the damage, plus a little for each special used. */
+const METER_GAIN = { hit: 1.5, hurt: 1.1, blockAtk: 0.45, blockDef: 0.6, special: 60 };
 const DIR_MEMORY = 10; // frames a direction tapped before Special still counts (↓ then D is enough, no need to hold it)
 const INTRO_FRAMES = 170;
 const READY_FRAMES = 110;
@@ -162,7 +164,8 @@ function start(s: GameState, k: 0 | 1, f: FighterState, id: string) {
   // the focus: a super stops the world for its cut-in; a special for a blink
   const d = def(f);
   if (m.cost) { ev(s, { kind: "flash", who: k }); ev(s, { kind: "sfx", sfx: "super", who: k }); ev(s, { kind: "focus", who: k, big: true, move: id }); s.freeze = Math.max(s.freeze, 44); }
-  else if ([d.map.special, d.map.specialFwd, d.map.specialDown, d.map.specialBack].includes(id)) { ev(s, { kind: "focus", who: k, move: id }); s.freeze = Math.max(s.freeze, 7); }
+  else if ([d.map.special, d.map.specialFwd, d.map.specialDown, d.map.specialBack].includes(id)) {
+    f.meter = Math.min(METER_CAP, f.meter + METER_GAIN.special); ev(s, { kind: "focus", who: k, move: id }); s.freeze = Math.max(s.freeze, 7); }
   if (m.kind === "tarzan" && !m.sfx) ev(s, { kind: "sfx", sfx: "vine", who: k });
   if (m.kind === "grab") ev(s, { kind: "sfx", sfx: "grab", who: k });
 }
@@ -397,8 +400,8 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
     const chip = Math.round(hit.damage * (weight === "super" ? 0.25 : 0.1));
     v.hp -= chip;
     v.state = "blockstun"; v.stun = hit.blockstun; v.vx = dir * hit.push * 0.6; v.moveId = null;
-    a.meter = Math.min(METER_CAP, a.meter + hit.damage * 0.2);
-    v.meter = Math.min(METER_CAP, v.meter + hit.damage * 0.3);
+    a.meter = Math.min(METER_CAP, a.meter + hit.damage * METER_GAIN.blockAtk);
+    v.meter = Math.min(METER_CAP, v.meter + hit.damage * METER_GAIN.blockDef);
     ev(s, { kind: "block", x: v.x - dir * 20, y: v.y - 110 });
     ev(s, { kind: "sfx", sfx: "block" });
     s.freeze = 4;
@@ -408,8 +411,8 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
   const dmg = Math.round(hit.damage * scale);
   v.hp -= dmg;
   v.combo++;
-  a.meter = Math.min(METER_CAP, a.meter + dmg * 0.7);
-  v.meter = Math.min(METER_CAP, v.meter + dmg * 0.5);
+  a.meter = Math.min(METER_CAP, a.meter + dmg * METER_GAIN.hit);
+  v.meter = Math.min(METER_CAP, v.meter + dmg * METER_GAIN.hurt);
   v.moveId = null; v.t = 0;
   if (hit.knockdown || !grounded(v)) {
     v.state = "knockdown"; v.stun = 40; v.vy = hit.launch ?? -9; v.vx = dir * Math.max(5, hit.push * 0.6);

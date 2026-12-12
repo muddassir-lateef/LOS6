@@ -1,0 +1,490 @@
+// The fight simulation: step(state, p1Input, p2Input) advances one frame (1/60 s). No randomness, no clocks, no
+// DOM: the same inputs always give the same fight, so it can be replayed or rolled back for online play.
+import { FIGHTERS } from "./fighters";
+import {
+  FPS, GROUND, MAX_HP, MAX_METER, NO_INPUT, ROUND_SECONDS, ROUNDS_TO_WIN, STAGE_W, WALL,
+  type FighterDef, type FighterId, type FighterState, type GameEvent, type GameState, type HitBox, type HitDef, type Input,
+  type MoveDef, type Projectile, type ProjectileDef,
+} from "./types";
+
+const GRAVITY = 0.85;
+const BUFFER = 6; // frames a button press is remembered
+const INTRO_FRAMES = 170;
+const READY_FRAMES = 110;
+const KO_FRAMES = 110;
+const ROUND_END_FRAMES = 140;
+
+// Moves the simulation makes up itself (the super's flurry, the grab's slam).
+const FLURRY: MoveDef = { id: "flurry", anim: "superHit", frames: 56 };
+const SLAM: MoveDef = { id: "slam", anim: "grabSlam", frames: 40 };
+
+const def = (f: FighterState): FighterDef => FIGHTERS[f.def];
+const moveOf = (f: FighterState): MoveDef | null =>
+  f.moveId === "flurry" ? FLURRY : f.moveId === "slam" ? SLAM : f.moveId ? def(f).moves[f.moveId] ?? null : null;
+
+function fighter(id: FighterId, x: number, facing: 1 | -1, wins = 0, reviveUsed = false): FighterState {
+  return {
+    def: id, x, y: GROUND, vx: 0, vy: 0, facing, hp: MAX_HP, meter: 0, state: "idle", moveId: null, t: 0, stun: 0,
+    crouching: false, lastHitT: -99, hitsThisMove: 0, stored: 0, absorbed: 0, reviveUsed, lowHpSaid: false,
+    prev: NO_INPUT, buf: { light: 0, heavy: 0, special: 0 }, pressDown: false, pressFwd: false, combo: 0, wins,
+  };
+}
+
+export function newGame(a: FighterId, b: FighterId): GameState {
+  return {
+    frame: 0, phase: "intro", phaseT: 0, round: 1, clock: ROUND_SECONDS * FPS,
+    p: [fighter(a, STAGE_W / 2 - 220, 1), fighter(b, STAGE_W / 2 + 220, -1)],
+    proj: [], freeze: 0, roundWinner: null, matchWinner: null, events: [], rng: 1,
+  };
+}
+
+function newRound(s: GameState) {
+  const [a, b] = s.p;
+  // the meter carries over between rounds; health and position reset; Malik's revive is once a match
+  const ma = a.meter, mb = b.meter;
+  s.p = [fighter(a.def, STAGE_W / 2 - 220, 1, a.wins, a.reviveUsed), fighter(b.def, STAGE_W / 2 + 220, -1, b.wins, b.reviveUsed)];
+  s.p[0].meter = ma; s.p[1].meter = mb;
+  s.proj = [];
+  s.round++;
+  s.clock = ROUND_SECONDS * FPS;
+  s.phase = "ready"; s.phaseT = 0; s.roundWinner = null; s.freeze = 0;
+}
+
+const ev = (s: GameState, e: GameEvent) => { s.events.push(e); };
+const line = (s: GameState, who: 0 | 1, id: string | undefined) => { if (id) ev(s, { kind: "line", line: id, who }); };
+
+/** Advance one frame. Mutates and returns the state. */
+export function step(s: GameState, i0: Input, i1: Input): GameState {
+  s.events = [];
+  s.frame++;
+  const inputs = [i0, i1] as const;
+  // remember presses even during hitstop, so inputs aren't lost
+  for (const k of [0, 1] as const) remember(s.p[k], inputs[k]);
+  if (s.freeze > 0) { s.freeze--; for (const k of [0, 1] as const) s.p[k].prev = inputs[k]; return s; }
+  s.phaseT++;
+
+  switch (s.phase) {
+    case "intro":
+      if (s.phaseT === 1) { s.p[0].state = "intro"; s.p[1].state = "intro"; line(s, 0, def(s.p[0]).lines.intro); }
+      if (s.phaseT === 70) line(s, 1, def(s.p[1]).lines.intro);
+      if (s.phaseT >= INTRO_FRAMES) { s.phase = "ready"; s.phaseT = 0; s.p[0].state = "idle"; s.p[1].state = "idle"; }
+      break;
+    case "ready":
+      if (s.phaseT === 1) ev(s, { kind: "round" });
+      if (s.phaseT === 12) { const who = (s.round % 2 === 1 ? 0 : 1) as 0 | 1; line(s, who, def(s.p[who]).lines.round); }
+      if (s.phaseT >= READY_FRAMES) { s.phase = "fight"; s.phaseT = 0; ev(s, { kind: "fight" }); ev(s, { kind: "sfx", sfx: "bell" }); }
+      break;
+    case "fight":
+      s.clock--;
+      if (s.clock <= 0) { timeOver(s); break; }
+      break;
+    case "ko":
+      if (s.phaseT >= KO_FRAMES) endRound(s);
+      break;
+    case "roundEnd":
+      if (s.phaseT >= ROUND_END_FRAMES) {
+        const champ = s.p.findIndex((f) => f.wins >= ROUNDS_TO_WIN);
+        if (champ >= 0) {
+          s.phase = "matchEnd"; s.phaseT = 0; s.matchWinner = champ as 0 | 1;
+        } else newRound(s);
+      }
+      break;
+    case "matchEnd": {
+      const w = s.matchWinner!;
+      if (s.phaseT === 10) line(s, w, def(s.p[w]).lines.win);
+      if (s.phaseT === 230) line(s, (1 - w) as 0 | 1, def(s.p[1 - w]).lines.lose);
+      break;
+    }
+  }
+
+  const live = s.phase === "fight";
+  for (const k of [0, 1] as const) {
+    const f = s.p[k], o = s.p[1 - k];
+    update(s, k, f, o, live ? inputs[k] : NO_INPUT, live);
+    f.prev = inputs[k];
+  }
+  separate(s);
+  if (live || s.phase === "ko") { hits(s); projectiles(s); }
+  for (const k of [0, 1] as const) checkHealth(s, k);
+  return s;
+}
+
+function remember(f: FighterState, i: Input) {
+  let pressed = false;
+  for (const b of ["light", "heavy", "special"] as const) {
+    if (i[b] && !f.prev[b]) { f.buf[b] = BUFFER; pressed = true; }
+    else if (f.buf[b] > 0) f.buf[b]--;
+  }
+  if (pressed) { f.pressDown = i.down; f.pressFwd = f.facing === 1 ? i.right : i.left; }
+  else if (!f.buf.light && !f.buf.heavy && !f.buf.special) { f.pressDown = false; f.pressFwd = false; }
+}
+
+const grounded = (f: FighterState) => f.y >= GROUND - 0.01;
+const free = (f: FighterState) => f.state === "idle" || f.state === "walk" || f.state === "crouch";
+
+function start(s: GameState, k: 0 | 1, f: FighterState, id: string) {
+  const m = def(f).moves[id];
+  if (!m) return;
+  if (m.cost && f.meter < m.cost) return;
+  if (m.cost) f.meter -= m.cost;
+  f.state = "move"; f.moveId = id; f.t = 0; f.hitsThisMove = 0; f.lastHitT = -99; f.stored = 0; f.absorbed = 0;
+  if (!m.air) f.vx = 0;
+  f.buf = { light: 0, heavy: 0, special: 0 };
+  f.pressDown = false; f.pressFwd = false;
+  if (m.sfx) ev(s, { kind: "sfx", sfx: m.sfx, who: k });
+  line(s, k, m.line);
+  if (m.cost) { ev(s, { kind: "flash", who: k }); ev(s, { kind: "sfx", sfx: "super", who: k }); }
+  if (m.kind === "tarzan") ev(s, { kind: "sfx", sfx: "vine", who: k });
+  if (m.kind === "grab") ev(s, { kind: "sfx", sfx: "grab", who: k });
+}
+
+function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Input, live: boolean) {
+  const d = def(f);
+  const fwd = f.facing === 1 ? i.right : i.left;
+  const back = f.facing === 1 ? i.left : i.right;
+
+  // turn to face the opponent whenever free on the ground
+  if (grounded(f) && (free(f) || f.state === "intro")) f.facing = o.x >= f.x ? 1 : -1;
+
+  if (live && free(f) && grounded(f)) {
+    const b = f.buf;
+    // a press waits 2 frames, so two buttons pressed together (super, taunt) are seen as a pair
+    const ready = (n: number) => n > 0 && n < BUFFER - 1;
+    if (b.special && b.heavy && f.meter >= MAX_METER) return start(s, k, f, d.map.super);
+    if (b.light && b.heavy) return start(s, k, f, d.map.taunt);
+    const down = i.down || f.pressDown, toward = fwd || f.pressFwd;
+    if (ready(b.special) && !b.heavy) return start(s, k, f, down ? d.map.specialDown : toward ? d.map.specialFwd : d.map.special);
+    if (ready(b.heavy) && !b.light && !b.special) return start(s, k, f, down ? d.map.crouchHeavy : d.map.heavy);
+    if (ready(b.light) && !b.heavy) return start(s, k, f, down ? d.map.crouchLight : d.map.light);
+    if (i.up) {
+      f.state = "jump"; f.t = 0; f.vy = d.jumpV;
+      f.vx = (i.right ? 1 : i.left ? -1 : 0) * d.jumpX;
+      ev(s, { kind: "sfx", sfx: "jump", who: k });
+    } else if (i.down) { f.state = "crouch"; f.vx = 0; }
+    else if (fwd) { f.state = "walk"; f.vx = d.walk * f.facing; }
+    else if (back) { f.state = "walk"; f.vx = -d.backWalk * f.facing; }
+    else { f.state = "idle"; f.vx = 0; }
+  }
+  f.crouching = f.state === "crouch" || (f.state === "move" && (f.moveId === "crouchLight" || f.moveId === "crouchHeavy")) || (f.state === "blockstun" && i.down);
+
+  if (live && f.state === "jump" && (f.buf.light || f.buf.heavy)) start(s, k, f, f.buf.heavy ? d.map.airHeavy : d.map.airLight);
+
+  f.t++;
+  switch (f.state) {
+    case "move": {
+      const m = moveOf(f)!;
+      if (m.move && f.t >= m.move.from && f.t <= m.move.to) {
+        f.vx = m.move.vx * f.facing;
+        if (m.move.vy !== undefined && f.t === m.move.from) f.vy = m.move.vy;
+      } else if (!m.air && grounded(f)) f.vx = 0;
+      if (m.throwAt !== undefined && f.t === m.throwAt && m.projectile) {
+        for (const p of Array.isArray(m.projectile) ? m.projectile : [m.projectile]) spawn(s, k, f, p);
+      }
+      if (m.kind === "taunt" && f.t === m.frames - 1) f.meter = Math.min(MAX_METER, f.meter + 250);
+      if (f.moveId === "flurry") flurry(s, k, f, o);
+      if (f.moveId === "slam") slam(s, k, f, o);
+      // an air attack ends when you land; a jumping special (Tarzan) lands into its recovery
+      if (m.air && grounded(f) && f.t > 2) { f.state = "idle"; f.moveId = null; break; }
+      if (f.t >= m.frames) { f.moveId = null; f.state = grounded(f) ? "idle" : "jump"; }
+      break;
+    }
+    case "hitstun":
+    case "blockstun":
+      if (--f.stun <= 0 && grounded(f)) { f.state = "idle"; f.combo = 0; }
+      break;
+    case "knockdown":
+      if (grounded(f) && --f.stun <= 0) { f.state = "getup"; f.t = 0; }
+      break;
+    case "getup":
+      if (f.t >= 24) { f.state = "idle"; f.combo = 0; }
+      break;
+  }
+
+  // physics
+  if (f.state !== "grabbed") {
+    f.x += f.vx;
+    if (!grounded(f) || f.vy < 0) {
+      f.vy += GRAVITY;
+      f.y += f.vy;
+      if (f.y >= GROUND) {
+        f.y = GROUND; f.vy = 0;
+        if (f.state === "jump") { f.state = "idle"; f.vx = 0; ev(s, { kind: "sfx", sfx: "land", who: k }); }
+        if (f.state === "knockdown" || f.state === "ko") { f.vx = 0; ev(s, { kind: "sfx", sfx: "slam" }); ev(s, { kind: "shake" }); }
+        if (f.state === "move" && moveOf(f)?.kind === "tarzan") f.vx = 0;
+      }
+    }
+    if ((f.state === "hitstun" || f.state === "blockstun") && grounded(f)) f.vx *= 0.82;
+  }
+  f.x = Math.max(WALL, Math.min(STAGE_W - WALL, f.x));
+}
+
+// Fighters can't stand inside each other.
+function separate(s: GameState) {
+  const [a, b] = s.p;
+  if (a.state === "grabbed" || b.state === "grabbed" || a.state === "knockdown" || b.state === "knockdown") return;
+  const minGap = (FIGHTERS[a.def].w + FIGHTERS[b.def].w) / 2;
+  // only when their bodies overlap vertically too (one can jump over the other)
+  if (Math.abs(a.y - b.y) > 120) return;
+  const gap = Math.abs(a.x - b.x);
+  if (gap >= minGap) return;
+  const push = (minGap - gap) / 2;
+  const dir = a.x <= b.x ? -1 : 1;
+  a.x += dir * push; b.x -= dir * push;
+  for (const f of [a, b]) f.x = Math.max(WALL, Math.min(STAGE_W - WALL, f.x));
+  // pinned against a wall: the other one moves
+  if (Math.abs(a.x - b.x) < minGap - 1) {
+    if (a.x <= WALL + 1 || a.x >= STAGE_W - WALL - 1) b.x = a.x - dir * minGap;
+    else a.x = b.x + dir * minGap;
+  }
+}
+
+interface Rect { x: number; y: number; w: number; h: number }
+const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+function hurtbox(f: FighterState): Rect {
+  const d = def(f);
+  // a knocked-down fighter lying on the floor can't be hit
+  const h = f.state === "knockdown" && grounded(f) ? 0 : f.crouching ? d.h * 0.62 : d.h;
+  return { x: f.x - d.w / 2, y: f.y - h, w: d.w, h };
+}
+
+function worldBox(f: FighterState, b: HitBox): Rect {
+  const x = f.facing === 1 ? f.x + b.x : f.x - b.x - b.w;
+  return { x, y: f.y + b.y, w: b.w, h: b.h };
+}
+
+const invulnerable = (f: FighterState) => {
+  if (f.state === "getup" || f.state === "ko" || f.state === "grabbed" || f.state === "intro") return true;
+  if (f.state === "knockdown" && grounded(f)) return true;
+  const m = f.state === "move" ? moveOf(f) : null;
+  return !!(m?.invuln && f.t >= m.invuln[0] && f.t <= m.invuln[1]);
+};
+
+function blocking(f: FighterState, attackerX: number, level: HitDef["level"]): boolean {
+  if (level === "grab") return false;
+  if (!grounded(f)) return false;
+  if (!(free(f) || f.state === "blockstun")) return false;
+  const i = f.prev;
+  const holdingBack = attackerX > f.x ? i.left : i.right;
+  if (!holdingBack) return false;
+  if (level === "low") return i.down;
+  if (level === "overhead") return !i.down;
+  return true;
+}
+
+function hits(s: GameState) {
+  for (const k of [0, 1] as const) {
+    const a = s.p[k], v = s.p[1 - k];
+    if (a.state !== "move") continue;
+    const m = moveOf(a);
+    if (!m?.hit || !m.active) continue;
+    if (a.t < m.active[0] || a.t > m.active[1]) continue;
+    const every = m.hit.rehitEvery;
+    if (a.hitsThisMove > 0 && (!every || a.t - a.lastHitT < every)) continue;
+    if (invulnerable(v)) continue;
+    if (!overlap(worldBox(a, m.hit.box), hurtbox(v))) continue;
+    if (m.kind === "grab") {
+      // a grab needs the victim on the ground and not already being hit
+      if (!grounded(v) || v.state === "hitstun") continue;
+      a.hitsThisMove++; a.lastHitT = a.t;
+      v.state = "grabbed"; v.moveId = null; v.t = 0; v.vx = 0; v.vy = 0;
+      a.moveId = "slam"; a.t = 0;
+      ev(s, { kind: "sfx", sfx: "handshake", who: k });
+      continue;
+    }
+    let hit = m.hit;
+    if (m.kind === "absorb") hit = { ...hit, damage: hit.damage + a.stored * 1.3 };
+    a.hitsThisMove++; a.lastHitT = a.t;
+    if (m.kind === "absorb") ev(s, { kind: "sfx", sfx: "release", who: k });
+    const landed = apply(s, k, a.x, hit, v, m.cost ? "super" : hit.damage >= 90 ? "heavy" : "light");
+    if (landed && m.kind === "rush") { a.moveId = "flurry"; a.t = 0; v.state = "hitstun"; v.stun = 60; v.vx = 0; }
+  }
+}
+
+/** Hit or block. Returns true when it hit. */
+function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterState, weight: "light" | "heavy" | "super"): boolean {
+  const a = s.p[k];
+  const dir = fromX <= v.x ? 1 : -1;
+  // Indy's absorb stance takes the hit without flinching
+  if (v.state === "move" && v.moveId && def(v).moves[v.moveId]?.kind === "absorb" && v.t >= 4 && v.t < 50 && hit.level !== "grab") {
+    const dmg = Math.round(hit.damage * 0.5);
+    v.hp -= dmg; v.stored += hit.damage; v.absorbed++;
+    v.meter = Math.min(MAX_METER, v.meter + dmg);
+    ev(s, { kind: "sfx", sfx: "absorb", who: (1 - k) as 0 | 1 });
+    ev(s, { kind: "block", x: v.x, y: v.y - 120 });
+    s.freeze = 5;
+    if (v.absorbed >= 2) v.t = 50; // full: pay it back now
+    return false;
+  }
+  if (blocking(v, fromX, hit.level)) {
+    const chip = Math.round(hit.damage * (weight === "super" ? 0.25 : 0.1));
+    v.hp -= chip;
+    v.state = "blockstun"; v.stun = hit.blockstun; v.vx = dir * hit.push * 0.6; v.moveId = null;
+    a.meter = Math.min(MAX_METER, a.meter + hit.damage * 0.2);
+    v.meter = Math.min(MAX_METER, v.meter + hit.damage * 0.3);
+    ev(s, { kind: "block", x: v.x - dir * 20, y: v.y - 110 });
+    ev(s, { kind: "sfx", sfx: "block" });
+    s.freeze = 4;
+    return false;
+  }
+  const scale = Math.max(0.4, 1 - 0.12 * v.combo);
+  const dmg = Math.round(hit.damage * scale);
+  v.hp -= dmg;
+  v.combo++;
+  a.meter = Math.min(MAX_METER, a.meter + dmg * 0.7);
+  v.meter = Math.min(MAX_METER, v.meter + dmg * 0.5);
+  v.moveId = null; v.t = 0;
+  if (hit.knockdown || !grounded(v)) {
+    v.state = "knockdown"; v.stun = 40; v.vy = hit.launch ?? -9; v.vx = dir * Math.max(5, hit.push * 0.6);
+    v.y = Math.min(v.y, GROUND - 1);
+  } else {
+    v.state = "hitstun"; v.stun = hit.hitstun; v.vx = dir * hit.push;
+  }
+  // against the wall the attacker is pushed back instead
+  if (v.x <= WALL + 2 || v.x >= STAGE_W - WALL - 2) a.vx = -dir * hit.push * 0.7;
+  s.freeze = weight === "super" ? 14 : weight === "heavy" ? 9 : 6;
+  ev(s, { kind: "hit", x: v.x - dir * 15, y: v.y - (v.crouching ? 70 : 120), big: weight !== "light", who: (1 - k) as 0 | 1 });
+  ev(s, { kind: "sfx", sfx: weight === "light" ? "hit" : "heavyHit" });
+  if (weight !== "light") ev(s, { kind: "shake", big: weight === "super" });
+  return true;
+}
+
+// Malik's super, once it connects: five blows, the last one launches.
+function flurry(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
+  f.vx = 0;
+  o.x = f.x + f.facing * 80;
+  if (f.t % 10 === 0 && f.t <= 50) {
+    const last = f.t === 50;
+    o.hp -= last ? 96 : 56;
+    o.state = last ? "knockdown" : "hitstun";
+    o.stun = last ? 50 : 30;
+    if (last) { o.vy = -12; o.vx = f.facing * 9; o.y = GROUND - 1; }
+    s.freeze = last ? 16 : 4;
+    ev(s, { kind: "hit", x: o.x - f.facing * 15, y: o.y - 120 - (f.t % 20), big: true, who: (1 - k) as 0 | 1 });
+    ev(s, { kind: "sfx", sfx: "heavyHit" });
+    ev(s, { kind: "shake", big: last });
+  }
+}
+
+// Indy's handshake, once it grabs: a slam.
+function slam(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
+  f.vx = 0;
+  if (f.t < 26) { o.x = f.x + f.facing * 70; o.y = GROUND - Math.sin((f.t / 26) * Math.PI) * 90; }
+  if (f.t === 26) {
+    o.y = GROUND; o.hp -= 130; o.state = "knockdown"; o.stun = 46; o.vy = -6; o.vx = f.facing * 4; o.y = GROUND - 1;
+    s.freeze = 10;
+    ev(s, { kind: "hit", x: o.x, y: GROUND - 40, big: true, who: (1 - k) as 0 | 1 });
+    ev(s, { kind: "sfx", sfx: "slam" });
+    ev(s, { kind: "shake", big: true });
+    f.meter = Math.min(MAX_METER, f.meter + 90);
+  }
+}
+
+function spawn(s: GameState, k: 0 | 1, f: FighterState, p: ProjectileDef) {
+  s.proj.push({
+    owner: k, def: p, x: f.x + p.x * f.facing, y: f.y + p.y, vx: p.vx * f.facing, vy: p.vy ?? 0,
+    age: 0, hitsLeft: p.hits, facing: f.facing, cool: 0,
+  });
+  if (p.kind === "goat") ev(s, { kind: "sfx", sfx: "goat", who: k });
+  if (p.kind === "coin") ev(s, { kind: "sfx", sfx: "coin", who: k });
+}
+
+function projectiles(s: GameState) {
+  for (const p of s.proj) {
+    p.age++;
+    if (p.cool > 0) p.cool--;
+    p.vy += p.def.gravity ?? 0;
+    p.x += p.vx; p.y += p.vy;
+    if (p.def.bounce && p.y > GROUND - p.def.h / 2) {
+      p.y = GROUND - p.def.h / 2; p.vy = -Math.abs(p.vy) * p.def.bounce;
+      if (Math.abs(p.vy) < 2) p.vy = -5; // coins keep hopping
+    } else if (p.y > GROUND - p.def.h / 2) { p.y = GROUND - p.def.h / 2; p.vy = 0; }
+  }
+  // opposing projectiles cancel each other (the stampede runs through everything)
+  for (const a of s.proj) for (const b of s.proj) {
+    if (a.owner >= b.owner || a.hitsLeft <= 0 || b.hitsLeft <= 0) continue;
+    if (!overlap(pRect(a), pRect(b))) continue;
+    if (a.def.kind !== "stampede") a.hitsLeft--;
+    if (b.def.kind !== "stampede") b.hitsLeft--;
+    ev(s, { kind: "block", x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  }
+  for (const p of s.proj) {
+    if (p.hitsLeft <= 0 || p.cool > 0) continue;
+    const v = s.p[1 - p.owner];
+    if (invulnerable(v) || !overlap(pRect(p), hurtbox(v))) continue;
+    p.hitsLeft--;
+    p.cool = p.def.hit.rehitEvery ?? 999;
+    const weight = p.def.kind === "stampede" ? "super" : p.def.hit.damage >= 90 ? "heavy" : "light";
+    apply(s, p.owner, p.x - p.vx * 10, p.def.hit, v, weight);
+    if (weight === "super") s.freeze = 3;
+  }
+  s.proj = s.proj.filter((p) => p.hitsLeft > 0 && p.age < p.def.life && p.x > -200 && p.x < STAGE_W + 200);
+}
+
+const pRect = (p: Projectile): Rect => ({ x: p.x - p.def.w / 2, y: p.y - p.def.h / 2, w: p.def.w, h: p.def.h });
+
+function checkHealth(s: GameState, k: 0 | 1) {
+  const f = s.p[k];
+  if (f.hp < 0 && s.phase !== "fight") f.hp = 0;
+  const d = def(f);
+  if (s.phase !== "fight") return;
+  if (f.hp <= 0 && d.lines.revive && !f.reviveUsed) {
+    // Malik: "Bimari itni jaldi nahi jaati." Once a match he gets back up.
+    f.reviveUsed = true; f.hp = 150;
+    line(s, k, d.lines.revive);
+    ev(s, { kind: "flash", who: k });
+    return;
+  }
+  if (f.hp <= 0) {
+    f.hp = 0;
+    f.state = "ko"; f.moveId = null; f.vy = -10; f.vx = (s.p[1 - k].x < f.x ? 1 : -1) * 6; f.y = Math.min(f.y, GROUND - 1);
+    s.phase = "ko"; s.phaseT = 0;
+    s.roundWinner = (1 - k) as 0 | 1;
+    s.p[1 - k].wins++;
+    s.freeze = 30;
+    ev(s, { kind: "ko", who: k });
+    ev(s, { kind: "sfx", sfx: "ko" });
+    ev(s, { kind: "shake", big: true });
+    return;
+  }
+  if (!f.lowHpSaid && f.hp < MAX_HP * 0.25 && d.lines.lowHp) { f.lowHpSaid = true; line(s, k, d.lines.lowHp); }
+}
+
+function timeOver(s: GameState) {
+  const [a, b] = s.p;
+  s.phase = "ko"; s.phaseT = 0;
+  if (a.hp === b.hp) s.roundWinner = -1;
+  else { const w = a.hp > b.hp ? 0 : 1; s.roundWinner = w; s.p[w].wins++; }
+  ev(s, { kind: "ko" });
+}
+
+function endRound(s: GameState) {
+  s.phase = "roundEnd"; s.phaseT = 0;
+  const w = s.roundWinner;
+  for (const k of [0, 1] as const) {
+    const f = s.p[k];
+    f.moveId = null; f.vx = 0;
+    if (f.state === "ko") continue;
+    f.state = w === k ? "victory" : w === -1 ? "idle" : "defeat";
+    f.t = 0;
+  }
+}
+
+/** For the renderer: which animation a fighter is in, and how far through it. */
+export function animOf(f: FighterState): { anim: string; t: number; len: number } {
+  if (f.state === "move") { const m = moveOf(f)!; return { anim: m.anim, t: f.t, len: m.frames }; }
+  if (f.state === "jump") return { anim: "jump", t: f.t, len: 50 };
+  if (f.state === "crouch") return { anim: "crouch", t: f.t, len: 30 };
+  if (f.state === "walk") return { anim: "walk", t: f.t, len: 40 };
+  if (f.state === "hitstun") return { anim: "hurt", t: f.t, len: 20 };
+  if (f.state === "blockstun") return { anim: f.crouching ? "crouchBlock" : "block", t: f.t, len: 14 };
+  if (f.state === "knockdown" || f.state === "ko") return { anim: "knockdown", t: f.t, len: 60 };
+  if (f.state === "getup") return { anim: "getup", t: f.t, len: 24 };
+  if (f.state === "grabbed") return { anim: "grabbed", t: f.t, len: 30 };
+  if (f.state === "victory") return { anim: "victory", t: f.t, len: 90 };
+  if (f.state === "defeat") return { anim: "defeat", t: f.t, len: 90 };
+  if (f.state === "intro") return { anim: "intro", t: f.t, len: 120 };
+  return { anim: "idle", t: f.t, len: 60 };
+}
+
+export { moveOf };

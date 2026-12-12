@@ -43,3 +43,6 @@ mods/LOS6 Playtest Maps/
 # printed team books and other local printouts (apps/hub/scripts/print-teambooks.mjs)
 printouts/
 
+
+# raw Nano Banana downloads for the fighting game (processed copies live in apps/hub/public/fight; tools in videos/fighter)
+/Game/

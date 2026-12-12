@@ -1,0 +1,182 @@
+// Sound for the fight: the voice lines (clips in /fight/audio), sound effects and the announcer (/fight/sfx, made
+// with ElevenLabs by videos/fighter/tools/sfx.mjs and announcer.mjs), and the stage's loops (crowd, torches, dhol).
+// If a sound file is missing, a synthesised stand-in plays. One voice line per fighter at a time.
+import { LINES } from "./fighters";
+import type { Sfx } from "./types";
+
+export class FightAudio {
+  ctx: AudioContext | null = null;
+  private clips = new Map<string, AudioBuffer>();
+  private voice: [AudioBufferSourceNode | null, AudioBufferSourceNode | null] = [null, null];
+  private master!: GainNode;
+  muted = false;
+  private files = new Map<string, AudioBuffer>();
+  private loops: AudioBufferSourceNode[] = [];
+  private lastCrowd = 0;
+
+  constructor(private base: string) {}
+
+  /** Each sound kind and the files it picks from at random. */
+  static readonly FILES: Partial<Record<Sfx, string[]>> = {
+    whoosh: ["whoosh-1", "whoosh-2"], hit: ["hit-1", "hit-2"], heavyHit: ["heavy-1", "heavy-2"], block: ["block"],
+    goat: ["goat-1", "goat-2"], buzz: ["mosquitoes"], coin: ["coins"], ko: ["ko"], bell: ["bell"], stampede: ["stampede"],
+    slam: ["slam"], absorb: ["absorb"], jump: ["jump"], land: ["land"], grab: ["grab"], vine: ["vine"], super: ["super"],
+    release: ["release"], handshake: ["handshake"],
+  };
+  static readonly OTHER = ["crowd-loop", "torch-loop", "dhol-loop", "forest-loop", "desert-loop", "coast-loop", "cheer", "ooh", "roar", "pigeons",
+    "ann-round-1", "ann-round-2", "ann-round-final", "ann-laro", "ann-ko", "ann-time", "ann-perfect", "ann-win-malik", "ann-win-indy", "ann-title"];
+
+  /** Call from a click or key press (browsers only allow sound after one). */
+  async start() {
+    if (this.ctx) { if (this.ctx.state === "suspended") await this.ctx.resume(); return; }
+    this.ctx = new AudioContext();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.9;
+    this.master.connect(this.ctx.destination);
+    const load = async (url: string, into: Map<string, AudioBuffer>, id: string) => {
+      try {
+        const r = await fetch(url);
+        if (!r.ok || !r.headers.get("content-type")?.includes("audio")) return;
+        into.set(id, await this.ctx!.decodeAudioData(await r.arrayBuffer()));
+      } catch { /* a missing file just falls back */ }
+    };
+    const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...FightAudio.OTHER] as string[];
+    await Promise.all([
+      ...Object.keys(LINES).map((id) => load(`${this.base}/fight/audio/${id}.mp3`, this.clips, id)),
+      ...sfx.map((id) => load(`${this.base}/fight/sfx/${id}.mp3`, this.files, id)),
+    ]);
+  }
+
+  /** Play a sound file once. */
+  play(id: string, gain = 1, rate = 1) {
+    const ctx = this.ctx, buf = this.files.get(id);
+    if (!ctx || !buf || this.muted) return false;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
+    const g = ctx.createGain(); g.gain.value = gain;
+    src.connect(g).connect(this.master); src.start();
+    return true;
+  }
+
+  /** The announcer: "round-1", "laro", "ko", "win-malik"… */
+  announce(id: string) { this.play(`ann-${id}`, 1.25); }
+
+  /** The crowd reacts (at most every 0.8 s, so a combo doesn't stack them). */
+  crowd(kind: "cheer" | "ooh" | "roar") {
+    const now = this.ctx?.currentTime ?? 0;
+    if (kind !== "roar" && now - this.lastCrowd < 0.8) return;
+    this.lastCrowd = now;
+    this.play(kind, kind === "roar" ? 0.7 : 0.45);
+  }
+
+  /** The stage's background loops: the crowd's murmur, the torches, a soft dhol. */
+  private stageLoops: [string, number][] = [["crowd-loop", 0.32], ["torch-loop", 0.12], ["dhol-loop", 0.1]];
+  /** The stage's own loops (stages.ts). */
+  setStageLoops(loops: [string, number][]) { this.stageLoops = loops; }
+  startLoops() {
+    this.stopLoops();
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return;
+    for (const [id, gain] of this.stageLoops) {
+      const buf = this.files.get(id);
+      if (!buf) continue;
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const g = ctx.createGain(); g.gain.value = gain;
+      src.connect(g).connect(this.master); src.start(0, Math.random() * buf.duration);
+      this.loops.push(src);
+    }
+  }
+  stopLoops() {
+    for (const l of this.loops) try { l.stop(); } catch { /* ended */ }
+    this.loops = [];
+  }
+
+  /** The game's intro sound (Malik humming the AoE theme), played once when the game opens. */
+  private introPlayed = false;
+  intro() {
+    if (this.introPlayed) return;
+    this.introPlayed = true;
+    // the announcer calls the game's name, then Malik hums the AoE theme
+    this.announce("title");
+    setTimeout(() => this.line("game-intro", 0), 1700);
+  }
+
+  /** Seconds a clip lasts (for how long its caption stays up). */
+  length = (id: string) => this.clips.get(id)?.duration ?? 2;
+
+  line(id: string, who: 0 | 1) {
+    const ctx = this.ctx, buf = this.clips.get(id);
+    if (!ctx || !buf || this.muted) return;
+    try { this.voice[who]?.stop(); } catch { /* already ended */ }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = 1.15;
+    src.connect(g).connect(this.master);
+    src.start();
+    this.voice[who] = src;
+  }
+
+  setMuted(m: boolean) {
+    this.muted = m;
+    if (m) { for (const v of this.voice) try { v?.stop(); } catch { /* ended */ } this.stopLoops(); }
+  }
+
+  sfx(kind: Sfx) {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return;
+    // the generated sound, a random take with a little pitch variety
+    const files = FightAudio.FILES[kind]?.filter((id) => this.files.has(id));
+    if (files?.length) {
+      const quiet = kind === "whoosh" || kind === "jump" || kind === "land" ? 0.55 : kind === "buzz" ? 0.5 : 0.9;
+      this.play(files[Math.floor(Math.random() * files.length)], quiet, 0.94 + Math.random() * 0.12);
+      return;
+    }
+    const t = ctx.currentTime;
+    const out = this.master;
+    const noise = (dur: number, from: number, to: number, gain: number, type: BiquadFilterType = "bandpass") => {
+      const len = Math.ceil(ctx.sampleRate * dur);
+      const b = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const s = ctx.createBufferSource(); s.buffer = b;
+      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+      const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      s.connect(f).connect(g).connect(out); s.start(t);
+    };
+    const tone = (type: OscillatorType, f0: number, f1: number, dur: number, gain: number, delay = 0) => {
+      const o = ctx.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f0, t + delay); o.frequency.exponentialRampToValueAtTime(f1, t + delay + dur);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + delay); g.gain.exponentialRampToValueAtTime(gain, t + delay + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + delay + dur);
+      o.connect(g).connect(out); o.start(t + delay); o.stop(t + delay + dur + 0.05);
+      return o;
+    };
+    switch (kind) {
+      case "whoosh": noise(0.16, 800, 3000, 0.25); break;
+      case "hit": noise(0.09, 2500, 600, 0.6); tone("sine", 180, 60, 0.12, 0.6); break;
+      case "heavyHit": noise(0.16, 1800, 300, 0.8); tone("sine", 140, 40, 0.22, 0.9); break;
+      case "block": tone("square", 900, 600, 0.06, 0.18); noise(0.05, 4000, 2000, 0.25); break;
+      case "slam": tone("sine", 90, 30, 0.35, 1); noise(0.3, 600, 100, 0.6, "lowpass"); break;
+      case "ko": tone("sine", 110, 30, 0.9, 1); noise(0.6, 900, 80, 0.7, "lowpass"); break;
+      case "bell": for (const [f, d] of [[880, 0], [1320, 0], [880, 0.35]] as const) tone("triangle", f, f * 0.98, 0.8, 0.25, d); break;
+      case "coin": tone("square", 1760, 1760, 0.06, 0.12); tone("square", 2637, 2637, 0.18, 0.12, 0.06); break;
+      case "absorb": tone("sawtooth", 220, 440, 0.25, 0.12); break;
+      case "goat": case "stampede": {
+        // a bleat: a wobbling nasal tone
+        const n = kind === "stampede" ? 4 : 1;
+        for (let i = 0; i < n; i++) {
+          const o = tone("sawtooth", 520 + i * 60, 470 + i * 50, 0.55, 0.12, i * 0.18);
+          const lfo = ctx.createOscillator(); lfo.frequency.value = 18;
+          const lg = ctx.createGain(); lg.gain.value = 40; lfo.connect(lg).connect(o.frequency);
+          lfo.start(t + i * 0.18); lfo.stop(t + i * 0.18 + 0.6);
+        }
+        if (kind === "stampede") noise(1.2, 300, 120, 0.5, "lowpass");
+        break;
+      }
+      case "buzz": {
+        const o = tone("sawtooth", 620, 600, 1.2, 0.05);
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 9;
+        const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + 1.3);
+        break;
+      }
+    }
+  }
+}

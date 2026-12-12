@@ -67,6 +67,8 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   // the page an admin's sign-in QR opens (lib/loginPass.ts)
   "/qr": lazy(() => retryImport(() => import("./pages/QrSignIn")).then((m) => ({ default: m.QrSignInPage }))),
   "/scouting": lazy(() => retryImport(() => import("./pages/ScoutResults")).then((m) => ({ default: m.ScoutResultsPage }))),
+  // Wehle Warriors, the community fighting game (src/game/fight)
+  "/fight": lazy(() => retryImport(() => import("./pages/fight/Fight")).then((m) => ({ default: m.FightPage }))),
 };
 
 // the help wiki: /help and /help/<page>

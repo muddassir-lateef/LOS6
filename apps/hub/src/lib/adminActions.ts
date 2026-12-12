@@ -108,6 +108,33 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
       },
     },
     {
+      id: "fightsounds.read", label: "Look up the fight game's sound changes", risk: "safe", description: "The sound board's changes to the Wehle Warriors game (/fight?sounds): replaced files, trims (start, cut), volumes, uploaded sounds, and moves whose sound effect or voice line was swapped. Read-only.",
+      run: async () => {
+        const row = must(await supabase.from("fight_config").select("data, updated_at").eq("id", "sounds").maybeSingle()) as { data: Record<string, Record<string, unknown>>; updated_at: string } | null;
+        const d = row?.data ?? {};
+        return out("Fight sounds", [{ updated: row?.updated_at, replaced: Object.keys(d.files ?? {}), starts: d.starts, cuts: d.cuts, volumes: d.gains, uploads: Object.values(d.custom ?? {}).map((c) => (c as { label: string }).label), moves: d.moves }]);
+      },
+    },
+    {
+      id: "fightsounds.reset", label: "Reset the fight game's sounds", risk: "sensitive", description: "Undoes sound board changes in the Wehle Warriors game. what: 'all' (everything back to the game's own sounds), or one key from fightsounds.read: a sound ('sfx/guitar-riff', 'audio/malik-goat') or a move ('malik.goat').",
+      params: [{ name: "what", type: "string", description: "'all', a sound key or a move key" }],
+      run: async (a) => {
+        const what = String(a?.what ?? "");
+        const row = must(await supabase.from("fight_config").select("data").eq("id", "sounds").maybeSingle()) as { data: Record<string, Record<string, unknown>> } | null;
+        const old = row?.data ?? {};
+        const next: Record<string, Record<string, unknown>> = JSON.parse(JSON.stringify(old));
+        if (what === "all") for (const k of ["files", "starts", "cuts", "gains", "moves"]) next[k] = {};
+        else {
+          let hit = false;
+          for (const k of ["files", "starts", "cuts", "gains", "moves"]) if (next[k] && what in next[k]) { delete next[k][what]; hit = true; }
+          if (!hit) return `Nothing changed for ${what}.`;
+        }
+        must(await supabase.from("fight_config").update({ data: next, updated_at: new Date().toISOString() }).eq("id", "sounds"));
+        offerUndo(`Fight sounds reset: ${what}`, async () => { must(await supabase.from("fight_config").update({ data: old }).eq("id", "sounds")); });
+        return what === "all" ? "All fight sounds are back to the game's own." : `Reset ${what}.`;
+      },
+    },
+    {
       id: "castervote.set", label: "Open, close or reveal the current caster vote", risk: "sensitive", description: "For the round on now (round 1 best caster, round 2 runner-up): open: everyone can vote; closed: voting stops; revealed: the result shows in the app and on the Champions scene.",
       params: [{ name: "status", type: "string", description: "New state", enum: ["open", "closed", "revealed"] }],
       run: async (a) => {

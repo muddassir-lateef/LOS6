@@ -58,8 +58,7 @@ export function Watch({ audio, room }: { audio: FightAudio; room: string }) {
             step(s, unpack(client.inputs[f * 2]), unpack(client.inputs[f * 2 + 1]));
             f++;
             for (const e of s.events) {
-              if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
-              if (e.kind === "line" && e.line) audio.line(e.line, e.who ?? 0);
+              audio.handle(e, s);
               if (e.kind === "round") audio.announce(s.roundsToWin === 1 || (s.p[0].wins === s.roundsToWin - 1 && s.p[1].wins === s.roundsToWin - 1) ? "round-final" : s.round === 1 ? "round-1" : "round-2");
               if (e.kind === "fight") audio.announce("laro");
               if (e.kind === "ko") { audio.announce(e.who === undefined ? "time" : "ko"); audio.crowd("roar"); }

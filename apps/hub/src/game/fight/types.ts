@@ -150,6 +150,8 @@ export interface Projectile {
   facing: 1 | -1;
   /** frames until it can hit again (multi-hit) */
   cool: number;
+  /** damage multiplier from the thrower's repeats (see FighterState.power) */
+  power: number;
 }
 
 export type Phase = "intro" | "ready" | "fight" | "ko" | "roundEnd" | "matchEnd";
@@ -192,8 +194,20 @@ export interface FighterState {
   dirDown: number;
   dirFwd: number;
   dirBack: number;
-  /** MSultanr's rage ("Rola"): frames left of extra damage and speed */
+  /** MSultanr's rage ("Rola"): counts down through the rage, then the wait before it can be used again (see sim RAGE_*) */
   rage: number;
+  /** frames left in which this fighter can't be thrown or grabbed (just got up, or just out of hit/blockstun) */
+  noThrow: number;
+  /** anti-spam: the special last used, how many times in a row, and when; power is the current move's damage
+   *  multiplier (the same special again and again within 3 s gets weaker) */
+  staleMove: string;
+  staleN: number;
+  staleAt: number;
+  power: number;
+  /** an air attack has been used in this jump (one a jump) */
+  airUsed: boolean;
+  /** the taunt has already paid its meter this round */
+  tauntPaid: boolean;
   /** double-tap timers (frames left to tap again): forward runs, back backsteps */
   tapF: number;
   tapB: number;
@@ -214,8 +228,8 @@ export interface Line {
 }
 
 export interface GameEvent {
-  kind: "sfx" | "line" | "hit" | "block" | "ko" | "round" | "fight" | "shake" | "flash" | "focus";
-  /** focus: the move being performed */
+  kind: "sfx" | "line" | "hit" | "block" | "ko" | "round" | "fight" | "shake" | "flash" | "focus" | "move";
+  /** focus, move: the move being performed (sfx, line: set when it's the sound of a move starting) */
   move?: string;
   sfx?: Sfx;
   line?: string;

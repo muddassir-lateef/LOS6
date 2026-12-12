@@ -2,6 +2,7 @@
 // with missing fighters, stages or sound. Images go into the renderer's cache; sounds into audioCache (decoded later,
 // when the browser allows sound).
 import { audioCache, audioUrls } from "./audio";
+import { loadSoundConfig } from "./soundConfig";
 import { loadSprites, preloadImg, spriteUrl } from "./render";
 import { ROSTER } from "./fighters";
 import { STAGES } from "./stages";
@@ -30,6 +31,8 @@ async function crowdUrls(base: string): Promise<string[]> {
 /** Load everything; onProgress after each file. Resolves with the files that failed (empty when all is well). */
 export async function preloadAll(base: string, onProgress: (p: Progress) => void): Promise<string[]> {
   const failed: string[] = [];
+  // the sound board's settings first: they can swap which sound files to fetch
+  await loadSoundConfig();
   // the manifests say which sprite files there are
   const lists = await Promise.allSettled([...FIGHTER_IDS.map((id) => loadSprites(id, base)), crowdUrls(base)]);
   const images: string[] = [];

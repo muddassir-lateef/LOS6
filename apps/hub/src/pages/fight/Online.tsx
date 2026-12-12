@@ -243,8 +243,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
         const events = ses.advance();
         const s = ses.state;
         for (const e of events) {
-          if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
-          if (e.kind === "line" && e.line) audio.line(e.line, e.who ?? 0);
+          audio.handle(e, s);
           if (e.kind === "round") audio.announce(s.roundsToWin === 1 || (s.p[0].wins === s.roundsToWin - 1 && s.p[1].wins === s.roundsToWin - 1) ? "round-final" : s.round === 1 ? "round-1" : "round-2");
           if (e.kind === "fight") audio.announce("laro");
           if (e.kind === "ko") { audio.announce(e.who === undefined ? "time" : "ko"); audio.crowd("roar"); }

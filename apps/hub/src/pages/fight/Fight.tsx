@@ -215,8 +215,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
         const i1: Input = bot.think(s);
         step(s, i0, i1);
         for (const e of s.events) {
-          if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
-          if (e.kind === "line" && e.line) audio.line(e.line, e.who ?? 0);
+          audio.handle(e, s);
           // the announcer and the crowd
           if (e.kind === "round") audio.announce(s.roundsToWin === 1 || (s.p[0].wins === s.roundsToWin - 1 && s.p[1].wins === s.roundsToWin - 1) ? "round-final" : s.round === 1 ? "round-1" : "round-2");
           if (e.kind === "fight") audio.announce("laro");

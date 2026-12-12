@@ -10,7 +10,8 @@ function normals(o: { reach: number; heavyReach: number; dmg: number }): Record<
     light: { id: "light", anim: "light", frames: 18, active: [5, 8], sfx: "whoosh",
       hit: hit({ box: { x: 30, y: -150, w: o.reach, h: 40 }, damage: o.dmg, hitstun: 16, blockstun: 10, push: 5 }) },
     heavy: { id: "heavy", anim: "heavy", frames: 32, active: [10, 14], sfx: "whoosh",
-      hit: hit({ box: { x: 30, y: -130, w: o.heavyReach, h: 60 }, damage: o.dmg * 2.2, hitstun: 24, blockstun: 16, push: 12 }) },
+      // reaches up over the head as well: the anti-air answer to a jump-in
+      hit: hit({ box: { x: 30, y: -215, w: o.heavyReach, h: 145 }, damage: o.dmg * 2.2, hitstun: 24, blockstun: 16, push: 12 }) },
     crouchLight: { id: "crouchLight", anim: "crouchLight", frames: 18, active: [5, 8], sfx: "whoosh",
       hit: hit({ box: { x: 30, y: -40, w: o.reach, h: 40 }, damage: o.dmg * 0.8, level: "low", hitstun: 15, blockstun: 10, push: 5 }) },
     crouchHeavy: { id: "crouchHeavy", anim: "crouchHeavy", frames: 38, active: [11, 15], sfx: "whoosh",
@@ -18,7 +19,7 @@ function normals(o: { reach: number; heavyReach: number; dmg: number }): Record<
     airLight: { id: "airLight", anim: "airLight", frames: 20, active: [4, 12], air: true, sfx: "whoosh",
       hit: hit({ box: { x: 20, y: -110, w: o.reach, h: 50 }, damage: o.dmg * 0.9, level: "overhead", hitstun: 18, blockstun: 10 }) },
     airHeavy: { id: "airHeavy", anim: "airHeavy", frames: 26, active: [7, 14], air: true, sfx: "whoosh",
-      hit: hit({ box: { x: 20, y: -80, w: o.heavyReach, h: 60 }, damage: o.dmg * 1.9, level: "overhead", hitstun: 22, blockstun: 14 }) },
+      hit: hit({ box: { x: 20, y: -80, w: Math.min(o.heavyReach, 115), h: 60 }, damage: o.dmg * 1.9, level: "overhead", hitstun: 22, blockstun: 14 }) },
   };
 }
 
@@ -35,9 +36,9 @@ export const MALIK: FighterDef = {
       projectile: { kind: "goat", x: 60, y: -120, vx: 7.5, vy: -2, gravity: 0.08, life: 200, hits: 1, w: 70, h: 50,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 110, knockdown: true, blockstun: 18, push: 10 }) } },
     // Special + forward: the Tarzan swing. Leaps in and kicks; an overhead (block it standing).
-    tarzan: { id: "tarzan", anim: "special2", frames: 52, kind: "tarzan", line: "malik-tarzan",
+    tarzan: { id: "tarzan", anim: "special2", frames: 56, kind: "tarzan", line: "malik-tarzan",
       move: { from: 6, to: 40, vx: 9.5, vy: -13 }, active: [22, 42],
-      hit: hit({ box: { x: 10, y: -90, w: 110, h: 80 }, damage: 120, level: "overhead", knockdown: true, blockstun: 18, push: 14 }) },
+      hit: hit({ box: { x: 10, y: -90, w: 110, h: 80 }, damage: 110, level: "overhead", knockdown: true, blockstun: 18, push: 14 }) },
     // Special + down: the mosquito cloud. Slow, lingers, hits 4 times for chip damage.
     machar: { id: "machar", anim: "special3", frames: 40, throwAt: 16, line: "malik-machar", sfx: "buzz",
       projectile: { kind: "mosquito", x: 70, y: -140, vx: 2.4, life: 200, hits: 4, w: 110, h: 90,
@@ -60,18 +61,19 @@ export const INDY: FighterDef = {
   colors: { body: "#3a4d8f", trim: "#e2b33c", skin: "#b97b52", hair: "#1c1410", legs: "#2b2b33" },
   walk: 4.6, backWalk: 3.8, jumpV: -17.5, jumpX: 6, w: 66, h: 192,
   moves: {
-    ...normals({ reach: 85, heavyReach: 110, dmg: 42 }),
+    ...normals({ reach: 88, heavyReach: 112, dmg: 47 }),
     // Special: the Indy Coin toss. One coin, flipped in a bouncing arc at body height: block it standing or crouching.
-    coins: { id: "coins", anim: "special1", frames: 46, throwAt: 12, line: "indy-boom", sfx: "coin",
+    coins: { id: "coins", anim: "special1", frames: 40, throwAt: 12, line: "indy-boom", sfx: "coin",
       projectile: { kind: "coin", x: 50, y: -110, vx: 7, vy: -5, gravity: 0.32, bounce: 0.55, life: 150, hits: 1, w: 34, h: 34,
-        hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 60, level: "mid", hitstun: 16, blockstun: 10, push: 5 }) } },
+        hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 75, level: "mid", hitstun: 16, blockstun: 10, push: 5 }) } },
     // Special + forward: "Haan, tu aa na zara." Offers a handshake; if it grabs, a slam. Can't be blocked; jump it.
     handshake: { id: "handshake", anim: "special2", frames: 44, kind: "grab", line: "indy-handshake",
-      move: { from: 4, to: 16, vx: 4 }, active: [12, 18],
-      hit: hit({ box: { x: 20, y: -170, w: 75, h: 150 }, damage: 100, level: "grab", knockdown: true, push: 0 }) },
+      move: { from: 4, to: 14, vx: 5 }, active: [10, 18],
+      hit: hit({ box: { x: 20, y: -170, w: 75, h: 150 }, damage: 120, level: "grab", knockdown: true, push: 0 }) },
     // Special + down: "Main toh paida hi is cheez ke liye hoon." Takes up to 2 hits without flinching (half
-    // damage), stores the damage, and pays it back with one big punch.
-    absorb: { id: "absorb", anim: "special3", frames: 70, kind: "absorb", line: "indy-absorb", sfx: "absorb",
+    // damage), stores the damage, and pays it back with one big punch (only if it took something; supers and
+    // grabs go through it).
+    absorb: { id: "absorb", anim: "special3", frames: 62, kind: "absorb", line: "indy-absorb", sfx: "absorb",
       active: [56, 60],
       hit: hit({ box: { x: 30, y: -160, w: 110, h: 80 }, damage: 60, knockdown: true, blockstun: 18, push: 16 }) },
     // Super: "You poor person!" A goat stampede across the whole screen.
@@ -93,19 +95,19 @@ export const ZARYAB: FighterDef = {
   colors: { body: "#1d1d1f", trim: "#c9a227", skin: "#c58c5e", hair: "#151515", legs: "#27355a" },
   walk: 4.0, backWalk: 3.3, jumpV: -16.5, jumpX: 5.2, w: 72, h: 192,
   moves: {
-    ...normals({ reach: 135, heavyReach: 175, dmg: 40 }),
+    ...normals({ reach: 130, heavyReach: 160, dmg: 38 }),
     // Special: "Maar maar maar!" A burst of lance jabs, up to four hits.
-    neza: { id: "neza", anim: "special1", frames: 44, sfx: "lance", line: "zaryab-neza", active: [8, 32],
-      hit: hit({ box: { x: 30, y: -150, w: 175, h: 45 }, damage: 24, hitstun: 14, blockstun: 8, push: 3, rehitEvery: 7 }) },
+    neza: { id: "neza", anim: "special1", frames: 52, sfx: "lance", line: "zaryab-neza", active: [10, 26],
+      hit: hit({ box: { x: 30, y: -150, w: 155, h: 45 }, damage: 26, hitstun: 14, blockstun: 8, push: 3, rehitEvery: 7 }) },
     // Special + forward: whistles for his horse and charges through with the lance lowered.
     charge: { id: "charge", anim: "special2", frames: 62, sfx: "gallop", move: { from: 10, to: 44, vx: 13 }, active: [12, 44],
       hit: hit({ box: { x: 20, y: -190, w: 150, h: 170 }, damage: 120, knockdown: true, blockstun: 18, push: 14 }) },
-    // Special + down: the whirlwind. Spins the lance in front and overhead: an anti-air, several hits.
-    whirl: { id: "whirl", anim: "special3", frames: 52, sfx: "whoosh", active: [8, 42],
-      hit: hit({ box: { x: -20, y: -230, w: 175, h: 200 }, damage: 20, hitstun: 14, blockstun: 8, push: 4, rehitEvery: 8 }) },
+    // Special + down: the whirlwind. Spins the lance overhead: an anti-air, several hits (it goes over a crouch).
+    whirl: { id: "whirl", anim: "special3", frames: 60, sfx: "whoosh", active: [8, 38],
+      hit: hit({ box: { x: -20, y: -260, w: 165, h: 150 }, damage: 20, hitstun: 14, blockstun: 8, push: 4, rehitEvery: 8 }) },
     // Special + back: the pole vault. Plants the lance, vaults up and kicks down: an overhead.
-    vault: { id: "vault", anim: "special4", frames: 44, kind: "tarzan", sfx: "whoosh",
-      move: { from: 6, to: 30, vx: 8, vy: -12 }, active: [14, 32],
+    vault: { id: "vault", anim: "special4", frames: 50, kind: "tarzan", sfx: "whoosh",
+      move: { from: 8, to: 32, vx: 8, vy: -12 }, active: [19, 34],
       hit: hit({ box: { x: 10, y: -100, w: 110, h: 90 }, damage: 110, level: "overhead", knockdown: true, blockstun: 16, push: 12 }) },
     // Super: "Chal beta, ghar ja!" On horseback, the full tent-pegging run straight through the opponent.
     super: { id: "super", anim: "super", frames: 92, cost: 1000, sfx: "gallop", line: "zaryab-super", invuln: [0, 22], move: { from: 16, to: 72, vx: 15 }, active: [20, 72],
@@ -125,16 +127,16 @@ export const MSULTANR: FighterDef = {
   colors: { body: "#151515", trim: "#c0262d", skin: "#c48a5c", hair: "#101010", legs: "#1b1b1b" },
   walk: 4.4, backWalk: 3.6, jumpV: -17, jumpX: 5.6, w: 68, h: 188,
   moves: {
-    ...normals({ reach: 88, heavyReach: 112, dmg: 46 }),
+    ...normals({ reach: 88, heavyReach: 112, dmg: 44 }),
     // Special: a power chord. A sound wave flies across the screen.
-    chord: { id: "chord", anim: "special1", frames: 42, throwAt: 14, sfx: "riff", line: "msultanr-chord",
-      projectile: { kind: "chord", x: 70, y: -130, vx: 9, life: 120, hits: 1, w: 90, h: 110,
-        hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 80, hitstun: 20, blockstun: 12, push: 8 }) } },
+    chord: { id: "chord", anim: "special1", frames: 46, throwAt: 14, sfx: "riff", line: "msultanr-chord",
+      projectile: { kind: "chord", x: 70, y: -115, vx: 9, life: 120, hits: 1, w: 90, h: 80,
+        hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 70, hitstun: 20, blockstun: 12, push: 8 }) } },
     // Special + forward: "Yeh 1650 hai!" A jumping slam: an overhead.
-    slam1650: { id: "slam1650", anim: "special2", frames: 46, kind: "tarzan", sfx: "whoosh", line: "msultanr-slam",
-      move: { from: 4, to: 22, vx: 7, vy: -12 }, active: [16, 40],
-      hit: hit({ box: { x: 0, y: -90, w: 120, h: 90 }, damage: 120, level: "overhead", knockdown: true, blockstun: 16, push: 12 }) },
-    // Special + down: Rola. Ten seconds of rage: 30% more damage and faster feet.
+    slam1650: { id: "slam1650", anim: "special2", frames: 52, kind: "tarzan", sfx: "whoosh", line: "msultanr-slam",
+      move: { from: 6, to: 24, vx: 7, vy: -12 }, active: [20, 40],
+      hit: hit({ box: { x: 0, y: -90, w: 120, h: 90 }, damage: 105, level: "overhead", knockdown: true, blockstun: 16, push: 12 }) },
+    // Special + down: Rola. Ten seconds of rage: 30% more damage and faster feet, then 5 seconds before it can be used again.
     rola: { id: "rola", anim: "special3", frames: 50, kind: "rage", sfx: "chord", line: "msultanr-rola" },
     // Super: "Main nahi khel raha!" Smashes his guitar over the opponent.
     super: { id: "super", anim: "super", frames: 66, cost: 1000, sfx: "guitarSmash", line: "msultanr-super", invuln: [0, 16], move: { from: 4, to: 16, vx: 10 }, active: [16, 26],
@@ -155,13 +157,13 @@ export const IRTAZA: FighterDef = {
   walk: 4.3, backWalk: 3.5, jumpV: -17, jumpX: 5.5, w: 70, h: 192,
   moves: {
     ...normals({ reach: 86, heavyReach: 110, dmg: 44 }),
-    // Special: "So, Combo is almost dead!" A shout into the mic: a short-range sound wave that stuns.
-    shout: { id: "shout", anim: "special1", frames: 40, throwAt: 12, sfx: "radio", line: "irtaza-shout",
-      projectile: { kind: "shout", x: 70, y: -140, vx: 11, life: 60, hits: 1, w: 100, h: 120,
+    // Special: "So, Combo is almost dead!" A shout into the mic: a short-range sound wave at head height (duck it).
+    shout: { id: "shout", anim: "special1", frames: 44, throwAt: 12, sfx: "radio", line: "irtaza-shout",
+      projectile: { kind: "shout", x: 70, y: -165, vx: 11, life: 34, hits: 1, w: 100, h: 80,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 60, hitstun: 22, blockstun: 12, push: 6 }) } },
     // Special + forward: "Yellow wala pahar tor ke nikal gaya!" A shoulder charge.
-    breakthrough: { id: "breakthrough", anim: "special2", frames: 44, sfx: "march", line: "irtaza-breakthrough", move: { from: 8, to: 26, vx: 14 }, active: [8, 28],
-      hit: hit({ box: { x: 20, y: -170, w: 90, h: 150 }, damage: 110, knockdown: true, blockstun: 16, push: 14 }) },
+    breakthrough: { id: "breakthrough", anim: "special2", frames: 50, sfx: "march", line: "irtaza-breakthrough", move: { from: 13, to: 29, vx: 14 }, active: [13, 31],
+      hit: hit({ box: { x: 20, y: -170, w: 90, h: 150 }, damage: 100, knockdown: true, blockstun: 16, push: 14 }) },
     // Special + down: salutes while a field cannon behind him fires a cannonball.
     cannon: { id: "cannon", anim: "special3", frames: 54, throwAt: 26, sfx: "salute",
       projectile: { kind: "cannonball", x: 40, y: -110, vx: 12, life: 120, hits: 1, w: 50, h: 50,
@@ -239,7 +241,7 @@ export const MOVE_LIST: Record<string, [string, string, string, string?][]> = {
   indy: [
     ["Special", "Indy Coin", "flips a bouncing coin: block it standing or crouching", "special1"],
     ["→ + Special", "Haan, tu aa na zara", "a handshake… that's a grab; jump it", "special2"],
-    ["↓ + Special", "Paida hi is ke liye", "takes 2 hits, then pays them back", "special3"],
+    ["↓ + Special", "Paida hi is ke liye", "a counter: takes up to 2 hits for half damage, then pays them back (not supers or grabs)", "special3"],
     ["Special + Heavy", "You poor person!", "SUPER: a goat stampede", "super"],
   ],
   zaryab: [
@@ -253,11 +255,11 @@ export const MOVE_LIST: Record<string, [string, string, string, string?][]> = {
   msultanr: [
     ["Special", "Power chord", "a sound wave flies across the screen", "special1"],
     ["→ + Special", "Yeh 1650 hai!", "a jumping slam; block it standing", "special2"],
-    ["↓ + Special", "Rola", "10 seconds of rage: 30% more damage, faster feet", "special3"],
+    ["↓ + Special", "Rola", "10 seconds of rage: 30% more damage, faster feet; then a 5 s rest", "special3"],
     ["Special + Heavy", "Main nahi khel raha!", "SUPER: smashes his guitar over the opponent", "super"],
   ],
   irtaza: [
-    ["Special", "So, Combo is almost dead!", "a shout into the mic: a short sound wave that stuns", "special1"],
+    ["Special", "So, Combo is almost dead!", "a shout into the mic: a short sound wave at head height (crouch under it)", "special1"],
     ["→ + Special", "Pahar tor ke nikal gaya", "a shoulder charge", "special2"],
     ["↓ + Special", "Salute and fire", "salutes while a field cannon behind him fires", "special3"],
     ["Special + Heavy", "Tayyari karo!", "SUPER: a trebuchet boulder drops on the opponent", "super"],

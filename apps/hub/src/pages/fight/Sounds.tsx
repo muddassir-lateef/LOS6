@@ -1,123 +1,379 @@
-// /fight?sounds: the sound board. Every sound in the game with what it is and where it plays; voice lines with their
-// transcript. ▶ Full plays the whole file; ▶ In game plays it the way the fight does (cut short where FightAudio.MAX_LEN
-// says). Try a different cut with the slider, then "Copy changes" and paste it to the developer.
-import { useMemo, useRef, useState } from "react";
+// /fight?sounds: the sound board. Every sound in the game: play it, trim it (start, cut), set its volume, replace it
+// with an upload; and each fighter's moves, previewed with their animation and sound, where the sound effect and voice
+// line of each move can be swapped (for any sound, or a new upload). Staff save it for everyone (soundConfig.ts); the
+// games pick it up the next time they load. Anyone else can listen but not save.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FightAudio } from "../../game/fight/audio";
-import { FIGHTERS, LINES, STINGS } from "../../game/fight/fighters";
-import { LINE_USE, SOUND_GROUPS, type SoundEntry } from "../../game/fight/soundCatalog";
+import { FIGHTERS, LINES, MOVE_LIST, ROSTER, STINGS } from "../../game/fight/fighters";
+import { loadSprites, stripOf } from "../../game/fight/render";
+import { emptyConfig, loadSoundConfig, saveSoundConfig, soundUrl, uploadSound, type SoundConfig, type SoundKey } from "../../game/fight/soundConfig";
+import { LINE_USE, SOUND_GROUPS } from "../../game/fight/soundCatalog";
+import type { FighterId, MoveDef, Sfx } from "../../game/fight/types";
+import { isStaff, useAuth } from "../../lib/auth";
 import { BASE } from "../../lib/site";
+import { offerUndo } from "../../lib/undo";
 
-const url = (dir: string, id: string) => `${BASE}/fight/${dir}/${id}.mp3`;
 const WHO: Record<string, string> = { malik: "Malik", indy: "Indy", zaryab: "Zaryab", msultanr: "MSultanr", irtaza: "Sir Irtaza", game: "Game" };
+const clone = (c: SoundConfig): SoundConfig => JSON.parse(JSON.stringify(c));
+const MAX_MB = 10;
+
+// ---- the player: Web Audio, so it trims and sets volume exactly the way the game does
+let ctx: AudioContext | null = null;
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
+function buffer(url: string) {
+  if (!buffers.has(url)) {
+    buffers.set(url, (async () => {
+      try { const r = await fetch(url); if (!r.ok) return null; return await ctx!.decodeAudioData(await r.arrayBuffer()); } catch { return null; }
+    })());
+  }
+  return buffers.get(url)!;
+}
+interface Playing { stop: () => void }
+async function playUrl(url: string, opt: { start?: number; cut?: number; gain?: number; delay?: number } = {}): Promise<Playing | null> {
+  ctx ??= new AudioContext();
+  if (ctx.state === "suspended") await ctx.resume();
+  const buf = await buffer(url);
+  if (!buf) return null;
+  const from = Math.max(0, Math.min(buf.duration - 0.05, opt.start ?? 0)), level = opt.gain ?? 1, at = ctx.currentTime + (opt.delay ?? 0);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = level;
+  src.connect(g).connect(ctx.destination); src.start(at, from);
+  if (opt.cut && buf.duration - from > opt.cut) {
+    const fade = Math.min(0.25, opt.cut / 3);
+    g.gain.setValueAtTime(level, at + opt.cut - fade); g.gain.linearRampToValueAtTime(0, at + opt.cut); src.stop(at + opt.cut + 0.02);
+  }
+  return { stop: () => { try { src.stop(); } catch { /* ended */ } } };
+}
+
+// ---- every sound, by key
+interface Item { key: SoundKey; title: string; what: string; used: string; who?: string }
+function allItems(): { title: string; items: Item[] }[] {
+  const voice: Item[] = Object.entries(LINES).map(([id, cap]) => {
+    const [who, ...rest] = id.split("-"), what = rest.join("-");
+    return { key: `audio/${id}`, title: id, who: WHO[who] ?? who, what: `${cap.ur} — ${cap.en}`,
+      used: (LINE_USE[what] ?? (id === "game-intro" ? "When the game opens" : what)) + (STINGS[id] ? ` · with the song ${STINGS[id]}` : "") };
+  });
+  return [
+    { title: "Voice lines", items: voice },
+    ...SOUND_GROUPS.map((g) => ({ title: g.title, items: g.items.map((e) => ({ key: `${e.dir}/${e.id}`, title: e.id, what: e.what, used: e.used })) })),
+  ];
+}
+const defaultCut = (key: SoundKey) => (key.startsWith("sfx/") ? FightAudio.MAX_LEN[key.slice(4)] : undefined);
+
+/** Every sound a move can be given, for the pickers. */
+function choices(cfg: SoundConfig) {
+  const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...SOUND_GROUPS.flatMap((g) => g.items.filter((e) => e.dir === "sfx").map((e) => e.id))];
+  return {
+    sfx: [...new Set(sfx)].map((id) => ({ key: `sfx/${id}`, label: id })),
+    lines: Object.keys(LINES).map((id) => ({ key: `audio/${id}`, label: `${id}: ${LINES[id].en}` })),
+    custom: Object.entries(cfg.custom).map(([id, c]) => ({ key: `custom/${id}`, label: `⬆ ${c.label}` })),
+  };
+}
+
+// what the game plays when a move starts (sim.ts start() and spawn()), for the preview
+const PROJECTILE_SFX: Record<string, Sfx> = { goat: "goat", coin: "coin", cannonball: "cannon", chord: "chord", boulder: "trebuchet" };
+const firstFile = (k?: Sfx) => (k ? FightAudio.FILES[k]?.[0] : undefined);
 
 export function Sounds({ onExit }: { onExit: () => void }) {
-  const playing = useRef<HTMLAudioElement | null>(null);
-  const [now, setNow] = useState<string | null>(null);
-  const [len, setLen] = useState<Record<string, number>>({});
-  const [cuts, setCuts] = useState<Record<string, number>>({ ...FightAudio.MAX_LEN });
-  const [filter, setFilter] = useState("");
+  const auth = useAuth();
+  const staff = isStaff(auth.profile);
+  const [saved, setSaved] = useState<SoundConfig>(emptyConfig());
+  const [cfg, setCfg] = useState<SoundConfig>(emptyConfig());
+  const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState<"moves" | "all">("moves");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [lastSaved, setLastSaved] = useState<SoundConfig | null>(null);
+  useEffect(() => { void loadSoundConfig(true).then((c) => { setSaved(clone(c)); setCfg(clone(c)); setReady(true); }); }, []);
 
-  const stop = () => { playing.current?.pause(); playing.current = null; setNow(null); };
-  const play = (key: string, src: string, cut?: number) => {
-    stop();
-    const a = new Audio(src);
-    playing.current = a; setNow(key);
-    a.onloadedmetadata = () => setLen((l) => ({ ...l, [src]: a.duration }));
-    a.onended = () => { if (playing.current === a) setNow(null); };
-    void a.play();
-    if (cut) {
-      // the game fades the last quarter second, then stops
-      const t0 = performance.now();
-      const tick = () => {
-        if (playing.current !== a) return;
-        const t = (performance.now() - t0) / 1000;
-        if (t >= cut) { a.pause(); if (playing.current === a) setNow(null); return; }
-        a.volume = t > cut - 0.25 ? Math.max(0, (cut - t) / 0.25) : 1;
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    }
+  const dirty = JSON.stringify(cfg) !== JSON.stringify(saved);
+  const set = (f: (c: SoundConfig) => void) => setCfg((c) => { const n = clone(c); f(n); return n; });
+
+  // one thing playing at a time
+  const playing = useRef<Playing[]>([]);
+  const [now, setNow] = useState<string | null>(null);
+  const stop = () => { for (const p of playing.current) p.stop(); playing.current = []; setNow(null); };
+  useEffect(() => stop, []);
+  const opts = (key: SoundKey) => ({ start: cfg.starts[key], cut: cfg.cuts[key] ?? defaultCut(key), gain: cfg.gains[key] ?? 1 });
+  const playKey = async (tag: string, key: SoundKey, original = false) => {
+    stop(); setNow(tag);
+    const p = await playUrl(original ? `${BASE}/fight/${key}.mp3` : soundUrl(BASE, key, cfg), original ? { cut: defaultCut(key) } : opts(key));
+    if (p) playing.current.push(p); else setMsg(`Couldn't play ${key}.`);
   };
 
-  const changed = Object.entries(cuts).filter(([k, v]) => FightAudio.MAX_LEN[k] !== v);
-  const lines = useMemo(() => Object.entries(LINES).map(([id, cap]) => {
-    const [who, ...rest] = id.split("-");
-    const what = rest.join("-");
-    return { id, who: WHO[who] ?? who, use: LINE_USE[what] ?? (id === "game-intro" ? "When the game opens" : what), cap, sting: STINGS[id] };
-  }), []);
-  const q = filter.toLowerCase();
-  const match = (...t: (string | undefined)[]) => !q || t.some((x) => x?.toLowerCase().includes(q));
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    const before = clone(saved);
+    try {
+      await saveSoundConfig(cfg);
+      setSaved(clone(cfg)); setLastSaved(before);
+      offerUndo("Fight sounds saved", async () => { await saveSoundConfig(before); setSaved(clone(before)); setCfg(clone(before)); });
+      setMsg("Saved. Games pick it up the next time they load (refresh an open game or OBS scene).");
+    } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); }
+    setBusy(false);
+  };
+  const undoSave = async () => {
+    if (!lastSaved) return;
+    setBusy(true);
+    try { await saveSoundConfig(lastSaved); setSaved(clone(lastSaved)); setCfg(clone(lastSaved)); setLastSaved(null); setMsg("Back to how it was before that save."); }
+    catch (e) { setMsg(`Couldn't undo: ${(e as Error).message}`); }
+    setBusy(false);
+  };
 
-  const row = (e: SoundEntry) => {
-    const src = url(e.dir, e.id), cut = cuts[e.id];
-    const full = len[src];
-    return (
-      <tr key={e.id} className={now?.startsWith(e.id + ":") ? "on" : ""}>
-        <td><code>{e.id}</code>{full ? <small> {full.toFixed(1)} s</small> : null}</td>
-        <td>{e.what}</td>
-        <td className="snd-used">{e.used}</td>
-        <td className="snd-play">
-          <button className="ww-chip" onClick={() => (now === e.id + ":full" ? stop() : play(e.id + ":full", src))}>{now === e.id + ":full" ? "■" : "▶"} Full</button>
-          {cut !== undefined && <button className="ww-chip" onClick={() => (now === e.id + ":cut" ? stop() : play(e.id + ":cut", src, cut))}>{now === e.id + ":cut" ? "■" : "▶"} In game</button>}
-        </td>
-        <td className="snd-cut">
-          {cut !== undefined ? (
-            <label>
-              <input type="range" min={0.2} max={Math.max(4, Math.ceil(full ?? 4))} step={0.1} value={cut} onChange={(ev) => setCuts((c) => ({ ...c, [e.id]: +ev.target.value }))} />
-              <span>cut at {cut.toFixed(1)} s{FightAudio.MAX_LEN[e.id] !== cut ? " *" : ""}</span>
-            </label>
-          ) : <span className="ww-dim">plays in full</span>}
-        </td>
-      </tr>
-    );
+  /** Upload a file; returns its URL (or null). */
+  const upload = async (file: File | undefined, name: string) => {
+    if (!file) return null;
+    if (!file.type.startsWith("audio/") && !/\.(mp3|wav|ogg|m4a|aac|webm)$/i.test(file.name)) { setMsg("That isn't a sound file (mp3, wav, ogg, m4a)."); return null; }
+    if (file.size > MAX_MB * 1048576) { setMsg(`Too big: the limit is ${MAX_MB} MB.`); return null; }
+    setBusy(true); setMsg(`Uploading ${file.name}…`);
+    try { const url = await uploadSound(file, name); setMsg(`Uploaded ${file.name}. Save to use it in the game.`); return url; }
+    catch (e) { setMsg(`Upload failed: ${(e as Error).message}`); return null; }
+    finally { setBusy(false); }
+  };
+  const addCustom = async (file: File | undefined) => {
+    const id = `u${Date.now().toString(36)}`;
+    const url = await upload(file, id);
+    if (!url || !file) return null;
+    set((c) => { c.custom[id] = { url, label: file.name.replace(/\.[^.]+$/, "") }; });
+    return `custom/${id}` as SoundKey;
   };
 
   return (
     <div className="snd">
       <header className="snd-top">
         <h1>Sound board</h1>
-        <input placeholder="Filter: a name, a move, a word…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        {changed.length > 0 && (
-          <button className="ww-btn" onClick={() => void navigator.clipboard?.writeText("Sound cuts (seconds): " + changed.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", "))}>
-            Copy changes ({changed.length})
-          </button>
-        )}
+        <div className="snd-tabs">
+          <button className={`ww-chip${tab === "moves" ? " on" : ""}`} onClick={() => setTab("moves")}>Moves</button>
+          <button className={`ww-chip${tab === "all" ? " on" : ""}`} onClick={() => setTab("all")}>All sounds</button>
+        </div>
+        {staff ? (
+          <>
+            {dirty && <button className="ww-btn" disabled={busy} onClick={() => setCfg(clone(saved))}>Discard</button>}
+            <button className={`ww-btn${dirty ? " snd-save" : ""}`} disabled={busy || !dirty} onClick={() => void save()}>{dirty ? "Save for everyone" : "Saved"}</button>
+            {lastSaved && !dirty && <button className="ww-btn" disabled={busy} onClick={() => void undoSave()}>Undo save</button>}
+          </>
+        ) : <span className="ww-dim">{auth.loading ? "" : "Listen only: sign in as crew to change sounds"}</span>}
         <button className="ww-btn" onClick={() => { stop(); onExit(); }}>Back</button>
       </header>
-      <p className="snd-note">▶ <b>Full</b> plays the whole file. ▶ <b>In game</b> plays it the way the fight does, cut short with a quick fade. Move a slider to try another cut, then <b>Copy changes</b> and send it over.</p>
+      {msg && <p className="snd-msg">{msg}</p>}
+      {!ready ? <p className="snd-note">Loading the sound settings…</p> : tab === "moves"
+        ? <Moves cfg={cfg} set={set} staff={staff} now={now} stop={stop} playing={playing} setNow={setNow} opts={opts} addCustom={addCustom} />
+        : <AllSounds cfg={cfg} set={set} staff={staff} now={now} stop={stop} playKey={playKey} upload={upload} />}
+    </div>
+  );
+}
 
-      <h2>Voice lines</h2>
-      <table className="snd-table">
-        <thead><tr><th>Line</th><th>Transcript</th><th>When it plays</th><th /></tr></thead>
-        <tbody>
-          {lines.filter((l) => match(l.id, l.who, l.use, l.cap.ur, l.cap.en)).map((l) => {
-            const src = url("audio", l.id);
-            return (
-              <tr key={l.id} className={now === l.id ? "on" : ""}>
-                <td><b>{l.who}</b><br /><code>{l.id}</code>{len[src] ? <small> {len[src].toFixed(1)} s</small> : null}</td>
-                <td><span className="snd-ur">{l.cap.ur}</span><br /><span className="snd-en">{l.cap.en}</span></td>
-                <td className="snd-used">{l.use}{l.sting ? ` · with the song ${l.sting}` : ""}</td>
-                <td className="snd-play"><button className="ww-chip" onClick={() => (now === l.id ? stop() : play(l.id, src))}>{now === l.id ? "■" : "▶"} Play</button></td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+type SetCfg = (f: (c: SoundConfig) => void) => void;
 
-      {SOUND_GROUPS.map((g) => {
-        const items = g.items.filter((e) => match(e.id, e.what, e.used));
+// ---------------------------------------------------------------- every sound: play, trim, volume, replace
+function AllSounds({ cfg, set, staff, now, stop, playKey, upload }: {
+  cfg: SoundConfig; set: SetCfg; staff: boolean; now: string | null; stop: () => void;
+  playKey: (tag: string, key: SoundKey, original?: boolean) => Promise<void>; upload: (f: File | undefined, name: string) => Promise<string | null>;
+}) {
+  const [filter, setFilter] = useState("");
+  const [len, setLen] = useState<Record<string, number>>({});
+  const groups = useMemo(allItems, []);
+  const q = filter.toLowerCase();
+  const match = (i: Item) => !q || [i.key, i.who, i.what, i.used].some((x) => x?.toLowerCase().includes(q));
+  const changed = (key: SoundKey) => key in cfg.files || key in cfg.starts || key in cfg.cuts || key in cfg.gains;
+  const reset = (key: SoundKey) => set((c) => { delete c.files[key]; delete c.starts[key]; delete c.cuts[key]; delete c.gains[key]; });
+  useEffect(() => {
+    // the files' lengths, for the sliders
+    let alive = true;
+    for (const g of groups) for (const i of g.items) {
+      const a = new Audio(); a.preload = "metadata"; a.src = soundUrl(BASE, i.key, cfg);
+      a.onloadedmetadata = () => { if (alive) setLen((l) => ({ ...l, [i.key]: a.duration })); };
+    }
+    return () => { alive = false; };
+  }, [groups, cfg.files]);
+
+  const custom = Object.entries(cfg.custom);
+  return (
+    <>
+      <div className="snd-bar">
+        <input placeholder="Filter: a name, a move, a word…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <span className="snd-note">▶ plays it as the game will (with your trims). <b>Original</b> plays the file that ships with the game.</span>
+      </div>
+      {groups.map((g) => {
+        const items = g.items.filter(match);
         if (!items.length) return null;
         return (
           <section key={g.title}>
             <h2>{g.title}</h2>
             <table className="snd-table">
-              <thead><tr><th>File</th><th>What it is</th><th>When it plays</th><th /><th>Cut</th></tr></thead>
-              <tbody>{items.map(row)}</tbody>
+              <thead><tr><th>Sound</th><th>What it is</th><th>When it plays</th><th /><th>Trim and volume</th></tr></thead>
+              <tbody>{items.map((i) => {
+                const full = len[i.key] ?? 4, start = cfg.starts[i.key] ?? 0, cut = cfg.cuts[i.key] ?? defaultCut(i.key), gain = cfg.gains[i.key] ?? 1;
+                return (
+                  <tr key={i.key} className={`${now?.startsWith(i.key) ? "on" : ""}${changed(i.key) ? " snd-changed" : ""}`}>
+                    <td>{i.who && <><b>{i.who}</b><br /></>}<code>{i.title}</code>{len[i.key] ? <small> {len[i.key].toFixed(1)} s</small> : null}
+                      {cfg.files[i.key] && <div className="snd-tag">replaced by an upload</div>}</td>
+                    <td className="snd-what">{i.what}</td>
+                    <td className="snd-used">{i.used}</td>
+                    <td className="snd-play">
+                      <button className="ww-chip" onClick={() => (now === i.key ? stop() : void playKey(i.key, i.key))}>{now === i.key ? "■" : "▶"} Play</button>
+                      {changed(i.key) && <button className="ww-chip" onClick={() => (now === i.key + ":o" ? stop() : void playKey(i.key + ":o", i.key, true))}>{now === i.key + ":o" ? "■" : "▶"} Original</button>}
+                      {staff && (
+                        <label className="ww-chip snd-up">⬆ Replace
+                          <input type="file" accept="audio/*" hidden onChange={async (e) => { const url = await upload(e.target.files?.[0], i.title); e.target.value = ""; if (url) set((c) => { c.files[i.key] = url; delete c.starts[i.key]; delete c.cuts[i.key]; }); }} />
+                        </label>
+                      )}
+                      {staff && changed(i.key) && <button className="ww-chip" onClick={() => reset(i.key)}>Reset</button>}
+                    </td>
+                    <td className="snd-cut">
+                      <label>start {start.toFixed(2)} s
+                        <input type="range" disabled={!staff} min={0} max={Math.max(0.5, full - 0.1)} step={0.05} value={start}
+                          onChange={(e) => set((c) => { const v = +e.target.value; if (v > 0) c.starts[i.key] = v; else delete c.starts[i.key]; })} /></label>
+                      <label>{cut ? `stops after ${cut.toFixed(1)} s` : "plays to the end"}
+                        <input type="range" disabled={!staff} min={0.2} max={Math.max(1, Math.ceil(full))} step={0.1} value={cut ?? Math.ceil(full)}
+                          onChange={(e) => set((c) => { const v = +e.target.value; if (v >= Math.ceil(full) && !defaultCut(i.key)) delete c.cuts[i.key]; else c.cuts[i.key] = v; })} /></label>
+                      <label>volume {Math.round(gain * 100)}%
+                        <input type="range" disabled={!staff} min={0} max={2} step={0.05} value={gain}
+                          onChange={(e) => set((c) => { const v = +e.target.value; if (v === 1) delete c.gains[i.key]; else c.gains[i.key] = v; })} /></label>
+                    </td>
+                  </tr>
+                );
+              })}</tbody>
             </table>
           </section>
         );
       })}
-      <p className="snd-note">Fighters: {Object.values(FIGHTERS).map((f) => f.name).join(", ")}. Files are in /fight/audio (voices), /fight/sfx and /fight/music.</p>
+      {custom.length > 0 && (
+        <section>
+          <h2>Uploaded sounds</h2>
+          <table className="snd-table"><tbody>{custom.map(([id, c]) => {
+            const key = `custom/${id}`, used = Object.entries(cfg.moves).filter(([, m]) => m.sfx === key || m.line === key).map(([k]) => k);
+            return (
+              <tr key={id}>
+                <td><input className="snd-name" disabled={!staff} value={c.label} onChange={(e) => set((x) => { x.custom[id].label = e.target.value; })} /></td>
+                <td className="snd-used">{used.length ? `Used by ${used.join(", ")}` : "Not used by any move yet"}</td>
+                <td className="snd-play">
+                  <button className="ww-chip" onClick={() => (now === key ? stop() : void playKey(key, key))}>{now === key ? "■" : "▶"} Play</button>
+                  {staff && <button className="ww-chip" onClick={() => set((x) => { delete x.custom[id]; for (const m of Object.values(x.moves)) { if (m.sfx === key) delete m.sfx; if (m.line === key) delete m.line; } })}>Remove</button>}
+                </td>
+              </tr>
+            );
+          })}</tbody></table>
+        </section>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- moves: the animation with its sound, and what plays
+function Moves({ cfg, set, staff, now, stop, playing, setNow, opts, addCustom }: {
+  cfg: SoundConfig; set: SetCfg; staff: boolean; now: string | null; stop: () => void;
+  playing: React.MutableRefObject<Playing[]>; setNow: (s: string | null) => void;
+  opts: (k: SoundKey) => { start?: number; cut?: number; gain: number }; addCustom: (f: File | undefined) => Promise<SoundKey | null>;
+}) {
+  const [who, setWho] = useState<FighterId>("malik");
+  const [, setLoaded] = useState(0);
+  useEffect(() => { void Promise.all(ROSTER.map((id) => loadSprites(id, BASE))).then(() => setLoaded((n) => n + 1)); }, []);
+  const d = FIGHTERS[who];
+  const names = useMemo(() => {
+    // the move list's names, by the animation each one plays
+    const byAnim: Record<string, string> = { light: "Light (L)", heavy: "Heavy (H)", crouchLight: "Crouching Light (↓ + L)", crouchHeavy: "Sweep (↓ + H)",
+      airLight: "Jumping Light", airHeavy: "Jumping Heavy", taunt: "Taunt (T)", dare: "Taunt (T)" };
+    for (const [input, name, , anim] of MOVE_LIST[who] ?? []) if (anim) byAnim[anim] = `${name} (${input})`;
+    return byAnim;
+  }, [who]);
+  const pick = choices(cfg);
+  const moves = Object.values(d.moves) as MoveDef[];
+
+  return (
+    <>
+      <div className="snd-fighters">
+        {ROSTER.map((id) => <button key={id} className={`ww-chip${who === id ? " on" : ""}`} onClick={() => { stop(); setWho(id); }}>{FIGHTERS[id].name}</button>)}
+      </div>
+      <p className="snd-note">▶ <b>Preview</b> plays the move's animation at game speed with the sounds it makes. Pick another sound effect or voice line for any move, or upload a new one. <b>Default</b> is what the game does now.</p>
+      <div className="snd-moves">
+        {moves.map((m) => {
+          const mk = `${who}.${m.id}`, choice = cfg.moves[mk] ?? {};
+          const defSfx = m.sfx ? FightAudio.FILES[m.sfx]?.join(" / ") : m.kind === "tarzan" ? "vine" : m.kind === "grab" ? "grab" : undefined;
+          const defLine = m.line;
+          const sfxKey = choice.sfx !== undefined ? choice.sfx : m.sfx ? `sfx/${firstFile(m.sfx)}` : "";
+          const lineKey = choice.line !== undefined ? choice.line : defLine ? `audio/${defLine}` : "";
+          const tag = `move:${mk}`;
+          const preview = async () => {
+            stop(); setNow(tag);
+            const out: (Playing | null)[] = [];
+            const at = (key: SoundKey, delay: number) => playUrl(soundUrl(BASE, key, cfg), { ...opts(key), delay });
+            if (sfxKey) out.push(await at(sfxKey, 0));
+            if (lineKey) out.push(await at(lineKey, 0));
+            if (m.cost) out.push(await at("sfx/super", 0));
+            if (m.kind === "tarzan" && !m.sfx && choice.sfx === undefined) out.push(await at("sfx/vine", 0));
+            if (m.kind === "grab" && choice.sfx === undefined) out.push(await at("sfx/grab", 0));
+            const proj = m.projectile && !Array.isArray(m.projectile) ? m.projectile : null;
+            const ps = proj ? firstFile(PROJECTILE_SFX[proj.kind]) : undefined;
+            if (ps && m.throwAt !== undefined) out.push(await at(`sfx/${ps}`, m.throwAt / 60));
+            playing.current = out.filter(Boolean) as Playing[];
+          };
+          const select = (field: "sfx" | "line", v: string) => set((c) => {
+            const cur = { ...(c.moves[mk] ?? {}) };
+            if (v === "default") delete cur[field]; else cur[field] = v === "none" ? "" : v;
+            if (cur.sfx === undefined && cur.line === undefined) delete c.moves[mk]; else c.moves[mk] = cur;
+          });
+          const val = (field: "sfx" | "line") => (choice[field] === undefined ? "default" : choice[field] === "" ? "none" : choice[field]!);
+          return (
+            <div key={m.id} className={`snd-move${now === tag ? " on" : ""}${cfg.moves[mk] ? " snd-changed" : ""}`}>
+              <MovePreview who={who} anim={m.anim} seconds={m.frames / 60} play={now === tag} onEnd={() => { if (now === tag) setNow(null); }} />
+              <div className="snd-move-body">
+                <h3>{names[m.anim] ?? m.id} <small>{m.id} · {(m.frames / 60).toFixed(2)} s</small></h3>
+                <button className="ww-chip" onClick={() => (now === tag ? stop() : void preview())}>{now === tag ? "■ Stop" : "▶ Preview"}</button>
+                <label>Sound effect
+                  <select disabled={!staff} value={val("sfx")} onChange={(e) => select("sfx", e.target.value)}>
+                    <option value="default">Default{defSfx ? `: ${defSfx}` : ": none"}</option>
+                    <option value="none">None</option>
+                    {pick.custom.length > 0 && <optgroup label="Uploads">{pick.custom.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>}
+                    <optgroup label="Sound effects">{pick.sfx.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>
+                    <optgroup label="Voice lines">{pick.lines.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>
+                  </select>
+                </label>
+                <label>Voice line
+                  <select disabled={!staff} value={val("line")} onChange={(e) => select("line", e.target.value)}>
+                    <option value="default">Default{defLine ? `: ${defLine}` : ": none"}</option>
+                    <option value="none">None</option>
+                    {pick.custom.length > 0 && <optgroup label="Uploads">{pick.custom.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>}
+                    <optgroup label="Voice lines">{pick.lines.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>
+                    <optgroup label="Sound effects">{pick.sfx.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>
+                  </select>
+                </label>
+                {lineKey && LINES[lineKey.slice(6)] && <p className="snd-cap">“{LINES[lineKey.slice(6)].ur}” <i>{LINES[lineKey.slice(6)].en}</i></p>}
+                {staff && (
+                  <div className="snd-move-up">
+                    <label className="ww-chip snd-up">⬆ New sound effect
+                      <input type="file" accept="audio/*" hidden onChange={async (e) => { const k = await addCustom(e.target.files?.[0]); e.target.value = ""; if (k) select("sfx", k); }} />
+                    </label>
+                    <label className="ww-chip snd-up">⬆ New voice line
+                      <input type="file" accept="audio/*" hidden onChange={async (e) => { const k = await addCustom(e.target.files?.[0]); e.target.value = ""; if (k) select("line", k); }} />
+                    </label>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="snd-note">To trim or change the volume of any of these sounds, use <b>All sounds</b>; uploads show at the bottom there.</p>
+    </>
+  );
+}
+
+/** The move's animation: it loops gently; when previewing it plays once at game speed. */
+function MovePreview({ who, anim, seconds, play, onEnd }: { who: FighterId; anim: string; seconds: number; play: boolean; onEnd: () => void }) {
+  const st = stripOf(who, anim), height = 170;
+  const [run, setRun] = useState(0);
+  useEffect(() => { if (play) setRun((n) => n + 1); }, [play]);
+  if (!st) return <div className="t3-preview snd-anim" style={{ height }} />;
+  const k = height / st.h, w = st.w * k;
+  const once = play && run > 0;
+  return (
+    <div className="t3-preview snd-anim" style={{ height }}>
+      <div key={`${st.url}-${once ? run : "loop"}`} className="t3-strip" onAnimationEnd={once ? onEnd : undefined} style={{
+        width: w, height, backgroundImage: `url(${st.url})`, backgroundSize: `${st.n * w}px ${height}px`,
+        ["--sw" as string]: `${-st.n * w}px`,
+        animation: once ? `t3-strip ${seconds.toFixed(2)}s steps(${st.n}) 1 forwards` : `t3-strip ${(st.n / st.fps).toFixed(2)}s steps(${st.n}) infinite`,
+      }} />
     </div>
   );
 }

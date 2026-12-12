@@ -10,7 +10,14 @@ import {
 const GRAVITY = 0.85;
 const BUFFER = 9; // frames a button press is remembered
 /** How fast the power meter fills (a super costs 1000): a share of the damage, plus a little for each special used. */
-const METER_GAIN = { hit: 1.5, hurt: 1.1, blockAtk: 0.45, blockDef: 0.6, special: 60 };
+const METER_GAIN = { hit: 1.5, hurt: 1.1, blockAtk: 0.45, blockDef: 0.6, special: 45 };
+/** Spam: the same special again within STALE_FRAMES of the last use loses STALE_STEP of its damage each time
+ *  (down to STALE_MIN); using a different special, or waiting, resets it */
+const STALE_FRAMES = 180, STALE_STEP = 0.15, STALE_MIN = 0.55;
+/** frames after getting up, or leaving hitstun/blockstun, in which you can't be thrown (no unescapable throw loops) */
+const WAKE_NO_THROW = 10, STUN_NO_THROW = 6;
+/** frames at the start of a throw in which the one thrown can break it with Light or Heavy */
+const THROW_BREAK = 10;
 const DIR_MEMORY = 10; // frames a direction tapped before Special still counts (↓ then D is enough, no need to hold it)
 const INTRO_FRAMES = 170;
 const READY_FRAMES = 110;
@@ -28,7 +35,9 @@ const BACKSTEP: MoveDef = { id: "backstep", anim: "backstep", frames: 20, move: 
 const ROLL: MoveDef = { id: "roll", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: 8.5 }, invuln: [2, 20] };
 const ROLL_BACK: MoveDef = { id: "rollBack", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: -8.5 }, invuln: [2, 20] };
 const THROW: MoveDef = { id: "throw", anim: "throw", frames: 32 };
-const GEN: Record<string, MoveDef> = { flurry: FLURRY, slam: SLAM, backstep: BACKSTEP, roll: ROLL, rollBack: ROLL_BACK, throw: THROW };
+// landing from an air attack takes a moment (so a jump-in can't be repeated straight away)
+const LAND: MoveDef = { id: "land", anim: "crouch", frames: 6 };
+const GEN: Record<string, MoveDef> = { flurry: FLURRY, slam: SLAM, backstep: BACKSTEP, roll: ROLL, rollBack: ROLL_BACK, throw: THROW, land: LAND };
 const NORMALS = new Set(["light", "heavy", "crouchLight", "crouchHeavy"]);
 const moveOf = (f: FighterState): MoveDef | null =>
   f.moveId ? GEN[f.moveId] ?? def(f).moves[f.moveId] ?? null : null;
@@ -38,7 +47,7 @@ function fighter(id: FighterId, x: number, facing: 1 | -1, wins = 0, reviveUsed 
     def: id, x, y: GROUND, vx: 0, vy: 0, facing, hp: MAX_HP, meter: 0, state: "idle", moveId: null, t: 0, stun: 0,
     crouching: false, lastHitT: -99, hitsThisMove: 0, stored: 0, absorbed: 0, reviveUsed, lowHpSaid: false,
     tapF: 0, tapB: 0, jumpDir: 0, throwDir: 1,
-    prev: NO_INPUT, buf: { light: 0, heavy: 0, special: 0 }, pressDown: false, pressFwd: false, pressBack: false, dirDown: 0, dirFwd: 0, dirBack: 0, rage: 0, combo: 0, wins,
+    prev: NO_INPUT, buf: { light: 0, heavy: 0, special: 0 }, pressDown: false, pressFwd: false, pressBack: false, dirDown: 0, dirFwd: 0, dirBack: 0, rage: 0, noThrow: 0, tauntPaid: false, airUsed: false, staleMove: "", staleN: 0, staleAt: -999, power: 1, combo: 0, wins,
   };
 }
 
@@ -119,6 +128,13 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
     update(s, k, f, o, live ? inputs[k] : NO_INPUT, live);
     f.prev = inputs[k];
   }
+  // safety net: nobody stays "grabbed" once the one holding them has stopped (they drop to the floor)
+  for (const k of [0, 1] as const) {
+    const f = s.p[k], o = s.p[1 - k];
+    if (f.state === "grabbed" && !(o.state === "move" && (o.moveId === "throw" || o.moveId === "slam"))) {
+      f.state = "knockdown"; f.stun = 30; f.vx = 0; f.vy = 0; f.y = Math.min(f.y, GROUND - 1);
+    }
+  }
   separate(s);
   if (live || s.phase === "ko") { hits(s); projectiles(s); }
   for (const k of [0, 1] as const) checkHealth(s, k);
@@ -155,24 +171,37 @@ function start(s: GameState, k: 0 | 1, f: FighterState, id: string) {
   if (m.cost && f.meter < m.cost) return;
   // one projectile on screen at a time per fighter (supers excepted): no endless coin or goat spam
   if (m.projectile && !m.cost && s.proj.some((p) => p.owner === k && p.hitsLeft > 0)) return;
+  // Rola can't be topped up: it runs out, then needs a rest before it can be used again
+  if (m.kind === "rage" && f.rage > 0) return;
   if (m.cost) f.meter -= m.cost;
+  const d = def(f);
+  const special = [d.map.special, d.map.specialFwd, d.map.specialDown, d.map.specialBack].includes(id);
+  f.power = 1;
+  if (special) {
+    f.staleN = id === f.staleMove && s.frame - f.staleAt < STALE_FRAMES ? f.staleN + 1 : 0;
+    f.staleMove = id; f.staleAt = s.frame;
+    f.power = Math.max(STALE_MIN, 1 - STALE_STEP * f.staleN);
+  }
   f.state = "move"; f.moveId = id; f.t = 0; f.hitsThisMove = 0; f.lastHitT = -99; f.stored = 0; f.absorbed = 0;
   if (!m.air) f.vx = 0;
   f.buf = { light: 0, heavy: 0, special: 0 };
   f.pressDown = false; f.pressFwd = false; f.pressBack = false;
-  if (m.kind === "rage") f.rage = RAGE_FRAMES;
-  if (m.sfx) ev(s, { kind: "sfx", sfx: m.sfx, who: k });
-  line(s, k, m.line);
+  if (m.kind === "rage") f.rage = RAGE_FRAMES + RAGE_REST;
+  // the move's own sound and voice line, tagged with the move (the sound board can swap them per move)
+  ev(s, { kind: "move", who: k, move: id });
+  if (m.sfx) ev(s, { kind: "sfx", sfx: m.sfx, who: k, move: id });
+  if (m.line) ev(s, { kind: "line", line: m.line, who: k, move: id });
   // the focus: a super stops the world for its cut-in; a special for a blink
-  const d = def(f);
   if (m.cost) { ev(s, { kind: "flash", who: k }); ev(s, { kind: "sfx", sfx: "super", who: k }); ev(s, { kind: "focus", who: k, big: true, move: id }); s.freeze = Math.max(s.freeze, 44); }
-  else if ([d.map.special, d.map.specialFwd, d.map.specialDown, d.map.specialBack].includes(id)) {
-    f.meter = Math.min(METER_CAP, f.meter + METER_GAIN.special); ev(s, { kind: "focus", who: k, move: id }); s.freeze = Math.max(s.freeze, 7); }
+  else if (special) {
+    if (m.kind !== "rage") f.meter = Math.min(METER_CAP, f.meter + METER_GAIN.special * f.power); ev(s, { kind: "focus", who: k, move: id }); s.freeze = Math.max(s.freeze, 7); }
   if (m.kind === "tarzan" && !m.sfx) ev(s, { kind: "sfx", sfx: "vine", who: k });
   if (m.kind === "grab") ev(s, { kind: "sfx", sfx: "grab", who: k });
 }
 
-const RAGE_FRAMES = 600;
+const ABSORB_MAX = 130; // most extra damage Indy's absorb can pay back
+const RAGE_FRAMES = 600, RAGE_REST = 300; // 10 s of rage, then 5 s before it can be used again
+const raging = (f: FighterState) => f.rage > RAGE_REST;
 /** Special alone, down + Special, toward + Special, or back + Special (for the fighters that have one). */
 function pickSpecial(d: FighterDef, down: boolean, toward: boolean, back: boolean): string {
   if (down) return d.map.specialDown;
@@ -184,7 +213,8 @@ function pickSpecial(d: FighterDef, down: boolean, toward: boolean, back: boolea
 function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Input, live: boolean) {
   const d = def(f);
   if (f.rage > 0) f.rage--;
-  const speed = f.rage > 0 ? 1.2 : 1;
+  if (f.noThrow > 0) f.noThrow--;
+  const speed = raging(f) ? 1.2 : 1;
   const fwd = f.facing === 1 ? i.right : i.left;
   const back = f.facing === 1 ? i.left : i.right;
 
@@ -215,6 +245,8 @@ function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Inp
       f.state = "move"; f.moveId = "throw"; f.t = 0; f.vx = 0; f.hitsThisMove = 1; f.throwDir = back && !toward ? -1 : 1;
       f.buf = { light: 0, heavy: 0, special: 0 };
       o.state = "grabbed"; o.moveId = null; o.t = 0; o.vx = 0; o.vy = 0;
+      // only a press from now on (or one in the last 3 frames: pressing at the same moment) breaks it
+      for (const b of ["light", "heavy", "special"] as const) if (o.buf[b] < BUFFER - 3) o.buf[b] = 0;
       ev(s, { kind: "sfx", sfx: "grab", who: k });
       return;
     }
@@ -238,14 +270,14 @@ function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Inp
   }
   f.crouching = f.state === "crouch" || (f.state === "move" && (f.moveId === "crouchLight" || f.moveId === "crouchHeavy")) || (f.state === "blockstun" && i.down);
 
-  if (live && f.state === "jump" && (f.buf.light || f.buf.heavy)) start(s, k, f, f.buf.heavy ? d.map.airHeavy : d.map.airLight);
+  if (live && f.state === "jump" && !f.airUsed && (f.buf.light || f.buf.heavy)) { f.airUsed = true; start(s, k, f, f.buf.heavy ? d.map.airHeavy : d.map.airLight); }
 
   f.t++;
   switch (f.state) {
     case "prejump":
       if (f.t >= 4) {
         const hop = !i.up;
-        f.state = "jump"; f.t = 0;
+        f.state = "jump"; f.t = 0; f.airUsed = false;
         f.vy = d.jumpV * (hop ? 0.72 : 1);
         f.vx = f.jumpDir * d.jumpX * (hop ? 1.15 : 1);
         ev(s, { kind: "sfx", sfx: "jump", who: k });
@@ -260,24 +292,24 @@ function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Inp
       if (m.throwAt !== undefined && f.t === m.throwAt && m.projectile) {
         for (const p of Array.isArray(m.projectile) ? m.projectile : [m.projectile]) spawn(s, k, f, p);
       }
-      if (m.kind === "taunt" && f.t === m.frames - 1) f.meter = Math.min(METER_CAP, f.meter + 250);
+      if (m.kind === "taunt" && f.t === m.frames - 1 && !f.tauntPaid) { f.tauntPaid = true; f.meter = Math.min(METER_CAP, f.meter + 250); }
       if (f.moveId === "flurry") flurry(s, k, f, o);
       if (f.moveId === "slam") slam(s, k, f, o);
       if (f.moveId === "throw") throwStep(s, k, f, o);
       // an air attack ends when you land; a jumping special (Tarzan) lands into its recovery
-      if (m.air && grounded(f) && f.t > 2) { f.state = "idle"; f.moveId = null; break; }
+      if (m.air && grounded(f) && f.t > 2) { f.moveId = "land"; f.t = 0; f.vx = 0; break; }
       if (f.t >= m.frames) { f.moveId = null; f.state = grounded(f) ? "idle" : "jump"; }
       break;
     }
     case "hitstun":
     case "blockstun":
-      if (--f.stun <= 0 && grounded(f)) { f.state = "idle"; f.combo = 0; }
+      if (--f.stun <= 0 && grounded(f)) { f.state = "idle"; f.combo = 0; f.noThrow = STUN_NO_THROW; }
       break;
     case "knockdown":
       if (grounded(f) && --f.stun <= 0) { f.state = "getup"; f.t = 0; }
       break;
     case "getup":
-      if (f.t >= 24) { f.state = "idle"; f.combo = 0; }
+      if (f.t >= 24) { f.state = "idle"; f.combo = 0; f.noThrow = WAKE_NO_THROW; }
       break;
   }
 
@@ -336,6 +368,8 @@ function worldBox(f: FighterState, b: HitBox): Rect {
 
 const invulnerable = (f: FighterState) => {
   if (f.state === "getup" || f.state === "ko" || f.state === "grabbed" || f.state === "intro") return true;
+  // a throw or a grab's slam plays out untouched (a stray projectile used to break it and leave the other one stuck)
+  if (f.state === "move" && (f.moveId === "throw" || f.moveId === "slam")) return true;
   if (f.state === "knockdown" && grounded(f)) return true;
   const m = f.state === "move" ? moveOf(f) : null;
   return !!(m?.invuln && f.t >= m.invuln[0] && f.t <= m.invuln[1]);
@@ -366,7 +400,7 @@ function hits(s: GameState) {
     if (!overlap(worldBox(a, m.hit.box), hurtbox(v))) continue;
     if (m.kind === "grab") {
       // a grab needs the victim on the ground and not already being hit
-      if (!grounded(v) || v.state === "hitstun") continue;
+      if (!grounded(v) || v.state === "hitstun" || v.state === "blockstun" || v.state === "prejump" || v.noThrow > 0) continue;
       a.hitsThisMove++; a.lastHitT = a.t;
       v.state = "grabbed"; v.moveId = null; v.t = 0; v.vx = 0; v.vy = 0;
       a.moveId = "slam"; a.t = 0;
@@ -374,8 +408,10 @@ function hits(s: GameState) {
       ev(s, { kind: "sfx", sfx: "handshake", who: k });
       continue;
     }
-    let hit = m.hit;
-    if (m.kind === "absorb") hit = { ...hit, damage: hit.damage + a.stored * 1.3 };
+    // Indy's absorb only punches back if it took a hit (it's a counter, not a free attack); the payback is capped
+    if (m.kind === "absorb" && a.absorbed === 0) continue;
+    let hit = a.power < 1 ? { ...m.hit, damage: m.hit.damage * a.power } : m.hit;
+    if (m.kind === "absorb") hit = { ...hit, damage: hit.damage + Math.min(ABSORB_MAX, Math.round(a.stored * 1.1)) };
     a.hitsThisMove++; a.lastHitT = a.t;
     if (m.kind === "absorb") ev(s, { kind: "sfx", sfx: "release", who: k });
     const landed = apply(s, k, a.x, hit, v, m.cost ? "super" : hit.damage >= 90 ? "heavy" : "light");
@@ -388,7 +424,7 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
   const a = s.p[k];
   const dir = fromX <= v.x ? 1 : -1;
   // Indy's absorb stance takes the hit without flinching
-  if (v.state === "move" && v.moveId && def(v).moves[v.moveId]?.kind === "absorb" && v.t >= 4 && v.t < 50 && hit.level !== "grab") {
+  if (v.state === "move" && v.moveId && def(v).moves[v.moveId]?.kind === "absorb" && v.t >= 4 && v.t < 50 && hit.level !== "grab" && weight !== "super") {
     const dmg = Math.round(hit.damage * 0.5);
     v.hp -= dmg; v.stored += hit.damage; v.absorbed++;
     v.meter = Math.min(METER_CAP, v.meter + dmg);
@@ -409,7 +445,7 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
     s.freeze = 4;
     return false;
   }
-  const scale = Math.max(0.4, 1 - 0.12 * v.combo) * (a.rage > 0 ? 1.3 : 1);
+  const scale = Math.max(0.4, 1 - 0.12 * v.combo) * (raging(a) ? 1.3 : 1);
   const dmg = Math.round(hit.damage * scale);
   v.hp -= dmg;
   v.combo++;
@@ -454,7 +490,7 @@ function slam(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
   // the arc in plain arithmetic: Math.sin can differ between browsers, which would split an online match
   if (f.t < 26) { o.x = f.x + f.facing * 70; const p = f.t / 26; o.y = GROUND - 4 * p * (1 - p) * 90; }
   if (f.t === 26) {
-    o.y = GROUND; o.hp -= 100; o.state = "knockdown"; o.stun = 46; o.vy = -6; o.vx = f.facing * 4; o.y = GROUND - 1;
+    o.y = GROUND; o.hp -= Math.round(120 * f.power); o.state = "knockdown"; o.stun = 46; o.vy = -6; o.vx = f.facing * 4; o.y = GROUND - 1;
     s.freeze = 10;
     ev(s, { kind: "hit", x: o.x, y: GROUND - 40, big: true, who: (1 - k) as 0 | 1 });
     ev(s, { kind: "sfx", sfx: "slam" });
@@ -465,13 +501,24 @@ function slam(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
 
 // Who can be thrown: on the ground, not already being hit, knocked down or untouchable.
 function canThrow(f: FighterState, o: FighterState) {
-  if (!grounded(o) || invulnerable(o)) return false;
+  if (!grounded(o) || invulnerable(o) || o.noThrow > 0) return false;
   if (o.state === "hitstun" || o.state === "blockstun" || o.state === "knockdown" || o.state === "getup" || o.state === "grabbed" || o.state === "prejump") return false;
   return Math.abs(o.x - f.x) < (def(f).w + def(o).w) / 2 + 34;
 }
 
 function throwStep(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
   f.vx = 0;
+  // the break: Light or Heavy pressed quickly frees the one being thrown; both stagger apart
+  if (f.t <= THROW_BREAK && (o.buf.light > 0 || o.buf.heavy > 0)) {
+    const dir = o.x >= f.x ? 1 : -1;
+    for (const [w, side] of [[f, -dir], [o, dir]] as const) {
+      w.state = "blockstun"; w.stun = 14; w.moveId = null; w.t = 0; w.vx = side * 7; w.buf = { light: 0, heavy: 0, special: 0 };
+    }
+    ev(s, { kind: "block", x: (f.x + o.x) / 2, y: GROUND - 120 });
+    ev(s, { kind: "sfx", sfx: "block" });
+    s.freeze = 6;
+    return;
+  }
   if (f.t < 12) { o.x = f.x + f.facing * 62; o.y = GROUND; }
   if (f.t === 12) {
     // over the shoulder: they land behind you
@@ -490,7 +537,7 @@ function spawn(s: GameState, k: 0 | 1, f: FighterState, p: ProjectileDef) {
   const o = s.p[1 - k];
   s.proj.push({
     owner: k, def: p, x: p.fromSky ? o.x + p.x * f.facing : f.x + p.x * f.facing, y: p.fromSky ? p.y : f.y + p.y, vx: p.vx * f.facing, vy: p.vy ?? 0,
-    age: 0, hitsLeft: p.hits, facing: f.facing, cool: 0,
+    age: 0, hitsLeft: p.hits, facing: f.facing, cool: 0, power: f.power,
   });
   if (p.kind === "goat") ev(s, { kind: "sfx", sfx: "goat", who: k });
   if (p.kind === "coin") ev(s, { kind: "sfx", sfx: "coin", who: k });
@@ -527,7 +574,7 @@ function projectiles(s: GameState) {
     const weight = p.def.kind === "stampede" ? "super" : p.def.hit.damage >= 90 ? "heavy" : "light";
     // which way to block: away from the thrower (a boulder dropping straight onto you, or a coin that has passed
     // behind you, would otherwise make it a guess)
-    apply(s, p.owner, s.p[p.owner].x, p.def.hit, v, weight);
+    apply(s, p.owner, s.p[p.owner].x, p.power < 1 ? { ...p.def.hit, damage: p.def.hit.damage * p.power } : p.def.hit, v, weight);
     if (weight === "super") s.freeze = 3;
   }
   s.proj = s.proj.filter((p) => p.hitsLeft > 0 && p.age < p.def.life && p.x > -200 && p.x < STAGE_W + 200);

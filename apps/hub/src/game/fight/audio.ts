@@ -3,19 +3,26 @@
 // the music (/fight/music: menu theme, fight theme, victory sting, made with ElevenLabs Music by tools/music.mjs).
 // If a sound file is missing, a synthesised stand-in plays. One voice line per fighter at a time.
 import { FIGHTERS, LINES, STINGS } from "./fighters";
-import type { Sfx } from "./types";
+import { loadSoundConfig, soundConfig, soundUrl, type SoundKey } from "./soundConfig";
+import type { GameEvent, GameState, Sfx } from "./types";
 
 /** Sound files fetched ahead by the loading screen (preload.ts), by URL; decoded when sound starts. */
 export const audioCache = new Map<string, ArrayBuffer>();
 
-/** Every sound file the game uses. */
-export function audioUrls(base: string) {
+/** Every sound the game uses, by key ("music/menu", "audio/malik-goat", "sfx/hit-1", "custom/<id>"). */
+function soundKeys(): SoundKey[] {
   const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...FightAudio.OTHER] as string[];
   return [
-    ...["menu", "fight", "victory", ...Object.values(STINGS)].map((id) => `${base}/fight/music/${id}.mp3`),
-    ...Object.keys(LINES).map((id) => `${base}/fight/audio/${id}.mp3`),
-    ...sfx.map((id) => `${base}/fight/sfx/${id}.mp3`),
+    ...["menu", "fight", "victory", ...Object.values(STINGS)].map((id) => `music/${id}`),
+    ...Object.keys(LINES).map((id) => `audio/${id}`),
+    ...sfx.map((id) => `sfx/${id}`),
+    ...Object.keys(soundConfig.custom).map((id) => `custom/${id}`),
   ];
+}
+
+/** Every sound file the game uses (replacements from the sound board included). Load the sound settings first. */
+export function audioUrls(base: string) {
+  return [...new Set(soundKeys().map((k) => soundUrl(base, k)).filter(Boolean))];
 }
 
 export type MixBus = "music" | "sfx" | "voice";
@@ -61,6 +68,7 @@ export class FightAudio {
   async start() {
     if (this.ctx) { if (this.ctx.state === "suspended") await this.ctx.resume(); return; }
     this.ctx = new AudioContext();
+    await loadSoundConfig();
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.9;
     this.master.connect(this.ctx.destination);
@@ -77,15 +85,16 @@ export class FightAudio {
         into.set(id, await this.ctx!.decodeAudioData(data));
       } catch { /* a missing file just falls back */ }
     };
-    const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...FightAudio.OTHER] as string[];
-    // the music first (the menu theme is wanted at once), then everything else
-    const music = Promise.all(["menu", "fight", "victory", ...Object.values(STINGS)].map((id) => load(`${this.base}/fight/music/${id}.mp3`, this.tracks, id)));
+    // the music first (the menu theme is wanted at once), then everything else; custom uploads go in with the
+    // sound effects under their key ("custom/<id>")
+    const keys = soundKeys();
+    const into = (k: string): [Map<string, AudioBuffer>, string] => {
+      const [dir, ...rest] = k.split("/"), id = rest.join("/");
+      return dir === "music" ? [this.tracks, id] : dir === "audio" ? [this.clips, id] : dir === "custom" ? [this.files, k] : [this.files, id];
+    };
+    const music = Promise.all(keys.filter((k) => k.startsWith("music/")).map((k) => load(soundUrl(this.base, k), ...into(k))));
     void music.then(() => { if (this.want) this.scene(this.want); });
-    await Promise.all([
-      music,
-      ...Object.keys(LINES).map((id) => load(`${this.base}/fight/audio/${id}.mp3`, this.clips, id)),
-      ...sfx.map((id) => load(`${this.base}/fight/sfx/${id}.mp3`, this.files, id)),
-    ]);
+    await Promise.all([music, ...keys.filter((k) => !k.startsWith("music/")).map((k) => load(soundUrl(this.base, k), ...into(k)))]);
   }
 
   // ---- music: one track at a time, faded in and out
@@ -113,7 +122,7 @@ export class FightAudio {
     if (!ctx || !buf || this.muted || this.now?.id === id) return;
     this.stopMusic();
     const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-    const { volume, loopEnd } = FightAudio.MUSIC[id];
+    const { loopEnd } = FightAudio.MUSIC[id], volume = FightAudio.MUSIC[id].volume * (soundConfig.gains[`music/${id}`] ?? 1);
     if (loopEnd) src.loopEnd = loopEnd;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
@@ -142,27 +151,35 @@ export class FightAudio {
     const ctx = this.ctx, buf = this.tracks.get("victory");
     if (!ctx || !buf || this.muted) return;
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const g = ctx.createGain(); g.gain.value = 0.5;
+    const g = ctx.createGain(); g.gain.value = 0.5 * (soundConfig.gains["music/victory"] ?? 1);
     src.connect(g).connect(this.bus.music); src.start(ctx.currentTime + 0.3);
   }
 
   /** The longest each long recording is allowed to ring (seconds); it fades out at the end. */
   static readonly MAX_LEN: Record<string, number> = { "guitar-riff": 0.9, "guitar-chord": 1.1, "guitar-smash": 1.6, "polo-gallop": 1.8, bugle: 1.8, march: 1.2, radio: 0.8, trebuchet: 2.2, salute: 0.7, "polo-swing": 0.5, drumroll: 1.5 };
-  /** Play a sound file once. */
-  play(id: string, gain = 1, rate = 1) {
+  /** Play a sound file once (id: a file in /fight/sfx, or "custom/<id>"). */
+  play(id: string, gain = 1, rate = 1, bus?: MixBus) {
     const ctx = this.ctx, buf = this.files.get(id);
     if (!ctx || !buf || this.muted) return false;
+    return !!this.playBuffer(buf, id.startsWith("custom/") ? id : `sfx/${id}`, gain, rate, bus ?? (id.startsWith("ann-") ? "voice" : "sfx"), FightAudio.MAX_LEN[id]);
+  }
+
+  /** Play a buffer with the sound board's trims for its key: skip the start, stop at the cut (with a fade), volume. */
+  private playBuffer(buf: AudioBuffer, key: SoundKey, gain: number, rate: number, bus: MixBus, defaultCut?: number) {
+    const ctx = this.ctx!;
+    const from = Math.max(0, Math.min(buf.duration - 0.05, soundConfig.starts[key] ?? 0));
+    const cut = soundConfig.cuts[key] ?? defaultCut;
+    const level = gain * (soundConfig.gains[key] ?? 1);
     const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
-    const g = ctx.createGain(); g.gain.value = gain;
-    src.connect(g).connect(id.startsWith("ann-") ? this.bus.voice : this.bus.sfx); src.start();
-    const max = FightAudio.MAX_LEN[id];
-    if (max && buf.duration > max) {
-      const t = ctx.currentTime;
-      g.gain.setValueAtTime(gain, t + max - 0.25);
-      g.gain.linearRampToValueAtTime(0, t + max);
-      src.stop(t + max + 0.02);
+    const g = ctx.createGain(); g.gain.value = level;
+    src.connect(g).connect(this.bus[bus]); src.start(0, from);
+    if (cut && buf.duration - from > cut) {
+      const t = ctx.currentTime, fade = Math.min(0.25, cut / 3);
+      g.gain.setValueAtTime(level, t + cut - fade);
+      g.gain.linearRampToValueAtTime(0, t + cut);
+      src.stop(t + cut + 0.02);
     }
-    return true;
+    return src;
   }
 
   /** The announcer: "round-1", "laro", "ko", "win-malik"… */
@@ -210,14 +227,19 @@ export class FightAudio {
   }
 
   /** Seconds a clip lasts (for how long its caption stays up). */
-  length = (id: string) => this.clips.get(id)?.duration ?? 2;
+  length = (id: string) => {
+    const b = this.clips.get(id);
+    if (!b) return 2;
+    const left = b.duration - (soundConfig.starts[`audio/${id}`] ?? 0);
+    return Math.min(left, soundConfig.cuts[`audio/${id}`] ?? left);
+  };
 
   /** A song sting under a voice line (STINGS): the fight music dips while it plays. */
   private sting(id: string) {
     const ctx = this.ctx, buf = this.tracks.get(id);
     if (!ctx || !buf || this.muted) return;
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const g = ctx.createGain(); g.gain.value = 0.7;
+    const g = ctx.createGain(); g.gain.value = 0.7 * (soundConfig.gains[`music/${id}`] ?? 1);
     src.connect(g).connect(this.bus.music); src.start();
     const now = this.now;
     if (now) { now.gain.gain.setTargetAtTime(0.03, ctx.currentTime, 0.2); now.gain.gain.setTargetAtTime(FightAudio.MUSIC[now.id as "menu" | "fight"].volume, ctx.currentTime + buf.duration, 0.6); }
@@ -228,12 +250,29 @@ export class FightAudio {
     const ctx = this.ctx, buf = this.clips.get(id);
     if (!ctx || !buf || this.muted) return;
     try { this.voice[who]?.stop(); } catch { /* already ended */ }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const g = ctx.createGain(); g.gain.value = 1.15;
-    src.connect(g).connect(this.bus.voice);
-    src.start();
-    this.voice[who] = src;
+    this.voice[who] = this.playBuffer(buf, `audio/${id}`, 1.15, 1, "voice");
+  }
+
+  /** A sound the sound board chose, by key: a voice line ("audio/…"), a sound effect ("sfx/…") or an upload. */
+  playKey(key: SoundKey, who: 0 | 1, asVoice: boolean) {
+    if (!key) return;
+    if (key.startsWith("audio/")) return this.line(key.slice(6), who);
+    const ctx = this.ctx, id = key.startsWith("sfx/") ? key.slice(4) : key, buf = this.files.get(id);
+    if (!ctx || !buf || this.muted) return;
+    if (asVoice) { try { this.voice[who]?.stop(); } catch { /* ended */ } this.voice[who] = this.playBuffer(buf, key, 1.15, 1, "voice"); }
+    else this.playBuffer(buf, key, 0.9, 1, "sfx", FightAudio.MAX_LEN[id]);
+  }
+
+  /** The fight's sound and voice events, with the sound board's choices for each move. */
+  handle(e: GameEvent, s: GameState) {
+    const who = e.who ?? 0;
+    const pick = e.move ? soundConfig.moves[`${s.p[who].def}.${e.move}`] : undefined;
+    if (e.kind === "move" && pick) {
+      if (pick.sfx) this.playKey(pick.sfx, who, false);
+      if (pick.line) this.playKey(pick.line, who, true);
+    }
+    if (e.kind === "sfx" && e.sfx && pick?.sfx === undefined) this.sfx(e.sfx);
+    if (e.kind === "line" && e.line && pick?.line === undefined) this.line(e.line, who);
   }
 
   setMuted(m: boolean) {

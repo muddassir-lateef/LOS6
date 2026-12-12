@@ -239,8 +239,9 @@ export class FightAudio {
     const ctx = this.ctx, buf = this.tracks.get(id);
     if (!ctx || !buf || this.muted) return;
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const g = ctx.createGain(); g.gain.value = 0.7 * (soundConfig.gains[`music/${id}`] ?? 1);
-    src.connect(g).connect(this.bus.music); src.start();
+    // on the voice channel: it belongs to the line (the music channel is kept low, which made the song inaudible)
+    const g = ctx.createGain(); g.gain.value = 0.4 * (soundConfig.gains[`music/${id}`] ?? 1);
+    src.connect(g).connect(this.bus.voice); src.start();
     const now = this.now;
     if (now) { now.gain.gain.setTargetAtTime(0.03, ctx.currentTime, 0.2); now.gain.gain.setTargetAtTime(FightAudio.MUSIC[now.id as "menu" | "fight"].volume, ctx.currentTime + buf.duration, 0.6); }
   }

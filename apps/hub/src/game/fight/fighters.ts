@@ -51,7 +51,8 @@ export const MALIK: FighterDef = {
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "goat", specialFwd: "tarzan", specialDown: "machar", super: "super", taunt: "taunt" },
-  lines: { intro: "malik-intro", round: "malik-round", win: "malik-win", lose: "malik-lose", revive: "malik-revive" },
+  lines: { intro: "malik-intro", round: "malik-round", round2: "malik-round2", win: "malik-win", lose: "malik-lose", revive: "malik-revive",
+    lowHp: "malik-lowhp", throw: "malik-throw", hurt: "malik-hurt", perfect: "malik-perfect" },
 };
 
 export const INDY: FighterDef = {
@@ -84,7 +85,7 @@ export const INDY: FighterDef = {
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "coins", specialFwd: "handshake", specialDown: "absorb", super: "super", taunt: "taunt" },
-  lines: { intro: "indy-intro", round: "indy-round", win: "indy-win", lose: "indy-lose", lowHp: "indy-lowhp", slam: "indy-slam" },
+  lines: { intro: "indy-intro", round: "indy-round", round2: "indy-round2", win: "indy-win", lose: "indy-lose", lowHp: "indy-lowhp", slam: "indy-slam", throw: "indy-throw" },
 };
 
 // The staff fighter: long reach with the tent-pegging lance, slower to recover.
@@ -100,13 +101,13 @@ export const ZARYAB: FighterDef = {
     neza: { id: "neza", anim: "special1", frames: 52, sfx: "lance", line: "zaryab-neza", active: [10, 26],
       hit: hit({ box: { x: 30, y: -150, w: 155, h: 45 }, damage: 26, hitstun: 14, blockstun: 8, push: 3, rehitEvery: 7 }) },
     // Special + forward: whistles for his horse and charges through with the lance lowered.
-    charge: { id: "charge", anim: "special2", frames: 62, sfx: "gallop", move: { from: 10, to: 44, vx: 13 }, active: [12, 44],
+    charge: { id: "charge", anim: "special2", frames: 62, sfx: "gallop", line: "zaryab-charge", move: { from: 10, to: 44, vx: 13 }, active: [12, 44],
       hit: hit({ box: { x: 20, y: -190, w: 150, h: 170 }, damage: 120, knockdown: true, blockstun: 18, push: 14 }) },
     // Special + down: the whirlwind. Spins the lance overhead: an anti-air, several hits (it goes over a crouch).
-    whirl: { id: "whirl", anim: "special3", frames: 60, sfx: "whoosh", active: [8, 38],
+    whirl: { id: "whirl", anim: "special3", frames: 60, sfx: "whoosh", line: "zaryab-whirl", active: [8, 38],
       hit: hit({ box: { x: -20, y: -260, w: 165, h: 150 }, damage: 20, hitstun: 14, blockstun: 8, push: 4, rehitEvery: 8 }) },
     // Special + back: the pole vault. Plants the lance, vaults up and kicks down: an overhead.
-    vault: { id: "vault", anim: "special4", frames: 50, kind: "tarzan", sfx: "whoosh",
+    vault: { id: "vault", anim: "special4", frames: 50, kind: "tarzan", sfx: "whoosh", line: "zaryab-vault",
       move: { from: 8, to: 32, vx: 8, vy: -12 }, active: [19, 34],
       hit: hit({ box: { x: 10, y: -100, w: 110, h: 90 }, damage: 110, level: "overhead", knockdown: true, blockstun: 16, push: 12 }) },
     // Super: "Chal beta, ghar ja!" On horseback, the full tent-pegging run straight through the opponent.
@@ -116,7 +117,7 @@ export const ZARYAB: FighterDef = {
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "neza", specialFwd: "charge", specialDown: "whirl", specialBack: "vault", super: "super", taunt: "taunt" },
-  lines: { round: "zaryab-round", win: "zaryab-win" },
+  lines: { intro: "zaryab-intro", round: "zaryab-round", round2: "zaryab-round2", win: "zaryab-win", lose: "zaryab-lose", lowHp: "zaryab-lowhp" },
 };
 
 // The raging guitarist: a sound-wave projectile, a jumping slam, and a rage that makes him hit harder.
@@ -137,15 +138,16 @@ export const MSULTANR: FighterDef = {
       move: { from: 6, to: 24, vx: 7, vy: -12 }, active: [20, 40],
       hit: hit({ box: { x: 0, y: -90, w: 120, h: 90 }, damage: 105, level: "overhead", knockdown: true, blockstun: 16, push: 12 }) },
     // Special + down: Rola. Ten seconds of rage: 30% more damage and faster feet, then 5 seconds before it can be used again.
-    rola: { id: "rola", anim: "special3", frames: 50, kind: "rage", sfx: "chord", line: "msultanr-rola" },
+    rola: { id: "rola", anim: "special3", frames: 50, kind: "rage", sfx: "chord", line: "msultanr-rage" },
     // Super: "Main nahi khel raha!" Smashes his guitar over the opponent.
     super: { id: "super", anim: "super", frames: 66, cost: 1000, sfx: "guitarSmash", line: "msultanr-super", invuln: [0, 16], move: { from: 4, to: 16, vx: 10 }, active: [16, 26],
       hit: hit({ box: { x: 10, y: -200, w: 140, h: 200 }, damage: 290, knockdown: true, blockstun: 26, push: 16 }) },
-    taunt: { id: "taunt", anim: "taunt", frames: 90, kind: "taunt" },
+    taunt: { id: "taunt", anim: "taunt", frames: 90, kind: "taunt", line: "msultanr-taunt" },
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "chord", specialFwd: "slam1650", specialDown: "rola", super: "super", taunt: "taunt" },
-  lines: { intro: "msultanr-intro", lose: "msultanr-lose" },
+  lines: { intro: "msultanr-intro", round: "msultanr-round", round2: "msultanr-round2", win: "msultanr-win", lose: "msultanr-lose", lowHp: "msultanr-lowhp",
+    throw: "msultanr-throw", hurt: "msultanr-hurt", perfect: "msultanr-perfect" },
 };
 
 // The army man in a suit: a stunning shout, a shoulder charge, the cannon, and a trebuchet strike from the sky.
@@ -165,18 +167,19 @@ export const IRTAZA: FighterDef = {
     breakthrough: { id: "breakthrough", anim: "special2", frames: 50, sfx: "march", line: "irtaza-breakthrough", move: { from: 13, to: 29, vx: 14 }, active: [13, 31],
       hit: hit({ box: { x: 20, y: -170, w: 90, h: 150 }, damage: 100, knockdown: true, blockstun: 16, push: 14 }) },
     // Special + down: salutes while a field cannon behind him fires a cannonball.
-    cannon: { id: "cannon", anim: "special3", frames: 54, throwAt: 26, sfx: "salute",
+    cannon: { id: "cannon", anim: "special3", frames: 54, throwAt: 26, sfx: "salute", line: "irtaza-cannon",
       projectile: { kind: "cannonball", x: 40, y: -110, vx: 12, life: 120, hits: 1, w: 50, h: 50,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 100, knockdown: true, blockstun: 16, push: 10 }) } },
     // Super: "Tayyari karo!" Calls in a trebuchet: a boulder drops on the opponent from the sky.
     super: { id: "super", anim: "super", frames: 96, throwAt: 48, cost: 1000, sfx: "bugle", line: "irtaza-super", invuln: [0, 48],
       projectile: { kind: "boulder", fromSky: true, x: 0, y: -760, vx: 0, vy: 15, gravity: 0.35, life: 100, hits: 1, w: 150, h: 150,
         hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 300, knockdown: true, blockstun: 30, push: 6 }) } },
-    taunt: { id: "taunt", anim: "taunt", frames: 90, kind: "taunt" },
+    taunt: { id: "taunt", anim: "taunt", frames: 90, kind: "taunt", line: "irtaza-taunt" },
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "shout", specialFwd: "breakthrough", specialDown: "cannon", super: "super", taunt: "taunt" },
-  lines: { intro: "irtaza-intro", win: "irtaza-win", lose: "irtaza-lose" },
+  lines: { intro: "irtaza-intro", round: "irtaza-round", round2: "irtaza-round2", win: "irtaza-win", lose: "irtaza-lose", lowHp: "irtaza-lowhp",
+    throw: "irtaza-throw", perfect: "irtaza-perfect" },
 };
 
 export const FIGHTERS = { malik: MALIK, indy: INDY, zaryab: ZARYAB, msultanr: MSULTANR, irtaza: IRTAZA } as const;
@@ -184,7 +187,19 @@ export const ROSTER = ["malik", "indy", "zaryab", "msultanr", "irtaza"] as const
 
 /** Song stings that play under a voice line (a file in /fight/music): e.g. an ISPR song under Sir Irtaza's entrance and win.
  *  Only list files that exist: the game loads every one before it starts. */
-export const STINGS: Record<string, string> = { "irtaza-intro": "irtaza-intro-song", "irtaza-win": "irtaza-win-song" };
+export const STINGS: Record<string, string> = { "irtaza-intro": "irtaza-intro-song", "irtaza-win": "irtaza-win-song", "irtaza-win2": "irtaza-win-song", "irtaza-super": "irtaza-intro-song" };
+
+/** A second take of a line: the game picks one of them each time (by the frame number, so online play stays in step). */
+export const ALTS: Record<string, string[]> = {
+  "malik-win": ["malik-win2"], "malik-taunt": ["malik-taunt2"],
+  "indy-win": ["indy-win2"], "indy-taunt": ["indy-taunt2"], "indy-boom": ["indy-boom2"],
+  "msultanr-win": ["msultanr-win2"], "msultanr-taunt": ["msultanr-taunt2"], "msultanr-lose": ["msultanr-lose2"],
+  "msultanr-chord": ["msultanr-chord2"], "msultanr-rage": ["msultanr-rola"],
+  "irtaza-win": ["irtaza-win2"],
+};
+
+/** Matchup intros: "<a>-vs-<b>" is what a says to b, instead of a's usual intro. The one first in ROSTER speaks first. */
+export const matchIntro = (a: string, b: string) => (LINES[`${a}-vs-${b}`] ? `${a}-vs-${b}` : undefined);
 
 /** Captions for every voice line: Roman Urdu, and the English meaning. */
 export const LINES: Record<string, { ur: string; en: string }> = {
@@ -204,7 +219,6 @@ export const LINES: Record<string, { ur: string; en: string }> = {
   "indy-handshake": { ur: "Haan, tu aa na zara.", en: "Yeah, come here then." },
   "indy-super": { ur: "Bakriyan hi bakriyan… gareeb aadmi, you poor person!", en: "Goats and more goats… poor man, you poor person!" },
   "indy-win": { ur: "O bari bakriyan bacha ke rakhi hain.", en: "Oh, saved up lots of goats, have we." },
-  "indy-lowhp": { ur: "…bhai score dekhiye, Ndy bhai, Ndy bhai…", en: "…look at the score, Indy bhai, Indy bhai…" },
   "indy-lose": { ur: "Ndy bhai… Ndy bhai… (rota hua)", en: "Indy bhai… Indy bhai… (crying)" },
   "indy-boom": { ur: "Yaar, main boom into GG karta hoon.", en: "Bro, I boom straight into GG." },
   "indy-slam": { ur: "Balgham Bashir!", en: "Balgham Bashir!" },
@@ -214,7 +228,6 @@ export const LINES: Record<string, { ur: string; en: string }> = {
   "zaryab-taunt": { ur: "Mujhe maaro, mujhe maaro!", en: "Hit me, hit me!" },
   "zaryab-super": { ur: "Chal beta, ghar ja.", en: "Go home, kid." },
   "zaryab-win": { ur: "Udhar se na rone ki awaazein aane lag gayi… bachche rote hue idhar aaye.", en: "Crying started coming from over there… the kids came over here in tears." },
-  "msultanr-intro": { ur: "Ruler ka score dekh le, mera score dekh le, army bhi meri dekh le field mein.", en: "Look at Ruler's score, look at mine, look at my army in the field too." },
   "msultanr-chord": { ur: "Itna jaldi 2k2 maine zindagi mein nahi dekha kabhi.", en: "Never in my life have I seen a 2k2 that fast." },
   "msultanr-slam": { ur: "Up time bhi dekh li, ye saadhe solah sau hai, [beep].", en: "Check the up time too, this is a 1650, [beep]." },
   "msultanr-rola": { ur: "Yaar main kya khelun yaar, [beep]!", en: "What am I supposed to play, [beep]!" },
@@ -223,9 +236,71 @@ export const LINES: Record<string, { ur: string; en: string }> = {
   "irtaza-shout": { ur: "So, Combo is almost dead!", en: "So, Combo is almost dead!" },
   "irtaza-breakthrough": { ur: "Yellow wala pahar pahar tor ke nikal gaya!", en: "The yellow one broke right through the mountain!" },
   "irtaza-intro": { ur: "Main to Aqeel bhai, Tattoo aur Hera se nahi darta.", en: "I'm not scared of Aqeel bhai, Tattoo and Hera." },
-  "irtaza-win": { ur: "Yard bana hua tha. Room number two, chaar logon ki laashein pari hui thi.", en: "It was a graveyard. Room number two, four bodies lying there." },
   "irtaza-super": { ur: "Isiliye kehte hain jab tournament hona hota hai to tayyari karo.", en: "That's why they say: when there's a tournament, prepare for it." },
   "irtaza-lose": { ur: "Dubai se aakar haar gaye hain… gandi team se haar gaye hain.", en: "Came all the way from Dubai and lost… lost to a rubbish team." },
+  "malik-lowhp": { ur: "Ruko ruko, mera ping dekho!", en: "Wait wait, look at my ping!" },
+  "malik-throw": { ur: "Idhar aa, bakri chor!", en: "Come here, goat thief!" },
+  "malik-round2": { ur: "Abhi to bakri bhi nahi nikali.", en: "I haven't even brought out the goat yet." },
+  "malik-taunt2": { ur: "Bakri wapas kar, phir baat karte hain.", en: "Give the goat back, then we'll talk." },
+  "malik-hurt": { ur: "Haaye meri kamar!", en: "Oh, my back!" },
+  "malik-win2": { ur: "Legend hoon main! Naam yaad rakhna… badla nahi na.", en: "I'm a legend! Remember the name… it didn't change." },
+  "malik-perfect": { ur: "Ek bhi nahi laga? Wehle!", en: "Not one hit? Jobless!" },
+  "malik-vs-indy": { ur: "Indy… meri bakri tere paas hai na?", en: "Indy… you've got my goat, haven't you?" },
+  "malik-vs-zaryab": { ur: "Ghora le ke aaya? Bakri se darr gaya?", en: "Brought a horse? Scared of a goat?" },
+  "malik-vs-msultanr": { ur: "Sultan, aaj rage quit nahi karna.", en: "Sultan, no rage-quitting today." },
+  "malik-vs-irtaza": { ur: "Fauji aa gaya… saare chup!", en: "The soldier's here… everyone quiet!" },
+  "indy-lowhp": { ur: "Coin khatam ho gaye… koi loan de do!", en: "Out of coins… someone give me a loan!" },
+  "indy-round2": { ur: "Babloo, ab asli Indy Coin aayega.", en: "Babloo, now the real Indy Coin comes out." },
+  "indy-throw": { ur: "Paisa wasool!", en: "Worth every rupee!" },
+  "indy-taunt2": { ur: "Gareeb aadmi, ek coin le le.", en: "Poor man, have a coin." },
+  "indy-boom2": { ur: "Ek coin tera, ek mera… dono mere.", en: "One coin for you, one for me… both mine." },
+  "indy-win2": { ur: "Boom kiya, GG kiya. Simple.", en: "Boomed, GG'd. Simple." },
+  "indy-vs-malik": { ur: "Bakri? Main coin deta hoon, bakri nahi.", en: "Goat? I give coins, not goats." },
+  "indy-vs-zaryab": { ur: "Ghora bech de, coin de deta hoon.", en: "Sell me the horse, I'll pay in coins." },
+  "indy-vs-msultanr": { ur: "Kitne coin chahiye shaant hone ke liye?", en: "How many coins to calm you down?" },
+  "indy-vs-irtaza": { ur: "Dubai se coin laaye ho?", en: "Brought coins from Dubai?" },
+  "zaryab-intro": { ur: "Ghora tayyar, neza tayyar… tu tayyar hai?", en: "Horse ready, lance ready… are you?" },
+  "zaryab-charge": { ur: "Hatt ja raaste se!", en: "Out of the way!" },
+  "zaryab-whirl": { ur: "Upar se aayega? Aa!", en: "Coming from above? Come on!" },
+  "zaryab-vault": { ur: "Killa utha liya!", en: "Took the peg!" },
+  "zaryab-round2": { ur: "Abhi to ghora garam ho raha hai.", en: "The horse is only just warming up." },
+  "zaryab-lowhp": { ur: "Koi naya ghora bhejo, jaldi!", en: "Send a fresh horse, quick!" },
+  "zaryab-lose": { ur: "Ghora hi theek nahi tha aaj.", en: "The horse just wasn't right today." },
+  "zaryab-vs-malik": { ur: "Bakri ko bhi neza lagega, Malik bhai.", en: "The goat gets the lance too, Malik bhai." },
+  "zaryab-vs-indy": { ur: "Ghora nahi bikta, Indy.", en: "The horse isn't for sale, Indy." },
+  "zaryab-vs-msultanr": { ur: "Guitar rakh, neza utha.", en: "Put the guitar down, pick up a lance." },
+  "zaryab-vs-irtaza": { ur: "Cavalry vs army. Dekhte hain.", en: "Cavalry vs army. Let's see." },
+  "msultanr-intro": { ur: "Guitar bhi tayyar, gussa bhi tayyar. Aa ja!", en: "Guitar ready, temper ready. Come on!" },
+  "msultanr-round": { ur: "Chal, 1650 wala game dikhata hoon.", en: "Come on, I'll show you a 1650 game." },
+  "msultanr-round2": { ur: "Ab Rola shuru.", en: "Now the rage starts." },
+  "msultanr-win": { ur: "Dekh liya? Yeh hota hai 1650!", en: "See that? That's what 1650 looks like!" },
+  "msultanr-win2": { ur: "Uth ja beghairat, game khatam.", en: "Get up, you shameless lot, game over." },
+  "msultanr-taunt": { ur: "Tu khel raha hai ya chai pee raha hai?", en: "Are you playing or drinking tea?" },
+  "msultanr-taunt2": { ur: "Aa ja aa ja, darta kyun hai?", en: "Come on, come on, why so scared?" },
+  "msultanr-lowhp": { ur: "Lag hai, lag! Mera internet!", en: "It's lag, lag! My internet!" },
+  "msultanr-throw": { ur: "Idhar aa, beghairat!", en: "Come here, you shameless—!" },
+  "msultanr-rage": { ur: "Aaaargh! Bas! Ab nahi chhorunga!", en: "Aaaargh! Enough! Now I won't spare you!" },
+  "msultanr-hurt": { ur: "Yeh kya bakwas hai!", en: "What nonsense is this!" },
+  "msultanr-perfect": { ur: "Saaf! Ek hit bhi nahi khayi.", en: "Clean! Didn't take a single hit." },
+  "msultanr-lose2": { ur: "Haar gaya? Nahi… lag tha, lag!", en: "I lost? No… it was lag, lag!" },
+  "msultanr-chord2": { ur: "Sun yeh chord!", en: "Hear this chord!" },
+  "msultanr-vs-malik": { ur: "Tu bas game shuru kar, beghairat.", en: "Just start the game, you shameless lot." },
+  "msultanr-vs-indy": { ur: "Tere saare.", en: "All of yours." },
+  "msultanr-vs-zaryab": { ur: "Pehle 1650 pe pahunch ke dikha.", en: "Reach 1650 first." },
+  "msultanr-vs-irtaza": { ur: "Yeh kaun sa general hai, beghairat?", en: "Which general is this, shameless?" },
+  "irtaza-round": { ur: "Positions sambhalo! Attack!", en: "Take positions! Attack!" },
+  "irtaza-cannon": { ur: "Topkhana… fire!", en: "Artillery… fire!" },
+  "irtaza-taunt": { ur: "Discipline, beta. Discipline.", en: "Discipline, son. Discipline." },
+  "irtaza-throw": { ur: "Attention!", en: "Attention!" },
+  "irtaza-lowhp": { ur: "Reinforcements bhejo… Dubai se!", en: "Send reinforcements… from Dubai!" },
+  "irtaza-round2": { ur: "Plan B. Hamesha plan B hota hai.", en: "Plan B. There's always a plan B." },
+  "irtaza-perfect": { ur: "Clean operation.", en: "Clean operation." },
+  "irtaza-win": { ur: "Mission complete. Report Dubai bhej do.", en: "Mission complete. Send the report to Dubai." },
+  "irtaza-vs-malik": { ur: "Chup aap honge, sir.", en: "You'll be the quiet one, sir." },
+  "irtaza-vs-indy": { ur: "Coin nahi, cannon laaya hoon.", en: "Not coins: I brought a cannon." },
+  "irtaza-vs-zaryab": { ur: "Army hamesha jeetti hai.", en: "The army always wins." },
+  "irtaza-vs-msultanr": { ur: "Woh jo tumhara Rola khatam karega.", en: "The one who ends your rage." },
+  "irtaza-win2": { ur: "Yard bana hua tha. Room number two, chaar logon ki laashein pari hui thi.", en: "It was a graveyard. Room number two, four bodies lying there." },
   "game-intro": { ur: "(Malik AoE ki dhun gungunate hue)", en: "(Malik humming the Age of Empires theme)" },
 };
 

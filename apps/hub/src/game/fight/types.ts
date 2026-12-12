@@ -135,7 +135,8 @@ export interface FighterDef {
     super: string;
     taunt: string;
   };
-  lines: { intro?: string; round?: string; round2?: string; win?: string; lose?: string; lowHp?: string; revive?: string; slam?: string };
+  lines: { intro?: string; round?: string; round2?: string; win?: string; lose?: string; lowHp?: string; revive?: string; slam?: string;
+    /** a throw lands */ throw?: string; /** hit by the opponent's super */ hurt?: string; /** won a round without losing health */ perfect?: string };
 }
 
 export interface Projectile {

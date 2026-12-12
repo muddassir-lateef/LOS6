@@ -1,6 +1,6 @@
 // The fight simulation: step(state, p1Input, p2Input) advances one frame (1/60 s). No randomness, no clocks, no
 // DOM: the same inputs always give the same fight, so it can be replayed or rolled back for online play.
-import { FIGHTERS } from "./fighters";
+import { ALTS, FIGHTERS, ROSTER, matchIntro } from "./fighters";
 import {
   FPS, GROUND, MAX_HP, MAX_METER, METER_CAP, NO_INPUT, ROUND_SECONDS, ROUNDS_TO_WIN, STAGE_W, WALL,
   type FighterDef, type FighterId, type FighterState, type GameEvent, type GameState, type HitBox, type HitDef, type Input,
@@ -72,7 +72,9 @@ function newRound(s: GameState) {
 }
 
 const ev = (s: GameState, e: GameEvent) => { s.events.push(e); };
-const line = (s: GameState, who: 0 | 1, id: string | undefined) => { if (id) ev(s, { kind: "line", line: id, who }); };
+/** A line, or one of its other takes (ALTS), picked by the frame number so both sides of an online match agree. */
+const take = (s: GameState, id: string) => { const a = ALTS[id]; return a ? [id, ...a][s.frame % (a.length + 1)] : id; };
+const line = (s: GameState, who: 0 | 1, id: string | undefined) => { if (id) ev(s, { kind: "line", line: take(s, id), who }); };
 
 /** Advance one frame. Mutates and returns the state. */
 export function step(s: GameState, i0: Input, i1: Input): GameState {
@@ -88,8 +90,14 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
 
   switch (s.phase) {
     case "intro":
-      if (s.phaseT === 1) { s.p[0].state = "intro"; s.p[1].state = "intro"; line(s, 0, def(s.p[0]).lines.intro); }
-      if (s.phaseT === 70) line(s, 1, def(s.p[1]).lines.intro);
+    {
+      // a matchup intro when there is one for these two (the one first in the roster speaks first), else their own
+      const [a, b] = [s.p[0].def, s.p[1].def], ma = matchIntro(a, b), mb = matchIntro(b, a);
+      const first: 0 | 1 = ma && mb && ROSTER.indexOf(b) < ROSTER.indexOf(a) ? 1 : 0;
+      const say = (k: 0 | 1) => line(s, k, (k === 0 ? ma && mb && ma : ma && mb && mb) || def(s.p[k]).lines.intro);
+      if (s.phaseT === 1) { s.p[0].state = "intro"; s.p[1].state = "intro"; say(first); }
+      if (s.phaseT === 70) say((1 - first) as 0 | 1);
+    }
       if (s.phaseT >= INTRO_FRAMES) { s.phase = "ready"; s.phaseT = 0; s.p[0].state = "idle"; s.p[1].state = "idle"; }
       break;
     case "ready":
@@ -105,6 +113,7 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
       if (s.phaseT >= KO_FRAMES) endRound(s);
       break;
     case "roundEnd":
+      if (s.phaseT === 40 && (s.roundWinner === 0 || s.roundWinner === 1) && s.p[s.roundWinner].hp >= MAX_HP) line(s, s.roundWinner, def(s.p[s.roundWinner]).lines.perfect);
       if (s.phaseT >= ROUND_END_FRAMES) {
         // the first to the target wins; level on it (a drawn last round) plays one more
         const [a, b] = s.p, t = s.roundsToWin ?? ROUNDS_TO_WIN;
@@ -190,7 +199,7 @@ function start(s: GameState, k: 0 | 1, f: FighterState, id: string) {
   // the move's own sound and voice line, tagged with the move (the sound board can swap them per move)
   ev(s, { kind: "move", who: k, move: id });
   if (m.sfx) ev(s, { kind: "sfx", sfx: m.sfx, who: k, move: id });
-  if (m.line) ev(s, { kind: "line", line: m.line, who: k, move: id });
+  if (m.line) ev(s, { kind: "line", line: take(s, m.line), who: k, move: id });
   // the focus: a super stops the world for its cut-in; a special for a blink
   if (m.cost) { ev(s, { kind: "flash", who: k }); ev(s, { kind: "sfx", sfx: "super", who: k }); ev(s, { kind: "focus", who: k, big: true, move: id }); s.freeze = Math.max(s.freeze, 44); }
   else if (special) {
@@ -245,6 +254,7 @@ function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Inp
       f.state = "move"; f.moveId = "throw"; f.t = 0; f.vx = 0; f.hitsThisMove = 1; f.throwDir = back && !toward ? -1 : 1;
       f.buf = { light: 0, heavy: 0, special: 0 };
       o.state = "grabbed"; o.moveId = null; o.t = 0; o.vx = 0; o.vy = 0;
+      line(s, k, d.lines.throw);
       // only a press from now on (or one in the last 3 frames: pressing at the same moment) breaks it
       for (const b of ["light", "heavy", "special"] as const) if (o.buf[b] < BUFFER - 3) o.buf[b] = 0;
       ev(s, { kind: "sfx", sfx: "grab", who: k });
@@ -461,6 +471,8 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
   // against the wall the attacker is pushed back instead
   if (v.x <= WALL + 2 || v.x >= STAGE_W - WALL - 2) a.vx = -dir * hit.push * 0.7;
   s.freeze = weight === "super" ? 14 : weight === "heavy" ? 9 : 6;
+  // the first hit of a super: the one hit says something about it
+  if (weight === "super" && v.combo === 1) line(s, (1 - k) as 0 | 1, def(v).lines.hurt);
   ev(s, { kind: "hit", x: v.x - dir * 15, y: v.y - (v.crouching ? 70 : 120), big: weight !== "light", who: (1 - k) as 0 | 1 });
   ev(s, { kind: "sfx", sfx: weight === "light" ? "hit" : "heavyHit" });
   if (weight !== "light") ev(s, { kind: "shake", big: weight === "super" });

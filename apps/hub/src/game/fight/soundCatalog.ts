@@ -9,7 +9,7 @@ export const SOUND_GROUPS: { title: string; items: SoundEntry[] }[] = [
       { id: "menu", dir: "music", what: "Swaggering dhol and dholak groove with harmonium and tumbi", used: "Menus, fighter select, online rooms (loops)" },
       { id: "fight", dir: "music", what: "90s arcade fight theme: driving Lahori dhol, tumbi riffs, brass stabs, a sarangi-style lead", used: "Every fight (loops)" },
       { id: "victory", dir: "music", what: "Dhol roll into a bhangra brass flourish", used: "A match is won" },
-      { id: "irtaza-intro-song", dir: "music", what: "Dil Dil Pakistan: \"Dil dil Pakistan, jaan jaan Pakistan\" (one line)", used: "Under Sir Irtaza's entrance line" },
+      { id: "irtaza-intro-song", dir: "music", what: "Dil Dil Pakistan: \"Dil dil Pakistan, jaan jaan Pakistan\" (one line)", used: "Under Sir Irtaza's entrance line and his super" },
       { id: "irtaza-win-song", dir: "music", what: "Dil Dil Pakistan: the chorus, twice", used: "Sir Irtaza wins (instead of the victory jingle)" },
     ],
   },
@@ -111,4 +111,8 @@ export const LINE_USE: Record<string, string> = {
 handshake: "→ + Special: handshake", absorb: "↓ + Special: absorb",
   neza: "Special: lance jabs", chord: "Special: power chord", rola: "↓ + Special: Rola",
   boom: "Special: coin toss", shout: "Special: mic shout", breakthrough: "→ + Special: shoulder charge",
+  throw: "A throw lands", hurt: "Hit by the opponent's super", perfect: "Wins a round without losing health",
+  win2: "Wins the match (second take, picked at random)", lose2: "Loses the match (second take)", taunt2: "Taunt (second take)",
+  boom2: "Special: coin toss (second take)", chord2: "Special: power chord (second take)", rage: "↓ + Special: Rola, the rage shout",
+  charge: "→ + Special: horse charge", whirl: "↓ + Special: whirlwind", vault: "← + Special: pole vault", cannon: "↓ + Special: the cannon",
 };

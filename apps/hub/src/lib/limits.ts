@@ -11,6 +11,7 @@ export const TIMING = {
   tvRotateSecs:   { label: "Venue TV: each panel for", unit: "s",  min: 8,  max: 120, def: 15 },
   countdownMins:  { label: "Countdown",               unit: "min", min: 1,  max: 180, def: 10 },
   replaySecs:     { label: "Replay length",           unit: "s",   min: 5,  max: 60,  def: 20 },
+  civPrepSecs:    { label: "Civ draft: time for categories", unit: "s", min: 30, max: 900, def: 240, zero: "no limit" },
 } as const;
 export type TimingKey = keyof typeof TIMING;
 export type Timing = Record<TimingKey, number>;

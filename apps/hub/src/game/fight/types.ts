@@ -244,6 +244,8 @@ export interface GameState {
   rng: number;
   /** slow motion (the KO): frames left; the fight moves one frame in three */
   slow: number;
+  /** rounds needed to win the match (2; the toss fight is a single round) */
+  roundsToWin: number;
 }
 
 export const ROUND_SECONDS = 60;

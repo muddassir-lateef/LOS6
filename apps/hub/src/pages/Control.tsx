@@ -1064,7 +1064,7 @@ function sceneSettings(scene: string, hub: Hub): { node: React.ReactNode; note?:
     case "Ending": return { node: null, note: "The end screen: nothing to set." };
     case "Trailer": return { node: null, note: "Plays the trailer video, with its own sound." };
     case "Versus": return { node: <>{ov("scoreboard")}<IntroCard hub={hub} /></>, note: "The two teams come from the scoreboard (the set on air sets them by itself)." };
-    case "Draft": case "Draft · Bo5": return { node: <DraftsCard />, note: "Shows both drafts of the set on air." };
+    case "Draft": case "Draft · Bo5": return { node: <DraftsCard hub={hub} />, note: "Shows both drafts of the set on air." };
     case "Line-up": return { node: null, note: "From the game log: save the next game's map and civs (Live → Match → Record game) without a winner." };
     case "Map Pool": return { node: null, note: "The map pool: nothing to set." };
     case "Game": return { node: <>{ov("scoreboard", "lowerThird")}<ClockCard hub={hub} /></> };

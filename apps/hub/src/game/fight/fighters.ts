@@ -61,18 +61,14 @@ export const INDY: FighterDef = {
   walk: 4.6, backWalk: 3.8, jumpV: -17.5, jumpX: 6, w: 66, h: 192,
   moves: {
     ...normals({ reach: 85, heavyReach: 110, dmg: 42 }),
-    // Special: the Indy Coin toss. Two coins bouncing along the floor: low, block crouching.
+    // Special: the Indy Coin toss. One coin, flipped in a bouncing arc at body height: block it standing or crouching.
     coins: { id: "coins", anim: "special1", frames: 46, throwAt: 12, line: "indy-boom", sfx: "coin",
-      projectile: [
-        { kind: "coin", x: 50, y: -60, vx: 8, vy: -6, gravity: 0.5, bounce: 0.6, life: 140, hits: 1, w: 30, h: 30,
-          hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 40, level: "low", hitstun: 16, blockstun: 10, push: 4 }) },
-        { kind: "coin", x: 50, y: -60, vx: 6, vy: -9, gravity: 0.5, bounce: 0.6, life: 150, hits: 1, w: 30, h: 30,
-          hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 40, level: "low", hitstun: 16, blockstun: 10, push: 4 }) },
-      ] },
+      projectile: { kind: "coin", x: 50, y: -110, vx: 7, vy: -5, gravity: 0.32, bounce: 0.55, life: 150, hits: 1, w: 34, h: 34,
+        hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 60, level: "mid", hitstun: 16, blockstun: 10, push: 5 }) } },
     // Special + forward: "Haan, tu aa na zara." Offers a handshake; if it grabs, a slam. Can't be blocked; jump it.
     handshake: { id: "handshake", anim: "special2", frames: 44, kind: "grab", line: "indy-handshake",
       move: { from: 4, to: 16, vx: 4 }, active: [12, 18],
-      hit: hit({ box: { x: 20, y: -170, w: 75, h: 150 }, damage: 130, level: "grab", knockdown: true, push: 0 }) },
+      hit: hit({ box: { x: 20, y: -170, w: 75, h: 150 }, damage: 100, level: "grab", knockdown: true, push: 0 }) },
     // Special + down: "Main toh paida hi is cheez ke liye hoon." Takes up to 2 hits without flinching (half
     // damage), stores the damage, and pays it back with one big punch.
     absorb: { id: "absorb", anim: "special3", frames: 70, kind: "absorb", line: "indy-absorb", sfx: "absorb",
@@ -162,7 +158,7 @@ export const IRTAZA: FighterDef = {
     // Special: "So, Combo is almost dead!" A shout into the mic: a short-range sound wave that stuns.
     shout: { id: "shout", anim: "special1", frames: 40, throwAt: 12, sfx: "radio", line: "irtaza-shout",
       projectile: { kind: "shout", x: 70, y: -140, vx: 11, life: 60, hits: 1, w: 100, h: 120,
-        hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 60, hitstun: 30, blockstun: 12, push: 6 }) } },
+        hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 60, hitstun: 22, blockstun: 12, push: 6 }) } },
     // Special + forward: "Yellow wala pahar tor ke nikal gaya!" A shoulder charge.
     breakthrough: { id: "breakthrough", anim: "special2", frames: 44, sfx: "march", line: "irtaza-breakthrough", move: { from: 8, to: 26, vx: 14 }, active: [8, 28],
       hit: hit({ box: { x: 20, y: -170, w: 90, h: 150 }, damage: 110, knockdown: true, blockstun: 16, push: 14 }) },
@@ -241,7 +237,7 @@ export const MOVE_LIST: Record<string, [string, string, string, string?][]> = {
     ["Passive", "Bimari itni jaldi nahi jaati", "gets back up once a match", "getup"],
   ],
   indy: [
-    ["Special", "Indy Coin", "bouncing coins; block them low", "special1"],
+    ["Special", "Indy Coin", "flips a bouncing coin: block it standing or crouching", "special1"],
     ["→ + Special", "Haan, tu aa na zara", "a handshake… that's a grab; jump it", "special2"],
     ["↓ + Special", "Paida hi is ke liye", "takes 2 hits, then pays them back", "special3"],
     ["Special + Heavy", "You poor person!", "SUPER: a goat stampede", "super"],

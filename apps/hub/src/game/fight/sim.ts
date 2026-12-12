@@ -42,11 +42,11 @@ function fighter(id: FighterId, x: number, facing: 1 | -1, wins = 0, reviveUsed 
   };
 }
 
-export function newGame(a: FighterId, b: FighterId): GameState {
+export function newGame(a: FighterId, b: FighterId, roundsToWin = ROUNDS_TO_WIN): GameState {
   return {
     frame: 0, phase: "intro", phaseT: 0, round: 1, clock: ROUND_SECONDS * FPS,
     p: [fighter(a, STAGE_W / 2 - 220, 1), fighter(b, STAGE_W / 2 + 220, -1)],
-    proj: [], freeze: 0, roundWinner: null, matchWinner: null, events: [], rng: 1, slow: 0,
+    proj: [], freeze: 0, roundWinner: null, matchWinner: null, events: [], rng: 1, slow: 0, roundsToWin,
   };
 }
 
@@ -97,7 +97,9 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
       break;
     case "roundEnd":
       if (s.phaseT >= ROUND_END_FRAMES) {
-        const champ = s.p.findIndex((f) => f.wins >= ROUNDS_TO_WIN);
+        // the first to the target wins; level on it (a drawn last round) plays one more
+        const [a, b] = s.p, t = s.roundsToWin ?? ROUNDS_TO_WIN;
+        const champ = a.wins >= t && a.wins > b.wins ? 0 : b.wins >= t && b.wins > a.wins ? 1 : -1;
         if (champ >= 0) {
           s.phase = "matchEnd"; s.phaseT = 0; s.matchWinner = champ as 0 | 1;
         } else newRound(s);
@@ -452,7 +454,7 @@ function slam(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
   // the arc in plain arithmetic: Math.sin can differ between browsers, which would split an online match
   if (f.t < 26) { o.x = f.x + f.facing * 70; const p = f.t / 26; o.y = GROUND - 4 * p * (1 - p) * 90; }
   if (f.t === 26) {
-    o.y = GROUND; o.hp -= 130; o.state = "knockdown"; o.stun = 46; o.vy = -6; o.vx = f.facing * 4; o.y = GROUND - 1;
+    o.y = GROUND; o.hp -= 100; o.state = "knockdown"; o.stun = 46; o.vy = -6; o.vx = f.facing * 4; o.y = GROUND - 1;
     s.freeze = 10;
     ev(s, { kind: "hit", x: o.x, y: GROUND - 40, big: true, who: (1 - k) as 0 | 1 });
     ev(s, { kind: "sfx", sfx: "slam" });
@@ -475,7 +477,7 @@ function throwStep(s: GameState, k: 0 | 1, f: FighterState, o: FighterState) {
     // over the shoulder: they land behind you
     if (f.throwDir < 0) o.x = f.x - f.facing * 62;
     const dir = f.facing * f.throwDir;
-    o.hp -= 110; o.state = "knockdown"; o.stun = 44; o.vy = -8; o.vx = dir * 7; o.y = GROUND - 1;
+    o.hp -= 90; o.state = "knockdown"; o.stun = 44; o.vy = -8; o.vx = dir * 7; o.y = GROUND - 1;
     f.meter = Math.min(METER_CAP, f.meter + 80);
     s.freeze = 9;
     ev(s, { kind: "hit", x: o.x, y: GROUND - 90, big: true, who: (1 - k) as 0 | 1 });
@@ -523,7 +525,9 @@ function projectiles(s: GameState) {
     p.hitsLeft--;
     p.cool = p.def.hit.rehitEvery ?? 999;
     const weight = p.def.kind === "stampede" ? "super" : p.def.hit.damage >= 90 ? "heavy" : "light";
-    apply(s, p.owner, p.x - p.vx * 10, p.def.hit, v, weight);
+    // which way to block: away from the thrower (a boulder dropping straight onto you, or a coin that has passed
+    // behind you, would otherwise make it a guess)
+    apply(s, p.owner, s.p[p.owner].x, p.def.hit, v, weight);
     if (weight === "super") s.freeze = 3;
   }
   s.proj = s.proj.filter((p) => p.hitsLeft > 0 && p.age < p.def.life && p.x > -200 && p.x < STAGE_W + 200);

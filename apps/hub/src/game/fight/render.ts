@@ -579,7 +579,7 @@ function hud(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
     ctx.fillText(`${d.title}${v.names[k] ? ` · ${v.names[k]}` : ""}`, left ? x0 : x0 + barW, top + barH + 42);
     ctx.shadowBlur = 0;
     // round wins: Indy Coins
-    for (let r = 0; r < ROUNDS_TO_WIN; r++) {
+    for (let r = 0; r < (s.roundsToWin ?? ROUNDS_TO_WIN); r++) {
       const cx = left ? x0 + barW - 14 - r * 30 : x0 + 14 + r * 30, cy = top + barH + 26;
       ctx.fillStyle = r < f.wins ? "#f2c94c" : "rgba(0,0,0,0.5)"; ctx.strokeStyle = "#7a5410"; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

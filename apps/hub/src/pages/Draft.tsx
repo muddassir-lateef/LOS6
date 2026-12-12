@@ -21,6 +21,7 @@ import { sideTeam, updateSeries, useSeries, useTeamsOrPlaceholders, type Series,
 import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSetDraft, tossFlips, tossLine, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
+import { useHubState } from "../lib/state";
 import { settleTossFight, startTossFight, tossFightLinks, tossResult, useTossFight, voidTossFight, type TossFight } from "../lib/tossFights";
 import "../styles/theme.css";
 import { game1Map, useAoeDraft, type LiveDraft } from "../lib/draft";
@@ -82,9 +83,10 @@ const draftLabel = (kind: CmKind) => (kind === "maps" ? "map draft" : "civ draft
 
 /** The toss fight on the draft page: the fighters' links, the watch link for the stream, its progress, and the
  *  crew's fallbacks (settle it by hand, cancel it, or a plain coin toss). */
-function TossPanel({ fight, won, busy, onFight, onCoin, onDraft, onErr }: {
+function TossPanel({ fight, won, busy, onFight, onCoin, onDraft, onErr, autoStart, onAutoStart }: {
   fight: TossFight | null; won: ReturnType<typeof tossResult>; busy: boolean;
   onFight: () => void; onCoin: () => void; onDraft: () => void; onErr: (e: string | null) => void;
+  autoStart: boolean; onAutoStart: (v: boolean) => void;
 }) {
   const [links, setLinks] = useState<{ linkA: string; linkB: string; watch: string } | null>(null);
   const [settle, setSettle] = useState(false);
@@ -107,6 +109,7 @@ function TossPanel({ fight, won, busy, onFight, onCoin, onDraft, onErr }: {
       {fight.status === "waiting" && <p><Swords size={15} /> <b>Toss fight: {fight.team_a} vs {fight.team_b}.</b> Send each team its link; one player each opens it, picks a fighter and plays.</p>}
       {fight.status === "decided" && <p><Crown size={15} /> <b>{winner} won the toss fight.</b> Waiting for them to choose host or guest…{fight.disputed ? " (the two fighters reported different winners: settle it below)" : ""}</p>}
       {won && <p><Crown size={15} /> <b>{won.winnerName} won the toss fight</b> and chose to be the <b>{fight.choice}</b>: {won.host} hosts (bans first, first civ), {won.guest} picks the first map.{fight.disputed ? " (disputed: check it)" : ""}</p>}
+      <label className="cm-practice"><input type="checkbox" checked={autoStart} onChange={(e) => onAutoStart(e.target.checked)} /><span><b>Start the draft by itself</b> when the winner chooses (keep this page open); the fighters are taken to it</span></label>
       {links && fight.status !== "chosen" && (
         <div className="cm-toss-links">
           {row(fight.team_a, links.linkA)}
@@ -164,6 +167,14 @@ function Lobby() {
   const needsToss = !!sel && (practice || (!offMaps && !offCivs));
   const toss = useTossFight(needsToss ? sel!.s.id : null, practice);
   const tossWon = toss ? tossResult(toss) : null;
+  // when the winner chooses, the draft starts by itself (the fighters' pages then take them to it)
+  const [autoStart, setAutoStart] = useState(true);
+  const autoDone = useRef<string | null>(null);
+  useEffect(() => {
+    if (!autoStart || !toss || !tossWon || busy || autoDone.current === toss.id || toss.disputed) return;
+    autoDone.current = toss.id;
+    void start({ host: tossWon.host, guest: tossWon.guest, winner: tossWon.winnerName });
+  }, [autoStart, toss?.id, toss?.status, tossWon?.host]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function startFight() {
     if (!sel?.a || !sel.b) return;
@@ -305,7 +316,7 @@ function Lobby() {
               </div>
             </div>
           ) : needsToss && ready ? (
-            <TossPanel fight={toss} won={tossWon} busy={busy} onFight={startFight} onCoin={() => start()}
+            <TossPanel fight={toss} won={tossWon} busy={busy} onFight={startFight} onCoin={() => start()} autoStart={autoStart} onAutoStart={setAutoStart}
               onDraft={() => tossWon && start({ host: tossWon.host, guest: tossWon.guest, winner: tossWon.winnerName })}
               onErr={setErr} />
           ) : (
@@ -437,6 +448,8 @@ type RoomProps = {
   peek?: boolean; onBack?: () => void;
 };
 
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
 function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps) {
   const demoBase = useMemo(demoState, []);
   const [demoReady, setDemoReady] = useState(false);
@@ -515,6 +528,24 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // The categories step before the civ draft has a time limit (the crew's "Civ draft: time for categories", in the
+  // dashboard's Draft card): it counts from when this page reaches the step; at zero, a captain who isn't ready yet is
+  // made ready, so the civ draft starts by itself. Their categories so far are kept.
+  const prepSecs = useHubState().state.timing.civPrepSecs;
+  const inPrep = !!state && !isMaps && !started && !(state.events.length) && !done && !peek;
+  const [prepEnds, setPrepEnds] = useState<number | null>(null);
+  const [prepNow, setPrepNow] = useState(() => Date.now());
+  useEffect(() => { if (inPrep && prepSecs > 0 && prepEnds === null) setPrepEnds(Date.now() + prepSecs * 1000); }, [inPrep, prepSecs, prepEnds]);
+  useEffect(() => { if (!inPrep || prepEnds === null) return; const t = window.setInterval(() => setPrepNow(Date.now()), 500); return () => window.clearInterval(t); }, [inPrep, prepEnds]);
+  const prepLeft = inPrep && prepEnds !== null ? Math.max(0, Math.ceil((prepEnds - prepNow) / 1000)) : null;
+  const autoReadied = useRef(false);
+  const myReady = !!state && (me === "HOST" ? state.hostReady : me === "GUEST" ? state.guestReady : true);
+  useEffect(() => {
+    if (prepLeft !== 0 || autoReadied.current || !captain || myReady || demoBase) return;
+    autoReadied.current = true;
+    room.ready();
+  }, [prepLeft, captain, myReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!state) return (<><TopBar /><div className="cm-wait">{conn === "lost" ? <><WifiOff /> Can't reach aoe2cm.net. Retrying…</> : <><Loader2 className="spin" /> Joining the draft…</>}</div></>);
 
   const taken = new Map<string, CmEvent>();
@@ -582,10 +613,10 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
     ? { tone: "done", big: peek ? "The map draft" : isMaps && nextId ? "Maps drafted" : "Draft complete", small: peek ? "Finished: the maps this set's civ draft is for." : isMaps ? nextId ? `${randomG1 ? `Game 1 is ${randomG1}. ` : ""}${goIn !== null ? `The civ draft starts here in ${Math.max(0, goIn)}…` : "The civ draft is next, right here."}` : hasRandom ? `Game 1 is ${randomG1 ?? "the random map"}, picked at random from the last two. After each game, the loser picks the next map from the picks above.` : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
     : !started && captain && !state.events.length
       ? iAmReady
-        ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}.${prep ? " You can still change your categories." : " The draft starts when they're ready too."}` }
-        : { tone: "ready", big: prep ? "Make your categories" : "Ready to draft?", small: `${others.length ? `${others.join(" and ")} isn't ready yet` : `${names[mySide === "a" ? "b" : "a"]} is ready`} · the draft starts when both captains are ready${prep ? "" : ", 30 seconds a turn"}.` }
+        ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}.${prep ? " You can still change your categories." : " The draft starts when they're ready too."}${prepLeft !== null ? ` It starts by itself in ${mmss(prepLeft)}.` : ""}` }
+        : { tone: "ready", big: prep ? "Make your categories" : "Ready to draft?", small: `${others.length ? `${others.join(" and ")} isn't ready yet` : `${names[mySide === "a" ? "b" : "a"]} is ready`} · the draft starts when both captains are ready${prep ? "" : ", 30 seconds a turn"}.${prepLeft !== null ? ` ${mmss(prepLeft)} left, then the civ draft starts by itself.` : ""}` }
     : !started
-      ? { tone: "wait", big: state.events.length ? "Paused" : "Waiting for the captains", small: `Waiting for ${missing.map((s) => names[s]).join(" and ")}. It starts by itself.` }
+      ? { tone: "wait", big: state.events.length ? "Paused" : !isMaps ? "The captains are making their categories" : "Waiting for the captains", small: `Waiting for ${missing.map((s) => names[s]).join(" and ")}.${prepLeft !== null ? ` The civ draft starts by itself in ${mmss(prepLeft)}.` : " It starts by itself."}` }
       : randomTurn
         ? { tone: "theirs", big: "Picking game 1 at random…", small: "The draft picks one of the last two maps." }
       : myTurn

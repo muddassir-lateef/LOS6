@@ -32,8 +32,8 @@ export class RollbackSession {
   private checks = new Map<number, number>();
   desync: number | null = null;
 
-  constructor(p1: FighterId, p2: FighterId, public me: 0 | 1, public delay: number) {
-    this.state = newGame(p1, p2);
+  constructor(p1: FighterId, p2: FighterId, public me: 0 | 1, public delay: number, rounds?: number) {
+    this.state = newGame(p1, p2, rounds);
   }
 
   /** Record this player's input for the frame it will apply to (now + the input delay). Returns that frame. */

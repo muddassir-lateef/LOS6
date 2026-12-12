@@ -93,7 +93,7 @@ export class Matchmaker {
 export type Ctl =
   | { t: "hello"; name: string }
   | { t: "pick"; fighter: string; ready: boolean; stage?: string }
-  | { t: "start"; p1: string; p2: string; stage: string; delay: number; in: number }
+  | { t: "start"; p1: string; p2: string; stage: string; delay: number; in: number; rounds?: number }
   | { t: "rematch" }
   | { t: "bye" }
   | { t: "ping"; at: number; from: string; e?: number }

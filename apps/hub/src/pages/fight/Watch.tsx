@@ -36,7 +36,7 @@ export function Watch({ audio, room }: { audio: FightAudio; room: string }) {
   useEffect(() => {
     if (!match) return;
     const client = clientRef.current!;
-    const s: GameState = newGame(match.p1 as FighterId, match.p2 as FighterId);
+    const s: GameState = newGame(match.p1 as FighterId, match.p2 as FighterId, match.rounds);
     const st = stageById(match.stage);
     audio.setStageLoops(st.loops);
     const view = newView(BASE, match.names, true, st);
@@ -60,7 +60,7 @@ export function Watch({ audio, room }: { audio: FightAudio; room: string }) {
             for (const e of s.events) {
               if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
               if (e.kind === "line" && e.line) audio.line(e.line, e.who ?? 0);
-              if (e.kind === "round") audio.announce(s.p[0].wins === 1 && s.p[1].wins === 1 ? "round-final" : s.round === 1 ? "round-1" : "round-2");
+              if (e.kind === "round") audio.announce(s.roundsToWin === 1 || (s.p[0].wins === s.roundsToWin - 1 && s.p[1].wins === s.roundsToWin - 1) ? "round-final" : s.round === 1 ? "round-1" : "round-2");
               if (e.kind === "fight") audio.announce("laro");
               if (e.kind === "ko") { audio.announce(e.who === undefined ? "time" : "ko"); audio.crowd("roar"); }
               if (e.kind === "hit" && e.big) audio.crowd(Math.random() < 0.5 ? "cheer" : "ooh");

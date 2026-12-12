@@ -218,7 +218,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
           if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
           if (e.kind === "line" && e.line) audio.line(e.line, e.who ?? 0);
           // the announcer and the crowd
-          if (e.kind === "round") audio.announce(s.p[0].wins === 1 && s.p[1].wins === 1 ? "round-final" : s.round === 1 ? "round-1" : "round-2");
+          if (e.kind === "round") audio.announce(s.roundsToWin === 1 || (s.p[0].wins === s.roundsToWin - 1 && s.p[1].wins === s.roundsToWin - 1) ? "round-final" : s.round === 1 ? "round-1" : "round-2");
           if (e.kind === "fight") audio.announce("laro");
           if (e.kind === "ko") { audio.announce(e.who === undefined ? "time" : "ko"); audio.crowd("roar"); }
           if (e.kind === "hit" && e.big) audio.crowd(Math.random() < 0.5 ? "cheer" : "ooh");

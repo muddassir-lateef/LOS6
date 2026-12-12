@@ -239,7 +239,7 @@ export function IntroCard({ hub }: { hub: Hub }) {
 }
 
 /** The drafts of the series on air (or next): where each stands, and a link to run them. */
-export function DraftsCard() {
+export function DraftsCard({ hub }: { hub?: Hub }) {
   const series = useSeries();
   const s = series?.find((x) => x.status === "live") ?? series?.find((x) => x.status === "upcoming") ?? null;
   const pair = useSeriesDraftPair(s?.id ?? null);
@@ -255,7 +255,12 @@ export function DraftsCard() {
         <a className="btn btn-sm btn-ghost" style={{ marginLeft: "auto" }} href="/draft" target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open /draft</a></header>
       {line("Map draft", pair.maps, pair.rows.maps)}
       {line("Civ draft", pair.civs, pair.rows.civs)}
-      <p className="muted xs">Start each draft at /draft and send the captains their links. The Draft scene shows both drafts of the series on air by itself; finished drafts are kept.</p>
+      {hub && (
+        <div className="drafts-row">
+          <TimingField k="civPrepSecs" value={hub.state.timing.civPrepSecs} onCommit={(v) => hub.patch({ timing: { civPrepSecs: v } })} compact />
+        </div>
+      )}
+      <p className="muted xs">Start each draft at /draft and send the captains their links. The Draft scene shows both drafts of the series on air by itself; finished drafts are kept. Between the map and civ drafts the captains make their civ categories: when the time above runs out, the civ draft starts by itself.</p>
     </div>
   );
 }

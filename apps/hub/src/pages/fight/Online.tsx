@@ -111,7 +111,7 @@ function Room({ audio, roomId, code, name, onLeave, toss }: { audio: FightAudio;
     const st = stage === "random" ? randomStage().id : stage;
     // the input delay: as low as the connection allows (1 frame on the same router / local network)
     const lan = l.mode === "direct" && l.rtt < 15;
-    const m: Start = { t: "start", p1: mine.fighter, p2: theirs.fighter, stage: st, delay: lan ? 1 : Math.max(2, delay), in: 1200 };
+    const m: Start = { t: "start", p1: mine.fighter, p2: theirs.fighter, stage: st, delay: lan ? 1 : Math.max(2, delay), in: 1200, rounds: toss ? 1 : undefined };
     l.send(m);
     setStart(m);
   }, [mine, theirs, stage, start]);
@@ -197,11 +197,11 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
 
   useEffect(() => {
     const me: 0 | 1 = link.host ? 0 : 1;
-    const ses = new RollbackSession(start.p1 as FighterId, start.p2 as FighterId, me, start.delay);
+    const ses = new RollbackSession(start.p1 as FighterId, start.p2 as FighterId, me, start.delay, start.rounds);
     if (import.meta.env.DEV) (window as unknown as { __wwo: RollbackSession }).__wwo = ses; // for testing
     const names: [string, string] = link.host ? [name, link.opponent?.name ?? "Opponent"] : [link.opponent?.name ?? "Opponent", name];
     // the host feeds spectators (the stream's watch view) every frame's final inputs
-    const feed = link.host ? new WatchFeed(link.room, { p1: start.p1, p2: start.p2, stage: start.stage, names, id: Math.floor(performance.timeOrigin + performance.now()) }, () => ses.history) : null;
+    const feed = link.host ? new WatchFeed(link.room, { p1: start.p1, p2: start.p2, stage: start.stage, names, rounds: start.rounds, id: Math.floor(performance.timeOrigin + performance.now()) }, () => ses.history) : null;
     let fedAt = 0;
     const st = stageById(start.stage);
     audio.setStageLoops(st.loops);
@@ -212,7 +212,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
     // nobody sends inputs while waiting in the room: the clocks start now, or a long wait would look like a disconnect
     link.lastInput = link.lastHeard = Date.now();
     link.onCtl = (m) => {
-      if (m.t === "bye") setGone(true);
+      if (m.t === "bye" && !(toss && ended)) setGone(true);
       if (m.t === "rematch") setWantRematch((w) => ({ ...w, them: true }));
     };
     const ctx = canvas.current!.getContext("2d")!;
@@ -245,7 +245,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
         for (const e of events) {
           if (e.kind === "sfx" && e.sfx) audio.sfx(e.sfx);
           if (e.kind === "line" && e.line) audio.line(e.line, e.who ?? 0);
-          if (e.kind === "round") audio.announce(s.p[0].wins === 1 && s.p[1].wins === 1 ? "round-final" : s.round === 1 ? "round-1" : "round-2");
+          if (e.kind === "round") audio.announce(s.roundsToWin === 1 || (s.p[0].wins === s.roundsToWin - 1 && s.p[1].wins === s.roundsToWin - 1) ? "round-final" : s.round === 1 ? "round-1" : "round-2");
           if (e.kind === "fight") audio.announce("laro");
           if (e.kind === "ko") { audio.announce(e.who === undefined ? "time" : "ko"); audio.crowd("roar"); }
           if (e.kind === "hit" && e.big) audio.crowd(Math.random() < 0.5 ? "cheer" : "ooh");
@@ -273,7 +273,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
         // their inputs stopped: say so after a second, give up after 15 (or if even their pings stop)
         setWaiting(!!stalledSince && now - stalledSince > 1000);
         // only while the game is actually stuck waiting for them: a running game means they're still there
-        if (stalledSince && (Date.now() - link.lastInput > 15000 || Date.now() - link.lastHeard > 8000)) setGone(true);
+        if (!ended && stalledSince && (Date.now() - link.lastInput > 15000 || Date.now() - link.lastHeard > 8000)) setGone(true);
       }
     };
     raf = requestAnimationFrame(loop);
@@ -299,8 +299,8 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
       {waiting && !over && !gone && <div className="ww-waiting">Waiting for your opponent…</div>}
       {(over || gone) && (
         <div className="ww-pause">
-          <h2>{gone ? "Opponent left" : toss ? (tossWon ? "You won the toss fight!" : "You lost the toss fight") : "Match over"}</h2>
-          {toss && !gone && <TossChoice toss={toss} won={!!tossWon} ticket={ticket} onTicket={setTicket} />}
+          <h2>{toss && tossWon !== null ? (tossWon ? "You won the toss fight!" : "You lost the toss fight") : gone ? "Opponent left" : "Match over"}</h2>
+          {toss && tossWon !== null && <TossChoice toss={toss} won={!!tossWon} ticket={ticket} onTicket={setTicket} />}
           {!gone && !toss && (
             <button className="ww-btn ww-btn-big" disabled={wantRematch.me} onClick={() => { setWantRematch((w) => ({ ...w, me: true })); link.send({ t: "rematch" }); }}>
               {wantRematch.me ? (wantRematch.them ? "Starting…" : "Waiting for them…") : wantRematch.them ? "They want a rematch! Accept" : "Rematch"}
@@ -323,9 +323,11 @@ function GoToDraft({ ticket }: { ticket: TossTicket }) {
     const t = window.setInterval(look, 3000);
     return () => { alive = false; window.clearInterval(t); };
   }, [ticket]);
+  // the draft exists: off to it (the button is there if the browser blocks the jump)
+  useEffect(() => { if (url) { const t = window.setTimeout(() => location.assign(url), 1500); return () => window.clearTimeout(t); } }, [url]);
   return url
-    ? <a className="ww-btn ww-btn-big" href={url}>Go to the map draft</a>
-    : <p className="ww-hint">Waiting for the crew to start the map draft…</p>;
+    ? <><p className="ww-status">The map draft is ready: taking you there…</p><a className="ww-btn ww-btn-big" href={url}>Go to the map draft</a></>
+    : <p className="ww-hint">Waiting for the map draft to start… you'll be taken there automatically.</p>;
 }
 
 /** After a toss fight: the winner chooses host or guest; the loser sees what they chose. */

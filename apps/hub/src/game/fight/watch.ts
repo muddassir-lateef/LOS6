@@ -4,7 +4,7 @@
 import { supabase } from "../../lib/auth";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
-export interface WatchStart { p1: string; p2: string; stage: string; names: [string, string]; id: number }
+export interface WatchStart { p1: string; p2: string; stage: string; names: [string, string]; id: number; rounds?: number }
 type Msg =
   | { t: "start"; s: WatchStart; d: number[] }
   | { t: "in"; id: number; from: number; d: number[] }

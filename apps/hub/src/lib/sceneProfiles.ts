@@ -25,6 +25,7 @@ export const SCENE_INFO: Record<string, string> = {
   Versus: "The two teams of the set on air, face to face, with an intro animation each time it comes on. Open a set with it.",
   Draft: "Both drafts (maps, then civs), with the casters' camera on top and both cabins along the bottom (the two wall cams side by side). For best-of-3 sets and the show match. The captains draft beforehand, each in their own cabin.",
   "Draft · Bo5": "The draft for a best-of-5 set (the Grand Final): the same, but each team's own wall cam sits in its bottom corner, under its bans, so the five-game list has room. Show flow picks it by itself for a best of 5.",
+  "Toss Fight": "Before a set's draft: the toss fight (one player per team plays Wehle Warriors) full screen, live from the spectator view with the game's own sound, then who won and whether they chose host or guest. It follows the latest toss fight the crew start on the draft page by itself.",
   "Line-up": "Before each game: both teams' civs, who plays which, flank or pocket, and their record on it. Saved from Record game.",
   "Map Pool": "Every map in the pool, for the casters to talk through.",
   Game: "The main game scene: CaptureAge full screen, Team A side-on from its wall cam bottom left (the whole team), Team B's bottom right, and a camera in the middle rotating between the crowd and the casters. Swap any of them in Cameras.",
@@ -52,7 +53,7 @@ export const sceneInfo = (label: string) => SCENE_INFO[currentSceneName(label)] 
 
 /** The scene list grouped by the moment in the show, in running order. */
 export const SCENE_GROUPS: { title: string; hint: string; scenes: string[] }[] = [
-  { title: "Before the match", hint: "Opening, intro and drafts", scenes: ["Starting Soon", "Trailer", "Versus", "Draft", "Draft · Bo5", "Line-up", "Map Pool"] },
+  { title: "Before the match", hint: "Opening, intro and drafts", scenes: ["Starting Soon", "Trailer", "Versus", "Toss Fight", "Draft", "Draft · Bo5", "Line-up", "Map Pool"] },
   { title: "Game", hint: "While a game is on", scenes: ["Game", "Team A · In game", "Team B · In game", "Full Camera", "Replay"] },
   { title: "Desk & cameras", hint: "Casters talking, player cams", scenes: ["Casters", "Casters + Teams", "Wall View", "Team A · Room", "Team B · Room"] },
   { title: "Between games", hint: "Breaks and the table", scenes: ["Break", "Standings", "Teams", "Coins", "Scouting", "Fantasy", "BRB"] },
@@ -67,6 +68,7 @@ export const DEFAULT_SCENE_AUDIO: Record<string, Record<AudioRole, boolean>> = {
   Versus: A(true, false, true),
   Draft: A(true, false, true),
   "Draft · Bo5": A(true, false, true),
+  "Toss Fight": A(true, false, false), // the fight brings its own music and sound; the casters talk over it
   "Map Pool": A(true, false, true),
   "Line-up": A(true, false, true),
   // the game scenes keep the music on, very low (MUSIC_GAME_DB): a quiet bed under the game

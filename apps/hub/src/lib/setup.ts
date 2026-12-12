@@ -63,7 +63,7 @@ export function defaultCamIndex(slot: SlotDef, cameras: { id: string; kind?: str
 }
 
 type Overlay = "backdrop" | "replay" | "scoreboard" | "lowerthird" | "casters" | "commsA" | "commsB" | "starting" | "brb" | "ending"
-  | "backdrop3d" | "versus" | "draft" | "break" | "standings" | "teams" | "fantasy" | "coins" | "scouting" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes" | "wallview";
+  | "backdrop3d" | "versus" | "draft" | "tossfight" | "break" | "standings" | "teams" | "fantasy" | "coins" | "scouting" | "mappool" | "poll" | "champions" | "clock" | "lineup" | "prizes" | "wallview";
 const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop: "/overlay/backdrop",
   replay: "/overlay/replay",
@@ -78,6 +78,7 @@ const OVERLAY_PATH: Record<Overlay, string> = {
   backdrop3d: "/overlay/backdrop3d",
   versus: "/overlay/versus",
   draft: "/overlay/draft",
+  tossfight: "/overlay/tossfight",
   break: "/overlay/break",
   standings: "/overlay/standings",
   teams: "/overlay/teams",
@@ -106,6 +107,7 @@ const OVERLAY_NAME: Record<Overlay, string> = {
   backdrop3d: "LOS6 Overlay · 3D Backdrop",
   versus: "LOS6 Overlay · Versus",
   draft: "LOS6 Overlay · Draft",
+  tossfight: "LOS6 Overlay · Toss Fight",
   break: "LOS6 Overlay · Break",
   standings: "LOS6 Overlay · Standings",
   teams: "LOS6 Overlay · Teams",
@@ -257,6 +259,8 @@ const LAYOUTS: { name: string; layers: Layer[] }[] = [
   // wall cam sits in its bottom corner instead, under its column's bans (231 x 130 px; the 3v3 bans end at y 942)
   { name: "Draft · Bo5", layers: [{ overlay: "backdrop3d" }, { slot: "Desk", box: { x: 0.3646, y: 0.139, w: 0.2708, h: 0.2708 } }, { overlay: "draft" },
     { slot: "Left", box: px(70, 946, 231, 130) }, { slot: "Right", box: px(1619, 946, 231, 130) }] },
+  // Before the draft: the toss fight (Wehle Warriors), full screen with its own sound, then the winner's choice
+  { name: "Toss Fight", layers: [{ overlay: "tossfight" }] },
   // Between sets: up next, countdown, Room 3 (the next team warming up), standings, donor ticker.
   { name: "Break", layers: [{ overlay: "backdrop3d" }, { slot: "Warm-up", box: { x: 0.552, y: 0.148, w: 0.406, h: 0.406 } }, { overlay: "break" }] },
   { name: "Standings", layers: [{ overlay: "backdrop3d" }, { overlay: "standings" }] },
@@ -653,7 +657,11 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
           url: commsViewUrl(cm, cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true,
         });
       } else {
-        const id = await addSource(scene, OVERLAY_NAME[layer.overlay], browser(cfg.overlayBase + OVERLAY_PATH[layer.overlay]));
+        // the toss fight brings its own sound (into the OBS mixer) and moves fast (60 fps)
+        const settings = layer.overlay === "tossfight"
+          ? { ...browser(cfg.overlayBase + OVERLAY_PATH[layer.overlay]), fps: 60, reroute_audio: true }
+          : browser(cfg.overlayBase + OVERLAY_PATH[layer.overlay]);
+        const id = await addSource(scene, OVERLAY_NAME[layer.overlay], settings);
         await place(scene, id, FULL);
       }
     }

@@ -187,3 +187,96 @@ html, body, #root { margin: 0; height: 100%; background: #0d0a12; }
 /* the toss fight and the spectator view */
 .ww-toss-banner { position: relative; z-index: 2; margin: 0; padding: 8px 12px; text-align: center; background: linear-gradient(90deg, transparent, rgba(226,179,60,0.25), transparent); color: #ffe7a8; font-weight: 600; }
 .ww-watch .ww-watch-tag { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(0,0,0,0.55); color: #ffe7a8; font: 700 13px Inter, sans-serif; letter-spacing: 0.04em; }
+
+/* ---------------------------------------------------------------- the fighter select (Tekken 3 style) */
+.t3-select { position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px 18px; box-sizing: border-box; background-size: cover; background-position: center; overflow: hidden; color: #f4ead6; }
+.t3-select::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,5,3,0.55), rgba(8,5,3,0.35) 40%, rgba(8,5,3,0.85)); pointer-events: none; }
+.t3-select > * { position: relative; }
+.t3-title { margin: 0; font: 900 clamp(22px, 3vw, 38px) Cinzel, serif; letter-spacing: 0.12em; color: #ffe08a; text-shadow: 0 3px 0 #5a3500, 0 0 24px rgba(255,190,80,0.45); font-style: italic; }
+.t3-main { width: 100%; max-width: 1280px; flex: 1; display: grid; grid-template-columns: 1fr minmax(320px, 420px) 1fr; gap: 10px; align-items: end; min-height: 380px; }
+.t3-side { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.t3-art { max-height: min(56vh, 520px); max-width: 100%; object-fit: contain; filter: drop-shadow(0 12px 28px rgba(0,0,0,0.7)); animation: t3-in-l 0.35s cubic-bezier(.2,.9,.3,1.2); }
+.t3-side.r .t3-art { transform: scaleX(-1); animation-name: t3-in-r; }
+.t3-mystery { display: grid; place-items: center; width: 220px; height: min(46vh, 420px); font: 900 160px Cinzel, serif; color: rgba(255,224,138,0.25); border: 3px dashed rgba(255,224,138,0.25); border-radius: 18px; transform: none !important; animation: none; }
+.t3-name { margin-top: -18px; font: 900 clamp(30px, 4.6vw, 64px) Cinzel, serif; font-style: italic; text-transform: uppercase; color: #fff3d6; text-shadow: 0 4px 0 #000, 0 0 22px rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; line-height: 0.95; }
+.t3-side.l .t3-name { text-shadow: 0 4px 0 #000, 0 0 26px rgba(40,90,255,0.7); }
+.t3-side.r .t3-name { text-shadow: 0 4px 0 #000, 0 0 26px rgba(255,50,40,0.7); }
+.t3-name small { font: 700 14px Inter, sans-serif; font-style: normal; letter-spacing: 0.08em; text-transform: none; color: #ffd27a; margin-top: 6px; }
+.t3-locked { position: absolute; top: 18%; font: 900 34px Cinzel, serif; color: #ffe08a; text-shadow: 0 0 20px #ff9d00; transform: rotate(-10deg); animation: t3-pop 0.4s ease-out; }
+@keyframes t3-in-l { from { transform: translateX(-40%); opacity: 0; } }
+@keyframes t3-in-r { from { transform: scaleX(-1) translateX(-40%); opacity: 0; } }
+@keyframes t3-pop { from { transform: rotate(-10deg) scale(2.2); opacity: 0; } }
+.t3-cmd { align-self: stretch; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 14px; background: rgba(10,6,4,0.72); border: 1px solid rgba(233,196,106,0.35); box-shadow: inset 0 0 30px rgba(0,0,0,0.5); }
+.t3-cmd h3 { margin: 2px 0; font: 800 15px Cinzel, serif; letter-spacing: 0.18em; color: #ffe08a; text-transform: uppercase; text-align: center; }
+.t3-cmd ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.t3-cmd li { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 8px; cursor: default; transition: background 0.15s; }
+.t3-cmd li.on { background: linear-gradient(90deg, rgba(226,179,60,0.3), transparent); }
+.t3-move { display: flex; flex-direction: column; line-height: 1.2; }
+.t3-move b { color: #fff3d6; font-size: 14px; }
+.t3-move span { font-size: 12px; color: #d6c4a0; }
+.t3-keys { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.t3-combo { display: inline-flex; align-items: center; gap: 2px; }
+.t3-combo i { font-style: normal; color: #d6c4a0; margin: 0 2px; font-weight: 700; }
+.t3-keys kbd { min-width: 26px; height: 26px; display: inline-grid; place-items: center; padding: 0 6px; border-radius: 6px; font: 800 13px Inter, sans-serif; color: #1a1208; background: linear-gradient(#fff3d6, #d9bf86); border: 1px solid #8a6a2a; box-shadow: 0 3px 0 #6b4f1c; }
+.t3-keys kbd.arrow { background: linear-gradient(#e9eefc, #a9b6dc); border-color: #4a5a8a; box-shadow: 0 3px 0 #3a4570; }
+.t3-keys kbd.sp { background: linear-gradient(#ffd27a, #e2932c); border-color: #8a4a10; box-shadow: 0 3px 0 #6b3508; }
+.t3-tagword { font: 700 11px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #ffd27a; }
+.t3-hint { margin: 2px 0 0; font-size: 11px; color: #bfae8c; text-align: center; }
+.t3-preview { display: flex; justify-content: center; align-items: flex-end; overflow: hidden; }
+.t3-strip { background-repeat: no-repeat; background-position: 0 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.6)); }
+@keyframes t3-strip { to { background-position-x: var(--sw); } }
+.t3-grid { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 8px 10px; border-radius: 14px; background: rgba(0,0,0,0.45); border: 1px solid rgba(233,196,106,0.25); }
+.t3-tile { position: relative; width: 96px; height: 96px; padding: 0; border-radius: 10px; overflow: hidden; border: 3px solid rgba(233,196,106,0.25); background: radial-gradient(circle at 50% 30%, #3b2a18, #120c07); cursor: pointer; transition: transform 0.12s, border-color 0.12s; }
+.t3-tile img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.t3-tile:hover:not(:disabled) { transform: translateY(-3px); }
+.t3-tile.p1 { border-color: #4c8dff; }
+.t3-tile.p2 { border-color: #ff4a3d; }
+.t3-tile.p1.p2 { border-color: #c06cff; }
+.t3-tile.cur { box-shadow: 0 0 0 3px #fff, 0 0 26px #4c8dff; animation: t3-blink 0.8s steps(2) infinite; }
+.t3-tile.cur2 { box-shadow: 0 0 0 3px #fff, 0 0 26px #ff4a3d; animation: t3-blink 0.8s steps(2) infinite; }
+@keyframes t3-blink { 50% { box-shadow: 0 0 0 3px transparent, 0 0 10px transparent; } }
+.t3-tile-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; font: 800 11px Inter, sans-serif; color: #fff3d6; background: linear-gradient(transparent, rgba(0,0,0,0.85)); text-transform: uppercase; letter-spacing: 0.04em; }
+.t3-q { display: grid; place-items: center; height: 100%; font: 900 54px Cinzel, serif; color: #ffe08a; }
+.t3-badge { position: absolute; top: 3px; font: 900 11px Inter, sans-serif; font-style: normal; padding: 1px 5px; border-radius: 4px; color: #fff; }
+.t3-badge.b1 { left: 3px; background: #2a62e0; }
+.t3-badge.b2 { right: 3px; background: #d8301f; }
+.t3-stages { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.t3-stages > span { font: 800 12px Cinzel, serif; letter-spacing: 0.12em; color: #ffe08a; text-transform: uppercase; margin-right: 4px; }
+.t3-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.t3-foot .ww-hint, .t3-foot .ww-status { margin: 0; }
+@media (max-width: 820px) {
+  .t3-main { grid-template-columns: 1fr 1fr; }
+  .t3-cmd { grid-column: 1 / -1; order: 3; }
+  .t3-art { max-height: 34vh; }
+  .t3-tile { width: 70px; height: 70px; }
+}
+
+/* the sound board (/fight?sounds) */
+.snd { max-width: 1200px; margin: 0 auto; padding: 18px 16px 40px; color: #f1e6cf; overflow: auto; height: 100%; box-sizing: border-box; }
+.snd-top { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 0; background: #140e0a; }
+.snd-top h1 { margin: 0 auto 0 0; font: 900 28px Cinzel, serif; color: #ffe08a; }
+.snd-top input { flex: 0 1 320px; padding: 8px 10px; border-radius: 8px; border: 1px solid #6b5230; background: #1e1610; color: inherit; font: inherit; }
+.snd h2 { margin: 26px 0 8px; font: 800 18px Cinzel, serif; color: #ffe08a; letter-spacing: 0.06em; }
+.snd-note { color: #cdbb98; font-size: 13px; }
+.snd-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.snd-table th { text-align: left; color: #e9c46a; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid #4a3a24; }
+.snd-table td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
+.snd-table tr.on td { background: rgba(226,179,60,0.14); }
+.snd-table code { color: #ffd27a; }
+.snd-table small { color: #9c8b6c; }
+.snd-used { color: #d8c8a6; }
+.snd-ur { color: #fff3d6; }
+.snd-en { color: #b9a884; font-style: italic; }
+.snd-play { white-space: nowrap; }
+.snd-play .ww-chip { margin-right: 4px; }
+.snd-cut label { display: flex; flex-direction: column; gap: 2px; }
+.snd-cut input { accent-color: #e2b33c; width: 140px; }
+/* keep the whole select on one screen (the command list is the tallest thing) */
+.t3-select { height: 100%; }
+.t3-main { min-height: 0; }
+.t3-art { max-height: min(50vh, 480px); }
+.t3-cmd { gap: 4px; padding: 8px 12px; overflow: auto; max-height: 58vh; }
+.t3-cmd li { padding: 3px 8px; }
+.t3-move span { font-size: 11.5px; }
+.t3-cmd { overflow: visible; max-height: none; }
+.t3-cmd ul { max-height: 30vh; overflow: auto; }

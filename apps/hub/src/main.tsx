@@ -31,6 +31,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/versus": bc("VersusOverlay"),
   "/overlay/lineup": bc("LineupOverlay"),
   "/overlay/draft": bc("DraftOverlay"),
+  "/overlay/tossfight": lazy(() => retryImport(() => import("./pages/overlays/TossFight")).then((m) => ({ default: m.TossFightOverlay }))),
   "/overlay/break": bc("BreakOverlay"),
   "/overlay/standings": bc("StandingsOverlay"),
   "/overlay/teams": bc("TeamsOverlay"),

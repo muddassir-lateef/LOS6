@@ -232,39 +232,39 @@ export const LINES: Record<string, { ur: string; en: string }> = {
   "game-intro": { ur: "(Malik AoE ki dhun gungunate hue)", en: "(Malik humming the Age of Empires theme)" },
 };
 
-/** The move list shown on fighter select and in the pause menu: [input, name, what it does]. */
-export const MOVE_LIST: Record<string, [string, string, string][]> = {
+/** The move list shown on fighter select and in the pause menu: [input, name, what it does, the animation it plays]. */
+export const MOVE_LIST: Record<string, [string, string, string, string?][]> = {
   malik: [
-    ["Special", "Bakri le gaya koi", "throws a goat"],
-    ["→ + Special", "Tarzan swing", "a flying kick from the vine; block it standing"],
-    ["↓ + Special", "Machar", "a cloud of mosquitoes, several small hits"],
-    ["Special + Heavy", "Mera naam badal dena!", "SUPER: a giant flaming spirit goat charges across the screen"],
-    ["Passive", "Bimari itni jaldi nahi jaati", "gets back up once a match"],
+    ["Special", "Bakri le gaya koi", "throws a goat", "special1"],
+    ["→ + Special", "Tarzan swing", "a flying kick from the vine; block it standing", "special2"],
+    ["↓ + Special", "Machar", "a cloud of mosquitoes, several small hits", "special3"],
+    ["Special + Heavy", "Mera naam badal dena!", "SUPER: a giant flaming spirit goat charges across the screen", "super"],
+    ["Passive", "Bimari itni jaldi nahi jaati", "gets back up once a match", "getup"],
   ],
   indy: [
-    ["Special", "Indy Coin", "bouncing coins; block them low"],
-    ["→ + Special", "Haan, tu aa na zara", "a handshake… that's a grab; jump it"],
-    ["↓ + Special", "Paida hi is ke liye", "takes 2 hits, then pays them back"],
-    ["Special + Heavy", "You poor person!", "SUPER: a goat stampede"],
+    ["Special", "Indy Coin", "bouncing coins; block them low", "special1"],
+    ["→ + Special", "Haan, tu aa na zara", "a handshake… that's a grab; jump it", "special2"],
+    ["↓ + Special", "Paida hi is ke liye", "takes 2 hits, then pays them back", "special3"],
+    ["Special + Heavy", "You poor person!", "SUPER: a goat stampede", "super"],
   ],
   zaryab: [
-    ["Special", "Maar maar maar!", "a burst of lance jabs with long reach"],
-    ["→ + Special", "Ghoray ki charge", "whistles for his horse and charges through"],
-    ["↓ + Special", "Whirlwind", "spins the lance in front and overhead: stops jump-ins"],
-    ["← + Special", "Pole vault", "vaults on the lance and kicks down; block it standing"],
-    ["Special + Heavy", "Chal beta, ghar ja!", "SUPER: the tent-pegging run on horseback"],
-    ["Style", "Staff fighter", "his normal attacks use the lance: the longest reach in the game"],
+    ["Special", "Maar maar maar!", "a burst of lance jabs with long reach", "special1"],
+    ["→ + Special", "Ghoray ki charge", "whistles for his horse and charges through", "special2"],
+    ["↓ + Special", "Whirlwind", "spins the lance in front and overhead: stops jump-ins", "special3"],
+    ["← + Special", "Pole vault", "vaults on the lance and kicks down; block it standing", "special4"],
+    ["Special + Heavy", "Chal beta, ghar ja!", "SUPER: the tent-pegging run on horseback", "super"],
+    ["Style", "Staff fighter", "his normal attacks use the lance: the longest reach in the game", "heavy"],
   ],
   msultanr: [
-    ["Special", "Power chord", "a sound wave flies across the screen"],
-    ["→ + Special", "Yeh 1650 hai!", "a jumping slam; block it standing"],
-    ["↓ + Special", "Rola", "10 seconds of rage: 30% more damage, faster feet"],
-    ["Special + Heavy", "Main nahi khel raha!", "SUPER: smashes his guitar over the opponent"],
+    ["Special", "Power chord", "a sound wave flies across the screen", "special1"],
+    ["→ + Special", "Yeh 1650 hai!", "a jumping slam; block it standing", "special2"],
+    ["↓ + Special", "Rola", "10 seconds of rage: 30% more damage, faster feet", "special3"],
+    ["Special + Heavy", "Main nahi khel raha!", "SUPER: smashes his guitar over the opponent", "super"],
   ],
   irtaza: [
-    ["Special", "So, Combo is almost dead!", "a shout into the mic: a short sound wave that stuns"],
-    ["→ + Special", "Pahar tor ke nikal gaya", "a shoulder charge"],
-    ["↓ + Special", "Salute and fire", "salutes while a field cannon behind him fires"],
-    ["Special + Heavy", "Tayyari karo!", "SUPER: a trebuchet boulder drops on the opponent"],
+    ["Special", "So, Combo is almost dead!", "a shout into the mic: a short sound wave that stuns", "special1"],
+    ["→ + Special", "Pahar tor ke nikal gaya", "a shoulder charge", "special2"],
+    ["↓ + Special", "Salute and fire", "salutes while a field cannon behind him fires", "special3"],
+    ["Special + Heavy", "Tayyari karo!", "SUPER: a trebuchet boulder drops on the opponent", "super"],
   ],
 };

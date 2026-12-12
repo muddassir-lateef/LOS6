@@ -26,7 +26,7 @@ type HL = Omit<ReplayControls, "items"> & { busy: boolean; lastLen: number; play
 const SCENE_ICON: Record<string, typeof Radio> = {
   "Starting Soon": Hourglass, Trailer: Clapperboard, Casters: Mic, "Casters + Teams": UsersIcon, Game: Gamepad2,
   "Team A · In game": Headphones, "Team B · In game": Headphones, "Full Camera": Video, "Team A · Room": Video, "Team B · Room": Video, "Wall View": Columns2, Replay: Film, BRB: Coffee, Ending: Flag,
-  Versus: Swords, Draft: ListChecks, "Draft · Bo5": ListChecks, Break: Timer, Standings: ListOrdered, Fantasy: Medal, Coins: CoinsIcon, Scouting: ClipboardList, "Map Pool": MapIcon, Champions: Trophy,
+  Versus: Swords, Draft: ListChecks, "Draft · Bo5": ListChecks, "Toss Fight": Swords, Break: Timer, Standings: ListOrdered, Fantasy: Medal, Coins: CoinsIcon, Scouting: ClipboardList, "Map Pool": MapIcon, Champions: Trophy,
 };
 const ROLE_ICON: Record<AudioRole, [typeof Mic, typeof Mic]> = { casters: [Mic, MicOff], game: [Volume2, VolumeX], music: [Music, Music] };
 const REPLAY_LENGTHS = [10, 20, 30];

@@ -12,11 +12,13 @@ import { FPS, MAX_HP, type FighterId, type GameState, type Input } from "../../g
 import { BASE } from "../../lib/site";
 import { Online, TossEntry } from "./Online";
 import { Watch } from "./Watch";
+import { Sounds } from "./Sounds";
+import { FighterSelect, type Pick } from "./Select";
 import { LandscapeButton, Settings, Touch, VsScreen } from "./ui";
 import "./fight.css";
 
 type Mode = { kind: "bot"; level: Level };
-type Screen = { at: "menu" } | { at: "online" } | { at: "toss"; token: string } | { at: "watch"; room: string } | { at: "select"; mode: Mode } | { at: "fight"; mode: Mode; p1: FighterId; p2: FighterId; stage: string };
+type Screen = { at: "menu" } | { at: "online" } | { at: "toss"; token: string } | { at: "watch"; room: string } | { at: "sounds" } | { at: "select"; mode: Mode } | { at: "fight"; mode: Mode; p1: FighterId; p2: FighterId; stage: string };
 
 const ROSTER: FighterId[] = [...FIGHTER_ROSTER];
 
@@ -27,6 +29,7 @@ export function FightPage() {
     // ?toss=<token>: a team's fighter in a toss fight; ?watch=<room>: the stream's spectator view
     if (q.get("toss")) return { at: "toss", token: q.get("toss")! };
     if (q.get("watch")) return { at: "watch", room: q.get("watch")! };
+    if (q.has("sounds")) return { at: "sounds" };
     return q.has("room") ? { at: "online" } : { at: "menu" };
   });
   const audio = useRef<FightAudio | null>(null);
@@ -61,9 +64,10 @@ export function FightPage() {
       {screen.at === "online" && <Online audio={audio.current} onExit={() => go({ at: "menu" })} />}
       {screen.at === "toss" && <TossEntry audio={audio.current} token={screen.token} onExit={() => go({ at: "menu" })} />}
       {screen.at === "watch" && <Watch audio={audio.current} room={screen.room} />}
+      {screen.at === "sounds" && <Sounds onExit={() => go({ at: "menu" })} />}
       {screen.at === "select" && (
         <Select mode={screen.mode} onBack={() => go({ at: "menu" })}
-          onPick={(p1, stage) => { const others = ROSTER.filter((r) => r !== p1); go({ at: "fight", mode: screen.mode, p1, p2: others[Math.floor(Math.random() * others.length)], stage }); }} />
+          onPick={(p1, p2, stage) => go({ at: "fight", mode: screen.mode, p1, p2, stage })} />
       )}
       {screen.at === "fight" && (
         <Arena key={`${screen.p1}-${screen.p2}-${screen.stage}-${JSON.stringify(screen.mode)}`} audio={audio.current} mode={screen.mode} p1={screen.p1} p2={screen.p2} stage={screen.stage}
@@ -126,46 +130,40 @@ function Menu({ audio, onPick, onOnline }: { audio: FightAudio; onPick: (m: Mode
   );
 }
 
-function Select({ mode, onPick, onBack }: { mode: Mode; onPick: (p1: FighterId, stage: string) => void; onBack: () => void }) {
-  const [hover, setHover] = useState<FighterId>("malik");
+function Select({ mode, onPick, onBack }: { mode: Mode; onPick: (p1: FighterId, p2: FighterId, stage: string) => void; onBack: () => void }) {
+  // like Tekken: first your fighter, then the CPU's (or Random)
+  const [p1, setP1] = useState<Pick>(() => (localStorage.getItem("ww-p1") as FighterId) ?? "malik");
+  const [p2, setP2] = useState<Pick | null>(null);
+  const [phase, setPhase] = useState<"p1" | "p2">("p1");
   const [stage, setStage] = useState(() => localStorage.getItem("ww-stage") ?? "random");
   useEffect(() => { localStorage.setItem("ww-stage", stage); }, [stage]);
+  const cells: Pick[] = [...ROSTER, "random"];
+  const resolve = (x: Pick, not?: FighterId): FighterId => (x !== "random" ? x : (() => { const pool = ROSTER.filter((r) => r !== not); return pool[Math.floor(Math.random() * pool.length)]; })());
+  const confirm = (id: Pick) => {
+    if (phase === "p1") { const me = resolve(id); setP1(me); localStorage.setItem("ww-p1", me); setP2(ROSTER.find((r) => r !== me) ?? "indy"); setPhase("p2"); return; }
+    const me = p1 as FighterId;
+    onPick(me, resolve(id, me), stage);
+  };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (["ArrowLeft", "ArrowRight"].includes(e.code)) setHover((h) => ROSTER[(ROSTER.indexOf(h) + (e.code === "ArrowRight" ? 1 : ROSTER.length - 1)) % ROSTER.length]);
-      if (["KeyA", "Enter", "Space"].includes(e.code)) onPick(hover, stage);
-      if (e.code === "Escape") onBack();
+      const cur = phase === "p1" ? p1 : p2 ?? "random";
+      const move = (d: number) => { const n = cells[(cells.indexOf(cur) + d + cells.length) % cells.length]; (phase === "p1" ? setP1 : setP2)(n); };
+      if (e.code === "ArrowRight") move(1);
+      if (e.code === "ArrowLeft") move(-1);
+      if (["KeyA", "Enter", "Space"].includes(e.code)) confirm(cur);
+      if (["Escape", "KeyS"].includes(e.code)) { if (phase === "p2") { setPhase("p1"); setP2(null); } else onBack(); }
     };
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
-  }, [hover, stage, onPick, onBack]);
-  const d = FIGHTERS[hover];
-  const moves = MOVE_LIST[hover];
+  });
   return (
-    <div className="ww-select ww-bg" style={{ backgroundImage: `url(${BASE}/fight/menu/bg-select.webp)` }}>
-      <h2>Choose your fighter</h2>
-      <div className="ww-cards">
-        {ROSTER.map((id) => (
-          <button key={id} className={`ww-card${hover === id ? " on" : ""}`} onMouseEnter={() => setHover(id)} onFocus={() => setHover(id)} onClick={() => onPick(id, stage)}>
-            <span className="ww-card-name">{FIGHTERS[id].name}</span>
-            <span className="ww-card-title">{FIGHTERS[id].title}</span>
-            <img className="ww-card-img" src={spriteUrl(id, BASE, "card")} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-          </button>
-        ))}
-      </div>
-      <div className="ww-stages">
-        <span>Stage</span>
-        {[{ id: "random", name: "Random" }, ...STAGES].map((st) => (
-          <button key={st.id} className={`ww-chip${stage === st.id ? " on" : ""}`} onClick={() => setStage(st.id)}>{st.name}</button>
-        ))}
-      </div>
-      <div className="ww-moves">
-        <h3>{d.name}: {d.title}</h3>
-        <ul>{moves.map(([k, n, w]) => <li key={k}><span className="ww-key">{k}</span><b>{n}</b> <span>{w}</span></li>)}</ul>
-      </div>
-      <p className="ww-hint">← → to switch, A or Enter to pick, Esc to go back.</p>
+    <FighterSelect title={phase === "p1" ? "Select your fighter" : "Select your opponent"} p1={p1} p2={p2} p1Label="1P" p2Label="CPU"
+      p1Locked={phase === "p2"} active={phase} onHover={(id) => (phase === "p1" ? setP1(id) : setP2(id))} onPick={confirm}
+      stage={stage} onStage={setStage} p2Waiting="CPU">
+      <span className="ww-hint">← → move · A / Enter pick · S / Esc back · Bot: {mode.level}</span>
+      {phase === "p2" && <button className="ww-btn" onClick={() => { setPhase("p1"); setP2(null); }}>Change my fighter</button>}
       <button className="ww-btn" onClick={onBack}>Back</button>
-    </div>
+    </FighterSelect>
   );
 }
 

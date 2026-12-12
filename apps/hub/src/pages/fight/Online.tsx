@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FightAudio } from "../../game/fight/audio";
 import { FIGHTERS, ROSTER as FIGHTER_ROSTER } from "../../game/fight/fighters";
 import { WatchFeed } from "../../game/fight/watch";
+import { FighterSelect } from "./Select";
 import { chooseSide, getTicket, reportWinner, type TossTicket } from "../../lib/tossFights";
 import { Controls } from "../../game/fight/input";
 import { Link, Matchmaker, newRoomCode, type Ctl } from "../../game/fight/net";
@@ -123,6 +124,24 @@ function Room({ audio, roomId, code, name, onLeave, toss }: { audio: FightAudio;
   }
 
   const share = code ? `${location.origin}${page("/fight")}?room=${code}` : "";
+  if (l?.opponent && !l.full) {
+    return (
+      <FighterSelect title={toss ? `Toss fight · ${toss.team} vs ${toss.other}` : "Select your fighter"}
+        p1={mine.fighter} p2={theirs?.fighter ?? null} p1Label={toss?.team ?? name} p2Label={l.opponent.name}
+        p1Locked={mine.ready} p2Locked={!!theirs?.ready} active={mine.ready ? null : "p1"} p2Waiting={l.opponent.name}
+        onHover={(id) => id !== "random" && setMine({ fighter: id, ready: false })}
+        onPick={(id) => { const f = id === "random" ? ROSTER[Math.floor(Math.random() * ROSTER.length)] : id; setMine({ fighter: f, ready: true }); }}
+        stage={stage} onStage={l.host ? setStage : undefined} stageLocked={!l.host || mine.ready}>
+        {toss && <span className="ww-status">The winner chooses <b>host</b> (bans first, first civ) or <b>guest</b> (picks the first map).</span>}
+        <Conn link={l} />
+        <button className={`ww-btn ww-btn-big${mine.ready ? " ww-ready" : ""}`} disabled={l.mode === "connecting"} onClick={() => setMine((p) => ({ ...p, ready: !p.ready }))}>
+          {l.mode === "connecting" ? "Connecting…" : mine.ready ? (theirs?.ready ? "Starting…" : "Ready! Waiting for them…") : "Ready"}
+        </button>
+        <span className="ww-hint">{theirs?.ready ? `${l.opponent.name} is ready.` : `${l.opponent.name} is choosing.`}{!l.host ? " The host picks the stage." : ""}</span>
+        <button className="ww-btn" onClick={onLeave}>Leave</button>
+      </FighterSelect>
+    );
+  }
   return (
     <div className="ww-select">
       <h2>{toss ? "Toss fight" : code ? `Room ${code}` : "Match found"}</h2>
@@ -142,30 +161,7 @@ function Room({ audio, roomId, code, name, onLeave, toss }: { audio: FightAudio;
           )}
         </div>
       ) : (
-        <>
-          <p className="ww-status">vs <b>{l.opponent.name}</b> · <Conn link={l} /></p>
-          <div className="ww-cards">
-            {ROSTER.map((id) => (
-              <button key={id} className={`ww-card${mine.fighter === id ? " on" : ""}`} disabled={mine.ready} onClick={() => setMine({ fighter: id, ready: false })}>
-                <span className="ww-card-swatch" style={{ background: `linear-gradient(135deg, ${FIGHTERS[id].colors.body}, ${FIGHTERS[id].colors.trim})` }} />
-                <img className="ww-card-img" src={spriteUrl(id, BASE, "card")} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                <span className="ww-card-name">{FIGHTERS[id].name}</span>
-                <span className="ww-card-title">{FIGHTERS[id].title}{theirs?.fighter === id ? " · their pick" : ""}</span>
-              </button>
-            ))}
-          </div>
-          <div className="ww-stages">
-            <span>Stage</span>
-            {[{ id: "random", name: "Random" }, ...STAGES].map((st) => (
-              <button key={st.id} className={`ww-chip${stage === st.id ? " on" : ""}`} disabled={!l.host || mine.ready} onClick={() => setStage(st.id)}>{st.name}</button>
-            ))}
-            {!l.host && <em className="ww-soon">the host picks the stage</em>}
-          </div>
-          <button className={`ww-btn ww-btn-big${mine.ready ? " ww-ready" : ""}`} disabled={l.mode === "connecting"} onClick={() => setMine((p) => ({ ...p, ready: !p.ready }))}>
-            {l.mode === "connecting" ? "Connecting…" : mine.ready ? (theirs?.ready ? "Starting…" : "Ready! Waiting for them…") : "Ready"}
-          </button>
-          <p className="ww-hint">{theirs?.ready ? `${l.opponent.name} is ready.` : `${l.opponent.name} is choosing.`}</p>
-        </>
+        null
       )}
       <button className="ww-btn" onClick={onLeave}>Leave</button>
     </div>

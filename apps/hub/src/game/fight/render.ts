@@ -34,6 +34,16 @@ export function preloadImg(src: string): Promise<boolean> {
   });
 }
 
+/** For menus (the fighter select's move preview): one animation strip of a fighter, once their sprites are in. */
+export function stripOf(id: string, anim: string): { url: string; n: number; w: number; h: number; fps: number } | null {
+  const set = sprites[id];
+  if (!set || set === "loading") return null;
+  const st = set.anims[anim] ?? set.anims.idle;
+  if (!st) return null;
+  const name = set.anims[anim] ? anim : "idle";
+  return { url: `${set.base}/${name}.webp${set.v}`, n: st.n, w: st.w, h: st.h, fps: st.fps ?? Math.max(5, Math.min(12, st.n * 1.6)) };
+}
+
 const spriteLoads: Record<string, Promise<string[]> | undefined> = {};
 /** Read a fighter's sprite manifest. Resolves to the image files it needs (for the loading screen to wait on). */
 export function loadSprites(id: string, base: string): Promise<string[]> {

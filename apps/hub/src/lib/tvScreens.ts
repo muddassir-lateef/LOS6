@@ -65,6 +65,7 @@ export const TV_OVERLAYS: OverlayDef[] = [
   { id: "versus", label: "Versus intro", group: "Scenes", path: "/overlay/versus" },
   { id: "lineup", label: "Line-up", group: "Scenes", path: "/overlay/lineup", bg: true },
   { id: "draft", label: "Draft", group: "Scenes", path: "/overlay/draft", bg: true },
+  { id: "tossfight", label: "Toss fight", group: "Scenes", path: "/overlay/tossfight", bg: true },
   { id: "mappool", label: "Map Pool", group: "Scenes", path: "/overlay/mappool", bg: true },
   { id: "poll", label: "Poll (stream look)", group: "Scenes", path: "/overlay/poll" },
   { id: "champions", label: "Champions", group: "Scenes", path: "/overlay/champions" },

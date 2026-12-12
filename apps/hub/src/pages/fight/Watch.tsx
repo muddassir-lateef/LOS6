@@ -81,7 +81,7 @@ export function Watch({ audio, room }: { audio: FightAudio; room: string }) {
   }, [match, room, audio]);
 
   return (
-    <div className="ww-arena ww-watch" onClick={() => { if (needClick) { setNeedClick(false); void audio.start(); } }}>
+    <div className="ww-arena ww-watch" style={match ? undefined : { backgroundImage: `url(${BASE}/fight/menu/bg-title.webp)`, backgroundSize: "cover", backgroundPosition: "center" }} onClick={() => { if (needClick) { setNeedClick(false); void audio.start(); } }}>
       <canvas ref={canvas} width={W} height={H} className="ww-canvas" />
       {!match && <div className="ww-waiting">Waiting for the fight to start…</div>}
       {match && vs && <VsScreen p1={match.p1 as FighterId} p2={match.p2 as FighterId} onSkip={() => setVs(false)} />}

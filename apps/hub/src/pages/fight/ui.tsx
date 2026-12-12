@@ -1,5 +1,5 @@
 // Shared bits of the fight page: the controls help and the phone buttons.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Controls } from "../../game/fight/input";
 import type { Input } from "../../game/fight/types";
 
@@ -47,5 +47,40 @@ export function Touch({ controls }: { controls: Controls }) {
         <button {...hold("special")} className="sp">S</button>
       </div>
     </div>
+  );
+}
+
+// On a phone held upright: play sideways anyway. Android can go full screen and lock the screen to landscape;
+// where that isn't allowed (iPhones), the fight is turned 90° on screen instead (body.ww-force-land, fight.css).
+export function LandscapeButton() {
+  const touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+  const [portrait, setPortrait] = useState(() => matchMedia("(orientation: portrait)").matches);
+  const [forced, setForced] = useState(() => localStorage.getItem("ww-land") === "on");
+  useEffect(() => {
+    const mq = matchMedia("(orientation: portrait)");
+    const on = () => setPortrait(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle("ww-force-land", forced);
+    localStorage.setItem("ww-land", forced ? "on" : "off");
+    return () => document.body.classList.remove("ww-force-land");
+  }, [forced]);
+  if (!touch || (!portrait && !forced)) return null;
+  const toggle = async () => {
+    if (forced) { setForced(false); return; }
+    try {
+      // the real thing where the phone allows it
+      await document.documentElement.requestFullscreen?.();
+      await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape");
+      if (matchMedia("(orientation: landscape)").matches) return;
+    } catch { /* not allowed here: turn it on screen instead */ }
+    setForced(true);
+  };
+  return (
+    <button className={`ww-icon ww-land${forced ? " on" : ""}`} onClick={toggle} title={forced ? "Back to upright" : "Play sideways"}>
+      {forced ? "▯" : "▭"}
+    </button>
   );
 }

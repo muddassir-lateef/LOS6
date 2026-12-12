@@ -10,7 +10,7 @@ import { MAX_ROLLBACK, RollbackSession } from "../../game/fight/rollback";
 import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId } from "../../game/fight/types";
 import { BASE, page } from "../../lib/site";
-import { Touch } from "./ui";
+import { LandscapeButton, Touch } from "./ui";
 
 const ROSTER: FighterId[] = ["malik", "indy"];
 type Start = Extract<Ctl, { t: "start" }>;
@@ -179,6 +179,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
   const [gone, setGone] = useState(false);
   const [wantRematch, setWantRematch] = useState<{ me: boolean; them: boolean }>({ me: false, them: false });
   const [info, setInfo] = useState("");
+  const [waiting, setWaiting] = useState(false);
   const [subs] = useState(() => localStorage.getItem("ww-subs") !== "off");
   const controls = useRef(new Controls());
 
@@ -192,7 +193,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
     const view = newView(BASE, names, subs, st);
     const c = controls.current;
     c.attach();
-    link.onInput = (m) => { ses.addRemote(m.f, m.b, m.cf); ses.compareCheck(m.ck); };
+    link.onInput = (m) => { ses.addRemote(m.f, m.b, m.cf, m.a); ses.compareCheck(m.ck); };
     link.onCtl = (m) => {
       if (m.t === "bye") setGone(true);
       if (m.t === "rematch") setWantRematch((w) => ({ ...w, them: true }));
@@ -200,7 +201,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
     const ctx = canvas.current!.getContext("2d")!;
     // start together: the host waits the full lead time, the guest a little less (the message took half the lag)
     const t0 = performance.now() + (link.host ? start.in : Math.max(0, start.in - link.rtt / 2));
-    let raf = 0, last = 0, acc = 0, ended = false, skip = 0, lastInfo = 0;
+    let raf = 0, last = 0, acc = 0, ended = false, skip = 0, lastInfo = 0, lastSent = -1, resend = 0, stalledSince = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       if (now < t0) { draw(ctx, ses.state, view); return; }
@@ -210,11 +211,18 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
       const rttFrames = link.rtt / (1000 / FPS);
       while (acc >= 1000 / FPS) {
         acc -= 1000 / FPS;
-        // too far ahead of the opponent: wait for their inputs (or ease off a frame to stay in step)
-        if (!ses.canAdvance()) continue;
+        // too far ahead of the opponent: wait for their inputs (or ease off a frame to stay in step). While waiting,
+        // keep resending ours: if both sides wait at once and the last packets were lost, neither would ever move again
+        if (!ses.canAdvance()) {
+          if (lastSent >= 0 && ++resend % 3 === 0) link.sendInput({ t: "i", f: lastSent, b: ses.recentLocal(lastSent), cf: ses.frame, a: ses.confirmed });
+          if (!stalledSince) stalledSince = now;
+          continue;
+        }
+        stalledSince = 0;
         if (ses.advantage(rttFrames) > 2 && ++skip % 6 === 0) continue;
         const f = ses.addLocal(c.read(0));
-        link.sendInput({ t: "i", f, b: ses.recentLocal(f), cf: ses.frame, ck: ses.latestCheck() });
+        lastSent = f;
+        link.sendInput({ t: "i", f, b: ses.recentLocal(f), cf: ses.frame, ck: ses.latestCheck(), a: ses.confirmed });
         const events = ses.advance();
         const s = ses.state;
         for (const e of events) {
@@ -227,7 +235,7 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
           if (e.kind === "flash") audio.crowd("ooh");
         }
         { const rw = s.roundWinner; if (s.phase === "roundEnd" && s.phaseT === 20 && (rw === 0 || rw === 1) && s.p[rw].hp >= MAX_HP) audio.announce("perfect"); }
-        if (s.phase === "matchEnd" && s.phaseT === 2) audio.announce(`win-${s.p[s.matchWinner!].def}`);
+        if (s.phase === "matchEnd" && s.phaseT === 2) { audio.announce(`win-${s.p[s.matchWinner!].def}`); audio.victory(); }
         absorb(view, s, events, audio.length);
         if (s.phase === "matchEnd" && s.phaseT > 120 && !ended) { ended = true; setOver(true); }
       }
@@ -235,12 +243,15 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
       if (now - lastInfo > 500) {
         lastInfo = now;
         setInfo(`${Math.round(link.rtt)} ms · ${link.mode}${ses.desync !== null ? " · out of sync!" : ""}`);
-        if (Date.now() - link.lastHeard > 8000) setGone(true);
+        // their inputs stopped: say so after a second, give up after 15 (or if even their pings stop)
+        setWaiting(!!stalledSince && now - stalledSince > 1000);
+        if (Date.now() - link.lastInput > 15000 || Date.now() - link.lastHeard > 8000) setGone(true);
       }
     };
     raf = requestAnimationFrame(loop);
     audio.startLoops();
-    return () => { cancelAnimationFrame(raf); c.detach(); audio.stopLoops(); link.onInput = () => {}; };
+    audio.scene("fight");
+    return () => { cancelAnimationFrame(raf); c.detach(); audio.stopLoops(); audio.scene("menu"); link.onInput = () => {}; };
   }, [audio, link, start, name, subs]);
 
   // both asked for a rematch: back to the room to pick again (the host starts it)
@@ -249,8 +260,9 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave }: { audio: 
   return (
     <div className="ww-arena">
       <canvas ref={canvas} width={W} height={H} className="ww-canvas" />
-      <div className="ww-topbar"><span className="ww-conn-pill">{info}</span></div>
+      <div className="ww-topbar"><span className="ww-conn-pill">{info}</span><LandscapeButton /></div>
       <Touch controls={controls.current} />
+      {waiting && !over && !gone && <div className="ww-waiting">Waiting for your opponent…</div>}
       {(over || gone) && (
         <div className="ww-pause">
           <h2>{gone ? "Opponent left" : "Match over"}</h2>

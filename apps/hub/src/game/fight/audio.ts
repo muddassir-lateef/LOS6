@@ -1,8 +1,22 @@
 // Sound for the fight: the voice lines (clips in /fight/audio), sound effects and the announcer (/fight/sfx, made
-// with ElevenLabs by videos/fighter/tools/sfx.mjs and announcer.mjs), and the stage's loops (crowd, torches, dhol).
+// with ElevenLabs by videos/fighter/tools/sfx.mjs and announcer.mjs), the stage's loops (crowd, torches, dhol), and
+// the music (/fight/music: menu theme, fight theme, victory sting, made with ElevenLabs Music by tools/music.mjs).
 // If a sound file is missing, a synthesised stand-in plays. One voice line per fighter at a time.
 import { LINES } from "./fighters";
 import type { Sfx } from "./types";
+
+/** Sound files fetched ahead by the loading screen (preload.ts), by URL; decoded when sound starts. */
+export const audioCache = new Map<string, ArrayBuffer>();
+
+/** Every sound file the game uses. */
+export function audioUrls(base: string) {
+  const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...FightAudio.OTHER] as string[];
+  return [
+    ...["menu", "fight", "victory"].map((id) => `${base}/fight/music/${id}.mp3`),
+    ...Object.keys(LINES).map((id) => `${base}/fight/audio/${id}.mp3`),
+    ...sfx.map((id) => `${base}/fight/sfx/${id}.mp3`),
+  ];
+}
 
 export class FightAudio {
   ctx: AudioContext | null = null;
@@ -35,16 +49,79 @@ export class FightAudio {
     this.master.connect(this.ctx.destination);
     const load = async (url: string, into: Map<string, AudioBuffer>, id: string) => {
       try {
-        const r = await fetch(url);
-        if (!r.ok || !r.headers.get("content-type")?.includes("audio")) return;
-        into.set(id, await this.ctx!.decodeAudioData(await r.arrayBuffer()));
+        let data = audioCache.get(url)?.slice(0);
+        if (!data) {
+          const r = await fetch(url);
+          if (!r.ok || !r.headers.get("content-type")?.includes("audio")) return;
+          data = await r.arrayBuffer();
+        }
+        into.set(id, await this.ctx!.decodeAudioData(data));
       } catch { /* a missing file just falls back */ }
     };
     const sfx = [...new Set(Object.values(FightAudio.FILES).flat()), ...FightAudio.OTHER] as string[];
+    // the music first (the menu theme is wanted at once), then everything else
+    const music = Promise.all(["menu", "fight", "victory"].map((id) => load(`${this.base}/fight/music/${id}.mp3`, this.tracks, id)));
+    void music.then(() => { if (this.want) this.scene(this.want); });
     await Promise.all([
+      music,
       ...Object.keys(LINES).map((id) => load(`${this.base}/fight/audio/${id}.mp3`, this.clips, id)),
       ...sfx.map((id) => load(`${this.base}/fight/sfx/${id}.mp3`, this.files, id)),
     ]);
+  }
+
+  // ---- music: one track at a time, faded in and out
+  private tracks = new Map<string, AudioBuffer>();
+  private now: { id: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private want: "menu" | "fight" | null = null;
+  private sceneTimer = 0;
+  private introAt = 0;
+  static readonly MUSIC = { menu: { volume: 0.4, loopEnd: 0 }, fight: { volume: 0.24, loopEnd: 117.3 } } as const;
+
+  /** What should be playing: the menu theme, the fight theme, or nothing. */
+  scene(id: "menu" | "fight" | null) {
+    this.want = id;
+    window.clearTimeout(this.sceneTimer);
+    if (!id) { this.stopMusic(); return; }
+    if (this.now?.id === id) return;
+    // the menu theme waits for the intro (the announcer and Malik's humming) to finish
+    const wait = id === "menu" ? Math.max(0, this.introAt + 8500 - Date.now()) : 0;
+    if (wait) this.stopMusic();
+    this.sceneTimer = window.setTimeout(() => { if (this.want === id) this.playMusic(id); }, wait);
+  }
+
+  private playMusic(id: "menu" | "fight") {
+    const ctx = this.ctx, buf = this.tracks.get(id);
+    if (!ctx || !buf || this.muted || this.now?.id === id) return;
+    this.stopMusic();
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const { volume, loopEnd } = FightAudio.MUSIC[id];
+    if (loopEnd) src.loopEnd = loopEnd;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + 1.2);
+    src.connect(gain).connect(this.master); src.start();
+    this.now = { id, src, gain };
+  }
+
+  private stopMusic(fade = 0.8) {
+    const ctx = this.ctx, cur = this.now;
+    this.now = null;
+    if (!ctx || !cur) return;
+    cur.gain.gain.cancelScheduledValues(ctx.currentTime);
+    cur.gain.gain.setValueAtTime(cur.gain.gain.value, ctx.currentTime);
+    cur.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + fade);
+    try { cur.src.stop(ctx.currentTime + fade + 0.05); } catch { /* stopped */ }
+  }
+
+  /** The match is won: the fight theme stops and the victory sting plays. */
+  victory() {
+    this.want = null;
+    this.stopMusic(0.4);
+    const ctx = this.ctx, buf = this.tracks.get("victory");
+    if (!ctx || !buf || this.muted) return;
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = 0.5;
+    src.connect(g).connect(this.master); src.start(ctx.currentTime + 0.3);
   }
 
   /** Play a sound file once. */
@@ -95,6 +172,7 @@ export class FightAudio {
   intro() {
     if (this.introPlayed) return;
     this.introPlayed = true;
+    this.introAt = Date.now();
     // the announcer calls the game's name, then Malik hums the AoE theme
     this.announce("title");
     setTimeout(() => this.line("game-intro", 0), 1700);
@@ -117,7 +195,8 @@ export class FightAudio {
 
   setMuted(m: boolean) {
     this.muted = m;
-    if (m) { for (const v of this.voice) try { v?.stop(); } catch { /* ended */ } this.stopLoops(); }
+    if (m) { for (const v of this.voice) try { v?.stop(); } catch { /* ended */ } this.stopLoops(); this.stopMusic(0.1); }
+    else if (this.want) this.playMusic(this.want);
   }
 
   sfx(kind: Sfx) {

@@ -4,13 +4,14 @@ import { FightAudio } from "../../game/fight/audio";
 import { Bot, type Level } from "../../game/fight/bot";
 import { FIGHTERS } from "../../game/fight/fighters";
 import { Controls } from "../../game/fight/input";
-import { absorb, draw, H, loadSprites, newView, spriteUrl, W, type View } from "../../game/fight/render";
+import { preloadAll } from "../../game/fight/preload";
+import { absorb, draw, H, newView, spriteUrl, W, type View } from "../../game/fight/render";
 import { newGame, step } from "../../game/fight/sim";
 import { randomStage, STAGES, stageById } from "../../game/fight/stages";
 import { FPS, MAX_HP, type FighterId, type GameState, type Input } from "../../game/fight/types";
 import { BASE } from "../../lib/site";
 import { Online } from "./Online";
-import { ControlsHelp, Touch } from "./ui";
+import { ControlsHelp, LandscapeButton, Touch } from "./ui";
 import "./fight.css";
 
 type Mode = { kind: "bot"; level: Level };
@@ -23,9 +24,20 @@ export function FightPage() {
   const [screen, setScreen] = useState<Screen>(() => (new URLSearchParams(location.search).has("room") ? { at: "online" } : { at: "menu" }));
   const audio = useRef<FightAudio | null>(null);
   if (!audio.current) audio.current = new FightAudio(BASE);
-  useEffect(() => { document.title = "Wehle Warriors · LOS6"; for (const id of ROSTER) loadSprites(id, BASE); }, []);
+  useEffect(() => { document.title = "Wehle Warriors · LOS6"; }, []);
+  // nothing starts until every image and sound is in (a half-loaded fight would be missing fighters or sound)
+  const [load, setLoad] = useState<{ done: number; total: number; failed: string[]; ready: boolean; tries: number }>({ done: 0, total: 0, failed: [], ready: false, tries: 0 });
+  useEffect(() => {
+    let alive = true;
+    void preloadAll(BASE, (p) => { if (alive) setLoad((l) => ({ ...l, done: p.done, total: p.total })); }).then((failed) => {
+      if (alive) setLoad((l) => ({ ...l, failed, ready: failed.length === 0 }));
+    });
+    return () => { alive = false; };
+  }, [load.tries]);
 
   // browsers allow sound only after a click or key press: the first one starts it, with Malik's humming
+  // the menu theme on every screen but the fight itself (the fight screens set the fight theme)
+  useEffect(() => { if (screen.at !== "fight") audio.current!.scene("menu"); }, [screen.at]);
   const go = (s: Screen) => { void audio.current!.start().then(() => audio.current!.intro()); setScreen(s); };
   useEffect(() => {
     const first = () => { void audio.current!.start().then(() => audio.current!.intro()); };
@@ -33,6 +45,8 @@ export function FightPage() {
     addEventListener("keydown", first, { once: true });
     return () => { removeEventListener("pointerdown", first); removeEventListener("keydown", first); };
   }, []);
+
+  if (!load.ready) return <Loading {...load} onRetry={() => setLoad((l) => ({ ...l, failed: [], done: 0, tries: l.tries + 1 }))} />;
 
   return (
     <div className="ww">
@@ -46,6 +60,32 @@ export function FightPage() {
         <Arena key={`${screen.p1}-${screen.p2}-${screen.stage}-${JSON.stringify(screen.mode)}`} audio={audio.current} mode={screen.mode} p1={screen.p1} p2={screen.p2} stage={screen.stage}
           onExit={() => go({ at: "menu" })} onSelect={() => go({ at: "select", mode: screen.mode })} />
       )}
+    </div>
+  );
+}
+
+function Loading({ done, total, failed, onRetry }: { done: number; total: number; failed: string[]; onRetry: () => void }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const finished = total > 0 && done >= total;
+  return (
+    <div className="ww">
+      <div className="ww-menu">
+        <div className="ww-logo">
+          <span className="ww-logo-top">League of Shaheens</span>
+          <h1>Wehle Warriors</h1>
+        </div>
+        <div className="ww-load">
+          <div className="ww-load-bar"><span style={{ width: `${pct}%` }} /></div>
+          {finished && failed.length ? (
+            <>
+              <p className="ww-load-text">{failed.length} file{failed.length === 1 ? "" : "s"} didn't load. The game needs everything to start.</p>
+              <button className="ww-btn ww-btn-big" onClick={onRetry}>Retry</button>
+            </>
+          ) : (
+            <p className="ww-load-text">{total ? `Loading the fighters, stages and sound… ${pct}%` : "Getting ready…"}</p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -175,7 +215,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
           if (e.kind === "flash") audio.crowd("ooh");
         }
         { const rw = s.roundWinner; if (s.phase === "roundEnd" && s.phaseT === 20 && (rw === 0 || rw === 1) && s.p[rw].hp >= MAX_HP) audio.announce("perfect"); }
-        if (s.phase === "matchEnd" && s.phaseT === 2) audio.announce(`win-${s.p[s.matchWinner!].def}`);
+        if (s.phase === "matchEnd" && s.phaseT === 2) { audio.announce(`win-${s.p[s.matchWinner!].def}`); audio.victory(); }
         absorb(view, s, s.events, audio.length);
         if (s.phase === "matchEnd" && s.phaseT > 120 && !ended) { ended = true; setOver(true); }
       }
@@ -183,6 +223,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
     };
     raf = requestAnimationFrame(frame);
     audio.startLoops();
+    audio.scene("fight");
     return () => { cancelAnimationFrame(raf); c.detach(); removeEventListener("keydown", esc); audio.stopLoops(); };
   }, [audio, mode, p1, p2, stage, round]);
 
@@ -192,6 +233,7 @@ function Arena({ audio, mode, p1, p2, stage, onExit, onSelect }: { audio: FightA
     <div className="ww-arena">
       <canvas ref={canvas} width={W} height={H} className="ww-canvas" />
       <div className="ww-topbar">
+        <LandscapeButton />
         <button className="ww-icon" onClick={() => setPaused(true)} title="Pause (Esc)">❚❚</button>
         <button className="ww-icon" onClick={() => setMuted((m) => !m)} title="Sound">{muted ? "🔇" : "🔊"}</button>
         <button className={`ww-icon ww-cc${subs ? " on" : ""}`} onClick={() => setSubs((v) => !v)} title="Subtitles">CC</button>

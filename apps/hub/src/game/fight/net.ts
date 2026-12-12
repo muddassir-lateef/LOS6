@@ -81,7 +81,7 @@ export type Ctl =
   | { t: "sig"; to: string; sdp?: RTCSessionDescriptionInit; cand?: RTCIceCandidateInit };
 
 /** Inputs for frames [f - b.length + 1 .. f] (7-bit masks), plus the sender's current frame and an optional checksum. */
-export interface InputMsg { t: "i"; f: number; b: number[]; cf: number; ck?: [number, number] }
+export interface InputMsg { t: "i"; f: number; b: number[]; cf: number; ck?: [number, number]; /** our confirmed frame of their inputs */ a?: number }
 
 export class Link {
   private ch: RealtimeChannel | null = null;
@@ -96,6 +96,8 @@ export class Link {
   private fresh = true;
   private epoch = 0;
   lastHeard = Date.now();
+  /** when the opponent's inputs last arrived (pings don't count: a frozen game still answers pings) */
+  lastInput = Date.now();
   full = false;
 
   onCtl: (m: Ctl) => void = () => {};
@@ -122,7 +124,7 @@ export class Link {
       this.onChange();
     });
     this.ch.on("broadcast", { event: "c" }, ({ payload }) => this.ctl(payload as Ctl));
-    this.ch.on("broadcast", { event: "i" }, ({ payload }) => { if (this.mode !== "direct") { this.lastHeard = Date.now(); this.onInput(payload as InputMsg); } });
+    this.ch.on("broadcast", { event: "i" }, ({ payload }) => { if (this.mode !== "direct") { this.lastHeard = this.lastInput = Date.now(); this.onInput(payload as InputMsg); } });
     this.ch.subscribe((s) => { if (s === "SUBSCRIBED") void this.ch?.track({ id: myId, name: this.name, at }); });
     // measure the lag once a second
     this.pingTimer = window.setInterval(() => this.ping(), 1000);
@@ -177,7 +179,7 @@ export class Link {
       dc.onmessage = (e) => {
         this.lastHeard = Date.now();
         const m = JSON.parse(e.data);
-        if (m.t === "i") this.onInput(m as InputMsg); else this.ctl(m as Ctl);
+        if (m.t === "i") { this.lastInput = Date.now(); this.onInput(m as InputMsg); } else this.ctl(m as Ctl);
       };
     };
     if (this.host) {

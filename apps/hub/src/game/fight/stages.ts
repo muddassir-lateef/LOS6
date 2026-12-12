@@ -14,7 +14,7 @@ export interface StageDef {
 }
 
 export const STAGES: StageDef[] = [
-  { id: "lahore", name: "Lahore Fort", wallY: 0.765, crowd: true, kites: true, birds: "pigeons", particles: "dust", loops: [["crowd-loop", 0.32], ["dhol-loop", 0.1]] },
+  { id: "lahore", name: "Lahore Fort", wallY: 0.765, crowd: true, kites: true, birds: "pigeons", particles: "dust", loops: [["crowd-loop", 0.32]] },
   { id: "arena", name: "Arena", birds: "pigeons", particles: "dust", loops: [["crowd-loop", 0.42]] },
   { id: "forest", name: "Black Forest", birds: "crows", particles: "leaves", loops: [["forest-loop", 0.45]] },
   { id: "desert", name: "Arabia", birds: null, particles: "sand", loops: [["desert-loop", 0.45]] },

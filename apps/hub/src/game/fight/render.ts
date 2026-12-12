@@ -23,18 +23,30 @@ function img(src: string) {
 interface Strip { n: number; w: number; h: number; ax: number; ay: number; keys?: number[]; loop?: boolean; fps?: number; by?: "air" | "fall" }
 interface SpriteSet { base: string; guard: number; v: string; anims: Record<string, Strip>; props: Record<string, Strip> }
 const sprites: Record<string, SpriteSet | null | "loading"> = {};
-export function loadSprites(id: string, base: string) {
-  if (sprites[id] !== undefined) return;
+/** An image, loaded into the same cache the game draws from. Resolves true when it's ready, false if it failed. */
+export function preloadImg(src: string): Promise<boolean> {
+  if (!imgs[src]) { const i = new Image(); i.src = src; imgs[src] = i; }
+  const i = imgs[src];
+  if (i.complete && i.naturalWidth) return Promise.resolve(true);
+  return new Promise((res) => {
+    i.addEventListener("load", () => res(true), { once: true });
+    i.addEventListener("error", () => res(false), { once: true });
+  });
+}
+
+const spriteLoads: Record<string, Promise<string[]> | undefined> = {};
+/** Read a fighter's sprite manifest. Resolves to the image files it needs (for the loading screen to wait on). */
+export function loadSprites(id: string, base: string): Promise<string[]> {
+  const pending = spriteLoads[id];
+  if (pending) return pending;
   sprites[id] = "loading";
-  fetch(`${base}/fight/sprites/${id}/manifest.json`, { cache: "no-cache" }).then((r) => (r.ok && r.headers.get("content-type")?.includes("json") ? r.json() : null)).then((m) => {
-    if (!m) { sprites[id] = null; return; }
+  return (spriteLoads[id] = fetch(`${base}/fight/sprites/${id}/manifest.json`, { cache: "no-cache" }).then((r) => (r.ok && r.headers.get("content-type")?.includes("json") ? r.json() : null)).then((m) => {
+    if (!m) { sprites[id] = null; delete spriteLoads[id]; throw new Error(`no sprites for ${id}`); }
     // the images carry the pack's version, so a browser never mixes old pictures with new sizes
     const set: SpriteSet = { base: `${base}/fight/sprites/${id}`, guard: m.guard, v: `?v=${m.v ?? 0}`, anims: m.anims, props: m.props ?? {} };
-    // load every strip up front so nothing pops in mid-fight
-    for (const a of Object.keys(set.anims)) img(`${set.base}/${a}.webp${set.v}`);
-    for (const p of Object.keys(set.props)) img(`${set.base}/prop-${p}.webp${set.v}`);
     sprites[id] = set;
-  }).catch(() => { sprites[id] = null; });
+    return [...Object.keys(set.anims).map((a) => `${set.base}/${a}.webp${set.v}`), ...Object.keys(set.props).map((p) => `${set.base}/prop-${p}.webp${set.v}`)];
+  }));
 }
 /** The fighter's picture for menus, if their sprites exist. */
 export const spriteUrl = (id: string, base: string, anim: "card" | "portrait") => `${base}/fight/sprites/${id}/${anim}.webp`;

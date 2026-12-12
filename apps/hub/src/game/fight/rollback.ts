@@ -40,16 +40,21 @@ export class RollbackSession {
     return f;
   }
 
-  /** The last `n` local inputs up to frame f, oldest first (sent every frame, so a lost packet doesn't matter). */
-  recentLocal(f: number, n = 8) {
+  /** The opponent has received our inputs up to here (they say so in every packet). */
+  peerAck = -1;
+
+  /** Our inputs up to frame f that the opponent hasn't confirmed yet, oldest first (at most a second's worth).
+   *  Sent every frame until acknowledged, so lost packets, even a burst of them, can't leave a gap. */
+  recentLocal(f: number, n = 60) {
     const out: number[] = [];
-    for (let k = Math.max(0, f - n + 1); k <= f; k++) out.push(this.local.get(k) ?? 0);
+    for (let k = Math.max(0, this.peerAck + 1, f - n + 1); k <= f; k++) out.push(this.local.get(k) ?? 0);
     return out;
   }
 
   /** The opponent's inputs for frames [last - b.length + 1 .. last]. */
-  addRemote(last: number, b: number[], theirFrame: number) {
+  addRemote(last: number, b: number[], theirFrame: number, ack?: number) {
     this.remoteFrame = Math.max(this.remoteFrame, theirFrame);
+    if (ack !== undefined) this.peerAck = Math.max(this.peerAck, ack);
     const first = last - b.length + 1;
     b.forEach((m, k) => {
       const f = first + k;
@@ -101,7 +106,7 @@ export class RollbackSession {
     const keep = this.confirmed - 2;
     for (const k of this.snaps.keys()) if (k < keep) this.snaps.delete(k);
     for (const k of this.used.keys()) if (k < keep) this.used.delete(k);
-    for (const k of this.local.keys()) if (k < keep - 30) this.local.delete(k);
+    for (const k of this.local.keys()) if (k < Math.min(keep, this.peerAck) - 30) this.local.delete(k);
     for (const k of this.remote.keys()) if (k < keep - 30) this.remote.delete(k);
     return this.state.events;
   }

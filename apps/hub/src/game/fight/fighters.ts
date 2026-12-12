@@ -62,7 +62,7 @@ export const INDY: FighterDef = {
   moves: {
     ...normals({ reach: 85, heavyReach: 110, dmg: 42 }),
     // Special: the Indy Coin toss. Two coins bouncing along the floor: low, block crouching.
-    coins: { id: "coins", anim: "special1", frames: 46, throwAt: 12, line: "indy-coins", sfx: "coin",
+    coins: { id: "coins", anim: "special1", frames: 46, throwAt: 12, line: "indy-boom", sfx: "coin",
       projectile: [
         { kind: "coin", x: 50, y: -60, vx: 8, vy: -6, gravity: 0.5, bounce: 0.6, life: 140, hits: 1, w: 30, h: 30,
           hit: hit({ box: { x: 0, y: 0, w: 0, h: 0 }, damage: 40, level: "low", hitstun: 16, blockstun: 10, push: 4 }) },
@@ -86,7 +86,7 @@ export const INDY: FighterDef = {
   },
   map: { light: "light", heavy: "heavy", crouchLight: "crouchLight", crouchHeavy: "crouchHeavy", airLight: "airLight", airHeavy: "airHeavy",
     special: "coins", specialFwd: "handshake", specialDown: "absorb", super: "super", taunt: "taunt" },
-  lines: { intro: "indy-intro", round: "indy-round", round2: "indy-round2", win: "indy-win", lose: "indy-lose", lowHp: "indy-lowhp", slam: "indy-slam" },
+  lines: { intro: "indy-intro", round: "indy-round", win: "indy-win", lose: "indy-lose", lowHp: "indy-lowhp", slam: "indy-slam" },
 };
 
 // The staff fighter: long reach with the tent-pegging lance, slower to recover.
@@ -208,8 +208,7 @@ export const LINES: Record<string, { ur: string; en: string }> = {
   "indy-win": { ur: "O bari bakriyan bacha ke rakhi hain.", en: "Oh, saved up lots of goats, have we." },
   "indy-lowhp": { ur: "…bhai score dekhiye, Ndy bhai, Ndy bhai…", en: "…look at the score, Indy bhai, Indy bhai…" },
   "indy-lose": { ur: "Ndy bhai… Ndy bhai… (rota hua)", en: "Indy bhai… Indy bhai… (crying)" },
-  "indy-coins": { ur: "Kang-sang-chuk! Lan-san-pa! Bun-sun-li!", en: "(his secret kung-fu chant)" },
-  "indy-round2": { ur: "Yaar, main boom into GG karta hoon.", en: "Bro, I boom straight into GG." },
+  "indy-boom": { ur: "Yaar, main boom into GG karta hoon.", en: "Bro, I boom straight into GG." },
   "indy-slam": { ur: "Balgham Bashir!", en: "Balgham Bashir!" },
   "indy-taunt": { ur: "Kahan ja raha hai, Babloo? Aaja.", en: "Where are you going, Babloo? Come on." },
   "zaryab-round": { ur: "Idhar idhar ki maar bhai, ye maar.", en: "Hit him here, here, bro, hit him." },

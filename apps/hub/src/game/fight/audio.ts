@@ -20,7 +20,7 @@ export function audioUrls(base: string) {
 
 export type MixBus = "music" | "sfx" | "voice";
 function loadMix(): Record<MixBus, number> {
-  const d = { music: 0.06, sfx: 0.9, voice: 1 };
+  const d = { music: 0.05, sfx: 0.15, voice: 1 };
   try { return { ...d, ...JSON.parse(localStorage.getItem("ww-mix") || "{}") }; } catch { return d; }
 }
 

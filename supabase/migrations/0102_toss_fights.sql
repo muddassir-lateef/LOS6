@@ -67,7 +67,7 @@ end $$;
 -- The fight page: what a token is for (no login needed).
 create or replace function public.toss_fight_get(p_token text)
 returns jsonb language sql security definer set search_path = public stable as $$
-    select jsonb_build_object('id', f.id, 'room', f.room, 'side', t.side, 'team_a', f.team_a, 'team_b', f.team_b,
+    select jsonb_build_object('id', f.id, 'series_id', f.series_id, 'room', f.room, 'side', t.side, 'team_a', f.team_a, 'team_b', f.team_b,
         'status', f.status, 'winner', f.winner, 'choice', f.choice, 'practice', f.practice)
     from public.toss_fight_tokens t join public.toss_fights f on f.id = t.fight_id
     where t.token = p_token;

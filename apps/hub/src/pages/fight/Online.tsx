@@ -5,7 +5,7 @@ import type { FightAudio } from "../../game/fight/audio";
 import { FIGHTERS, ROSTER as FIGHTER_ROSTER } from "../../game/fight/fighters";
 import { WatchFeed } from "../../game/fight/watch";
 import { FighterSelect } from "./Select";
-import { chooseSide, getTicket, reportWinner, type TossTicket } from "../../lib/tossFights";
+import { chooseSide, getTicket, reportWinner, tossDraftLink, type TossTicket } from "../../lib/tossFights";
 import { Controls } from "../../game/fight/input";
 import { Link, Matchmaker, newRoomCode, type Ctl } from "../../game/fight/net";
 import { absorb, draw, H, newView, spriteUrl, W } from "../../game/fight/render";
@@ -313,6 +313,21 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
   );
 }
 
+/** Once the toss is settled: a button to the set's map draft as soon as the crew start it. */
+function GoToDraft({ ticket }: { ticket: TossTicket }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const look = () => void tossDraftLink(ticket).then((u) => { if (alive && u) setUrl(u); });
+    look();
+    const t = window.setInterval(look, 3000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [ticket]);
+  return url
+    ? <a className="ww-btn ww-btn-big" href={url}>Go to the map draft</a>
+    : <p className="ww-hint">Waiting for the crew to start the map draft…</p>;
+}
+
 /** After a toss fight: the winner chooses host or guest; the loser sees what they chose. */
 function TossChoice({ toss, won, ticket, onTicket }: { toss: TossCtx; won: boolean; ticket: TossTicket | null; onTicket: (t: TossTicket) => void }) {
   const [err, setErr] = useState<string | null>(null);
@@ -326,7 +341,12 @@ function TossChoice({ toss, won, ticket, onTicket }: { toss: TossCtx; won: boole
   if (ticket?.status === "chosen") {
     const winnerHosts = ticket.choice === "host";
     const host = winnerHosts ? winner : winner === ticket.team_a ? ticket.team_b : ticket.team_a;
-    return <p className="ww-status"><b>{winner}</b> chose to be the <b>{ticket.choice}</b>: {host} hosts the draft{host === mine ? " (that's you)" : ""}. The crew will start the draft now.</p>;
+    return (
+      <div className="ww-modes">
+        <p className="ww-status"><b>{winner}</b> chose to be the <b>{ticket.choice}</b>: {host} hosts the draft{host === mine ? " (that's you)" : ""}.</p>
+        <GoToDraft ticket={ticket} />
+      </div>
+    );
   }
   if (!won) return <p className="ww-status">{winner ?? "They"} won and is choosing host or guest…</p>;
   const pick = async (c: "host" | "guest") => { try { onTicket(await chooseSide(toss.token, c)); } catch (e) { setErr((e as Error).message); } };
@@ -347,7 +367,7 @@ export function TossEntry({ audio, token, onExit }: { audio: FightAudio; token: 
   if (t === null) return <div className="ww-select"><p className="ww-status">Opening the toss fight…</p></div>;
   if (t === "missing" || t.status === "void") return <div className="ww-select"><h2>Toss fight</h2><p className="ww-status">This link isn't valid any more. Ask the crew for a new one.</p><button className="ww-btn" onClick={onExit}>Main menu</button></div>;
   const team = t.side === "a" ? t.team_a : t.team_b, other = t.side === "a" ? t.team_b : t.team_a;
-  if (t.status !== "waiting") return <div className="ww-select"><h2>Toss fight</h2><p className="ww-status">This toss fight is over: {(t.winner === "a" ? t.team_a : t.team_b)} won{t.choice ? ` and chose ${t.choice}` : ""}.</p><button className="ww-btn" onClick={onExit}>Main menu</button></div>;
+  if (t.status !== "waiting") return <div className="ww-select"><h2>Toss fight</h2><p className="ww-status">This toss fight is over: {(t.winner === "a" ? t.team_a : t.team_b)} won{t.choice ? ` and chose ${t.choice}` : ""}.</p>{t.status === "chosen" && <GoToDraft ticket={t} />}<button className="ww-btn" onClick={onExit}>Main menu</button></div>;
   return (
     <Room audio={audio} roomId={t.room} name={team} onLeave={onExit} toss={{ token, side: t.side, team, other }} />
   );

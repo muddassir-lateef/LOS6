@@ -108,7 +108,7 @@ export const LINE_USE: Record<string, string> = {
   intro: "Match intro", round: "Round start", round2: "Rounds 2 and 3 start (instead of the round line)", win: "Wins the match", lose: "Loses the match",
   taunt: "Taunt (T)", super: "Super", lowhp: "Low health", revive: "Gets back up (once a match)", slam: "Grab slam lands",
   goat: "Special: goat throw", tarzan: "→ + Special: Tarzan swing", machar: "↓ + Special: mosquitoes",
-  coins: "Special: coin toss", handshake: "→ + Special: handshake", absorb: "↓ + Special: absorb",
+handshake: "→ + Special: handshake", absorb: "↓ + Special: absorb",
   neza: "Special: lance jabs", chord: "Special: power chord", rola: "↓ + Special: Rola",
-  shout: "Special: mic shout", breakthrough: "→ + Special: shoulder charge",
+  boom: "Special: coin toss", shout: "Special: mic shout", breakthrough: "→ + Special: shoulder charge",
 };

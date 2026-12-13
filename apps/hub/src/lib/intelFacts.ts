@@ -49,10 +49,20 @@ const tally = (list: string[]) => {
 
 export type TeamRead = ReturnType<typeof teamRead>;
 
-/** One team at the event so far (sets other than `except`), and its players' ladder. */
+/** The show match and the tournament are two separate competitions: a set's intel only ever uses sets of its own
+ *  (the current set's stage, else the team: show teams are numbered from 100). */
+const SHOW_TEAMS_FROM = 100;
+export const sameCompetition = (all: Series[], current: string | null | undefined, team?: number) => {
+  const cur = current ? all.find((x) => x.id === current) : undefined;
+  const show = cur ? cur.stage === "show" : (team ?? 0) >= SHOW_TEAMS_FROM;
+  return (s: Series) => (s.stage === "show") === show;
+};
+
+/** One team at the event so far (sets other than `except`, of the same competition), and its players' ladder. */
 export function teamRead(team: number, rows: IntelRows, except?: string, fixed?: Record<string, { a: number | null; b: number | null }>) {
   const info = rows.roster[team];
-  const sets = rows.all.filter((s) => s.id !== except && s.status !== "upcoming" && sideIn(s, team, fixed));
+  const same = sameCompetition(rows.all, except, team);
+  const sets = rows.all.filter((s) => s.id !== except && s.status !== "upcoming" && same(s) && sideIn(s, team, fixed));
   const civPicks: string[] = [], civBans: string[] = [], mapPicks: string[] = [], mapBans: string[] = [], firstCivBans: string[] = [], firstMapBans: string[] = [];
   const afterLoss: string[] = [];
   const players = new Map<string, { civs: { civ: string; won: boolean; map: string | null }[]; pocket: number; flank: number }>();
@@ -277,7 +287,8 @@ export function factsText(s: Series, us: number, them: number, withLadder: Intel
   for (const m of [...(admin ? [admin] : []), ...pool]) L.push(`- ${m}: THEM ${mapText(themR, m)} | US ${mapText(usR, m)}`);
   // the event's meta
   const allPicks: string[] = [], allBans: string[] = [];
-  for (const x of rows.all) { const d = finished(rows.drafts, x.id, "civs"); if (d && x.stage !== "show") { allPicks.push(...picksOf(d, "a"), ...picksOf(d, "b")); allBans.push(...bansOf(d, "a"), ...bansOf(d, "b")); } }
+  // the meta of this set's own competition (the tournament's, or the show match's)
+  for (const x of rows.all) { const d = finished(rows.drafts, x.id, "civs"); if (d && (x.stage === "show") === (s.stage === "show")) { allPicks.push(...picksOf(d, "a"), ...picksOf(d, "b")); allBans.push(...bansOf(d, "a"), ...bansOf(d, "b")); } }
   if (allPicks.length) L.push("", `Event meta: most picked ${tally(allPicks).slice(0, 8).map((x) => `${x.name} ×${x.n}`).join(", ")}; most banned ${tally(allBans).slice(0, 6).map((x) => `${x.name} ×${x.n}`).join(", ")}.`);
   L.push("", "## Map tips (the organisers' team book)");
   for (const m of [...(admin ? [admin] : []), ...pool]) {

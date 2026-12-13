@@ -18,6 +18,8 @@ const STALE_FRAMES = 180, STALE_STEP = 0.15, STALE_MIN = 0.55;
 const WAKE_NO_THROW = 10, STUN_NO_THROW = 6;
 /** frames at the start of a throw in which the one thrown can break it with Light or Heavy */
 const THROW_BREAK = 10;
+/** chip damage through a block: a share of the hit (blocking never finishes a fighter: it stops at 1 health) */
+const CHIP = { normal: 0.06, super: 0.15 };
 const DIR_MEMORY = 10; // frames a direction tapped before Special still counts (↓ then D is enough, no need to hold it)
 const INTRO_FRAMES = 170;
 const READY_FRAMES = 110;
@@ -32,8 +34,8 @@ const def = (f: FighterState): FighterDef => FIGHTERS[f.def];
 // King of Fighters movement every fighter has: the backstep (double-tap back), the evasive roll (Light + Heavy,
 // with back to roll away), and the throw (close, toward or back + Heavy)
 const BACKSTEP: MoveDef = { id: "backstep", anim: "backstep", frames: 20, move: { from: 1, to: 11, vx: -9 }, invuln: [0, 7] };
-const ROLL: MoveDef = { id: "roll", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: 8.5 }, invuln: [2, 20] };
-const ROLL_BACK: MoveDef = { id: "rollBack", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: -8.5 }, invuln: [2, 20] };
+const ROLL: MoveDef = { id: "roll", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: 11 }, invuln: [2, 20] };
+const ROLL_BACK: MoveDef = { id: "rollBack", anim: "roll", frames: 28, move: { from: 3, to: 20, vx: -11 }, invuln: [2, 20] };
 const THROW: MoveDef = { id: "throw", anim: "throw", frames: 32 };
 // landing from an air attack takes a moment (so a jump-in can't be repeated straight away)
 const LAND: MoveDef = { id: "land", anim: "crouch", frames: 6 };
@@ -211,6 +213,8 @@ function start(s: GameState, k: 0 | 1, f: FighterState, id: string) {
 const ABSORB_MAX = 130; // most extra damage Indy's absorb can pay back
 const RAGE_FRAMES = 600, RAGE_REST = 300; // 10 s of rage, then 5 s before it can be used again
 const raging = (f: FighterState) => f.rage > RAGE_REST;
+/** For the renderer: MSultanr is in his Rola rage (30% more damage, faster feet). */
+export const isRaging = raging;
 /** Special alone, down + Special, toward + Special, or back + Special (for the fighters that have one). */
 function pickSpecial(d: FighterDef, down: boolean, toward: boolean, back: boolean): string {
   if (down) return d.map.specialDown;
@@ -247,6 +251,7 @@ function update(s: GameState, k: 0 | 1, f: FighterState, o: FighterState, i: Inp
     // a press waits 2 frames, so two buttons pressed together (super, roll) are seen as a pair
     if (b.special && b.heavy && f.meter >= MAX_METER) return start(s, k, f, d.map.super);
     if (b.light && b.heavy) return start(s, k, f, back ? "rollBack" : "roll");
+    if (b.light && b.special && d.moves.antiAir) return start(s, k, f, "antiAir");
     if (i.taunt && !f.prev.taunt) return start(s, k, f, d.map.taunt);
     const down = i.down || f.pressDown, toward = fwd || f.pressFwd;
     // the throw: close, toward or back + Heavy (can't be blocked; jump or roll out of it)
@@ -407,6 +412,7 @@ function hits(s: GameState) {
     const every = m.hit.rehitEvery;
     if (a.hitsThisMove > 0 && (!every || a.t - a.lastHitT < every)) continue;
     if (invulnerable(v)) continue;
+    { const vm = v.state === "move" ? moveOf(v) : null; if (vm?.antiAirInvuln && !grounded(a) && v.t >= vm.antiAirInvuln[0] && v.t <= vm.antiAirInvuln[1]) continue; }
     if (!overlap(worldBox(a, m.hit.box), hurtbox(v))) continue;
     if (m.kind === "grab") {
       // a grab needs the victim on the ground and not already being hit
@@ -445,8 +451,8 @@ function apply(s: GameState, k: 0 | 1, fromX: number, hit: HitDef, v: FighterSta
     return false;
   }
   if (blocking(v, fromX, hit.level)) {
-    const chip = Math.round(hit.damage * (weight === "super" ? 0.25 : 0.1));
-    v.hp -= chip;
+    const chip = Math.round(hit.damage * (weight === "super" ? CHIP.super : CHIP.normal));
+    v.hp = Math.max(Math.min(v.hp, 1), v.hp - chip);
     v.state = "blockstun"; v.stun = hit.blockstun; v.vx = dir * hit.push * 0.6; v.moveId = null;
     a.meter = Math.min(METER_CAP, a.meter + hit.damage * METER_GAIN.blockAtk);
     v.meter = Math.min(METER_CAP, v.meter + hit.damage * METER_GAIN.blockDef);

@@ -90,11 +90,30 @@ function CommandList({ who }: { who: FighterId }) {
  * p1: your fighter (or the one under your cursor); p2: the opponent's. active: whose cursor moves on the grid.
  * The parent owns the picks and the keys; this draws them.
  */
-export function FighterSelect({ title, p1, p2, p1Label, p2Label, p1Locked, p2Locked, active, onHover, onPick, stage, onStage, stageLocked, p2Waiting, children }: {
+export function FighterSelect({ title, p1, p2, p1Label, p2Label, p1Locked, p2Locked, active, onHover, onPick, stage, onStage, stageLocked, p2Waiting, children, keyboard, onCancel }: {
   title: string; p1: Pick; p2: Pick | null; p1Label: string; p2Label: string; p1Locked?: boolean; p2Locked?: boolean;
   active: "p1" | "p2" | null; onHover: (id: Pick) => void; onPick: (id: Pick) => void;
   stage: string; onStage?: (s: string) => void; stageLocked?: boolean; p2Waiting?: string; children?: ReactNode;
+  /** pick with the keyboard: ← → (or your move keys) to choose, Enter / Space / Light to pick, Esc / Heavy to take it back */
+  keyboard?: boolean; onCancel?: () => void;
 }) {
+  useEffect(() => {
+    if (!keyboard) return;
+    const cells: Pick[] = [...ROSTER, "random"];
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select")) return;
+      const is = (a: keyof typeof KEYS) => KEYS[a].includes(e.code);
+      if (!active) { if (e.code === "Escape" || is("heavy")) { e.preventDefault(); onCancel?.(); } return; }
+      const cur = active === "p2" ? (p2 ?? "random") : p1;
+      const move = (d: number) => onHover(cells[(cells.indexOf(cur) + d + cells.length) % cells.length]);
+      if (e.code === "ArrowRight" || is("right")) { e.preventDefault(); move(1); }
+      else if (e.code === "ArrowLeft" || is("left")) { e.preventDefault(); move(-1); }
+      else if (e.code === "Enter" || e.code === "Space" || is("light")) { e.preventDefault(); onPick(cur); }
+      else if (e.code === "Escape" || is("heavy")) { e.preventDefault(); onCancel?.(); }
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [keyboard, active, p1, p2, onHover, onPick, onCancel]);
   const shown: FighterId = active === "p2" && p2 && p2 !== "random" ? p2 : p1 !== "random" ? p1 : "malik";
   return (
     <div className="t3-select" style={{ backgroundImage: `url(${BASE}/fight/menu/bg-select.webp)` }}>

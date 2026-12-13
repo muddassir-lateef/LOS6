@@ -63,6 +63,8 @@ export function seriesSheet(s: Series, side: Side, maps: LiveDraft | null, civs:
   ];
   const bans = (d: LiveDraft | null, who: Side) => (d?.entries ?? []).filter((e) => (e.action === "ban" || e.action === "snipe") && hostSide(e) === who).map((e) => e.name);
   return {
+    /** the show match or the tournament: their intel never mixes */
+    show: s.stage === "show",
     side,
     ours: draftPicks(civs, side).map(civRow),
     theirs: draftPicks(civs, other(side)).map(civRow),
@@ -89,7 +91,10 @@ const tallyOf = (names: string[]): Count[] => {
  * and wins with, and each player's civs and positions. sideOf(s) says which side the team was in each set.
  */
 export function scouting(team: number, series: Series[], drafts: SeriesDraft[], games: SeriesGame[], sideOf: (s: Series) => Side | null, leaveOut?: string | null) {
-  const sets = series.filter((s) => sideOf(s) && s.status !== "upcoming" && s.id !== leaveOut);
+  // the show match and the tournament are separate: only sets of the same competition as the current one
+  const cur = leaveOut ? series.find((x) => x.id === leaveOut) : undefined;
+  const show = cur ? cur.stage === "show" : team >= 100;
+  const sets = series.filter((s) => sideOf(s) && s.status !== "upcoming" && s.id !== leaveOut && (s.stage === "show") === show);
   const official = (s: Series, kind: "maps" | "civs") =>
     (drafts.find((d) => d.series_id === s.id && d.kind === kind && !d.practice && !d.voided_at)?.result ?? null) as LiveDraft | null;
   const picks: string[] = [], bans: string[] = [], mapPicks: string[] = [], mapBans: string[] = [];

@@ -3,7 +3,7 @@
 // posed cartoon figures in code.
 import { FIGHTERS, LINES } from "./fighters";
 import { drawCrowd, drawMotes, drawSky, newAmbience, tickAmbience, type Ambience } from "./ambience";
-import { animOf, moveOf } from "./sim";
+import { animOf, isRaging, moveOf } from "./sim";
 import type { StageDef } from "./stages";
 import { GROUND, MAX_HP, MAX_METER, METER_CAP, ROUNDS_TO_WIN, STAGE_W, type FighterState, type GameEvent, type GameState, type Projectile } from "./types";
 
@@ -59,7 +59,11 @@ export function loadSprites(id: string, base: string): Promise<string[]> {
   }));
 }
 /** The fighter's picture for menus, if their sprites exist. */
-export const spriteUrl = (id: string, base: string, anim: "card" | "portrait" | "vs" | "face") => `${base}/fight/sprites/${id}/${anim}.webp`;
+/** A fighter's still picture; with the sprite set's version once its manifest is in (so a replaced picture isn't cached). */
+export const spriteUrl = (id: string, base: string, anim: "card" | "portrait" | "vs" | "face") => {
+  const set = sprites[id];
+  return `${base}/fight/sprites/${id}/${anim}.webp${set && set !== "loading" ? set.v : ""}`;
+};
 
 // ---------- effects that live a few frames ----------
 interface Fx { kind: "spark" | "block" | "dust" | "text"; x: number; y: number; age: number; life: number; big?: boolean; text?: string }
@@ -171,7 +175,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
   // the fighter who's attacking is drawn in front
   const order = s.p[0].state === "move" ? [1, 0] : [0, 1];
   for (const k of order) shadow(ctx, s.p[k]);
-  for (const k of order) fighter(ctx, s.p[k], v, k as 0 | 1, s);
+  for (const k of order) { aura(ctx, s.p[k], s.frame); fighter(ctx, s.p[k], v, k as 0 | 1, s); }
   for (const p of s.proj) if (!spriteProp(ctx, p, s)) projectile(ctx, p, s.frame);
   for (const f of v.fx) effect(ctx, f);
   drawMotes(ctx, v.amb, true);
@@ -336,7 +340,7 @@ function poseOf(f: FighterState, s: GameState): Pose {
 function fighter(ctx: CanvasRenderingContext2D, f: FighterState, v: View, k: 0 | 1, s: GameState) {
   const d = FIGHTERS[f.def];
   const set = sprites[f.def];
-  if (set && set !== "loading" && spriteFighter(ctx, f, set, v.flash?.who === k && v.flash.age < 40, k === 1 && s.p[0].def === s.p[1].def)) return;
+  if (set && set !== "loading" && spriteFighter(ctx, f, set, v.flash?.who === k && v.flash.age < 40, k === 1 && s.p[0].def === s.p[1].def, isRaging(f))) return;
   const c = d.colors;
   const pose = poseOf(f, s);
   const scale = d.h / 190;
@@ -434,7 +438,7 @@ function pickFrame(st: Strip, f: FighterState, t: number, len: number): number {
 /** An animation a fighter's sprites don't have yet is drawn with the nearest one they do. */
 const FALLBACK: Record<string, string> = { run: "walk", backstep: "walk", roll: "crouch", throw: "heavy", dare: "taunt", special4: "special2", grabSlam: "special2", superHit: "super" };
 
-function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: SpriteSet, glow: boolean, mirror = false): boolean {
+function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: SpriteSet, glow: boolean, mirror = false, rage = false): boolean {
   const { anim, t, len } = animOf(f);
   const name = set.anims[anim] ? anim : set.anims[FALLBACK[anim]] ? FALLBACK[anim] : "idle";
   const st = set.anims[name];
@@ -447,6 +451,7 @@ function spriteFighter(ctx: CanvasRenderingContext2D, f: FighterState, set: Spri
   ctx.translate(f.x, f.y);
   ctx.scale(f.facing * k, k);
   if (glow) { ctx.shadowColor = "#ffcf5a"; ctx.shadowBlur = 40; }
+  else if (rage) { ctx.shadowColor = "#ff3b1f"; ctx.shadowBlur = 28; }
   // the same fighter on both sides: player 2 gets a different shade, so you can tell them apart
   if (mirror) ctx.filter = "sepia(0.45) hue-rotate(-25deg) saturate(1.6) brightness(0.92)";
   ctx.drawImage(im, i * st.w, 0, st.w, st.h, -st.ax, -st.ay, st.w, st.h);
@@ -642,12 +647,16 @@ function cutIn(ctx: CanvasRenderingContext2D, s: GameState, v: View) {
   }
   // the portrait
   const pic = set && set !== "loading" && set.anims.portrait ? img(`${set.base}/portrait.webp${set.v}`) : null;
-  const px = fromLeft ? 120 : W - 120 - 300;
   if (pic) {
-    const ph = 300, pw = (pic.naturalWidth / pic.naturalHeight) * ph;
+    // the whole bust, rising out of the top of the band (never cut at the head), trimmed along the band's lower edge
+    const ph = 330, pw = (pic.naturalWidth / pic.naturalHeight) * ph;
+    const px = fromLeft ? 90 : W - 90 - pw;
+    const bottomAt = (x: number) => y + h + 30 - (60 * (x + 40)) / (W + 80);
+    const py = bottomAt(px + pw / 2) - ph + 8;
     ctx.save();
-    ctx.beginPath(); ctx.moveTo(-40, y + 30); ctx.lineTo(W + 40, y - 30); ctx.lineTo(W + 40, y + h - 30); ctx.lineTo(-40, y + h + 30); ctx.closePath(); ctx.clip();
-    ctx.drawImage(pic, fromLeft ? px : px + 300 - pw, y - 60, pw, ph);
+    ctx.beginPath(); ctx.moveTo(-40, -20); ctx.lineTo(W + 40, -20); ctx.lineTo(W + 40, y + h - 30); ctx.lineTo(-40, y + h + 30); ctx.closePath(); ctx.clip();
+    ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 18;
+    ctx.drawImage(pic, px, py, pw, ph);
     ctx.restore();
   }
   // the move's name
@@ -745,6 +754,75 @@ function banner(ctx: CanvasRenderingContext2D, v: View) {
   if (b.sub) {
     ctx.font = "700 34px Inter, system-ui, sans-serif"; ctx.lineWidth = 8; ctx.strokeText(b.sub, 0, 78);
     ctx.fillStyle = "#fff"; ctx.fillText(b.sub, 0, 78);
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- auras (drawing only: nothing here touches the fight)
+
+/** A cheap repeatable "random" number in 0..1 from two integers (no Math.random: every viewer draws the same). */
+const hash01 = (a: number, b: number) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/** Behind a fighter: MSultanr's rage as red flames with embers; a full super meter as a gold pulse. */
+function aura(ctx: CanvasRenderingContext2D, f: FighterState, frame: number) {
+  if (f.state === "ko" || f.state === "intro") return;
+  const rage = isRaging(f), ready = f.meter >= MAX_METER;
+  if (!rage && !ready) return;
+  const h = FIGHTERS[f.def].h, cx = f.x, feet = f.y, cy = f.y - h * 0.5;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  if (ready) {
+    // super ready: a soft gold glow that breathes, and a ring at the feet
+    const p = 0.55 + 0.45 * Math.sin(frame / 9);
+    const g = ctx.createRadialGradient(cx, cy, h * 0.1, cx, cy, h * 0.75);
+    g.addColorStop(0, `rgba(255,214,110,${0.20 * p})`);
+    g.addColorStop(0.6, `rgba(255,170,40,${0.10 * p})`);
+    g.addColorStop(1, "rgba(255,170,40,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(cx, cy, h * 0.55, h * 0.78, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255,210,90,${0.35 + 0.35 * p})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(cx, feet - 4, h * 0.36, h * 0.07, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (rage) {
+    // Rola: a red-orange heat glow, flame tongues licking up around the body, and embers rising
+    const g = ctx.createRadialGradient(cx, cy, h * 0.05, cx, cy, h * 0.8);
+    g.addColorStop(0, "rgba(255,90,30,0.30)");
+    g.addColorStop(0.55, "rgba(220,30,10,0.16)");
+    g.addColorStop(1, "rgba(160,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(cx, cy, h * 0.6, h * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+    // soft edges: the flames are drawn blurred (browsers without canvas filters just get crisper flames)
+    ctx.filter = "blur(5px)";
+    const tongues = 13;
+    for (let i = 0; i < tongues; i++) {
+      const u = (i + 0.5) / tongues; // across the body
+      const x = cx + (u - 0.5) * h * 0.75;
+      const flick = Math.sin(frame / 4 + i * 1.7) * 0.5 + 0.5;
+      const tall = h * (0.55 + 0.55 * (1 - Math.abs(u - 0.5) * 1.7)) * (0.7 + 0.45 * flick);
+      const w = h * 0.075;
+      const sway = Math.sin(frame / 7 + i) * w * 0.6;
+      const fg = ctx.createLinearGradient(x, feet, x, feet - tall);
+      fg.addColorStop(0, "rgba(255,220,90,0.55)");
+      fg.addColorStop(0.4, "rgba(255,90,20,0.40)");
+      fg.addColorStop(1, "rgba(200,0,0,0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(x - w, feet);
+      ctx.quadraticCurveTo(x - w * 0.9 + sway * 0.5, feet - tall * 0.55, x + sway, feet - tall);
+      ctx.quadraticCurveTo(x + w * 0.9 + sway * 0.5, feet - tall * 0.55, x + w, feet);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.filter = "none";
+    // embers: each rises over 50 frames, then starts again from the feet
+    for (let i = 0; i < 14; i++) {
+      const life = 50, t = (frame + Math.floor(hash01(i, 7) * life)) % life, cyc = Math.floor((frame + Math.floor(hash01(i, 7) * life)) / life);
+      const x0 = cx + (hash01(i, cyc) - 0.5) * h * 0.8;
+      const y = feet - (t / life) * h * 1.1;
+      const x = x0 + Math.sin((frame + i * 13) / 6) * 6;
+      const a = 1 - t / life, r = 1.5 + hash01(cyc, i) * 2.5;
+      ctx.fillStyle = `rgba(255,${120 + Math.floor(100 * a)},40,${0.85 * a})`;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.restore();
 }

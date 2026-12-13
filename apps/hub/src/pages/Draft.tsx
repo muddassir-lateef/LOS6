@@ -18,7 +18,7 @@ import { isDone, isMapDraft, nextTurn, useCmRoom, type CmEvent, type CmState, ty
 import { ADMIN_MAP, adminMap, CIVS, civEmblem, civPicks, civPortrait, cmPreset, DRAFT_MAPS, draftMaps, mapId, presetId, SHOW_DRAFT_MAPS, type CmKind } from "../lib/cmPresets";
 import { findMap, KIND_LABEL, mapIcon, mapPic } from "../lib/maps";
 import { sideTeam, updateSeries, useSeries, useTeamsOrPlaceholders, type Series, teamAt, teamSize, isShowMatch } from "../lib/series";
-import { isStaff, useAuth } from "../lib/auth";
+import { isStaff, supabase, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSetDraft, tossFlips, tossLine, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
 import { useHubState } from "../lib/state";
@@ -199,6 +199,28 @@ function Lobby() {
     setBusy(false);
   }
 
+  /** The set's sides were just swapped (its host is Team A): a scoreboard showing it in the old order swaps too, so
+   *  the names, colours and score stay with their teams (the stream's Draft scene and score read the scoreboard). */
+  const followSwap = async (seriesId: string, oldA: string, oldB: string) => {
+    const sb = hub.state.scoreboard;
+    if (sb.teamA === oldA && sb.teamB === oldB) hub.patch({ scoreboard: { teamA: sb.teamB, teamB: sb.teamA, colorA: sb.colorB, colorB: sb.colorA, scoreA: sb.scoreB, scoreB: sb.scoreA } });
+    // camera seat names set by hand for this set pointed at the old sides: back to the line-up
+    if (hub.state.show.seats?.series === seriesId) hub.patch({ show: { seats: { series: null, names: {} } } });
+    // anything already saved by side for this set (a line-up filled in early): flip it with the set
+    const { data: games } = await supabase.from("series_games").select("game, winner, civs").eq("series_id", seriesId);
+    for (const g of (games ?? []) as { game: number; winner: "a" | "b" | null; civs: { side: "a" | "b" }[] }[]) {
+      await supabase.from("series_games").update({
+        winner: g.winner === "a" ? "b" : g.winner === "b" ? "a" : null,
+        civs: (g.civs ?? []).map((c) => ({ ...c, side: c.side === "a" ? "b" : "a" })),
+      }).eq("series_id", seriesId).eq("game", g.game);
+    }
+  };
+  /** The set's sides swap (the host becomes Team A), its score with them, and everything that follows its sides. */
+  const swapSides = async (s: Series, a: number, b: number, oldA: string, oldB: string) => {
+    await updateSeries(s.id, { team_a: b, team_b: a, score_a: s.score_b, score_b: s.score_a });
+    await followSwap(s.id, oldA, oldB);
+  };
+
   async function start(fromFight?: { host: string; guest: string; winner: string }) {
     if (!sel?.a || !sel.b) return;
     setBusy(true); setErr(null);
@@ -208,7 +230,7 @@ function Lobby() {
         const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host: fromFight.host, guest: fromFight.guest, practice, by: auth.profile?.id ?? null, toss: fromFight.winner }, drafts);
         if (fromFight.host === sel.b && !practice && series) {
           const a = sideTeam(sel.s, "a", series, teams.length), b = sideTeam(sel.s, "b", series, teams.length);
-          if (a !== null && b !== null) await updateSeries(sel.s.id, { team_a: b, team_b: a });
+          if (a !== null && b !== null) await swapSides(sel.s, a, b, sel.a, sel.b);
         }
         setMade(row); setBusy(false); return;
       }
@@ -222,7 +244,7 @@ function Lobby() {
       const row = await startSetDraft({ seriesId: sel.s.id, code: sel.s.code, bestOf: sel.s.best_of, size: teamSize(sel.s), host, guest, practice, by: auth.profile?.id ?? null, toss: toss ? host : null }, drafts);
       if (flip && !practice && series) {
         const a = sideTeam(sel.s, "a", series, teams.length), b = sideTeam(sel.s, "b", series, teams.length);
-        if (a !== null && b !== null) await updateSeries(sel.s.id, { team_a: b, team_b: a });
+        if (a !== null && b !== null) await swapSides(sel.s, a, b, sel.a, sel.b);
       }
       setMade(row);
     } catch (e) { setErr((e as Error).message); }

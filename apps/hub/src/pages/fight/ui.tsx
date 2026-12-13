@@ -23,7 +23,7 @@ export function ControlsHelp() {
         <b>Special</b>, <b>forward + Special</b> and <b>down + Special</b> (and for Zaryab <b>back + Special</b>) are different moves: just tap the direction a moment before Special, no need to hold it. One projectile at a time; a Light or Heavy that
         touches can be <b>cancelled into a special</b> for a combo. <b>Super</b>: Special + Heavy, costs one stock of the
         power meter (it holds three). <b>Run</b>: tap forward twice. <b>Backstep</b>: tap back twice. <b>Short hop</b>: tap up.
-        <b>Roll</b>: Light + Heavy (add back to roll away). <b>Throw</b>: up close, toward or back + Heavy (break one: press Light or Heavy as you're grabbed). <b>Taunt</b>: T.
+        <b>Roll</b>: Light + Heavy (add back to roll away). <b>Anti-air</b>: Light + Special. <b>Throw</b>: up close, toward or back + Heavy (break one: press Light or Heavy as you're grabbed). <b>Taunt</b>: T.
         <b>Block</b>: hold back; crouch to block low attacks, stand to block jump-ins.
       </p>
     </div>

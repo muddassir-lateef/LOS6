@@ -62,8 +62,8 @@ export class Bot {
     // a jump-in: hit them out of the air (Zaryab spins the lance)
     const jumpingIn = (o.state === "prejump" || (o.state === "jump" || (o.state === "move" && o.y < 600))) && o.vx !== 0 && Math.sign(o.vx) === Math.sign(f.x - o.x);
     if (jumpingIn && dist < 280 && r < ANTI_AIR[this.level]) {
-      if (f.def === "zaryab" && dist < 200) this.press({ special: true, down: true });
-      else this.press({ heavy: true });
+      if (f.def === "zaryab" && dist < 200 && Math.random() < 0.4) this.press({ special: true, down: true });
+      else this.press(Math.random() < 0.7 ? { light: true, special: true } : { heavy: true }); // the anti-air, or standing Heavy
       return;
     }
     // a throw when right next to them

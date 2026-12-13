@@ -236,3 +236,5 @@ a.cbk-opt:active, a.cbk-opt:hover { background: rgba(212, 166, 74, .22); }
 .cb-full { position: fixed; inset: 0; background: #0e0906; }
 .cb-full-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .cb-msg-float { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; max-width: min(900px, 92vw); box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+.cb-swap p { font-size: 22px; max-width: 900px; }
+.cb-swap-ok { margin-top: 18px; padding: 16px 30px; border-radius: 14px; border: 0; background: linear-gradient(180deg, #f0c75e, #c99a2e); color: #1a1210; font: 800 22px/1 var(--font-body, Inter, sans-serif); cursor: pointer; }

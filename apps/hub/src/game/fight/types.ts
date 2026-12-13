@@ -93,6 +93,8 @@ export interface MoveDef {
   kind?: "absorb" | "grab" | "rush" | "taunt" | "tarzan" | "rage";
   /** frames that can't be hit (passes through attacks) */
   invuln?: [number, number];
+  /** frames where hits from an opponent in the air don't land (the anti-air's upper-body invincibility) */
+  antiAirInvuln?: [number, number];
 }
 
 export type Anim =

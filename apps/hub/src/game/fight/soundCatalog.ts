@@ -114,5 +114,5 @@ handshake: "→ + Special: handshake", absorb: "↓ + Special: absorb",
   throw: "A throw lands", hurt: "Hit by the opponent's super", perfect: "Wins a round without losing health",
   win2: "Wins the match (second take, picked at random)", lose2: "Loses the match (second take)", taunt2: "Taunt (second take)",
   boom2: "Special: coin toss (second take)", chord2: "Special: power chord (second take)", rage: "↓ + Special: Rola, the rage shout",
-  charge: "→ + Special: horse charge", whirl: "↓ + Special: whirlwind", vault: "← + Special: pole vault", cannon: "↓ + Special: the cannon",
+  charge: "→ + Special: horse charge", tang: "Anti-air (Light + Special)", whirl: "↓ + Special: whirlwind", vault: "← + Special: pole vault", cannon: "↓ + Special: the cannon",
 };

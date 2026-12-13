@@ -94,9 +94,10 @@ export function civIntel(opp: Scouting | null, civs: LiveDraft | null, side: Sid
 
 export type Meta = { sets: number; picks: { name: string; n: number }[]; bans: { name: string; n: number }[]; winners: { civ: string; w: number; g: number }[] };
 
-/** The event so far: the most picked and banned civs, and the civs that win most. Optionally only games on one map. */
-export function meta(series: Series[], drafts: SeriesDraft[], games: SeriesGame[], onMap?: string | null): Meta {
-  const done = series.filter((s) => s.status !== "upcoming" && s.stage !== "show"); // the show match isn't tournament history
+/** The event so far: the most picked and banned civs, and the civs that win most. Optionally only games on one map.
+ *  show: the show match's own meta (the show match and the tournament never mix). */
+export function meta(series: Series[], drafts: SeriesDraft[], games: SeriesGame[], onMap?: string | null, show = false): Meta {
+  const done = series.filter((s) => s.status !== "upcoming" && (s.stage === "show") === show);
   const count = (names: string[]) => { const m = new Map<string, number>(); for (const n of names) m.set(n, (m.get(n) ?? 0) + 1); return [...m].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n); };
   const civDrafts = done.map((s) => officialDone(drafts, s, "civs")).filter((d): d is LiveDraft => !!d?.done);
   const picks = count(civDrafts.flatMap((d) => [...draftPicks(d, "a"), ...draftPicks(d, "b")]));

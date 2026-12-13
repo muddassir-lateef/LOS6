@@ -21,6 +21,7 @@
 // one draft. Public, like the rest of this screen.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTossFight } from "../lib/tossFights";
 import { cabinMapPick, cabinSetOf, DEFAULT_PICK_FLASH, useCabinToss, useReportScreen, VIEW_LABEL, type ActionMode, type ActionView } from "../lib/cabin";
 import { CIVS, civEmblem, draftMaps } from "../lib/cmPresets";
 import { useFace } from "../lib/faces";
@@ -108,9 +109,19 @@ export function CabinScreen() {
   const draftRow = pair.rows.maps && !pair.maps?.done ? pair.rows.maps : pair.rows.civs && !pair.civs?.done ? pair.rows.civs : null;
   // the toss fight is on here until the set's draft exists (the fight page shows the result and the winner's choice)
   const tossNeeded = !!ctoss && !pair.rows.maps;
+  // the toss swapped the sides (its winner's choice made the other team Team A): the teams sat by the schedule for the
+  // toss, so they swap cabins before the draft. The Action screen waits until someone taps that the right team is here.
+  const tossRow = useTossFight(s?.id ?? null, false);
+  const nameA = s ? nameOf(idx(s, "a")).name : null;
+  const swapped = !!tossRow && tossRow.status === "chosen" && !!nameA && tossRow.team_a !== nameA && (sheet?.games.length ?? 0) === 0;
+  const seatKey = s ? `cabin-seated:${s.id}:${team}` : "";
+  const [seated, setSeated] = useState(false);
+  useEffect(() => { try { setSeated(!!seatKey && localStorage.getItem(seatKey) === "1"); } catch { setSeated(false); } }, [seatKey]);
+  const confirmSeated = () => { try { localStorage.setItem(seatKey, "1"); } catch { /* private mode */ } setSeated(true); };
   const autoView = (): ActionView => {
     if (!s || !sheet) return "none";
     if (tossNeeded) return "toss";
+    if (swapped && !seated) return "swap";
     if (draftRow && sheet.games.length === 0) return "draft";
     if (phase === "before" || phase === "maps" || phase === "civs") return "welcome";
     if (sheet.pick) return "pick";
@@ -198,9 +209,11 @@ export function CabinScreen() {
         </header>
 
         {msg?.text?.trim() && <div className="cb-msg" key={msg.at ?? 0}><span>From the admins</span>{msg.text}</div>}
+        {swapped && !action && s && <div className="cb-msg"><span>Swap cabins</span>{nameA} won the toss and hosts: {nameA} in Cabin A, {nameOf(idx(s, "b")).name} in Cabin B.</div>}
 
         {!s ? <div className="cb-empty"><b>No set right now.</b><span>This screen fills in by itself when your next set starts.</span></div>
           : wantTeam && !bookSide ? <div className="cb-empty"><b>{bookTeam < 0 ? "This link's team isn't in LOS6." : `${bookName} isn't in ${s.code}${s.stage === "final" ? " (yet)" : ""}.`}</b><span>{s.stage === "final" ? "The Grand Final's teams are set when the group stage ends; scan again then." : "Check the set code on the page you scanned."}</span></div>
+          : action && aview === "swap" ? <SwapCabins team={team} host={nameA ?? ""} guest={s ? nameOf(idx(s, "b")).name : ""} us={us.name} onDone={confirmSeated} />
           : action ? <ActionScreen team={team} side={side} s={s} sheet={sheet!} phase={phase} pair={pair} them={them} us={us} opp={opp} ours={ours} view={aview} draft={shownDraft} flashSecs={state.show.cabinPickFlash ?? DEFAULT_PICK_FLASH} keyParam={keyParam} />
           : (
           <>
@@ -405,8 +418,8 @@ function mapTones(intel: Intel): Record<string, "push" | "avoid"> {
 }
 
 /** The event's civ meta, in a line or two under the maps (once there are finished civ drafts). */
-function EventMeta({ series, drafts, games }: MainProps) {
-  const m = meta(series, drafts, games);
+function EventMeta({ series, drafts, games, sheet }: MainProps) {
+  const m = meta(series, drafts, games, null, sheet.show);
   if (!m.sets) return null;
   return (
     <div className="cb-meta">
@@ -500,7 +513,7 @@ function NextMap({ sheet, opp, ours, series, drafts, games, intel }: MainProps) 
   const name = sheet.nextMap;
   const pool = findMap(name);
   const r = (sc: Scouting | null) => { const x = { w: 0, l: 0 }; for (const s of sc?.sets ?? []) for (const g of s.maps) if (name && (g.map ?? "").toLowerCase() === name.toLowerCase()) { if (g.won) x.w++; else x.l++; } return x; };
-  const m = meta(series, drafts, games, name);
+  const m = meta(series, drafts, games, name, sheet.show);
   if (!name || !pool) return <section className="cb-side"><h2 className="cb-h">The next map</h2><p className="cb-wait">Shows once the next game's map is set.</p></section>;
   return (
     <section className="cb-side">
@@ -706,5 +719,18 @@ function BookChooser({ s, team, them, inSet, maps, civs, mapsDone, civsDone, int
       </nav>
       <p className="cbk-foot">Your captain drafts from the crew's link or the cabin screen. These are to follow along.</p>
     </main>
+  );
+}
+
+/** After a toss that swapped the sides: the teams change cabins before the draft (the host sits in Cabin A). */
+function SwapCabins({ team, host, guest, us, onDone }: { team: Team; host: string; guest: string; us: string; onDone: () => void }) {
+  return (
+    <div className="cb-big cb-swap">
+      <span className="cb-kicker">Before the draft</span>
+      <b>Swap cabins</b>
+      <p><b>{host}</b> won the toss and is the host: <b>{host} → Cabin A</b>, <b>{guest} → Cabin B</b>.</p>
+      <p>This is Cabin {team}: <b>{us}</b> sits here and drafts on this screen.</p>
+      <button className="cb-swap-ok" onClick={onDone}>{us} is in this cabin now</button>
+    </div>
   );
 }

@@ -17,13 +17,13 @@ export type CabinTeam = "A" | "B";
 /** What an Action screen shows: auto (follows the set), or held by the crew on one view (Cabin screens tab). */
 export type ActionMode = "auto" | "welcome" | "toss" | "draft" | "pick" | "next" | "off";
 /** The views an Action screen can be on, for the crew's live status. */
-export type ActionView = "off" | "welcome" | "toss" | "draft" | "pick" | "game" | "next" | "over" | "none";
+export type ActionView = "off" | "welcome" | "toss" | "swap" | "draft" | "pick" | "game" | "next" | "over" | "none";
 export const ACTION_MODES: [ActionMode, string][] = [
   ["auto", "Auto (follows the set)"], ["welcome", "Welcome"], ["toss", "Toss fight"], ["draft", "The draft"],
   ["pick", "Next map pick"], ["next", "Next game"], ["off", "Off (black)"],
 ];
 export const VIEW_LABEL: Record<ActionView, string> = {
-  off: "Off (black)", welcome: "Welcome", toss: "Toss fight (playing here)", draft: "The draft (drafting here)", pick: "Next map pick",
+  off: "Off (black)", welcome: "Welcome", toss: "Toss fight (playing here)", swap: "Swap cabins (waiting for the teams)", draft: "The draft (drafting here)", pick: "Next map pick",
   game: "Game in progress", next: "Next game", over: "Set over", none: "No set",
 };
 

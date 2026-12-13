@@ -142,6 +142,7 @@ function Room({ audio, roomId, code, name, onLeave, toss }: { audio: FightAudio;
         p1Locked={mine.ready} p2Locked={!!theirs?.ready} active={mine.ready ? null : "p1"} p2Waiting={l.opponent.name}
         onHover={(id) => id !== "random" && setMine({ fighter: id, ready: false })}
         onPick={(id) => { const f = id === "random" ? ROSTER[Math.floor(Math.random() * ROSTER.length)] : id; setMine({ fighter: f, ready: true }); }}
+        keyboard onCancel={() => setMine((p) => ({ ...p, ready: false }))}
         stage={stage} onStage={l.host ? setStage : undefined} stageLocked={!l.host || mine.ready}>
         {toss && <span className="ww-status">The winner chooses <b>host</b> (bans first, first civ) or <b>guest</b> (picks the first map).</span>}
         <Conn link={l} />

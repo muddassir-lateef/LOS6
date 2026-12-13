@@ -1280,6 +1280,12 @@ code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surfac
 .sim-check { flex-direction: row !important; align-items: center; gap: 6px !important; font-size: 13px !important; color: var(--text) !important; }
 .sim-log { list-style: none; margin: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); font: 12.5px/1.5 var(--font-mono); max-height: 170px; overflow: auto; }
 .sim-log li:first-child { font-weight: 700; }
+.sim-skip { display: grid; gap: 8px; padding: 8px 0; border-top: 1px dashed var(--border); }
+.sim-skip .sim-row select { width: auto; max-width: 360px; flex: 0 1 auto; }
+.sim-skip-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 14px; align-items: center; }
+.sim-skip-pick { display: flex; align-items: center; gap: 8px; }
+.sim-skip-pick b { min-width: 42px; }
+.sim-skip-pick .seg button { font-size: 12px; padding: 3px 8px; }
 
 /* Graphics → Standings scene: views in groups, the team picker, the rotation */
 .st-card .st-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }

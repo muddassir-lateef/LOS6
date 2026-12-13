@@ -128,7 +128,7 @@ export const teamStyle = (team: string) => ({
 });
 
 /** Which option a side takes on its turn: mostly from what it likes (or, banning, from what the other side likes). */
-function chooseFor(kind: "maps" | "civs", action: DraftEntry["action"], mine: string, theirs: string, free: string[]) {
+export function chooseFor(kind: "maps" | "civs", action: DraftEntry["action"], mine: string, theirs: string, free: string[]) {
   const me = teamStyle(mine), them = teamStyle(theirs);
   const like = action === "ban"
     ? (kind === "maps" ? them.maps : [...me.bans, ...them.civs.slice(0, 3)])
@@ -235,7 +235,7 @@ export function simLineup(x: {
 
 export type SimWorld = { hub: Hub; teams: PublishedTeam[]; by: string | null };
 
-async function fresh() {
+export async function fresh() {
   const [s, g, c, d, p] = await Promise.all([
     supabase.from("series").select("*").order("position"),
     supabase.from("series_games").select("*"),
@@ -374,13 +374,13 @@ export async function lineUpSchedule(items: PlanItem[], series: Series[], s: Ser
   if (!slot) throw new Error(`${s.code} isn't on the schedule (Schedule tab).`);
   const delta = Date.now() + offsetMin * MIN - planAt(slot.day, slot.starts);
   const day = items.filter((i) => i.day === slot.day);
-  for (const i of day) {
+  await Promise.all(day.map(async (i) => {
     const st = pkDayTime(planAt(i.day, i.starts) + delta);
     let ends: string | null = null;
     if (i.ends) { let e = planAt(i.day, i.ends); if (e <= planAt(i.day, i.starts)) e += 86_400_000; ends = pkDayTime(e + delta).time; }
     const { error } = await supabase.from("schedule_items").update({ day: st.day, starts: st.time, ends }).eq("id", i.id);
     if (error) throw new Error(error.message);
-  }
+  }));
   if (typeof dispatchEvent === "function") dispatchEvent(new Event("los6:plan"));
   return `${day.length} item${day.length === 1 ? "" : "s"} moved: ${s.code}'s slot now ${offsetMin === 0 ? "starts now" : offsetMin < 0 ? `was due ${-offsetMin} min ago` : `starts in ${offsetMin} min`}.`;
 }
@@ -394,12 +394,14 @@ export async function lineUpSchedule(items: PlanItem[], series: Series[], s: Ser
 export function simActions(ctx: { world: SimWorld; on: boolean; shifted: number }): import("./actions").BroadcastAction[] {
   return [{
     id: "sim.run", label: "Simulator", risk: "sensitive",
-    description: `The rehearsal simulator (Live → Simulator). Now: ${ctx.on ? `a simulation is running (${ctx.shifted} min of time simulated)` : "off"}. do=status reads it; start copies the event (everything after is real for viewers until end); next plays one step of the set on air (put on air, drafts, line-up and start, game over, winner saved, End series); play plays whole sets (sets, default 1); jump moves time by minutes; end puts every result, draft, timer, poll, coin and schedule time back and deletes the test crowd. The test crowd (only inside a simulation): fans adds n test spectators; scout has n fill in Crowd scouting; fantasy has n enter the fantasy league (opens it if closed); vote has n vote on every open poll and stake on every open prediction (choice, stake); caster has n vote for the best caster; crowd reads what the test crowd has done. Each makes the test spectators it's short of. winner a/b/random, result sweep/close/random, game minutes (0 = random) for next/play.`,
+    description: `The rehearsal simulator (Live → Simulator). Now: ${ctx.on ? `a simulation is running (${ctx.shifted} min of time simulated)` : "off"}. do=status reads it; start copies the event (everything after is real for viewers until end); next plays one step of the set on air (put on air, drafts, line-up and start, game over, winner saved, End series); play plays whole sets (sets, default 1); skip jumps instantly to set "code" at "stage" (air, half, drafted, game1) with every unfinished set before it played out at random (drafts, game log, made-up crew notes; no predictions); jump moves time by minutes; end puts every result, draft, timer, poll, coin and schedule time back and deletes the test crowd. The test crowd (only inside a simulation): fans adds n test spectators; scout has n fill in Crowd scouting; fantasy has n enter the fantasy league (opens it if closed); vote has n vote on every open poll and stake on every open prediction (choice, stake); caster has n vote for the best caster; crowd reads what the test crowd has done. Each makes the test spectators it's short of. winner a/b/random, result sweep/close/random, game minutes (0 = random) for next/play.`,
     params: [
-      { name: "do", type: "string", description: "What to do", enum: ["status", "start", "next", "play", "jump", "end", "fans", "scout", "fantasy", "vote", "caster", "crowd"] },
+      { name: "do", type: "string", description: "What to do", enum: ["status", "start", "next", "play", "skip", "jump", "end", "fans", "scout", "fantasy", "vote", "caster", "crowd"] },
       { name: "n", type: "number", description: "fans/scout/fantasy/vote/caster: how many test spectators", optional: true, min: 1, max: 200 },
       { name: "choice", type: "number", description: "vote: the option every test spectator picks (0 = first; leave out for random)", optional: true, min: 0, max: 20 },
       { name: "stake", type: "string", description: "vote: how much they stake on predictions", optional: true, enum: ["random", "small", "big", "all-in"] },
+      { name: "code", type: "string", description: "skip: the set to skip to (e.g. M9, GF)", optional: true },
+      { name: "stage", type: "string", description: "skip: where in that set to stop", optional: true, enum: ["air", "half", "drafted", "game1"] },
       { name: "sets", type: "number", description: "play: how many sets", optional: true, min: 1, max: 15 },
       { name: "minutes", type: "number", description: "jump: minutes", optional: true, min: 1, max: 1440 },
       { name: "winner", type: "string", description: "Who wins the set", optional: true, enum: ["a", "b", "random"] },
@@ -422,6 +424,12 @@ export function simActions(ctx: { world: SimWorld; on: boolean; shifted: number 
       if (what === "crowd") { const c = await simCrowd(); return `Test crowd: ${c.people} people, ${c.scouted} scouted, ${c.fantasy} fantasy teams, ${c.votes} votes (${c.staked} coins staked on open predictions), ${c.caster_votes} caster votes, ${c.coins} coins between them.`; }
       const o: SimOptions = { ...SIM_DEFAULTS, ...(a?.winner ? { winner: a.winner as SimOptions["winner"] } : {}), ...(a?.result ? { result: a.result as SimOptions["result"] } : {}), ...(a?.game !== undefined ? { game: Number(a.game) } : {}) };
       if (what === "next") return simNext(ctx.world, o);
+      if (what === "skip") {
+        const { simSkipTo } = await import("./simInstant");
+        const { data } = await supabase.from("series").select("id").eq("code", String(a?.code ?? "").trim().toUpperCase()).maybeSingle();
+        if (!data) throw new Error("Say which set to skip to (code, e.g. M9).");
+        return simSkipTo(ctx.world, { targetId: data.id as string, stage: (a?.stage as "air" | "half" | "drafted" | "game1") ?? "drafted", picks: {}, o, notes: true, plan: null });
+      }
       if (what === "play") return simPlay(ctx.world, o, Math.max(1, Math.min(15, Number(a?.sets ?? 1))));
       if (what === "jump") { const m = Math.round(Number(a?.minutes ?? 0)); if (!(m >= 1 && m <= 1440)) throw new Error("Say how many minutes (1 to 1440)."); await simJump(m); return `${m} min passed.`; }
       throw new Error(`Unknown: ${what}`);

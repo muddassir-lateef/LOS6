@@ -261,6 +261,14 @@ The bin deletes a checkpoint (the event isn't changed). Copilot can list, save, 
 
 Watch Show flow, the overlays and phones between steps. **Play out this set** runs every step until the set is finished; **Play 3 sets** plays three whole sets (good for the Road to the Grand Final).
 
+## Skip to (instant)
+**Skip to** jumps straight to any set on the schedule in a second or two, with every unfinished set before it already played: drafts (each team picks by its style), the game log (maps, civs, players, flank/pocket, the loser's map picks), results and made-up crew notes.
+- Pick the set and where to stop: **On air, before the drafts**, **Civ draft half way**, **Drafts done, game 1 next** or **Game 1 played**.
+- **Who wins the N sets before** opens a list: pick the winner of each set, or leave it Random. **How close** above sets the scores.
+- **Crew notes**: each game gets 0–2 notes from templates, written around who won (the winners' strat, the losers' mistake). Each team keeps coming back to its own signature plan, so the cabin screens' intelligence has patterns to find.
+- The times are made up back to back, ending now, and the set's schedule slot lines up with them.
+- Left out: predictions, polls and the test crowd (use Next for those). End puts everything back, the notes included.
+
 ## The controls
 - **Who wins the set**: Team A, Team B or Random. **How close**: 2–0 (3–0 in the Grand Final), **Goes the distance** (2–1 / 3–2, in a random order), or Random (every game a coin flip).
 - **Game length**, **Changeover**, **Drafts**: how long each part takes.

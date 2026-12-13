@@ -3,11 +3,13 @@
 // the controls choose who wins, how close and how long; Jump moves time; the schedule can be lined
 // up around now so "late" and "overdue" can be tried. End puts everything back as it was.
 
-import { FastForward, FlaskConical, Play, RotateCcw, SkipForward, Timer } from "lucide-react";
+import { FastForward, FlaskConical, Play, RotateCcw, SkipForward, Timer, Zap } from "lucide-react";
 import { useState } from "react";
 import { ask } from "../lib/confirm";
 import { usePlan } from "../lib/runOfShow";
-import { nextSeries, sideName, useSeries, useTeamsOrPlaceholders } from "../lib/series";
+import { nextSeries, sideName, useSeries, useTeamsOrPlaceholders, type Series } from "../lib/series";
+import type { PublishedTeam } from "../lib/publishedTeams";
+import { setsBefore, simSkipTo, SKIP_STAGES, type SkipPicks, type SkipStage } from "../lib/simInstant";
 import { endSim, lineUpSchedule, resetPlans, SIM_DEFAULTS, simJump, simNext, simPlay, startSim, useSim, type SimOptions } from "../lib/simulator";
 import type { useHubState } from "../lib/state";
 import { HelpLink } from "./HelpDrawer";
@@ -133,10 +135,74 @@ export function SimulatorBar({ hub, me, admin = false, onClose }: { hub: Hub; me
         ))}
       </div>
 
+      <SimSkip series={series} teams={teams} busy={busy} run={run} go={(x) => simSkipTo(world, { ...x, o, plan })} />
+
       <SimCrowd busy={busy} run={run} />
 
       <CheckpointsPanel simOn admin={admin} say={say} />
       {log.length > 0 && <ol className="sim-log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
     </section>
+  );
+}
+
+/**
+ * Skip to: straight to any set on the schedule at a chosen stage, every set before it played out at once (drafts,
+ * game log, crew notes), with who wins each one picked here (lib/simInstant.ts).
+ */
+function SimSkip({ series, teams, busy, run, go }: {
+  series: Series[]; teams: PublishedTeam[]; busy: string | null;
+  run: (label: string, f: () => Promise<unknown>) => Promise<void>;
+  go: (x: { targetId: string; stage: SkipStage; picks: SkipPicks; notes: boolean }) => Promise<string>;
+}) {
+  const open = [...series].sort((a, b) => a.position - b.position).filter((s) => s.status !== "done");
+  const [target, setTarget] = useState<string>("");
+  const [stage, setStage] = useState<SkipStage>("drafted");
+  const [notes, setNotes] = useState(true);
+  const [picks, setPicks] = useState<SkipPicks>({});
+  const [show, setShow] = useState(false);
+  const t = open.find((s) => s.id === target) ?? open[1] ?? open[0];
+  if (!t) return null;
+  const fill = setsBefore(series, t.id);
+  const nm = (s: Series, side: "a" | "b") => sideName(s, side, series, teams);
+  return (
+    <div className="sim-skip">
+      <div className="sim-row">
+        <span className="sim-l"><Zap size={14} /> Skip to</span>
+        <select className="select select-sm" aria-label="Set to skip to" value={t.id} onChange={(e) => setTarget(e.target.value)}>
+          {open.map((s) => <option key={s.id} value={s.id}>{s.code}: {nm(s, "a")} vs {nm(s, "b")}</option>)}
+        </select>
+        <select className="select select-sm" aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value as SkipStage)}>
+          {SKIP_STAGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <label className="sim-check" title="Each game gets 0-2 made-up crew notes from templates, written around who won (End removes them)">
+          <input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> Crew notes
+        </label>
+        <button className="btn btn-sm btn-ghost" onClick={() => setShow((v) => !v)} disabled={!fill.length}>
+          {fill.length ? `Who wins the ${fill.length} set${fill.length === 1 ? "" : "s"} before ${show ? "▴" : "▾"}` : "Nothing to play before it"}
+        </button>
+        <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => run("skip", () => go({ targetId: t.id, stage, picks, notes }))}>
+          <Zap size={14} /> {busy === "skip" ? "Skipping…" : "Skip"}
+        </button>
+      </div>
+      {show && fill.length > 0 && (
+        <div className="sim-skip-picks">
+          {fill.map((s) => {
+            const v = picks[s.id] ?? "random";
+            const set = (p: "a" | "b" | "random") => setPicks((x) => ({ ...x, [s.id]: p }));
+            return (
+              <div key={s.id} className="sim-skip-pick">
+                <b>{s.code}</b>
+                <div className="seg" role="group" aria-label={`Who wins ${s.code}`}>
+                  <button aria-pressed={v === "a"} onClick={() => set("a")}>{nm(s, "a")}</button>
+                  <button aria-pressed={v === "random"} onClick={() => set("random")}>Random</button>
+                  <button aria-pressed={v === "b"} onClick={() => set("b")}>{nm(s, "b")}</button>
+                </div>
+              </div>
+            );
+          })}
+          <span className="muted small">"How close" above sets the scores. Sets decided by earlier results (the Grand Final) show their seeds until then.</span>
+        </div>
+      )}
+    </div>
   );
 }

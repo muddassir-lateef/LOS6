@@ -27,8 +27,8 @@ export function audioUrls(base: string) {
 
 export type MixBus = "music" | "sfx" | "voice";
 function loadMix(): Record<MixBus, number> {
-  const d = { music: 0.05, sfx: 0.15, voice: 1 };
-  try { return { ...d, ...JSON.parse(localStorage.getItem("ww-mix") || "{}") }; } catch { return d; }
+  const d = { music: 0.05, sfx: 0.15, voice: 0.1 };
+  try { return { ...d, ...JSON.parse(localStorage.getItem("ww-mix2") || "{}") }; } catch { return d; }
 }
 
 export class FightAudio {
@@ -41,7 +41,7 @@ export class FightAudio {
   mix: Record<MixBus, number> = loadMix();
   setVolume(b: MixBus, v: number) {
     this.mix[b] = Math.max(0, Math.min(1, v));
-    try { localStorage.setItem("ww-mix", JSON.stringify(this.mix)); } catch { /* private mode */ }
+    try { localStorage.setItem("ww-mix2", JSON.stringify(this.mix)); } catch { /* private mode */ }
     if (this.bus) this.bus[b].gain.value = this.mix[b];
   }
   muted = false;

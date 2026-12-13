@@ -128,7 +128,6 @@ export function step(s: GameState, i0: Input, i1: Input): GameState {
     case "matchEnd": {
       const w = s.matchWinner!;
       if (s.phaseT === 10) line(s, w, def(s.p[w]).lines.win);
-      if (s.phaseT === 230) line(s, (1 - w) as 0 | 1, def(s.p[1 - w]).lines.lose);
       break;
     }
   }

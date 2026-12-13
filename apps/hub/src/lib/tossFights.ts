@@ -31,6 +31,8 @@ export interface TossTicket {
   winner: "a" | "b" | null;
   choice: "host" | "guest" | null;
   practice: boolean;
+  /** the two fighters reported different winners: the crew settle it */
+  disputed?: boolean;
 }
 
 export const fightLink = (token: string) => `${location.origin}${page("/fight")}?toss=${token}`;

@@ -124,6 +124,17 @@ function Room({ audio, roomId, code, name, onLeave, toss }: { audio: FightAudio;
   }
 
   const share = code ? `${location.origin}${page("/fight")}?room=${code}` : "";
+  // a toss fight where both fighters opened the same team's link: the results would be nonsense, so stop here
+  if (toss && l?.opponent && l.opponent.name === toss.team) {
+    return (
+      <div className="ww-select">
+        <h2>Toss fight</h2>
+        <p className="ww-toss-banner">You both opened <b>{toss.team}</b>'s link</p>
+        <p className="ww-status">Each team needs its own link. The {toss.other} fighter should open <b>{toss.other}</b>'s link from the crew (draft page → Toss fight).</p>
+        <button className="ww-btn" onClick={onLeave}>Leave</button>
+      </div>
+    );
+  }
   if (l?.opponent && !l.full) {
     return (
       <FighterSelect title={toss ? `Toss fight · ${toss.team} vs ${toss.other}` : "Select your fighter"}
@@ -349,6 +360,7 @@ function TossChoice({ toss, won, ticket, onTicket }: { toss: TossCtx; won: boole
       </div>
     );
   }
+  if (ticket?.disputed) return <p className="ww-status">The two games reported different winners, so the crew will settle it. Tell them who won.</p>;
   if (!won) return <p className="ww-status">{winner ?? "They"} won and is choosing host or guest…</p>;
   const pick = async (c: "host" | "guest") => { try { onTicket(await chooseSide(toss.token, c)); } catch (e) { setErr((e as Error).message); } };
   return (

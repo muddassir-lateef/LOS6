@@ -7,14 +7,14 @@
 //     picks so far lack
 //   · before a game and during it: the opponent's civs left (with who played them), their pocket player, and the
 //     next map: its hunt and variations, both teams' record on it, the civs that win there
-//   · a message from the crew to this cabin (Live → Graphics → Cabin screens)
+//   · a message from the crew to this cabin (the dashboard's Cabin screens tab)
 // Beyond the event's games (lib/intelFacts.ts, lib/intelData.ts, server/intel.ts): each opponent's recent ladder games
 // (ratings, civs), the team book's read on them, suggestions worked out from the numbers (civs to ban, maps to push
 // or avoid, their best player) and the AI's scouting brief, rewritten after every draft and game. Civ counters in
 // the civ draft (lib/civCounters.ts). None of it shows during a game.
 // Never the stream, the game, or a line-up not played yet. Options: ?series=M4 a set by code.
 // ?screen=action is the cabin's other spare screen, the Action screen (ActionScreen below): the captain drafts there,
-// and after a game the team that lost picks the next map there (?key= from Live → Graphics → Cabin screens).
+// and after a game the team that lost picks the next map there (?key= from the dashboard's Cabin screens tab).
 // From the team books' QR code (pages/TeamBook.tsx): ?series=M4&t=<team slug>&ti=<team number>&draft=set is the same
 // intelligence for that team in that set, whichever side it ends up on (the Grand Final's teams are known only
 // later). draft=set follows the set (the map draft, then the civ draft, one code for both); draft=maps|civs holds

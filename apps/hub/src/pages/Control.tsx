@@ -3,6 +3,9 @@ import {
   Image as ImageIcon,
   Medal,
   Settings2,
+  MonitorSmartphone,
+  Check,
+  Copy as CopyIcon,
 } from "lucide-react";
 import { SoundGrid } from "../components/SoundGrid";
 import { useFlowTab } from "../lib/flowTab";
@@ -59,7 +62,7 @@ import { shortcutFor } from "../lib/shortcuts";
 import { useSim } from "../lib/simulator";
 import { SimulatorBar } from "../components/SimulatorBar";
 import { VenueTvs } from "../components/VenueTvs";
-import { CabinScreens } from "../components/CabinScreens";
+import { useCabinKeys } from "../lib/cabin";
 import { useTvsOnline } from "../lib/tvPresence";
 import { screensOf } from "../lib/tvScreens";
 import { CommandPalette } from "../components/CommandPalette";
@@ -100,14 +103,18 @@ const loadShowMatch = () => import("./ShowMatch");
 const ShowMatch = lazyNamed(loadShowMatch, "ShowMatch");
 const loadVenue = () => import("./Venue");
 const Venue = lazyNamed(loadVenue, "Venue");
+const loadCabins = () => import("./Cabins");
+const Cabins = lazyNamed(loadCabins, "Cabins");
+const loadPcSetup = () => import("./PcSetup");
+const PcSetup = lazyNamed(loadPcSetup, "PcSetup");
 const loadUsers = () => import("./Users");
 const Users = lazyNamed(loadUsers, "Users");
 const loadCrewGuide = () => import("./CrewGuide");
 const CrewGuide = lazyNamed(loadCrewGuide, "CrewGuide");
-const TAB_CODE = [loadSetup, loadDonations, loadChecklist, loadInfoEditor, loadSignups, loadTeams, loadSchedule, loadCastingDesk, loadShowMatch, loadBestCasterPanel, loadPrizeCeremony, loadFoodStay, loadVenue, loadUsers, loadCrewGuide];
+const TAB_CODE = [loadSetup, loadDonations, loadChecklist, loadInfoEditor, loadSignups, loadTeams, loadSchedule, loadCastingDesk, loadShowMatch, loadBestCasterPanel, loadPrizeCeremony, loadFoodStay, loadVenue, loadCabins, loadPcSetup, loadUsers, loadCrewGuide];
 
 type Hub = ReturnType<typeof useHubState>;
-type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "casting" | "showmatch" | "prizes" | "foodstay" | "venue" | "donations" | "checklist" | "info" | "users";
+type Tab = "live" | "automations" | "crew" | "setup" | "signups" | "teams" | "schedule" | "casting" | "showmatch" | "prizes" | "foodstay" | "venue" | "cabins" | "pcsetup" | "donations" | "checklist" | "info" | "users";
 
 // adminOnly: hidden from the broadcast crew (and the database refuses them too).
 // The app's other pages, each one entry in the sidebar's Pages group (opens in a new tab): the screens
@@ -151,6 +158,8 @@ const NAV: { id: Tab; label: string; icon: typeof Radio; adminOnly?: true; setup
   { id: "prizes", label: "Prizes", icon: Gift, adminOnly: true },
   { id: "foodstay", label: "Food & stay", icon: UtensilsCrossed, adminOnly: true },
   { id: "venue", label: "Venue plan", icon: MapIcon, setupOnly: true },
+  { id: "cabins", label: "Cabin screens", icon: MonitorSmartphone },
+  { id: "pcsetup", label: "PC setup", icon: Monitor },
   { id: "donations", label: "Event fund", icon: HandCoins, adminOnly: true },
   { id: "checklist", label: "Checklist", icon: ListChecks },
   { id: "info", label: "Event info", icon: BookOpen, setupOnly: true },
@@ -385,6 +394,8 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
             {tab === "prizes" && <PrizeCeremony hub={hub} />}
             {tab === "foodstay" && <FoodStay />}
             {tab === "venue" && <Venue />}
+            {tab === "cabins" && <Cabins hub={hub} />}
+            {tab === "pcsetup" && <PcSetup />}
             {tab === "donations" && fundKeeper && <Donations auth={auth} />}
             {tab === "checklist" && <Checklist auth={auth} />}
             {tab === "info" && <InfoEditor auth={auth} />}
@@ -599,6 +610,8 @@ function PagesNav({ admin }: { admin: boolean }) {
   const [open, setOpen] = useState(() => { try { return localStorage.getItem("los6.pagesOpen") !== "0"; } catch { return true; } });
   const toggle = () => { const n = !open; setOpen(n); try { localStorage.setItem("los6.pagesOpen", n ? "1" : "0"); } catch {} };
   const list = PAGES.filter((p) => admin || !p.adminOnly);
+  const { keys: cabinKeys } = useCabinKeys(true);
+  const [copiedCab, setCopiedCab] = useState<string | null>(null);
   return (
     <div className="dash-pages">
       <button className="dash-pages-head" onClick={toggle} aria-expanded={open}>Pages <span className="muted">{open ? "" : `(${list.length})`}</span></button>
@@ -610,6 +623,20 @@ function PagesNav({ admin }: { admin: boolean }) {
               <Icon size={16} /> <span>{label}</span>
             </a>
           ))}
+          {g === "Screens" && (["A", "B"] as const).map((t) => {
+            const u = `${SITE_URL}/cabin?team=${t}&screen=action${cabinKeys?.[t] ? `&key=${cabinKeys[t]}` : ""}`;
+            return (
+              <span key={t} className="dash-page-row">
+                <a className="dash-nav-item dash-page" href={u} target="_blank" rel="noreferrer" title={`Cabin ${t}'s Action screen: the captain drafts and picks maps here (the link carries the cabin's key)`}>
+                  <MonitorSmartphone size={16} /> <span>Cabin {t} action</span>
+                </a>
+                <button className="dash-page-copy" disabled={!cabinKeys} title={copiedCab === t ? "Copied" : `Copy Cabin ${t}'s Action link`} aria-label={`Copy Cabin ${t}'s Action link`}
+                  onClick={() => { void navigator.clipboard?.writeText(u); setCopiedCab(t); setTimeout(() => setCopiedCab(null), 1500); }}>
+                  {copiedCab === t ? <Check size={13} /> : <CopyIcon size={13} />}
+                </button>
+              </span>
+            );
+          })}
         </div>
       ))}
     </div>
@@ -733,7 +760,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
         <GameLog open={record} tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} />
       </>}
-      {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<><VenueTvs hub={hub} /><CabinScreens hub={hub} /></>} />}
+      {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<VenueTvs hub={hub} />} />}
     </div>
   );
 }

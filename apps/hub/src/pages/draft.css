@@ -689,3 +689,15 @@
 .cm-toss-link { display: grid; grid-template-columns: 150px 1fr auto; gap: 8px; align-items: center; }
 .cm-toss-link input { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); background: rgba(0,0,0,0.25); color: inherit; }
 .cm-toss-settle { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* the categories countdown: the time left before the civ draft starts by itself */
+.rm-prep-clock { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 150px; padding: 8px 18px 12px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(212, 175, 55, .18), rgba(212, 175, 55, .06)); border: 1px solid rgba(212, 175, 55, .55); box-shadow: 0 0 24px rgba(212, 175, 55, .18); }
+.rm-prep-clock small { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.rm-prep-clock strong { font-family: var(--font-display); font-size: 44px; line-height: 1.05; font-weight: 800; color: var(--gold-2, #f0c75e); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.rm-prep-clock i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold-2, #f0c75e); transition: width 1s linear; }
+.rm-prep-clock.urgent { border-color: #e5533d; background: linear-gradient(180deg, rgba(229, 83, 61, .25), rgba(229, 83, 61, .08)); box-shadow: 0 0 28px rgba(229, 83, 61, .35); animation: rm-prep-pulse 1s ease-in-out infinite; }
+.rm-prep-clock.urgent strong, .rm-prep-clock.urgent small { color: #ff8a73; }
+.rm-prep-clock.urgent i { background: #e5533d; }
+@keyframes rm-prep-pulse { 50% { transform: scale(1.04); } }
+@media (max-width: 640px) { .rm-prep-clock { min-width: 120px; padding: 6px 12px 10px; } .rm-prep-clock strong { font-size: 34px; } }

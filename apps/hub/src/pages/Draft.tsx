@@ -613,10 +613,10 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
     ? { tone: "done", big: peek ? "The map draft" : isMaps && nextId ? "Maps drafted" : "Draft complete", small: peek ? "Finished: the maps this set's civ draft is for." : isMaps ? nextId ? `${randomG1 ? `Game 1 is ${randomG1}. ` : ""}${goIn !== null ? `The civ draft starts here in ${Math.max(0, goIn)}…` : "The civ draft is next, right here."}` : hasRandom ? `Game 1 is ${randomG1 ?? "the random map"}, picked at random from the last two. After each game, the loser picks the next map from the picks above.` : `Game 1 is ${ADMIN_MAP}. The loser of each game picks the next map from the picks above.` : "The civs above are locked in for this set." }
     : !started && captain && !state.events.length
       ? iAmReady
-        ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}.${prep ? " You can still change your categories." : " The draft starts when they're ready too."}${prepLeft !== null ? ` It starts by itself in ${mmss(prepLeft)}.` : ""}` }
-        : { tone: "ready", big: prep ? "Make your categories" : "Ready to draft?", small: `${others.length ? `${others.join(" and ")} isn't ready yet` : `${names[mySide === "a" ? "b" : "a"]} is ready`} · the draft starts when both captains are ready${prep ? "" : ", 30 seconds a turn"}.${prepLeft !== null ? ` ${mmss(prepLeft)} left, then the civ draft starts by itself.` : ""}` }
+        ? { tone: "wait", big: "You're ready", small: `Waiting for ${others.join(" and ")}.${prep ? " You can still change your categories." : " The draft starts when they're ready too."}` }
+        : { tone: "ready", big: prep ? "Make your categories" : "Ready to draft?", small: `${others.length ? `${others.join(" and ")} isn't ready yet` : `${names[mySide === "a" ? "b" : "a"]} is ready`} · the draft starts when both captains are ready${prep ? "" : ", 30 seconds a turn"}.` }
     : !started
-      ? { tone: "wait", big: state.events.length ? "Paused" : !isMaps ? "The captains are making their categories" : "Waiting for the captains", small: `Waiting for ${missing.map((s) => names[s]).join(" and ")}.${prepLeft !== null ? ` The civ draft starts by itself in ${mmss(prepLeft)}.` : " It starts by itself."}` }
+      ? { tone: "wait", big: state.events.length ? "Paused" : !isMaps ? "The captains are making their categories" : "Waiting for the captains", small: `Waiting for ${missing.map((s) => names[s]).join(" and ")}.${prepLeft !== null ? "" : " It starts by itself."}` }
       : randomTurn
         ? { tone: "theirs", big: "Picking game 1 at random…", small: "The draft picks one of the last two maps." }
       : myTurn
@@ -659,6 +659,14 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
       <div className={`rm-bar${prep ? "" : " with-find"}`}>
       <div className={`rm-msg ${msg.tone}`} role="status" aria-live="polite">
         {started && !done && <Clock value={clock} />}
+        {prepLeft !== null && (
+          // the time left for categories: big, draining, red in the last 30 seconds
+          <div className={`rm-prep-clock${prepLeft <= 30 ? " urgent" : ""}`} role="timer" aria-label={`${mmss(prepLeft)} until the civ draft starts`}>
+            <small>Civ draft starts in</small>
+            <strong>{mmss(prepLeft)}</strong>
+            <i style={{ width: `${Math.min(100, (100 * prepLeft) / Math.max(1, prepSecs))}%` }} />
+          </div>
+        )}
         <div><b>{msg.tone === "done" && <Check size={20} />}{msg.big}</b>{msg.small && <span>{msg.small}</span>}{toss && <span className="rm-toss"><Dices size={14} /> {toss}</span>}</div>
         {msg.tone === "ready" && <button className="cm-btn gold big rm-ready" onClick={pressReady}><Check size={18} /> I'm ready</button>}
         {done && nextId && onNext && <button className="cm-btn gold rm-ready" onClick={() => onNext(nextId)}>Civ draft <ChevronRight size={18} /></button>}

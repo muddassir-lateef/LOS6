@@ -1,4 +1,4 @@
-// Live → Graphics → Cabin screens: the two spare screens in each cabin (pages/Cabin.tsx, lib/cabin.ts).
+// Dashboard → Cabin screens (its own tab): the two spare screens in each cabin (pages/Cabin.tsx, lib/cabin.ts).
 //   Intel screen   competitive intelligence, always (plus the set's draft along the bottom)
 //   Action screen  the captain drafts there; after a game the team that lost picks the next map there
 // Here: their links (the Action ones carry the cabin's key), which set they follow, each Action screen's mode, how
@@ -114,6 +114,37 @@ export function CabinScreens({ hub }: { hub: Hub }) {
         {keyErr ? <p className="muted xs">{keyErr}</p> : <button className="btn btn-sm btn-ghost" onClick={async () => { if (await ask("Make new keys? The Action screens' old links stop working; open the new ones on the cabin PCs.")) reset().then(() => setNote("New keys: open the new Action links on the cabin PCs."), (e) => setNote((e as Error).message)); }}>New keys</button>}
       </details>
       {note && <p className="small" role="status">{note}</p>}
+    </div>
+  );
+}
+
+/** The four cabin links in full, each with Copy and Open: what to open on each cabin's two spare screens. */
+export function CabinLinks() {
+  const { keys, error } = useCabinKeys(true);
+  const [copied, setCopied] = useState<string | null>(null);
+  const url = (t: CabinTeam, action: boolean) => `${SITE_URL}/cabin?team=${t}${action ? `&screen=action${keys?.[t] ? `&key=${keys[t]}` : ""}` : ""}`;
+  const copy = (k: string, u: string) => { void navigator.clipboard?.writeText(u); setCopied(k); setTimeout(() => setCopied((c) => (c === k ? null : c)), 1500); };
+  return (
+    <div className="ov-card tvs">
+      <header><KeyRound size={16} /> The cabin links</header>
+      <p className="muted xs">Open each on its cabin's spare screen and press F11. They don't change for the whole tournament unless you make new keys (below). <b>Action</b> links carry the cabin's key, so only that screen can draft and pick its map: keep them off group chats.</p>
+      {error && <p className="error-text small">{error}</p>}
+      {(["A", "B"] as CabinTeam[]).map((t) => (
+        <div key={t} className="cab-links">
+          <b className="cab-links-t">Cabin {t}</b>
+          {([[false, "Intel", "competitive intelligence, view only"], [true, "Action", "the captain drafts and picks maps here"]] as const).map(([action, label, sub]) => {
+            const k = `${t}${label}`, u = url(t, action);
+            return (
+              <div key={k} className="cab-link">
+                <span className="cab-link-l"><b>{label}</b><small className="muted">{sub}</small></span>
+                <input className="input input-sm mono" readOnly value={action && !keys ? "Loading the key…" : u} onFocus={(e) => e.currentTarget.select()} />
+                <button className="btn btn-sm" disabled={action && !keys} onClick={() => copy(k, u)}><Copy size={13} /> {copied === k ? "Copied" : "Copy"}</button>
+                <a className="btn btn-sm btn-ghost" href={u} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Open</a>
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 //   Action screen  /cabin?team=A&screen=action&key=…  the captain drafts here; after a game the loser picks the next
 //                                                    map here (migration 0093, cabin_map_pick); otherwise the next
 //                                                    game, the score, the result
-// The crew runs them from Live → Graphics → Cabin screens: which set the cabins follow (the one on air by default),
+// The crew runs them from the dashboard's Cabin screens tab: which set the cabins follow (the one on air by default),
 // each Action screen's mode (Auto, or held on Welcome / Off), how long a map pick takes before it flashes, messages,
 // and picking a map for a team that can't. Sides: the lower crowd-scouting seed is Team A in each set (it bans first
 // and takes the first civ), sidesFromSeeds().

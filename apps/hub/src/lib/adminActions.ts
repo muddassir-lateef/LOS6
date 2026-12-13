@@ -11,6 +11,7 @@ import { lockTeams, unlockTeams } from "./publishedTeams";
 import { loadAllRegistrations } from "./registration";
 import { setAlias } from "./people";
 import { restoreTossFight, settleTossFight, type TossFight } from "./tossFights";
+import { playerStatus, restorePcSetup, setPcSetup, type PcSetup } from "./pcSetups";
 import { offerUndo } from "./undo";
 import { showTeamsNow } from "./showTeams";
 import { INVITE_HOURS, INVITE_ROLE, inviteUrl, makeInvite, type InviteRole } from "./invites";
@@ -105,6 +106,39 @@ export function adminActions(me: { id: string | null }): BroadcastAction[] {
         await settleTossFight(old.id, w, c);
         offerUndo(`Toss fight settled: ${w === "a" ? old.team_a : old.team_b} won, chose ${c}`, () => restoreTossFight(old));
         return `Settled: ${w === "a" ? old.team_a : old.team_b} won the toss fight and chose ${c}.`;
+      },
+    },
+    {
+      id: "pcsetup.read", label: "Look up who is set up on which cabin PC", risk: "safe", description: "PC setup (dashboard → PC setup): every tournament player's own setup on the cabin PCs (A1… in Cabin A, B1… in Cabin B). Each player needs one PC in each cabin. Lists who's ready in both, who still needs Cabin A or B, and reported problems. Read-only.",
+      run: async () => {
+        const rows = (must(await supabase.from("pc_setups").select("user_id, pc, status, note, updated_at")) as PcSetup[]) ?? [];
+        const pub = must(await supabase.from("published_teams").select("data").eq("id", 1).maybeSingle()) as { data: { teams?: { name: string; players: { user_id: string; name: string }[] }[] } } | null;
+        const players = (pub?.data?.teams ?? []).flatMap((t) => t.players.map((p) => ({ ...p, team: t.name })));
+        return out("PC setup", players.map((p) => {
+          const st = playerStatus(rows, p.user_id);
+          return { player: p.name, team: p.team, cabinA: st.a, cabinB: st.b, needs: st.missing.map((c) => `Cabin ${c}`), problems: st.problems.map((r) => `${r.pc}: ${r.note ?? "problem"}`) };
+        }));
+      },
+    },
+    {
+      id: "pcsetup.set", label: "Mark a player's setup on a cabin PC", risk: "sensitive", description: "Records that a player is set up on a cabin PC (their account, hotkeys and settings), reports a problem there, or clears it. player: their name as in pcsetup.read; pc: the PC label (A1…A5, B1…B5).",
+      params: [
+        { name: "player", type: "string", description: "The player's name (pcsetup.read)" },
+        { name: "pc", type: "string", description: "The PC, e.g. A2 or B4" },
+        { name: "status", type: "string", description: "done (set up), problem, or clear", enum: ["done", "problem", "clear"] },
+        { name: "note", type: "string", description: "For a problem: what's wrong", optional: true },
+      ],
+      run: async (a) => {
+        const pub = must(await supabase.from("published_teams").select("data").eq("id", 1).maybeSingle()) as { data: { teams?: { players: { user_id: string; name: string }[] }[] } } | null;
+        const want = String(a?.player ?? "").trim().toLowerCase();
+        const p = (pub?.data?.teams ?? []).flatMap((t) => t.players).find((x) => x.name.toLowerCase() === want) ?? (pub?.data?.teams ?? []).flatMap((t) => t.players).find((x) => x.name.toLowerCase().includes(want));
+        if (!p || !want) return `No tournament player called ${a?.player}.`;
+        const pc = String(a?.pc ?? "").toUpperCase().trim();
+        if (!/^[AB]\d+$/.test(pc)) return "The PC should be like A2 or B4.";
+        const to = a?.status === "clear" ? null : a?.status === "problem" ? "problem" : "done";
+        const old = await setPcSetup(p.user_id, pc, to, a?.note ? String(a.note) : null);
+        offerUndo(`${p.name} on ${pc}: ${to ?? "cleared"}`, () => restorePcSetup(p.user_id, pc, old));
+        return `${p.name} on ${pc}: ${to === "done" ? "set up" : to === "problem" ? "problem noted" : "cleared"}.`;
       },
     },
     {

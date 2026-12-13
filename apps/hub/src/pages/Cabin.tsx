@@ -41,8 +41,7 @@ import { counterOf } from "../lib/civCounters";
 import { useBrief } from "../lib/intelData";
 import { useAllGameNotes } from "../lib/gameNotes";
 import { mapRead, suggest, teamRead, type Brief, type IntelRows, type Roster, type Suggestions, type TeamRead } from "../lib/intelFacts";
-import { MAP_TIPS } from "../lib/mapTips";
-import { TEAM_INTEL } from "../lib/teamIntel";
+import { Sparkles } from "lucide-react";
 import { BrandStage, Stage } from "./overlays/Overlays";
 import "./overlays/overlays.css";
 import "./cabin.css";
@@ -246,55 +245,80 @@ function Opponent({ team, sc, intel, inSet }: { team: T; sc: Scouting | null; in
   const w = sets.filter((x) => x.won).length, l = sets.filter((x) => x.won === false).length;
   const gw = sets.reduce((n, x) => n + x.maps.filter((m) => m.won).length, 0), gl = sets.reduce((n, x) => n + x.maps.filter((m) => !m.won).length, 0);
   const { pocket } = pocketRead(sc);
+  // the AI writes this panel (between games: nothing new during one); the counts stay as the fallback
+  const ai = intel.live ? intel.brief : null;
   return (
     <section className="cb-opp">
       <h2 className="cb-h">Their team</h2>
-      <div className="cb-opp-head"><TeamCrest name={team.name} className="cb-opp-crest" /><div><b>{team.name}</b><span>{sets.length ? `${w}–${l} in earlier sets · ${gw}–${gl} in games` : inSet ? "Their first LOS6 set" : "No sets played yet"}</span></div></div>
+      <div className="cb-opp-head"><TeamCrest name={team.name} className="cb-opp-crest" /><div><b>{team.name}</b><span>{sets.length ? `${w}–${l} in earlier sets · ${gw}–${gl} in games` : inSet ? "Their first LOS6 set" : "No sets played yet"}</span>{ai?.team?.summary && <span className="cb-opp-sum">{ai.team.summary}</span>}</div></div>
       <div className="cb-opp-players">
         {team.players.map((p) => {
           const st = sc?.players.find((x) => x.name.toLowerCase() === p.name.toLowerCase());
           const isPocket = pocket && st && pocket.name === st.name;
-          const read = intel.live ? intel.brief?.players.find((x) => x.name.toLowerCase() === p.name.toLowerCase())?.read : undefined;
-          const civs = st?.top.length ? st.top.slice(0, 3).map((c) => c.name) : [];
+          const mine = ai?.players.find((x) => x.name.toLowerCase() === p.name.toLowerCase());
+          const read = mine?.read;
+          const civs = mine?.civs?.length ? mine.civs : st?.top.length ? st.top.slice(0, 3).map((c) => c.name) : [];
           return (
             <div key={p.user_id} className={`cb-opp-p${isPocket ? " is-pocket" : ""}`}>
               <Face p={p} />
               <span className="cb-opp-n"><b>{p.name}</b>
-                <small>{st ? `${st.pocket} pocket · ${st.flank} flank · won ${st.civs.filter((c) => c.won).length}/${st.civs.length}` : inSet ? "First LOS6 set" : "No games played yet"}</small>
+                <small>{st ? `${st.civs.length} game${st.civs.length === 1 ? "" : "s"}: ${st.pocket} in the pocket, ${st.flank} on a flank, won ${st.civs.filter((c) => c.won).length}` : inSet ? "First LOS6 set" : "No games played yet"}</small>
               </span>
-              {civs.length > 0 && <span className="cb-opp-civs" title="Most played at LOS6">{civs.map((c) => <img key={c} src={civEmblem(c)} alt={c} title={c} />)}</span>}
-              {read && <span className="cb-opp-read">{read}</span>}
+              {mine?.role && <em className={`cb-role r-${mine.role}`}>{mine.role}</em>}
+              {civs.length > 0 && <span className="cb-opp-civs" title={mine?.civs?.length ? "Civs to expect (AI)" : "Most played at LOS6"}>{civs.map((c) => <img key={c} src={civEmblem(c)} alt={c} title={c} />)}</span>}
+              {read && <span className="cb-opp-read"><AiTag small />{read}</span>}
             </div>
           );
         })}
       </div>
-      {pocket && <p className="cb-note"><b>Pocket:</b> {pocket.name} has played pocket {pocket.pocket} of {pocket.pocket + pocket.flank} games.</p>}
-      {intel.live && !pocket && intel.brief?.pocket && <p className="cb-note"><b>Pocket:</b> {intel.brief.pocket}</p>}
-      {intel.live && <BookRead team={team.name} />}
-      {intel.live && intel.saw.length > 0 && (
-        <div className="cb-saw">
-          <span className="cb-book-l">What the crew saw</span>
-          {intel.saw.map((n) => <p key={n.label + n.text}><small>{n.label}{n.tags.length ? ` · ${n.tags.join(", ")}` : ""}</small>{n.text}</p>)}
+      {ai?.pocket ? <p className="cb-note" data-drop={ai.players.some((x) => x.role) ? 1 : undefined}><b>Pocket:</b> {ai.pocket}</p>
+        : pocket && <p className="cb-note"><b>Pocket:</b> {pocket.name} has played pocket {pocket.pocket} of {pocket.pocket + pocket.flank} games.</p>}
+      {firstThink(intel) && <Thinking small />}
+      {ai?.team?.play?.length ? (
+        <div className="cb-saw" data-drop="3">
+          <span className="cb-book-l">How they play</span>
+          {ai.team.play.map((n) => <p key={n.b + n.t}><b className="cb-play-b">{n.b}</b> {n.t}</p>)}
         </div>
-      )}
-      {sets.length > 0 && <div className="cb-opp-sets">{sets.map((x) => <span key={x.code} className={x.won ? "won" : x.won === false ? "lost" : ""}><b>{x.code}</b> {x.won === null ? "on" : x.won ? "won" : "lost"} {x.score}</span>)}</div>}
+      ) : null}
+      {sets.length > 0 && <div className="cb-opp-sets" data-drop="1">{sets.map((x) => <span key={x.code} className={x.won ? "won" : x.won === false ? "lost" : ""}><b>{x.code}</b> {x.won === null ? "on" : x.won ? "won" : "lost"} {x.score}</span>)}</div>}
     </section>
   );
 }
 
-/** The team book's read on them (lib/teamIntel.ts): who to target, where they're strong, what to push for. */
-function BookRead({ team }: { team: string }) {
-  const b = TEAM_INTEL.find((x) => x.team.toLowerCase() === team.toLowerCase());
-  if (!b) return null;
+/** Marks what the AI wrote (everything else on the screen is counted). */
+const AiTag = ({ small }: { small?: boolean }) => <span className={`cb-aitag${small ? " is-small" : ""}`} title="Written by the AI agent"><Sparkles aria-hidden /> AI</span>;
+
+/**
+ * The agent's report: a small markup (lib/intelFacts.ts cleanReport): "## " headings, "- " bullets, **bold**.
+ * Built as elements (never as HTML), so nothing in it can run.
+ */
+function Report({ text }: { text: string }) {
+  const inline = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (part.startsWith("**") && part.endsWith("**") ? <b key={i}>{part.slice(2, -2)}</b> : part));
+  const out: ReactNode[] = [];
+  let list: string[] = [];
+  const flush = () => { if (list.length) { out.push(<ul key={`u${out.length}`}>{list.map((l, i) => <li key={i}>{inline(l)}</li>)}</ul>); list = []; } };
+  for (const line of text.split("\n")) {
+    if (line.startsWith("- ")) { list.push(line.slice(2)); continue; }
+    flush();
+    if (!line.trim()) continue;
+    if (line.startsWith("## ")) { const h = line.slice(3); out.push(<h3 key={`h${out.length}`} className={/weak/i.test(h) ? "is-weak" : ""}>{inline(h)}</h3>); }
+    else out.push(<p key={`p${out.length}`}>{inline(line)}</p>);
+  }
+  flush();
+  return <div className="cb-report">{out}</div>;
+}
+
+/** The agent at work: shown instead of the counted fallback while it writes (or above an older brief while it updates). */
+function Thinking({ small }: { small?: boolean }) {
   return (
-    <div className="cb-book">
-      <span className="cb-book-l">From the team book</span>
-      <div><small>Target</small><b>{b.target}</b></div>
-      <div><small>Strong on</small><b>{b.strong}</b></div>
-      <div><small>Push for</small><b>{b.push}</b></div>
+    <div className={`cb-think${small ? " is-small" : ""}`} role="status">
+      <span className="cb-think-dots"><i /><i /><i /></span>
+      <span><b>Agent is thinking</b>{!small && <small>Reading both teams' games, looking things up, then planning the set. Up to 2 minutes.</small>}</span>
     </div>
   );
 }
+/** no brief yet and the agent is writing one: the panels show Thinking, not the numbers' fallback */
+const firstThink = (intel: Intel) => intel.live && intel.building && !intel.brief;
 
 const ago = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit", hour12: true }) : "");
 
@@ -305,14 +329,17 @@ function TheRead({ intel, keys = 3, maps = true }: { intel: Intel; keys?: number
   const avoid = b ? b.maps.avoid.map((m) => ({ name: m.map, why: m.why })) : sg?.avoid ?? [];
   return (
     <section className="cb-side cb-read">
-      <h2 className="cb-h">The read <small>{b ? `AI · updated ${ago(intel.builtAt)}${intel.building ? " · updating…" : ""}` : intel.building ? "AI is writing it…" : "from the numbers"}</small></h2>
+      <h2 className="cb-h">The read {(b || intel.building) && <AiTag />}<small>{b ? `updated ${ago(intel.builtAt)}` : intel.building ? "" : "from the numbers"}</small></h2>
+      {intel.building && (b ? <Thinking small /> : <Thinking />)}
+      {b?.report && <><p className="cb-read-head">{b.headline}</p><Report text={b.report} /></>}
       {b?.weakness && <div className="cb-weak"><span>Glaring weakness</span><b>{b.weakness.b}</b><p>{b.weakness.t}</p></div>}
-      {b && <p className="cb-read-head">{b.headline}</p>}
+      {b && !b.report && <p className="cb-read-head">{b.headline}</p>}
       {b && b.keys.slice(0, b.weakness ? keys - 1 : keys).map((k) => <p key={k.b} className="cb-read-k"><b>{k.b}</b> {k.t}</p>)}
-      {!b && sg?.habits.slice(0, 2).map((h) => <p key={h} className="cb-read-k">{h}</p>)}
-      {maps && push.length > 0 && <><h3 className="cb-h3">Push for</h3>{push.slice(0, 2).map((m) => <MapWhy key={m.name} name={m.name} why={m.why} tone="push" />)}</>}
-      {maps && avoid.length > 0 && <><h3 className="cb-h3">Ban or avoid</h3>{avoid.slice(0, 2).map((m) => <MapWhy key={m.name} name={m.name} why={m.why} tone="avoid" />)}</>}
-      {b?.draft && keys > 2 && <p className="cb-note"><b>Their drafts:</b> {b.draft}</p>}
+      {!b && !intel.building && sg?.habits.slice(0, 2).map((h) => <p key={h} className="cb-read-k">{h}</p>)}
+      {maps && !b?.report && (b || !intel.building) && push.length > 0 && <><h3 className="cb-h3">Push for</h3>{push.slice(0, 2).map((m) => <MapWhy key={m.name} name={m.name} why={m.why} tone="push" />)}</>}
+      {maps && !b?.report && (b || !intel.building) && avoid.length > 0 && <><h3 className="cb-h3">Ban or avoid</h3>{avoid.slice(0, 2).map((m) => <MapWhy key={m.name} name={m.name} why={m.why} tone="avoid" />)}</>}
+      {b?.draft && keys > 2 && <p className="cb-note" data-drop="1"><b>Their drafts:</b> {b.draft}</p>}
+      {b?.lookups?.length ? <p className="cb-lookups" data-drop="1">Looked up: {b.lookups.slice(0, 6).join(" · ")}</p> : null}
     </section>
   );
 }
@@ -323,13 +350,17 @@ function MapWhy({ name, why, tone }: { name: string; why: string; tone: "push" |
 
 // ---------------------------------------------------------------- by phase
 
-type MainProps = { phase: Phase; sheet: SeriesSheet; opp: Scouting | null; ours: Scouting | null; pair: ReturnType<typeof useSeriesDraftPair>; series: Series[]; drafts: ReturnType<typeof useSeriesDrafts> & object; games: ReturnType<typeof useSeriesGames> & object; them: T; pool: string[]; intel: Intel };
+type MainProps = { phase: Phase; sheet: SeriesSheet; opp: Scouting | null; ours: Scouting | null; pair: ReturnType<typeof useSeriesDraftPair>; series: Series[]; drafts: ReturnType<typeof useSeriesDrafts> & object; games: ReturnType<typeof useSeriesGames> & object; them: T; pool: string[]; intel: Intel; narrow?: boolean };
 
 function Main(p: MainProps) {
-  const [a, b] = p.phase === "civs" ? [<CivDraft {...p} />, p.sheet.theirs.length ? <TheirPicks {...p} /> : <TheRead intel={p.intel} maps={false} />]
-    : p.phase === "pick" ? [<CivsLeft {...p} />, <PickMaps {...p} />]
-    : p.phase === "pregame" || p.phase === "game" || p.phase === "over" ? [<CivsLeft {...p} />, <NextMap {...p} />]
-    : [<section className="cb-main"><Maps {...p} /><EventMeta {...p} /></section>, <TheRead intel={p.intel} />];
+  // the AI's read takes the big middle column (not during a game: then the counted panels take it)
+  const read = <TheRead intel={p.intel} maps={false} />;
+  const [a, b] = p.phase === "game" ? [<CivsLeft {...p} />, <NextMap {...p} />]
+    : !p.intel.live ? [<CivsLeft {...p} />, <NextMap {...p} />]
+    : p.phase === "civs" ? [read, <section className="cb-side"><CivDraft {...p} />{p.sheet.theirs.length > 0 && <TheirPicks {...p} />}</section>]
+    : p.phase === "pick" ? [read, <PickMaps {...p} />]
+    : p.phase === "pregame" || p.phase === "over" ? [read, <section className="cb-side cb-stack"><CivsLeft {...p} narrow /><NextMap {...p} /></section>]
+    : [read, <section className="cb-side"><Maps {...p} narrow /><EventMeta {...p} /></section>];
   return <><FitCol>{a}</FitCol><FitCol>{b}</FitCol></>;
 }
 
@@ -343,16 +374,28 @@ function FitCol({ children }: { children: ReactNode }) {
     const o = outer.current, i = inner.current;
     if (!o || !i) return;
     let busy = false;
+    // AI text has no fixed length, so nothing is ever cut: the column first scales down a little (to 85%), then hides
+    // its least important blocks one by one (data-drop="1" first, then 2, 3…), then scales down to 62% at most
+    const over = () => i.getBoundingClientRect().height > o.getBoundingClientRect().height + 1 || i.getBoundingClientRect().width > o.getBoundingClientRect().width + 1;
+    const shrink = (floor: number) => {
+      let z = Number(i.style.zoom || "1");
+      while (z > floor && over()) { z = Math.round((z - 0.03) * 100) / 100; i.style.zoom = String(z); }
+    };
     const fit = () => {
       if (busy) return;
       busy = true;
-      let z = 1;
       i.style.zoom = "1";
-      // (a zoomed box keeps width: 100% of the column, so only the height needs checking)
-      while (z > 0.75 && (i.getBoundingClientRect().height > o.getBoundingClientRect().height + 1 || i.getBoundingClientRect().width > o.getBoundingClientRect().width + 1)) {
-        z = Math.round((z - 0.03) * 100) / 100;
-        i.style.zoom = String(z);
+      const drops = [...i.querySelectorAll<HTMLElement>("[data-drop]")];
+      for (const d of drops) d.style.display = "";
+      shrink(0.85);
+      const levels = [...new Set(drops.map((d) => Number(d.dataset.drop)))].sort((a, b) => a - b);
+      for (const lv of levels) {
+        if (!over()) break;
+        for (const d of drops) if (Number(d.dataset.drop) === lv) d.style.display = "none";
+        i.style.zoom = "1";
+        shrink(0.85);
       }
+      shrink(0.62);
       busy = false;
     };
     fit();
@@ -369,7 +412,7 @@ function FitCol({ children }: { children: ReactNode }) {
 
 const NOW_LABEL: Record<MapRow["now"], string> = { open: "Open", "banned-us": "We banned", "banned-them": "They banned", "picked-us": "Our pick", "picked-them": "Their pick", admin: "Game 1" };
 
-function Maps({ sheet, pair, opp, ours, games, series, pool, intel }: MainProps) {
+function Maps({ sheet, pair, opp, ours, games, series, pool, intel, narrow }: MainProps) {
   const rows = mapIntel(sheet, pair.maps, opp, ours, games, series, pool);
   const order: MapRow["now"][] = ["admin", "open", "picked-us", "picked-them", "banned-us", "banned-them"];
   rows.sort((a, b) => order.indexOf(a.now) - order.indexOf(b.now));
@@ -377,7 +420,7 @@ function Maps({ sheet, pair, opp, ours, games, series, pool, intel }: MainProps)
   return (
     <>
       <h2 className="cb-h">The maps <small>their habits and both records</small></h2>
-      <div className="cb-maps">
+      <div className={`cb-maps${narrow ? " is-narrow" : ""}`}>
         {rows.map((r) => {
           const pool = findMap(r.map);
           return (
@@ -388,7 +431,8 @@ function Maps({ sheet, pair, opp, ours, games, series, pool, intel }: MainProps)
               <span className="cb-maprow-h">{r.admin ? "" : r.theyPicked || r.theyBanned ? `They: ${r.theyPicked ? `picked ×${r.theyPicked}` : ""}${r.theyPicked && r.theyBanned ? ", " : ""}${r.theyBanned ? `banned ×${r.theyBanned}` : ""}` : "They: never drafted it"}</span>
               <span className="cb-maprow-r"><small>them</small>{rec(r.them)}</span>
               <span className="cb-maprow-r"><small>us</small>{rec(r.us)}</span>
-              {intel.themR && <MapMore r={intel.themR} map={r.map} />}
+              {intel.live && intel.brief?.mapNotes?.find((x) => x.map === r.map) ? <span className="cb-maprow-x cb-ai-line">{intel.brief.mapNotes.find((x) => x.map === r.map)!.note}</span>
+                : intel.themR && <MapMore r={intel.themR} map={r.map} />}
             </div>
           );
         })}
@@ -418,11 +462,12 @@ function mapTones(intel: Intel): Record<string, "push" | "avoid"> {
 }
 
 /** The event's civ meta, in a line or two under the maps (once there are finished civ drafts). */
-function EventMeta({ series, drafts, games, sheet }: MainProps) {
+function EventMeta({ series, drafts, games, sheet, intel }: MainProps) {
   const m = meta(series, drafts, games, null, sheet.show);
   if (!m.sets) return null;
   return (
     <div className="cb-meta">
+      {intel.live && intel.brief?.meta && <p className="cb-ai-line">{intel.brief.meta}</p>}
       <h3 className="cb-h3">The event so far <small>{m.sets} civ draft{m.sets === 1 ? "" : "s"}</small></h3>
       <div className="cb-meta-row"><small>Most picked</small><div className="cb-chips">{m.picks.slice(0, 5).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div></div>
       <div className="cb-meta-row"><small>Most banned</small><div className="cb-chips">{m.bans.slice(0, 5).map((x) => <CivChip key={x.name} civ={x.name} n={`×${x.n}`} />)}</div></div>
@@ -441,7 +486,8 @@ function CivDraft({ sheet, pair, opp, intel }: MainProps) {
   const bans = (intel.brief?.bans.length ? intel.brief.bans.map((b) => ({ name: b.civ, why: b.why })) : intel.sug?.bans ?? []).filter((b) => !taken.has(b.name)).slice(0, 3);
   return (
     <section className="cb-main">
-      {bans.length > 0 && <>
+      {firstThink(intel) && <><h2 className="cb-h">Ban suggestions</h2><Thinking /></>}
+      {!firstThink(intel) && bans.length > 0 && <>
         <h2 className="cb-h">Ban suggestions <small>{intel.brief?.bans.length ? "AI" : "from the numbers"}, still free</small></h2>
         <div className="cb-bans">{bans.map((b) => <div key={b.name}><CivChip civ={b.name} /><small>{b.why}</small></div>)}</div>
       </>}
@@ -450,6 +496,7 @@ function CivDraft({ sheet, pair, opp, intel }: MainProps) {
         <>
           <h3 className="cb-h3">Their favourites, still free <small>{free.length} of {favourites.length}</small></h3>
           <div className="cb-chips big">{favourites.map((f) => <CivChip key={f.civ} civ={f.civ} n={`picked ×${f.picked}${f.played ? ` · won ${f.won}/${f.played}` : ""}`} dim={!f.free} tag={f.takenBy === "ban" ? "banned" : f.takenBy === "us" ? "ours" : f.takenBy === "them" ? "theirs" : undefined} />)}</div>
+          {intel.live && intel.brief?.habits?.length ? <ul className="cb-ul cb-ai-list">{intel.brief.habits.map((h) => <li key={h}>{h}</li>)}</ul> : null}
           {likelyBans.length > 0 && <><h3 className="cb-h3">They usually ban</h3><div className="cb-chips">{likelyBans.map((f) => <CivChip key={f.civ} civ={f.civ} n={`×${f.banned}`} dim={!f.free} />)}</div></>}
         </>
       ) : <p className="cb-wait">No games played yet: their civ habits show here after their first set.</p>}
@@ -457,7 +504,7 @@ function CivDraft({ sheet, pair, opp, intel }: MainProps) {
   );
 }
 
-function TheirPicks({ sheet, pair }: MainProps) {
+function TheirPicks({ sheet, pair, intel }: MainProps) {
   const taken = new Set((pair.civs?.entries ?? []).map((e) => e.name));
   const ours = sheet.ours.map((c) => c.civ), free = CIVS.filter((c) => !taken.has(c));
   return (
@@ -467,10 +514,11 @@ function TheirPicks({ sheet, pair }: MainProps) {
         <div className="cb-lacks">
           {sheet.theirs.map((c) => {
             const i = civInfo(c.civ), k = counterOf(c.civ, ours, free);
+            const beat = intel.live ? intel.brief?.theirPicks?.find((x) => x.civ === c.civ)?.beat : undefined;
             return (
               <div key={c.civ}><CivChip civ={c.civ} tag={typeOf(c.civ)} />
                 {i?.lacks.length ? <small>No {i.lacks.slice(0, 4).join(", ")}</small> : null}
-                {k && <small className="cb-beat">Beat it with {k.beats.toLowerCase()}{k.answers.length ? `: ${k.answers.map((a) => `${a.civ}${a.ours ? " (ours)" : ""}`).join(", ")}` : ""}</small>}
+                {beat ? <small className="cb-beat">{beat}</small> : k && <small className="cb-beat">Beat it with {k.beats.toLowerCase()}{k.answers.length ? `: ${k.answers.map((a) => `${a.civ}${a.ours ? " (ours)" : ""}`).join(", ")}` : ""}</small>}
               </div>
             );
           })}
@@ -481,30 +529,47 @@ function TheirPicks({ sheet, pair }: MainProps) {
   );
 }
 
-function CivsLeft({ sheet, opp, intel }: MainProps) {
-  const left = sheet.theirs.filter((c) => !c.game);
+function CivsLeft({ sheet, opp, intel, narrow }: MainProps) {
+  const ai = intel.live ? intel.brief?.civsLeft ?? [] : [];
+  const rank = (civ: string) => { const i = ai.findIndex((x) => x.civ === civ); return i < 0 ? 99 : i; };
+  const left = sheet.theirs.filter((c) => !c.game).sort((a, b) => rank(a.civ) - rank(b.civ));
   const who = (civ: string) => (opp?.players ?? []).filter((p) => p.civs.some((x) => x.civ === civ)).map((p) => p.name);
   const { pocket } = pocketRead(opp);
   return (
     <section className="cb-main">
-      <h2 className="cb-h">Their civs left <small>{left.length} not played yet in this set</small></h2>
-      <div className="cb-left">
-        {left.map((c) => {
+      <h2 className="cb-h">Their civs left {ai.length > 0 && <AiTag />}<small>{left.length} not played yet in this set</small></h2>
+      {firstThink(intel) && <Thinking small />}
+      <div className={`cb-left${narrow ? " is-narrow" : ""}`}>
+        {left.map((c, k) => {
           const i = civInfo(c.civ), p = who(c.civ), played = opp?.played.find((x) => x.civ === c.civ);
+          // narrow (beside the read): the most dangerous civs keep their line longest when space runs out
+          const drop = narrow ? (k >= 5 ? 1 : k >= 3 ? 2 : 4) : undefined;
+          const t = ai.find((x) => x.civ === c.civ);
           return (
             <div key={c.civ} className="cb-left-c">
               <img src={civEmblem(c.civ)} alt="" />
-              <span><b>{c.civ}</b><small>{typeOf(c.civ)}</small>
-                {(p.length > 0 || played) && <small className="cb-hist">{played ? `won ${played.wins}/${played.games} before` : ""}{p.length ? `${played ? " · " : ""}played by ${p.join(", ")}` : ""}</small>}
-                {i?.lacks.length ? <small className="cb-no">No {i.lacks.slice(0, 3).join(", ")}</small> : null}
+              <span><b>{c.civ}</b><small>{typeOf(c.civ)}{t?.who ? ` · likely ${t.who}` : ""}</small>
+                {t ? <small className="cb-hist cb-ai-line" data-drop={drop}>{t.threat}</small> : !firstThink(intel) && (p.length > 0 || played) && <small className="cb-hist">{played ? `they won ${played.wins} of ${played.games} game${played.games === 1 ? "" : "s"} with it` : ""}{p.length ? `${played ? " · " : ""}played by ${p.join(", ")}` : ""}</small>}
+                {!t && i?.lacks.length ? <small className="cb-no">No {i.lacks.slice(0, 3).join(", ")}</small> : null}
               </span>
             </div>
           );
         })}
       </div>
-      {sheet.theirs.some((c) => c.game) && <p className="cb-note"><b>Played already:</b> {sheet.theirs.filter((c) => c.game).map((c) => `${c.civ} (G${c.game}${c.player ? `, ${c.player}` : ""}${c.position ? ` ${c.position}` : ""})`).join(" · ")}</p>}
-      {pocket && <p className="cb-note"><b>Expect in the pocket:</b> {pocket.name} ({pocket.pocket} of {pocket.pocket + pocket.flank} games so far).</p>}
-      {intel.live && intel.brief && <div className="cb-between"><h3 className="cb-h3">The read <small>AI · updated {ago(intel.builtAt)}</small></h3>{intel.brief.weakness && <div className="cb-weak"><span>Glaring weakness</span><b>{intel.brief.weakness.b}</b><p>{intel.brief.weakness.t}</p></div>}<p className="cb-read-head">{intel.brief.headline}</p>{intel.brief.keys.slice(0, 2).map((k) => <p key={k.b} className="cb-read-k"><b>{k.b}</b> {k.t}</p>)}</div>}
+      {sheet.theirs.some((c) => c.game) && <p className="cb-note" data-drop="2"><b>Played already:</b> {sheet.theirs.filter((c) => c.game).map((c) => `${c.civ} (G${c.game}${c.player ? `, ${c.player}` : ""}${c.position ? ` ${c.position}` : ""})`).join(" · ")}</p>}
+      {intel.live && intel.brief?.combos?.length ? (
+        <div className="cb-combos">
+          <h3 className="cb-h3">Combinations to watch</h3>
+          {intel.brief.combos.map((c, k) => (
+            <div key={c.civs.join("+")} data-drop={k >= 2 ? 1 : undefined}>
+              <span className="cb-combo-civs">{c.civs.map((x) => <img key={x} src={civEmblem(x)} alt={x} title={x} />)}<b>{c.civs.join(" + ")}</b></span>
+              {c.positions && <small className="cb-combo-pos">{c.positions}</small>}
+              <small>{c.why}</small>
+            </div>
+          ))}
+        </div>
+      ) : pocket && <p className="cb-note" data-drop={narrow ? 1 : undefined}><b>Expect in the pocket:</b> {pocket.name} ({pocket.pocket} of {pocket.pocket + pocket.flank} games so far).</p>}
+      {intel.live && intel.brief && <div className="cb-between" data-drop="3"><h3 className="cb-h3">The read <small>AI · updated {ago(intel.builtAt)}</small></h3>{intel.brief.weakness && <div className="cb-weak"><span>Glaring weakness</span><b>{intel.brief.weakness.b}</b><p>{intel.brief.weakness.t}</p></div>}<p className="cb-read-head">{intel.brief.headline}</p>{intel.brief.keys.slice(0, 2).map((k) => <p key={k.b} className="cb-read-k"><b>{k.b}</b> {k.t}</p>)}</div>}
     </section>
   );
 }
@@ -514,15 +579,21 @@ function NextMap({ sheet, opp, ours, series, drafts, games, intel }: MainProps) 
   const pool = findMap(name);
   const r = (sc: Scouting | null) => { const x = { w: 0, l: 0 }; for (const s of sc?.sets ?? []) for (const g of s.maps) if (name && (g.map ?? "").toLowerCase() === name.toLowerCase()) { if (g.won) x.w++; else x.l++; } return x; };
   const m = meta(series, drafts, games, name, sheet.show);
+  const ai = intel.live && intel.brief?.nextMap && name && intel.brief.nextMap.map.toLowerCase() === name.toLowerCase() ? intel.brief.nextMap : null;
+  const lu = ai ? intel.brief?.ourLineup ?? [] : [], theirLu = ai ? intel.brief?.theirLineup ?? [] : [];
   if (!name || !pool) return <section className="cb-side"><h2 className="cb-h">The next map</h2><p className="cb-wait">Shows once the next game's map is set.</p></section>;
   return (
     <section className="cb-side">
       <h2 className="cb-h">Next map · {pool.name}</h2>
       <div className="cb-nm"><img src={mapIcon(pool.slug)} alt="" /><div><b>{pool.name}</b><span>{KIND_LABEL[pool.kind]} · {pool.hook}</span></div></div>
-      <ul className="cb-ul">{[...mapNotes(pool.name), ...pool.facts].slice(0, intel.live ? 3 : 5).map((f) => <li key={f}>{f}</li>)}</ul>
-      {intel.live && MAP_TIPS[pool.slug] && <><h3 className="cb-h3">From the team book</h3><ul className="cb-ul cb-tips">{MAP_TIPS[pool.slug].tips.slice(0, 2).map((t) => <li key={t.b}><b>{t.b}</b> {t.t}</li>)}</ul></>}
+      {ai ? <p className="cb-ai-plan">{ai.plan}</p> : <ul className="cb-ul" data-drop="3">{[...mapNotes(pool.name), ...pool.facts].slice(0, intel.live ? 3 : 5).map((f) => <li key={f}>{f}</li>)}</ul>}
+      {ai?.tips.length ? <><h3 className="cb-h3">How to play it</h3><ul className="cb-ul cb-tips">{ai.tips.map((t) => <li key={t.b + t.t}><b>{t.b}</b> {t.t}</li>)}</ul></>
+        : null}
       <div className="cb-recs"><span><small>Them here</small>{rec(r(opp))}</span><span><small>Us here</small>{rec(r(ours))}</span><span><small>Games here</small>{m.winners.length ? games.filter((g) => g.winner && (g.map ?? "").toLowerCase() === name.toLowerCase()).length : 0}</span></div>
-      {m.winners.length > 0 && <><h3 className="cb-h3">Civs that win here</h3><div className="cb-chips">{m.winners.slice(0, 6).map((x) => <CivChip key={x.civ} civ={x.civ} n={`${x.w}/${x.g}`} />)}</div></>}
+      {lu.length > 0 && <><h3 className="cb-h3">Our line-up</h3><div className="cb-lineup">{lu.map((x) => <div key={x.player}><b>{x.player}</b><CivChip civ={x.civ} tag={x.position} />{x.why && <small>{x.why}</small>}</div>)}</div></>}
+      {theirLu.length > 0 && <p className="cb-note" data-drop="2"><b>Expect from them:</b> {theirLu.map((x) => `${x.player} ${x.civ} (${x.position})`).join(" · ")}</p>}
+      {!lu.length && ai?.civs.length ? <><h3 className="cb-h3">Our civs for it</h3><div className="cb-civwhy">{ai.civs.map((c) => <div key={c.civ}><CivChip civ={c.civ} /><small>{c.why}</small></div>)}</div></>
+        : !lu.length && m.winners.length > 0 && <div data-drop="1"><h3 className="cb-h3">Civs that win here</h3><div className="cb-chips">{m.winners.slice(0, 6).map((x) => <CivChip key={x.civ} civ={x.civ} n={`won ${x.w} of ${x.g}`} />)}</div></div>}
     </section>
   );
 }

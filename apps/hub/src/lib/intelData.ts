@@ -64,14 +64,21 @@ export function useBrief(seriesId: string | null, team: number | null, opp: numb
   const ok = !!seriesId && team !== null && opp !== null;
   const row = useRow<BriefRow>("intel_briefs", "brief, built_at, building_at, opp", ok ? { series_id: seriesId!, team: team! } : null, `${seriesId}-${team}`);
   const [err, setErr] = useState<string | null>(null);
+  // asking: from the news until the server answers (a fresh brief comes back at once; a rewrite takes up to 2 minutes)
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!ok) return;
+    let alive = true;
+    setAsking(true);
     // a short wait: several screens and phones see the same news at once, and facts settle in a few seconds
-    const t = setTimeout(() => { refreshBrief(seriesId!, team!, opp!, side).then((a) => setErr(a.error ?? null)); }, 1500 + Math.random() * 2500);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => {
+      refreshBrief(seriesId!, team!, opp!, side).then((a) => { if (alive) { setErr(a.error ?? null); setAsking(false); } });
+    }, 1500 + Math.random() * 2500);
+    return () => { alive = false; clearTimeout(t); };
   }, [ok, seriesId, team, opp, side, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const brief = row && row.opp === opp ? row : null;
-  return { brief: brief?.brief ?? null, builtAt: brief?.built_at ?? null, building: !!row?.building_at && Date.now() - Date.parse(row.building_at) < 90_000, error: err };
+  const building = !!row?.building_at && Date.now() - Date.parse(row.building_at) < 150_000;
+  return { brief: brief?.brief ?? null, builtAt: brief?.built_at ?? null, building: building || (asking && !err), error: err };
 }
 
 // ---------------------------------------------------------------- Copilot

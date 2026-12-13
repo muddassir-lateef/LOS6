@@ -4,14 +4,18 @@
 //   {do: "ladder", force?}   rebuild every LOS6 player's recent games from aoe2companion (lib/ladder.ts) into
 //                            ladder_intel. At most once every LADDER_GAP_S (FORCE_GAP_S when forced by staff).
 //   {do: "brief", series, team, opp, side}
-//                            the AI scouting brief for `team` in that set (lib/intelFacts.ts). Rewritten only when
-//                            its facts change (a draft finished, a game recorded, a set ended, new ladder data), so
-//                            screens can ask as often as they like: it costs a model call only after real news.
+//                            the AI scouting brief for `team` in that set (lib/intelFacts.ts): everything the cabin's
+//                            intelligence screen says. The AI gets both teams' full history, this set, the tips and
+//                            civ sheets, and read-only tools to look up more (lib/intelTools.ts: any set, every game
+//                            on a map with the crew's notes, a player's or civ's history, a notes search…). Rewritten
+//                            only when its facts change (a draft finished, a game recorded, a set ended, a crew note),
+//                            so screens can ask as often as they like: it costs model calls only after real news.
 // Needs SUPABASE_URL (or VITE_SUPABASE_URL), SUPABASE_SECRET_KEY and FIREWORKS_API_KEY. The model is the chat's
 // (server/assistant.ts MODEL).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getJson, identifyAs, RateLimited } from "../src/lib/community.js";
-import { BRIEF_PROMPT, cleanBrief, factsText, type IntelNote, type IntelRows, type Roster } from "../src/lib/intelFacts.js";
+import { BRIEF_PROMPT, cleanBrief, factsText, type Brief, type IntelNote, type IntelRows, type Roster } from "../src/lib/intelFacts.js";
+import { INTEL_TOOLS, runIntelTool, setDetails, type ToolWorld } from "../src/lib/intelTools.js";
 import { playerLadder, teamLadder, type LadderData, type LadderMatch, type LadderPlayer, type LadderTeam, type RosterTeam } from "../src/lib/ladder.js";
 import type { Series } from "../src/lib/series.js";
 import type { SeriesDraft } from "../src/lib/seriesDrafts.js";
@@ -178,31 +182,19 @@ async function brief(db: SupabaseClient, env: Env, body: Record<string, unknown>
   const rows: IntelRows = { all, games: (games.data ?? []) as SeriesGame[], drafts: (drafts.data ?? []) as SeriesDraft[], roster, ladder: ((lad.data?.data as LadderData | null)?.players ? lad.data!.data as LadderData : null) , notes: finishedNotes((notesRes.data ?? []) as IntelNote[], (games.data ?? []) as SeriesGame[]) };
   const size = s.stage === "show" ? 4 : 3;
   const facts = factsText(s, team, opp, rows, size, fixed);
-  const hash = await sha(BRIEF_PROMPT + facts.text);
+  const world: ToolWorld = { rows, set: s, fixed };
+  const here = setDetails(world, side);
+  const firstMessage = `${facts.text}\n\n${here.text}`;
+  const hash = await sha(BRIEF_PROMPT + firstMessage);
 
   const { data: cur } = await db.from("intel_briefs").select("*").eq("series_id", s.id).eq("team", team).maybeSingle();
   if (cur?.facts_hash === hash && cur.brief) return json({ brief: cur.brief, built_at: cur.built_at, fresh: true });
-  if (cur?.building_at && Date.now() - Date.parse(cur.building_at) < 90_000) return json({ building: true, brief: cur.brief ?? null, built_at: cur.built_at ?? null });
+  if (cur?.building_at && Date.now() - Date.parse(cur.building_at) < 150_000) return json({ building: true, brief: cur.brief ?? null, built_at: cur.built_at ?? null });
   if (!env.FIREWORKS_API_KEY) return json({ error: "The AI isn't set up yet (FIREWORKS_API_KEY missing on the server).", setup: true }, 503);
   await db.from("intel_briefs").upsert({ series_id: s.id, team, opp, building_at: new Date().toISOString(), facts_hash: cur?.facts_hash ?? null, brief: cur?.brief ?? null, built_at: cur?.built_at ?? null });
 
   try {
-    const fw = await fetch(FIREWORKS, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.FIREWORKS_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL, reasoning_effort: "none", temperature: 0.4, max_tokens: 1400,
-        response_format: { type: "json_object" },
-        messages: [{ role: "system", content: BRIEF_PROMPT }, { role: "user", content: facts.text }],
-      }),
-    });
-    if (!fw.ok) throw new Error(`The AI didn't answer (${fw.status}). Try again in a moment.`);
-    const out = (await fw.json()) as { choices?: { message?: { content?: string | null } }[] };
-    const text = (out.choices?.[0]?.message?.content ?? "").replace(/^```(?:json)?\s*|\s*```$/g, "");
-    let parsed: unknown = null;
-    try { parsed = JSON.parse(text); } catch { parsed = null; }
-    const b = cleanBrief(parsed, facts.pool, facts.themPlayers);
-    if (!b) throw new Error("The AI's answer couldn't be read. Try again in a moment.");
+    const b = await writeBrief(env.FIREWORKS_API_KEY, firstMessage, world, { pool: facts.pool, players: facts.themPlayers, theirCivs: here.theirCivs, theirLeft: here.theirLeft, ourLeft: here.ourLeft, nextMap: here.nextMap, ourPlayers: facts.usPlayers });
     const built_at = new Date().toISOString();
     await db.from("intel_briefs").upsert({ series_id: s.id, team, opp, facts_hash: hash, brief: b, model: MODEL, built_at, building_at: null });
     return json({ brief: b, built_at });
@@ -211,3 +203,111 @@ async function brief(db: SupabaseClient, env: Env, body: Record<string, unknown>
     throw e;
   }
 }
+
+// ---------------------------------------------------------------- the AI, with its tools
+
+type Msg = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[]; tool_call_id?: string };
+/** the whole brief must be written well inside the function's 60 s */
+const BRIEF_BUDGET_MS = 60_000;
+const RESEARCH_ROUNDS = 3, MAX_CALLS_PER_ROUND = 8;
+
+/** One model call; a busy or failed answer (429, 5xx, network, timeout) is tried once more after a short wait. */
+type Usage = { step: string; in: number; cached: number; out: number; tier?: string }[];
+/**
+ * The brief runs on Fireworks' Flex tier of the same model family first: half the price, slower, and (Fireworks:
+ * "you give up speed, not reliability… requests aren't preempted") never dropped. If Flex errors or is slow, the call
+ * goes to the Standard tier at once, and Flex is skipped for 10 minutes on this server, so a brief always gets written.
+ */
+const FLEX = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex";
+const FLEX_TIMEOUT_MS = 45_000;
+let flexDownUntil = 0;
+/** `usage` collects the tokens of each call of one brief (stored with it, for the cost) */
+async function chat(key: string, bodyIn: Record<string, unknown>, deadline: number, usage?: Usage): Promise<Msg | null> {
+  const { step: _step, ...body } = bodyIn;
+  const step = String(bodyIn.step ?? "call");
+  const tiers: { model: string; tier: string }[] = [
+    ...(Date.now() > flexDownUntil ? [{ model: FLEX, tier: "flex" }] : []),
+    { model: MODEL, tier: "standard" }, { model: MODEL, tier: "standard" },
+  ];
+  let lastErr: Error | null = null;
+  for (const [i, t] of tiers.entries()) {
+    const left = deadline - Date.now();
+    if (left < 4000) break;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), Math.min(left - 1000, t.tier === "flex" ? FLEX_TIMEOUT_MS : 70_000));
+    try {
+      const r = await fetch(FIREWORKS, { method: "POST", signal: ctl.signal, headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: t.model, reasoning_effort: "none", temperature: 0.4, ...body }) });
+      if (r.ok) {
+        const j = (await r.json()) as { choices?: { message?: Msg }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } };
+        if (usage && j.usage) usage.push({ step, tier: t.tier, in: j.usage.prompt_tokens ?? 0, cached: j.usage.prompt_tokens_details?.cached_tokens ?? 0, out: j.usage.completion_tokens ?? 0 });
+        return j.choices?.[0]?.message ?? null;
+      }
+      lastErr = new Error(`The AI didn't answer (${r.status}).`);
+      // a request the model itself rejects (a bad request) won't get better on another tier
+      if (t.tier === "standard" && r.status !== 429 && r.status < 500) throw lastErr;
+    } catch (e) {
+      lastErr = e as Error;
+      if (lastErr.message.startsWith("The AI didn't answer (4") && !lastErr.message.includes("429")) throw lastErr;
+    } finally { clearTimeout(timer); }
+    if (t.tier === "flex") flexDownUntil = Date.now() + 10 * 60_000; // Flex failed or was slow: Standard for a while
+    else if (i < tiers.length - 1) await new Promise((res) => setTimeout(res, 1500));
+  }
+  throw lastErr ?? new Error("The AI is busy. Try again in a moment.");
+}
+
+const parseJson = (text: string | null | undefined): unknown => {
+  const t = (text ?? "").replace(/^[\s\S]*?```(?:json)?\s*|\s*```[\s\S]*$/g, "").trim();
+  try { return JSON.parse(t); } catch { /* fall through */ }
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch { /* not JSON */ } }
+  return null;
+};
+
+/**
+ * The brief: the model looks things up with its tools (a few rounds, every call answered from rows already in memory),
+ * then writes the JSON. If it runs long, its tool calls fail or its answer isn't JSON, it's asked once more for the JSON
+ * alone from what it has; and if even that fails, a plain one-shot brief from the first message.
+ */
+async function writeBrief(key: string, first: string, world: ToolWorld, limits: Parameters<typeof cleanBrief>[1]): Promise<Brief> {
+  const deadline = Date.now() + BRIEF_BUDGET_MS;
+  const usage: Usage = [];
+  const messages: Msg[] = [{ role: "system", content: BRIEF_PROMPT }, { role: "user", content: `${first}\n\nFirst do your research: call the tools you need (several at once is best). When you have enough, reply with just: READY` }];
+  const lookups: string[] = [];
+  const done = (raw: unknown) => { const b = cleanBrief(raw, limits); return b ? { ...b, lookups: lookups.slice(0, 12), usage: [...usage] } : null; };
+  let early: Brief | null = null;
+  // 1. research: quick rounds of tool calls (short replies), every call answered from rows in memory
+  try {
+    for (let round = 0; round < RESEARCH_ROUNDS && deadline - Date.now() > 25_000; round++) {
+      const m = await chat(key, { step: `research ${round + 1}`, max_tokens: 600, messages, tools: INTEL_TOOLS, tool_choice: "auto" }, deadline, usage);
+      if (!m) break;
+      const calls = (m.tool_calls ?? []).slice(0, MAX_CALLS_PER_ROUND);
+      if (!calls.length) { early = done(parseJson(m.content)); break; } // READY (or it wrote the brief already)
+      messages.push({ role: "assistant", content: m.content ?? null, tool_calls: calls });
+      for (const c of calls) {
+        const args = c.function?.arguments ?? "{}";
+        let shown = ""; try { shown = Object.values(JSON.parse(args || "{}")).join(", "); } catch { /* shown as is */ }
+        lookups.push(`${c.function?.name}${shown ? `(${shown})` : ""}`);
+        messages.push({ role: "tool", tool_call_id: c.id, content: runIntelTool(world, c.function?.name ?? "", args) });
+      }
+    }
+  } catch { /* write from what there is */ }
+  if (early) return early;
+  // 2. the write: the same conversation (so its long start is read from the cache, cheap), no tools allowed, no
+  // reasoning mode: the "think" field is its short private plan
+  const ask = { role: "user" as const, content: "Now write it: think through the coach's steps in \"think\", then the headline, the report and a line per player. JSON only, in the shape given." };
+  try {
+    const m = await chat(key, { step: "write", max_tokens: 2600, messages: [...messages, ask], tools: INTEL_TOOLS, tool_choice: "none" }, deadline + 20_000, usage);
+    const b = done(parseJson(m?.content));
+    if (b) return b;
+    // not JSON: once more, in JSON mode
+    const m2 = await chat(key, { step: "write (json)", max_tokens: 2600, response_format: { type: "json_object" }, messages: [...messages, ask] }, deadline + 30_000, usage);
+    const b2 = done(parseJson(m2?.content));
+    if (b2) return b2;
+  } catch { /* the plain way below */ }
+  // 3. last resort: one plain call from the first message
+  const m = await chat(key, { step: "fallback", max_tokens: 2600, response_format: { type: "json_object" }, messages: [{ role: "system", content: BRIEF_PROMPT }, { role: "user", content: `${first}\n\n(No tools this time: write the JSON from these facts.)` }] }, deadline + 40_000, usage);
+  const b = done(parseJson(m?.content));
+  if (!b) throw new Error("The AI's answer couldn't be read. Try again in a moment.");
+  return b;
+}
+

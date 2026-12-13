@@ -3,7 +3,9 @@
 // Vercel project's environment variables.
 import { handleIntel } from "../server/intel.js";
 
-export const config = { maxDuration: 60 };
+// 2 minutes: the AI brief researches with tools, then a reasoning pass writes it (server/intel.ts BRIEF_BUDGET_MS).
+// Needs Fluid compute (on by default for new Vercel projects; Hobby allows up to 300 s with it).
+export const config = { maxDuration: 120 };
 
 export async function POST(req: Request) {
   return handleIntel(req, process.env);

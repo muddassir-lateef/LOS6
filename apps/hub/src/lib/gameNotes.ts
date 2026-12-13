@@ -7,7 +7,7 @@ import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { offerUndo } from "./undo";
 
-export type GameNote = { id: string; series_id: string; game: number; body: string; tags: string[]; author: string | null; author_name: string | null; created_at: string };
+export type GameNote = { id: string; series_id: string; game: number; body: string; tags: string[]; author: string | null; author_name: string | null; created_at: string; updated_at?: string };
 
 export const NOTE_LINES = 4, NOTE_CHARS = 320;
 /** quick tags: what made the game */

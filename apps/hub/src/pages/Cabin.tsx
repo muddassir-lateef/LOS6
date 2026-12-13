@@ -156,8 +156,10 @@ export function CabinScreen() {
   const sug = usR && themR ? suggest(usR, themR, pool, taken, gone) : null;
   // anything that changes the facts: a game recorded, a draft finished, a set's status, or a crew
   // note written or edited on a finished game (often after its result is already in)
-  const noteSig = notes.map((n) => `${n.id}:${n.body.length}:${n.tags.length}`).join(",");
-  const version = `${allGames.filter((g) => g.winner).length}|${drafts.filter((d) => (d.result as { done?: boolean } | null)?.done).length}|${series.map((x) => x.status[0]).join("")}|${noteSig}`;
+  const noteSig = notes.map((n) => `${n.id}:${n.updated_at ?? ""}:${n.body.length}:${n.tags.join("")}`).join(",");
+  // ...and this set's next map being chosen (the losing team's pick, or the line-up saved with it): the read is about that map
+  const mapSig = s ? allGames.filter((g) => g.series_id === s.id).map((g) => `${g.game}:${g.map ?? ""}`).join(",") : "";
+  const version = `${allGames.filter((g) => g.winner).length}|${drafts.filter((d) => (d.result as { done?: boolean } | null)?.done).length}|${series.map((x) => x.status[0]).join("")}|${noteSig}|${mapSig}`;
   const ai = useBrief(s && !action && !chooser ? s.id : null, usI, themI, side, version);
   // what the crew saw in their games: this set's first, then their other sets, newest first
   const saw = [
@@ -390,10 +392,12 @@ function FitCol({ children }: { children: ReactNode }) {
       shrink(0.85);
       const levels = [...new Set(drops.map((d) => Number(d.dataset.drop)))].sort((a, b) => a - b);
       for (const lv of levels) {
+        // levels 5 and up are worth keeping (e.g. the AI's line on each civ): shrink further before hiding them
+        if (lv >= 5) shrink(0.72);
         if (!over()) break;
         for (const d of drops) if (Number(d.dataset.drop) === lv) d.style.display = "none";
         i.style.zoom = "1";
-        shrink(0.85);
+        shrink(lv >= 5 ? 0.72 : 0.85);
       }
       shrink(0.62);
       busy = false;
@@ -533,7 +537,6 @@ function CivsLeft({ sheet, opp, intel, narrow }: MainProps) {
   const ai = intel.live ? intel.brief?.civsLeft ?? [] : [];
   const rank = (civ: string) => { const i = ai.findIndex((x) => x.civ === civ); return i < 0 ? 99 : i; };
   const left = sheet.theirs.filter((c) => !c.game).sort((a, b) => rank(a.civ) - rank(b.civ));
-  const who = (civ: string) => (opp?.players ?? []).filter((p) => p.civs.some((x) => x.civ === civ)).map((p) => p.name);
   const { pocket } = pocketRead(opp);
   return (
     <section className="cb-main">
@@ -541,16 +544,15 @@ function CivsLeft({ sheet, opp, intel, narrow }: MainProps) {
       {firstThink(intel) && <Thinking small />}
       <div className={`cb-left${narrow ? " is-narrow" : ""}`}>
         {left.map((c, k) => {
-          const i = civInfo(c.civ), p = who(c.civ), played = opp?.played.find((x) => x.civ === c.civ);
           // narrow (beside the read): the most dangerous civs keep their line longest when space runs out
-          const drop = narrow ? (k >= 5 ? 1 : k >= 3 ? 2 : 4) : undefined;
+          const drop = narrow ? (k >= 5 ? 6 : k >= 3 ? 7 : 8) : undefined;
+          // only the AI's read on each civ (who'll likely play it, what it does here); no counted fallback lines
           const t = ai.find((x) => x.civ === c.civ);
           return (
             <div key={c.civ} className="cb-left-c">
               <img src={civEmblem(c.civ)} alt="" />
-              <span><b>{c.civ}</b><small>{typeOf(c.civ)}{t?.who ? ` · likely ${t.who}` : ""}</small>
-                {t ? <small className="cb-hist cb-ai-line" data-drop={drop}>{t.threat}</small> : !firstThink(intel) && (p.length > 0 || played) && <small className="cb-hist">{played ? `they won ${played.wins} of ${played.games} game${played.games === 1 ? "" : "s"} with it` : ""}{p.length ? `${played ? " · " : ""}played by ${p.join(", ")}` : ""}</small>}
-                {!t && i?.lacks.length ? <small className="cb-no">No {i.lacks.slice(0, 3).join(", ")}</small> : null}
+              <span><b>{c.civ}</b>{t?.who && <small>likely {t.who}</small>}
+                {t && <small className="cb-hist cb-ai-line" data-drop={drop}>{t.threat}</small>}
               </span>
             </div>
           );

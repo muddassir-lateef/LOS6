@@ -296,3 +296,20 @@ a.cbk-opt:active, a.cbk-opt:hover { background: rgba(212, 166, 74, .22); }
 .cb-stack { gap: 18px; }
 .cb-maps.is-narrow .cb-maprow { grid-template-columns: 40px minmax(0, 1fr) auto 44px 44px; }
 .cb-maps.is-narrow .cb-maprow-h, .cb-maps.is-narrow .cb-maprow-x { display: none; }
+
+/* a slimmer header, so the columns below get the height (still readable from a few metres) */
+.cb { padding-top: 34px; }
+.cb-head { gap: 30px; padding-bottom: 12px; align-items: center; }
+.cb-head .cb-kicker { font-size: 14px; letter-spacing: .24em; }
+.cb-head .cb-team { gap: 12px; margin-top: 4px; }
+.cb-head .cb-crest { width: 48px; }
+.cb-head .cb-team b { font-size: 36px; }
+.cb-head .cb-team b br { display: none; }
+.cb-head .cb-score { margin-top: 2px; gap: 12px; }
+.cb-head .cb-score b { font-size: 56px; }
+.cb-head .cb-score i { font-size: 36px; }
+.cb-head .cb-score span { font-size: 21px; }
+.cb-head .cb-clock { gap: 4px; }
+.cb-head .cb-clock b { font-size: 40px; }
+.cb-head .cb-clock span { font-size: 18px; padding: 3px 12px; }
+.cb-body { margin-top: 16px; }

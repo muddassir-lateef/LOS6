@@ -58,7 +58,7 @@ import { useRemoteRunner } from "../lib/remote";
 import { NetBanner } from "../components/NetBanner";
 import { ResumeBanner } from "../components/ResumeBanner";
 import { RunOfShow } from "../components/RunOfShow";
-import { shortcutFor } from "../lib/shortcuts";
+import { goto, shortcutFor, type GotoId } from "../lib/shortcuts";
 import { useSim } from "../lib/simulator";
 import { SimulatorBar } from "../components/SimulatorBar";
 import { VenueTvs } from "../components/VenueTvs";
@@ -202,7 +202,12 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
       // "Do the next step" (Settings → Keyboard shortcuts): presses the Next step bar's big button
-      else if (shortcutFor(e) === "nextStep") { e.preventDefault(); dispatchEvent(new Event("los6:nextstep")); }
+      else {
+        const sc = shortcutFor(e);
+        if (sc === "nextStep") { e.preventDefault(); dispatchEvent(new Event("los6:nextstep")); }
+        // "Go to …": from any tab, straight to that part of the dashboard
+        else if (sc?.startsWith("go.")) { e.preventDefault(); goto(sc.slice(3) as GotoId); }
+      }
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
@@ -226,6 +231,34 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
     const on = (e: Event) => { const t = (e as CustomEvent<Tab>).detail; if (navRef.current.some((n) => n.id === t)) setTab(t); };
     addEventListener("los6:tab", on);
     return () => removeEventListener("los6:tab", on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // a "Go to" shortcut (lib/shortcuts.ts GOTO): the tab (Live switches its own part), then scroll to the section and flash it
+  const allNavRef = useRef(allNav);
+  allNavRef.current = allNav;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const g = (e as CustomEvent<{ tab: Tab; part?: string; anchor?: string }>).detail;
+      if (!allNavRef.current.some((n) => n.id === g.tab)) return;
+      // Live may not be on screen yet (another tab is): it opens on the part remembered here
+      if (g.tab === "live" && g.part) try { localStorage.setItem("los6.livePart", g.part); } catch {}
+      setTab(g.tab);
+      const t0 = Date.now();
+      const find = () => {
+        const el = g.anchor ? document.querySelector<HTMLElement>(`[data-goto="${g.anchor}"]`) : document.querySelector<HTMLElement>(".dash-main");
+        if (el) {
+          if (g.anchor) {
+            el.scrollIntoView({ behavior: "smooth", block: "start" });
+            // the cards above may still be loading and growing: put it back at the top once they've settled
+            for (const ms of [450, 900, 1500]) setTimeout(() => { const top = el.getBoundingClientRect().top; if (top < 40 || top > 140) el.scrollIntoView({ behavior: "auto", block: "start" }); }, ms);
+            el.classList.remove("goto-flash"); void el.offsetWidth; el.classList.add("goto-flash");
+            setTimeout(() => el.classList.remove("goto-flash"), 1400);
+          } else { el.scrollTo?.({ top: 0, behavior: "smooth" }); scrollTo({ top: 0, behavior: "smooth" }); }
+        } else if (Date.now() - t0 < 1500) setTimeout(find, 60); // the tab or part is still rendering
+      };
+      setTimeout(find, 30);
+    };
+    addEventListener("los6:goto", on);
+    return () => removeEventListener("los6:goto", on);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [theme, setTheme] = useTheme("dark");
   const [settings, setSettings] = useState(false);
@@ -665,6 +698,11 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
   });
   const part: LivePart = stored === "flow" && !flowTab ? "air" : stored;
   const setPart = (p: LivePart) => { setPartState(p); try { localStorage.setItem("los6.livePart", p); } catch {} };
+  useEffect(() => {
+    const on = (e: Event) => { const g = (e as CustomEvent<{ tab: string; part?: LivePart }>).detail; if (g.tab === "live" && g.part) setPart(g.part); };
+    addEventListener("los6:goto", on);
+    return () => removeEventListener("los6:goto", on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [record, setRecord] = useState<{ series: string; game: number; key: number } | null>(null);
   // "Waiting for you" (top bar) jumps here: a part of Live, and maybe a game's record form
   useEffect(() => {
@@ -749,16 +787,16 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         <PlayerCardBar hub={hub} className="air-cards" />
         {!on && <ConnectPanel obs={obs} config={config} setConfig={setConfig} />}
         {on && <Monitors obs={obs} config={config} />}
-        {on && <SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} />}
-        {on && <HighlightsPanel obs={obs} hl={hl} hub={hub} />}
-        {on && hasLos6 && <Cameras obs={obs} config={config} hub={hub} />}
-        {on && <Mixer obs={obs} />}
+        {on && <div data-goto="scenes"><SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} /></div>}
+        {on && <div data-goto="replays"><HighlightsPanel obs={obs} hl={hl} hub={hub} /></div>}
+        {on && hasLos6 && <div data-goto="cameras"><Cameras obs={obs} config={config} hub={hub} /></div>}
+        {on && <div data-goto="mixer"><Mixer obs={obs} /></div>}
         {!on && <p className="muted small">Without OBS (e.g. on your phone) the <b>Match</b> and <b>Graphics</b> parts still work.</p>}
       </>}
       {part === "sound" && <SoundGrid obs={obs} config={config} setConfig={setConfig} />}
       {part === "match" && <>
         <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
-        <GameLog open={record} tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} />
+        <div data-goto="gamelog"><GameLog open={record} tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} /></div>
       </>}
       {part === "graphics" && <GraphicsGroups hub={hub} me={me ?? null} overlays={<OverlayControls hub={hub} />} venue={<VenueTvs hub={hub} />} />}
     </div>

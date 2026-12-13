@@ -5,7 +5,37 @@
 
 export type ShortcutId =
   | "scene1" | "scene2" | "scene3" | "scene4" | "scene5" | "scene6" | "scene7" | "scene8" | "scene9"
-  | "replay" | "replaySlow" | "clip" | "stopReplay" | "corner" | "nextStep";
+  | "replay" | "replaySlow" | "clip" | "stopReplay" | "corner" | "nextStep"
+  | `go.${GotoId}`;
+
+/** Places on the dashboard a shortcut jumps to: the tab, Live's part (for Live), and the section to scroll to
+ *  (an element with data-goto="<id>"; none = the top of the part or tab). */
+export type GotoId = "replays" | "scenes" | "cameras" | "mixer" | "showflow" | "matches" | "drafts" | "polls" | "gamelog" | "sound" | "graphics"
+  | "schedule" | "casting" | "cabins" | "pcsetup" | "checklist";
+export const GOTO: { id: GotoId; label: string; tab: string; part?: "flow" | "air" | "sound" | "match" | "graphics"; anchor?: string; def: string | null }[] = [
+  { id: "replays", label: "Replays & highlights (Loop, Loop series, clips)", tab: "live", part: "air", anchor: "replays", def: "Alt+R" },
+  { id: "scenes", label: "Scenes (put a scene on air)", tab: "live", part: "air", anchor: "scenes", def: "Alt+S" },
+  { id: "cameras", label: "Cameras", tab: "live", part: "air", anchor: "cameras", def: null },
+  { id: "mixer", label: "Audio mixer", tab: "live", part: "air", anchor: "mixer", def: null },
+  { id: "showflow", label: "Show flow", tab: "live", part: "flow", def: null },
+  { id: "matches", label: "Matches (the series, score, start a set)", tab: "live", part: "match", anchor: "matches", def: "Alt+M" },
+  { id: "drafts", label: "Drafts", tab: "live", part: "match", anchor: "drafts", def: null },
+  { id: "polls", label: "Polls & predictions", tab: "live", part: "match", anchor: "polls", def: "Alt+P" },
+  { id: "gamelog", label: "Record a game (game log)", tab: "live", part: "match", anchor: "gamelog", def: "Alt+G" },
+  { id: "sound", label: "Sound (every scene's levels)", tab: "live", part: "sound", def: null },
+  { id: "graphics", label: "Graphics (scoreboard, lower third, TVs)", tab: "live", part: "graphics", def: null },
+  { id: "schedule", label: "Schedule tab", tab: "schedule", def: null },
+  { id: "casting", label: "Casting tab", tab: "casting", def: null },
+  { id: "cabins", label: "Cabin screens tab", tab: "cabins", def: null },
+  { id: "pcsetup", label: "PC setup tab", tab: "pcsetup", def: null },
+  { id: "checklist", label: "Checklist tab", tab: "checklist", def: null },
+];
+
+/** Jump there: the dashboard (pages/Control.tsx) switches tab and part, then scrolls to the section and flashes it. */
+export function goto(id: GotoId) {
+  const g = GOTO.find((x) => x.id === id);
+  if (g) dispatchEvent(new CustomEvent("los6:goto", { detail: g }));
+}
 
 export type Shortcut = { id: ShortcutId; label: string; def: string | null; where: string };
 
@@ -17,6 +47,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "clip", label: "Save a clip (no replay)", def: "H", where: "Live → On air" },
   { id: "stopReplay", label: "Stop the replay (cuts back)", def: null, where: "Live → On air" },
   { id: "corner", label: "Live game in the corner on/off", def: null, where: "Live → On air" },
+  ...GOTO.map((g) => ({ id: `go.${g.id}` as ShortcutId, label: `Go to: ${g.label}`, def: g.def, where: "Go to (from any tab)" })),
 ];
 
 /** Fixed keys, never bound to anything else. */

@@ -326,6 +326,8 @@ function OnlineFight({ audio, link, start, name, onRematch, onLeave, toss }: { a
 /** Once the toss is settled: a button to the set's map draft as soon as the crew start it. */
 function GoToDraft({ ticket }: { ticket: TossTicket }) {
   const [url, setUrl] = useState<string | null>(null);
+  // on a cabin's Action screen the screen itself switches to the draft (as the captain): no jump from here
+  const inCabin = new URLSearchParams(location.search).get("cabin") === "1";
   useEffect(() => {
     let alive = true;
     const look = () => void tossDraftLink(ticket).then((u) => { if (alive && u) setUrl(u); });
@@ -334,9 +336,10 @@ function GoToDraft({ ticket }: { ticket: TossTicket }) {
     return () => { alive = false; window.clearInterval(t); };
   }, [ticket]);
   // the draft exists: off to it (the button is there if the browser blocks the jump)
-  useEffect(() => { if (url) { const t = window.setTimeout(() => location.assign(url), 1500); return () => window.clearTimeout(t); } }, [url]);
+  useEffect(() => { if (url && !inCabin) { const t = window.setTimeout(() => location.assign(url), 1500); return () => window.clearTimeout(t); } }, [url, inCabin]);
+  if (inCabin) return <p className="ww-status">{url ? "The map draft is starting: this screen switches to it now." : "This screen switches to the map draft as soon as the crew start it."}</p>;
   return url
-    ? <><p className="ww-status">The map draft is ready: taking you there…</p><a className="ww-btn ww-btn-big" href={url}>Go to the map draft</a></>
+    ? <><p className="ww-status">The map draft is ready: taking you there to watch. Your captain drafts on your cabin's Action screen.</p><a className="ww-btn ww-btn-big" href={url}>Watch the map draft</a></>
     : <p className="ww-hint">Waiting for the map draft to start… you'll be taken there automatically.</p>;
 }
 

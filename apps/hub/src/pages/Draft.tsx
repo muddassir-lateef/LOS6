@@ -22,6 +22,7 @@ import { isStaff, useAuth } from "../lib/auth";
 import { officialDraft, redraft, startSetDraft, tossFlips, tossLine, useDraftRecord, useSeriesDrafts, type SeriesDraft } from "../lib/seriesDrafts";
 import { TeamCrest } from "../lib/teamLogos";
 import { useHubState } from "../lib/state";
+import { offerUndo } from "../lib/undo";
 import { settleTossFight, startTossFight, tossFightLinks, tossResult, useTossFight, voidTossFight, type TossFight } from "../lib/tossFights";
 import "../styles/theme.css";
 import { game1Map, useAoeDraft, type LiveDraft } from "../lib/draft";
@@ -83,8 +84,10 @@ const draftLabel = (kind: CmKind) => (kind === "maps" ? "map draft" : "civ draft
 
 /** The toss fight on the draft page: the fighters' links, the watch link for the stream, its progress, and the
  *  crew's fallbacks (settle it by hand, cancel it, or a plain coin toss). */
-function TossPanel({ fight, won, busy, onFight, onCoin, onDraft, onErr, autoStart, onAutoStart }: {
+function TossPanel({ fight, won, busy, onFight, onCoin, onDraft, onErr, autoStart, onAutoStart, pinned, onPin }: {
   fight: TossFight | null; won: ReturnType<typeof tossResult>; busy: boolean;
+  /** this toss fight is the one pinned to the OBS Toss Fight scene; onPin(true) pins it, onPin(false) goes back to the newest */
+  pinned: boolean; onPin: (on: boolean) => void;
   onFight: () => void; onCoin: () => void; onDraft: () => void; onErr: (e: string | null) => void;
   autoStart: boolean; onAutoStart: (v: boolean) => void;
 }) {
@@ -106,6 +109,11 @@ function TossPanel({ fight, won, busy, onFight, onCoin, onDraft, onErr, autoStar
   const winner = fight.winner ? (fight.winner === "a" ? fight.team_a : fight.team_b) : null;
   return (
     <div className="cm-toss-panel">
+      <div className="cm-toss-onair">
+        {pinned
+          ? <><span className="cm-live">On stream</span><span>The OBS <b>Toss Fight</b> scene shows this one, whatever set is on air.</span><button className="cm-chip" onClick={() => onPin(false)}>Unpin</button></>
+          : <><button className="cm-btn gold" onClick={() => onPin(true)}><Eye size={15} /> Show on stream</button><span>Puts this toss fight on the OBS <b>Toss Fight</b> scene. The set on air, its scoreboard and overlays stay as they are.</span></>}
+      </div>
       {fight.status === "waiting" && <p><Swords size={15} /> <b>Toss fight: {fight.team_a} vs {fight.team_b}.</b> Send each team its link; one player each opens it, picks a fighter and plays.</p>}
       {fight.status === "decided" && <p><Crown size={15} /> <b>{winner} won the toss fight.</b> Waiting for them to choose host or guest…{fight.disputed ? " (the two fighters reported different winners: settle it below)" : ""}</p>}
       {won && <p><Crown size={15} /> <b>{won.winnerName} won the toss fight</b> and chose to be the <b>{fight.choice}</b>: {won.host} hosts (bans first, first civ), {won.guest} picks the first map.{fight.disputed ? " (disputed: check it)" : ""}</p>}
@@ -166,6 +174,14 @@ function Lobby() {
   // the toss fight: a fresh set (the Grand Final too) or a practice run decides its sides with a Wehle Warriors match
   const needsToss = !!sel && (practice || (!offMaps && !offCivs));
   const toss = useTossFight(needsToss ? sel!.s.id : null, practice);
+  // which toss fight the OBS Toss Fight scene shows (pinned here; otherwise the newest)
+  const hub = useHubState();
+  const pinnedToss = hub.state.show.tossShow ?? null;
+  const pinToss = (id: string | null, label: string) => {
+    const was = pinnedToss;
+    hub.patch({ show: { tossShow: id } });
+    offerUndo(label, () => hub.patch({ show: { tossShow: was } }));
+  };
   const tossWon = toss ? tossResult(toss) : null;
   // when the winner chooses, the draft starts by itself (the fighters' pages then take them to it)
   const [autoStart, setAutoStart] = useState(true);
@@ -317,6 +333,7 @@ function Lobby() {
             </div>
           ) : needsToss && ready ? (
             <TossPanel fight={toss} won={tossWon} busy={busy} onFight={startFight} onCoin={() => start()} autoStart={autoStart} onAutoStart={setAutoStart}
+              pinned={!!toss && pinnedToss === toss.id} onPin={(on) => toss && pinToss(on ? toss.id : null, on ? `Toss Fight scene: ${toss.team_a} vs ${toss.team_b}` : "Toss Fight scene follows the newest toss fight")}
               onDraft={() => tossWon && start({ host: tossWon.host, guest: tossWon.guest, winner: tossWon.winnerName })}
               onErr={setErr} />
           ) : (
@@ -699,9 +716,11 @@ function Room({ id, want, onNext, entered, onPeekMaps, peek, onBack }: RoomProps
       </div>
 
 
-      {room.seatTaken && <p className="cm-err center">That captain's seat is already open on another device. You're watching instead.</p>}
+      {room.seatTaken && (q.get("cabin")
+        ? <p className="cm-err center">Your captain's seat is open on another device (a phone, or the toss fight PC). Close the draft there: this screen takes over by itself within a few seconds.</p>
+        : <p className="cm-err center">That captain's seat is already open on another device. You're watching instead (this page takes the seat by itself if it frees up).</p>)}
       {room.error && <p className="cm-err center" onClick={room.clearError}>{room.error} <X size={14} /></p>}
-      {!captain && !started && !done && isAdmin && missing.length > 0 && (
+      {!captain && !started && !done && isAdmin && missing.length > 0 && !q.get("cabin") && (
         <div className="rm-sitin">
           <span>{state.events.length ? "The draft is paused because a captain left." : "Waiting for the captains."} You can sit in: the draft then runs on, and a turn nobody takes is picked at random after 30 seconds.</span>
           {missing.map((s) => <a key={s} className="cm-btn ghost" href={`/draft?d=${id}&as=${s}`}>Sit in for {names[s]}</a>)}

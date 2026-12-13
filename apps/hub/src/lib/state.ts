@@ -84,8 +84,10 @@ export type Show = {
   cabinMsg?: Partial<Record<"A" | "B", Cue>>;
   /** The set the cabin screens follow (its code; null = the set on air, else the next one) (lib/cabin.ts). */
   cabinSet?: string | null;
+  /** the toss fight the Toss Fight scene shows (its id), whichever set is on air; null = the newest toss fight */
+  tossShow?: string | null;
   /** Each cabin's Action screen: Auto (follows the set), or held on Welcome or Off. */
-  cabinAction?: Partial<Record<"A" | "B", "auto" | "welcome" | "off">>;
+  cabinAction?: Partial<Record<"A" | "B", import("./cabin").ActionMode>>;
   /** Seconds a map pick can take before the picking team's Action screen flashes (default 120). */
   cabinPickFlash?: number;
   /** The big camera in the game scenes: rotates between these cameras every `secs` (lib/centerCam.ts). */

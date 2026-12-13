@@ -5,20 +5,30 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../lib/auth";
 import { page } from "../../lib/site";
 import { tossResult, type TossFight } from "../../lib/tossFights";
+import { useHubState } from "../../lib/state";
 
 export function TossFightOverlay() {
   const practice = new URLSearchParams(location.search).get("practice") === "1";
   const [fight, setFight] = useState<TossFight | null>(null);
+  // the crew can pin a toss fight here from the draft page (Show on stream), whatever set is on air; else the newest
+  const pin = useHubState().state.show.tossShow ?? null;
   useEffect(() => {
     let alive = true;
-    const load = () => supabase.from("toss_fights").select("*").eq("practice", practice).neq("status", "void")
+    const newest = () => supabase.from("toss_fights").select("*").eq("practice", practice).neq("status", "void")
       .order("created_at", { ascending: false }).limit(1)
       .then(({ data }) => { if (alive) setFight((data?.[0] as TossFight) ?? null); });
+    const load = async () => {
+      if (pin) {
+        const { data } = await supabase.from("toss_fights").select("*").eq("id", pin).maybeSingle();
+        if (data && (data as TossFight).status !== "void") { if (alive) setFight(data as TossFight); return; }
+      }
+      await newest();
+    };
     void load();
     const ch = supabase.channel("toss-overlay").on("postgres_changes", { event: "*", schema: "public", table: "toss_fights" }, () => void load()).subscribe();
     const poll = window.setInterval(load, 5000);
     return () => { alive = false; window.clearInterval(poll); void supabase.removeChannel(ch); };
-  }, [practice]);
+  }, [practice, pin]);
 
   const won = fight ? tossResult(fight) : null;
   const winner = fight?.winner ? (fight.winner === "a" ? fight.team_a : fight.team_b) : null;

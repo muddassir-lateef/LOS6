@@ -86,15 +86,15 @@ export async function chooseSide(token: string, choice: "host" | "guest"): Promi
   return data as TossTicket;
 }
 
-/** After the toss: the set's map draft once the crew have started it, as this fighter's team's captain link
- *  (/draft?d=<id>&as=a for the host, b for the guest). Null until it exists. */
+/** After the toss: the set's map draft once the crew have started it, to watch (/draft?d=<id>). Not as captain: the
+ *  captains draft on their cabin's Action screen, and aoe2cm allows one device per captain seat, so a fighter's
+ *  browser mustn't take it. Null until it exists. */
 export async function tossDraftLink(t: TossTicket): Promise<string | null> {
   const { data } = await supabase.from("series_drafts").select("draft_id, host, created_at").eq("series_id", t.series_id).eq("kind", "maps")
     .eq("practice", t.practice).is("voided_at", null).order("created_at", { ascending: false }).limit(1);
   const d = data?.[0] as { draft_id: string; host: string } | undefined;
   if (!d) return null;
-  const mine = t.side === "a" ? t.team_a : t.team_b;
-  return `${location.origin}${page("/draft")}?d=${d.draft_id}&as=${d.host === mine ? "a" : "b"}`;
+  return `${location.origin}${page("/draft")}?d=${d.draft_id}`;
 }
 
 /** The latest toss fight for a set (live): the draft page shows its progress. */

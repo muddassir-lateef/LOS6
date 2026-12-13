@@ -39,10 +39,10 @@ export function MatchPanel({ hub, onRecord }: { hub: Hub; onRecord: (seriesId: s
       <div className="card-head"><h2 className="card-title"><Swords size={16} /> Match</h2><HelpLink slug="match" label="Running a match" /></div>
       <div className="card-body stack">
         <div className="ov-grid match-grid">
-          <SeriesCard hub={hub} onRecord={onRecord} />
-          <DraftsCard />
+          <div data-goto="matches" className="goto-cell"><SeriesCard hub={hub} onRecord={onRecord} /></div>
+          <div data-goto="drafts" className="goto-cell"><DraftsCard /></div>
         </div>
-        <PollsCard hub={hub} />
+        <div data-goto="polls"><PollsCard hub={hub} /></div>
         <div className="ov-grid match-grid">
           {featureOn(hub.state, "mvp") && <MvpCard hub={hub} />}
           <ChaptersCard />

@@ -701,3 +701,5 @@
 .rm-prep-clock.urgent i { background: #e5533d; }
 @keyframes rm-prep-pulse { 50% { transform: scale(1.04); } }
 @media (max-width: 640px) { .rm-prep-clock { min-width: 120px; padding: 6px 12px 10px; } .rm-prep-clock strong { font-size: 34px; } }
+.cm-toss-onair { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; background: rgba(0, 0, 0, .25); border: 1px solid var(--edge); font-size: 13px; color: var(--dim); }
+.cm-toss-onair b { color: var(--ink); }

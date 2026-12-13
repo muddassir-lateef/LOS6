@@ -5,10 +5,10 @@
 // long a map pick takes before it flashes, picking a map for a team that can't, messages, and the draft sides from
 // the crowd scouting seeds.
 
-import { Copy, ExternalLink, KeyRound, Map as MapIcon, MonitorSmartphone, Send, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Activity, Copy, Eye, EyeOff, ExternalLink, KeyRound, Map as MapIcon, MonitorSmartphone, Send, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ask } from "../lib/confirm";
-import { cabinSetOf, crewMapPick, DEFAULT_PICK_FLASH, useCabinKeys, type CabinTeam } from "../lib/cabin";
+import { ACTION_MODES, cabinSetOf, crewMapPick, DEFAULT_PICK_FLASH, useCabinKeys, useScreenStatus, type ActionMode, type CabinTeam } from "../lib/cabin";
 import { fit } from "../lib/limits";
 import { sideName, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import { clearGame, useSeriesDraftPair, useSeriesGames } from "../lib/seriesGames";
@@ -89,9 +89,7 @@ export function CabinScreens({ hub }: { hub: Hub }) {
             <a className="btn btn-sm btn-ghost" href={link(t, true)} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Action</a>
             <button className="btn btn-sm btn-ghost" onClick={() => navigator.clipboard?.writeText(`${link(t, false)}\n${link(t, true)}`)}><Copy size={13} /> Copy both links</button>
             <select className="select select-sm" aria-label={`Cabin ${t} Action screen`} value={show.cabinAction?.[t] ?? "auto"} onChange={(e) => patchShow({ cabinAction: { ...(show.cabinAction ?? {}), [t]: e.target.value } }, `Cabin ${t} Action screen: ${e.target.value}`, { cabinAction: show.cabinAction ?? {} })}>
-              <option value="auto">Action: Auto (follows the set)</option>
-              <option value="welcome">Action: hold on Welcome</option>
-              <option value="off">Action: Off (black)</option>
+              {ACTION_MODES.map(([v, l]) => <option key={v} value={v}>Action: {v === "auto" ? l : `hold on ${l}`}</option>)}
             </select>
             {msgs[t]?.text ? <span className="small">On screen: <b>{msgs[t]!.text}</b> <button className="btn btn-sm btn-ghost" onClick={() => send([t], "")}><X size={13} /> Clear</button></span> : null}
           </span>
@@ -145,6 +143,85 @@ export function CabinLinks() {
           })}
         </div>
       ))}
+    </div>
+  );
+}
+
+
+/** A page drawn at 1920×1080 and scaled down to fit its box: the crew's preview of a cabin screen. */
+function ScaledFrame({ src, title }: { src: string; title: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(0.25);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setK(el.clientWidth / 1920));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="cab-prev">
+      <iframe src={src} title={title} style={{ width: 1920, height: 1080, transform: `scale(${k})` }} tabIndex={-1} />
+    </div>
+  );
+}
+
+const ago = (at: number) => { const s = Math.max(0, Math.round((Date.now() - at) / 1000)); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`; };
+
+/** Live: what each cabin screen is showing right now (they report it themselves), hold the Action screen on a view,
+ *  and a preview of each (the preview never takes the captain seat or plays the toss fight). */
+export function CabinLive({ hub }: { hub: Hub }) {
+  const show = hub.state.show;
+  const status = useScreenStatus();
+  const { keys } = useCabinKeys(true);
+  const [prev, setPrev] = useState(() => { try { return localStorage.getItem("los6.cabinPreview") === "1"; } catch { return false; } });
+  const flip = () => { const v = !prev; setPrev(v); try { localStorage.setItem("los6.cabinPreview", v ? "1" : "0"); } catch { /* private mode */ } };
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 5000); return () => clearInterval(t); }, []);
+  const setMode = (t: CabinTeam, m: ActionMode) => {
+    const was = show.cabinAction ?? {};
+    hub.patch({ show: { cabinAction: { ...was, [t]: m } } });
+    offerUndo(`Cabin ${t} Action screen: ${ACTION_MODES.find((x) => x[0] === m)?.[1]}`, () => hub.patch({ show: { cabinAction: was } }));
+  };
+  const url = (t: CabinTeam, action: boolean) => `${SITE_URL}/cabin?team=${t}${action ? `&screen=action${keys?.[t] ? `&key=${keys[t]}` : ""}` : ""}&preview=1`;
+  return (
+    <div className="ov-card tvs">
+      <header><Activity size={16} /> Live: what the cabin screens show
+        <span className="spacer" />
+        <button className="btn btn-sm btn-ghost" onClick={flip}>{prev ? <><EyeOff size={13} /> Hide previews</> : <><Eye size={13} /> Show previews</>}</button>
+      </header>
+      <p className="muted xs">Each open cabin screen reports what it's on. Hold an Action screen on a view if something's wrong (it goes back to following the set on <b>Auto</b>). Previews show the same page without taking the captain's seat.</p>
+      <div className="cab-live">
+        {(["A", "B"] as CabinTeam[]).map((t) => {
+          const mine = (scr: "action" | "intel") => status.filter((x) => x.cabin === t && x.screen === scr).sort((a, b) => b.at - a.at);
+          const act = mine("action"), intel = mine("intel");
+          const mode = (show.cabinAction?.[t] ?? "auto") as ActionMode;
+          return (
+            <div key={t} className="cab-live-c">
+              <b className="cab-live-t">Cabin {t}</b>
+              <div className="cab-live-row">
+                <span className={`cab-dot${act.length ? " on" : ""}`} />
+                <span><b>Action</b> {act.length ? <>· {act[0].label}{act[0].set ? ` · ${act[0].set}` : ""} <small className="muted">(open since {ago(act[0].at)}{act.length > 1 ? `, on ${act.length} devices` : ""})</small></> : <span className="muted">· not open anywhere</span>}</span>
+              </div>
+              <div className="cab-live-row">
+                <span className={`cab-dot${intel.length ? " on" : ""}`} />
+                <span><b>Intel</b> {intel.length ? <>· {intel[0].label}{intel.length > 1 ? <small className="muted"> (on {intel.length} devices)</small> : null}</> : <span className="muted">· not open anywhere</span>}</span>
+              </div>
+              <label className="small cab-live-mode">Action screen shows
+                <select className="select select-sm" value={mode} onChange={(e) => setMode(t, e.target.value as ActionMode)}>
+                  {ACTION_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+                {mode !== "auto" && <button className="btn btn-sm btn-ghost" onClick={() => setMode(t, "auto")}>Back to Auto</button>}
+              </label>
+              {prev && <>
+                <span className="muted xs">Action screen</span>
+                <ScaledFrame src={url(t, true)} title={`Cabin ${t} Action preview`} />
+                <span className="muted xs">Intel screen</span>
+                <ScaledFrame src={url(t, false)} title={`Cabin ${t} Intel preview`} />
+              </>}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

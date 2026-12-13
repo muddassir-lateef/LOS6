@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { broadcastActions, showActions, type BroadcastAction, type ReplayControls } from "../lib/actions";
 import { supabase } from "../lib/auth";
 import type { HubConfig } from "../lib/cameras";
+import { bindings, GOTO, goto, type ShortcutId } from "../lib/shortcuts";
 import { gameActions } from "../lib/gameActions";
 import type { Obs } from "../lib/obs";
 import { usePolls, useSeries, useTeamsOrPlaceholders } from "../lib/series";
@@ -110,6 +111,11 @@ function Palette({ onClose, obs, hub, config, hl, tabs }: { onClose: () => void;
     for (const t of tabs) {
       const hay = norm(`go ${t.label} ${t.id}`);
       if (!words.length || words.every((w) => hay.includes(w))) out.push({ kind: "tab", key: "tab:" + t.id, label: `Go to ${t.label}`, hint: "Tab", go: t.go, score: words.length ? 2 : 1 });
+    }
+    // the "Go to" places (lib/shortcuts.ts): a section inside Live, with its key if it has one
+    if (words.length) for (const g of GOTO) {
+      const hay = norm(`go ${g.label} ${g.id}`);
+      if (words.every((w) => hay.includes(w))) out.push({ kind: "tab", key: "goto:" + g.id, label: `Go to ${g.label}`, hint: bindings()[`go.${g.id}` as ShortcutId] ?? "Section", go: () => goto(g.id), score: 2.2 });
     }
     for (const pr of PRESETS) {
       const a = actions.find((x) => x.id === pr.id);

@@ -36,8 +36,10 @@ const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audi
 export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: { obs: Obs; hub: Hub; config: HubConfig; setConfig: (c: HubConfig) => void; hl: HL; canSetUp?: boolean }) {
   const { info } = obs;
   // picking a scene opens its settings on the right (ScenePane), unless switched off here (kept per device)
-  const [paneFollows, setPaneFollows] = useState(() => { try { return localStorage.getItem("los6.paneFollows") !== "off"; } catch { return true; } });
-  const flipPane = () => { const v = !paneFollows; setPaneFollows(v); try { localStorage.setItem("los6.paneFollows", v ? "on" : "off"); } catch { /* private mode */ } };
+  // off by default: clicking a scene only puts it on air; its settings button opens the side pane (a new key, so the
+  // old default of "on" doesn't carry over)
+  const [paneFollows, setPaneFollows] = useState(() => { try { return localStorage.getItem("los6.paneFollows.v2") === "on"; } catch { return false; } });
+  const flipPane = () => { const v = !paneFollows; setPaneFollows(v); try { localStorage.setItem("los6.paneFollows.v2", v ? "on" : "off"); } catch { /* private mode */ } };
   const [rolesOpen, setRolesOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const actions = useMemo(() => Object.fromEntries(broadcastActions({ obs, hub, config, replay: hl }).map((a) => [a.id, a])), [obs, hub, config, hl]);

@@ -14,7 +14,59 @@ import { saveGame } from "./seriesGames";
 import { sideTeam, updateSeries, type Series } from "./series";
 
 export type CabinTeam = "A" | "B";
-export type ActionMode = "auto" | "welcome" | "off";
+/** What an Action screen shows: auto (follows the set), or held by the crew on one view (Cabin screens tab). */
+export type ActionMode = "auto" | "welcome" | "toss" | "draft" | "pick" | "next" | "off";
+/** The views an Action screen can be on, for the crew's live status. */
+export type ActionView = "off" | "welcome" | "toss" | "draft" | "pick" | "game" | "next" | "over" | "none";
+export const ACTION_MODES: [ActionMode, string][] = [
+  ["auto", "Auto (follows the set)"], ["welcome", "Welcome"], ["toss", "Toss fight"], ["draft", "The draft"],
+  ["pick", "Next map pick"], ["next", "Next game"], ["off", "Off (black)"],
+];
+export const VIEW_LABEL: Record<ActionView, string> = {
+  off: "Off (black)", welcome: "Welcome", toss: "Toss fight (playing here)", draft: "The draft (drafting here)", pick: "Next map pick",
+  game: "Game in progress", next: "Next game", over: "Set over", none: "No set",
+};
+
+/** The toss fight of a set for one cabin's team (its token, with the cabin key), or null. Polls every 3 s. */
+export type CabinToss = { id: string; token: string; room: string; side: "a" | "b"; status: "waiting" | "decided" | "chosen"; team_a: string; team_b: string; winner: "a" | "b" | null; choice: "host" | "guest" | null; disputed: boolean };
+export function useCabinToss(cabin: CabinTeam, key: string | null, seriesId: string | null) {
+  const [t, setT] = useState<CabinToss | null>(null);
+  useEffect(() => {
+    if (!key || !seriesId) { setT(null); return; }
+    let alive = true;
+    const look = () => supabase.rpc("cabin_toss_get", { p_cabin: cabin, p_key: key, p_series: seriesId }).then(({ data }) => { if (alive) setT((data as CabinToss | null) ?? null); });
+    look();
+    const i = setInterval(look, 3000);
+    return () => { alive = false; clearInterval(i); };
+  }, [cabin, key, seriesId]);
+  return t;
+}
+
+/** Live status: each cabin screen says what it's showing (Supabase presence; nothing saved). */
+export type ScreenStatus = { cabin: CabinTeam; screen: "action" | "intel"; view: string; label: string; set: string | null; at: number };
+const STATUS_CH = "cabin-screens";
+/** On a cabin screen: report what it shows (again whenever it changes). */
+export function useReportScreen(st: Omit<ScreenStatus, "at"> | null) {
+  const json = st ? JSON.stringify(st) : null;
+  useEffect(() => {
+    if (!json) return;
+    const me = JSON.parse(json) as Omit<ScreenStatus, "at">;
+    const ch = supabase.channel(STATUS_CH, { config: { presence: { key: `${me.cabin}-${me.screen}-${Math.random().toString(36).slice(2, 7)}` } } });
+    ch.subscribe((s) => { if (s === "SUBSCRIBED") void ch.track({ ...me, at: Date.now() }); });
+    return () => { void supabase.removeChannel(ch); };
+  }, [json]);
+}
+/** On the dashboard: every cabin screen open right now. */
+export function useScreenStatus() {
+  const [list, setList] = useState<ScreenStatus[]>([]);
+  useEffect(() => {
+    const ch = supabase.channel(STATUS_CH);
+    const sync = () => setList(Object.values(ch.presenceState()).flat() as unknown as ScreenStatus[]);
+    ch.on("presence", { event: "sync" }, sync).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, []);
+  return list;
+}
 /** A map pick for one set takes this long before the picking team's screen flashes (seconds). */
 export const DEFAULT_PICK_FLASH = 120;
 

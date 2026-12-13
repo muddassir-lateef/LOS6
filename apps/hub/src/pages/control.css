@@ -1573,3 +1573,20 @@ button.gn-tag { cursor: pointer; }
 .cab-link-l small { font-size: 11px; }
 .cab-link input { width: 100%; font-size: 12px; }
 @media (max-width: 760px) { .cab-link { grid-template-columns: 1fr auto auto; } .cab-link-l { grid-column: 1 / -1; } }
+
+/* "Go to" shortcuts: the section scrolled to flashes once */
+[data-goto] { scroll-margin-top: 80px; }
+.goto-cell { display: flex; flex-direction: column; min-width: 0; }
+.goto-cell > * { flex: 1; }
+.goto-flash > * { animation: goto-flash 1.3s ease-out; }
+@keyframes goto-flash { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.cab-live { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 10px; }
+.cab-live-c { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); }
+.cab-live-t { font-size: 15px; }
+.cab-live-row { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.cab-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); opacity: .5; transform: translateY(1px); }
+.cab-dot.on { background: var(--ok); opacity: 1; box-shadow: 0 0 8px var(--ok); }
+.cab-live-mode { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.cab-prev { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: #000; }
+.cab-prev iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+@media (max-width: 900px) { .cab-live { grid-template-columns: 1fr; } }

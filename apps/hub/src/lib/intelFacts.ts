@@ -221,23 +221,18 @@ function teamBlock(r: TeamRead, rows: IntelRows, label: string) {
   // the broadcast crew's eyewitness notes first: what changed their games
   const seen = r.results.flatMap((x) => x.games.flatMap((g) => g.notes.map((n) => `- ${x.code} G${g.game} on ${g.map ?? "?"} (${r.name} ${g.won ? "won" : "lost"}): ${n}`)));
   if (seen.length) L.push(`### What the broadcast crew saw in ${r.name}${/s$/i.test(r.name) ? "'" : "'s"} games`, ...seen);
+  if (r.book) L.push(`- Players: ${r.book.players}`);
   for (const p of r.ladder) {
-    const l = p.l;
-    L.push(`- ${p.name}: ${l ? `team rating ${l.tg ?? "?"}, 1v1 ${l.solo ?? "?"}; in the last ${rows.ladder?.days ?? "?"} days ${l.games} team games (${l.ranked} ranked), ${l.solo1v1 ?? 0} 1v1 games, ${l.other ?? 0} other games (deathmatch etc.)${l.last ? `; last game ${l.last.slice(0, 10)}` : ""}` : "no ladder data"}`);
-    if (l?.civs.length) L.push(`  civs in team games lately: ${l.civs.slice(0, 8).map(tallyText).join(", ")}`);
-    if (l?.civs1v1?.length) L.push(`  civs in 1v1 lately: ${l.civs1v1.slice(0, 6).map(tallyText).join(", ")}`);
-    if (l?.pool.length) L.push(`  LOS6 maps lately (ranked or practice lobbies): ${l.pool.slice(0, 8).map(tallyText).join(", ")}`);
     const here = r.players.find((x) => lc(x.name) === lc(p.name));
-    if (here) L.push(`  at LOS6: pocket ${here.pocket}, flank ${here.flank}; ${here.civs.map((c) => `${c.civ} on ${c.map ?? "?"} (${c.won ? "won" : "lost"})`).join(", ")}`);
+    L.push(`- ${p.name} in earlier LOS6 sets: ${here ? `pocket ${here.pocket}, flank ${here.flank}; ${here.civs.map((c) => `${c.civ} on ${c.map ?? "?"} (${c.won ? "won" : "lost"})`).join(", ")}` : "none yet"}`);
   }
-  if (r.ladderTeam) L.push(`- Together lately: ${r.ladderTeam.together} team games${r.ladderTeam.togetherKnown ? ` (${r.ladderTeam.togetherWon} of ${r.ladderTeam.togetherKnown} won)` : ""}; maps: ${r.ladderTeam.maps.map(tallyText).join(", ") || "none"}`);
   if (r.results.length) {
     for (const s of r.results) {
       L.push(`- ${s.code} vs ${name(s.vs)}: ${s.won === null ? "live" : s.won ? "won" : "lost"} ${s.score}. Draft ${s.draft || "-"}. ${s.games.map((g) => `G${g.game} ${g.map ?? "?"} ${g.won ? "won" : "lost"}: ${g.civs.join(", ")} vs ${g.against.join(", ")}`).join(" | ")}`);
     }
     const t = (l: { name: string; n: number }[]) => l.map((x) => `${x.name}${x.n > 1 ? ` ×${x.n}` : ""}`).join(", ") || "none";
     L.push(`- LOS6 drafts: civ picks ${t(r.civPicks)}; civ bans ${t(r.civBans)}; map picks ${t(r.mapPicks)}; map bans ${t(r.mapBans)}; first civ ban ${t(r.firstCivBans)}; after losing a game picked ${t(r.afterLoss)}`);
-  } else L.push("- No LOS6 sets played yet.");
+  } else L.push("- No earlier LOS6 sets (this set's games are above).");
   if (r.book) L.push(label === "THEM"
     ? `- Organisers' read on them (Decade's team book): target ${r.book.target}; strong on ${r.book.strong}; push for ${r.book.push}. ${r.book.points.map((p) => `${p.b} ${p.t}`).join(" ")}`
     : `- What the team book tells every opponent about US (our weak points to cover, never advice to attack our own players): they're told to target ${r.book.target} and push for ${r.book.push}; we're strong on ${r.book.strong}.`);
@@ -256,7 +251,10 @@ export function setPhase(s: Series, rows: IntelRows) {
 }
 
 /** Everything for `us` against `them` in set `s`, as plain text. */
-export function factsText(s: Series, us: number, them: number, rows: IntelRows, size: number, fixed?: Record<string, { a: number | null; b: number | null }>) {
+export function factsText(s: Series, us: number, them: number, withLadder: IntelRows, size: number, fixed?: Record<string, { a: number | null; b: number | null }>) {
+  // the organisers' call: the AI works from the event alone (Decade's notes, the drafts, the games, the crew's notes),
+  // never the players' online ladder
+  const rows: IntelRows = { ...withLadder, ladder: null };
   const usR = teamRead(us, rows, s.id, fixed), themR = teamRead(them, rows, s.id, fixed);
   const side = sideIn(s, us, fixed) ?? "a";
   const pool = draftMaps(size);
@@ -307,7 +305,9 @@ export type Brief = {
 
 export const BRIEF_PROMPT = `You are the analyst for League of Shaheens VI (LOS6), a 3v3 Age of Empires II: Definitive Edition LAN in Lahore. You write the scouting brief one team reads on the screen in its cabin and on its phones, before and during its set against one opponent. The brief is updated after every draft and every game, so write for the phase given.
 
-Use ONLY the facts given. Ladder numbers are each player's recent online team games (ranked and lobbies); LOS6 numbers are this event. Small samples are weak evidence: say so instead of overclaiming. The organisers' read and map tips are expert opinion; combine them with the numbers. "What the broadcast crew saw" and crew notes are eyewitness notes on a game: the unique strategy that changed it, or something exceptional. They're the only facts about HOW a team plays, so when there are any about them, use at least one in a key or the weakness (name the set and game): a strategy that won may come again, a mistake may repeat. One game is still one game. Be concrete: name players, civs, maps and numbers. No filler, no generic advice anyone could give.
+Use ONLY the facts given: everything comes from this event. Before a team's first set there is only the organisers' read (Decade's notes on each team and each player), the map tips and this set's drafts: build the brief on those. As the tournament goes on, their LOS6 games, drafts and the crew's notes add the evidence. Small samples are weak evidence: say so instead of overclaiming. The organisers' read and map tips are expert opinion; combine them with what has happened here.
+
+"What the broadcast crew saw" and crew notes are eyewitness notes on a game: the strategies a team actually used (with which civ, on which map, from which position), the plays that changed the game, the mistakes. They're the best facts about HOW a team plays, so use them freely and specifically whenever there are any: name the set and game, and tie them to what's coming. A strategy they ran with a civ may come again when they have that civ or a similar one, on that map or one like it; a strat that won will likely be tried again; a mistake may repeat; a player who struggled may be targeted. One game is still one game, but a pattern across notes is strong. Be concrete: name players, civs, maps and numbers. No filler, no generic advice anyone could give.
 
 Focus by phase:
 - before the drafts: maps to push and ban, civs to ban, who to target, their likely pocket.
@@ -315,7 +315,7 @@ Focus by phase:
 - drafts done / between games: their civs left, the next map choice, what to expect from each player now, what changed in the games so far.
 - over: one line on what decided it; keep the rest short.
 
-Before writing, look hard for a GLARING WEAKNESS: something in their games, drafts, civ choices, positions or ladder that a smart opponent can exploit (a map they always lose or avoid, a player who always loses his flank, a civ type they never answer, a predictable first ban, a player out of practice, a narrow civ pool). Only call it glaring if the facts back it; otherwise null.
+Before writing, look hard for a GLARING WEAKNESS: something in their games, drafts, civ choices, positions, the crew's notes or the organisers' read that a smart opponent can exploit (a map they always lose or avoid, a player who always loses his flank, a strat the crew saw fail, a civ type they never answer, a predictable first ban, a narrow civ pool). Only call it glaring if the facts back it; otherwise null.
 
 Reply with JSON only, this shape:
 {"headline": "one sentence, the single most useful thing",

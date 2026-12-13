@@ -99,6 +99,8 @@ export function useCmRoom(id: string, want: Role) {
             setState(cfg);
             setMe(cfg.yourPlayerType);
             setSeatTaken(cfg.yourPlayerType !== want);
+            // the seat is open on another device: try again in a few seconds (it's ours as soon as that one leaves)
+            if (cfg.yourPlayerType !== want && !isDone(cfg)) setTimeout(() => { if (!gone && sock.current === s2) s2.disconnect().connect(); }, 4000);
             // Ready again by itself after a drop (the first time is the captain's own click).
             if (cfg.yourPlayerType === want && !isDone(cfg) && (cfg.events.length > 0 || pressedReady(id, want))) {
               s2.emit("ready", {}, (r: CmState) => r && setState((x) => (x ? { ...x, hostReady: r.hostReady, guestReady: r.guestReady } : r)));

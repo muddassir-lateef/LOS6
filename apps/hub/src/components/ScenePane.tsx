@@ -68,7 +68,13 @@ export function ScenePane({ scene, obs, config, setConfig, canSetUp, settings, n
   const add = (names: string[]) => {
     const sv = { ...config.sceneVolumes?.[scene] };
     for (const n of names) if (sv[n] === undefined && n !== MUSIC_INPUT) { const f = fader(n); if (f !== undefined && f > -100) sv[n] = Math.round(f * 2) / 2; }
-    save({ ...config, sceneManual: { ...config.sceneManual, [scene]: [...new Set([...base(), ...names])] }, sceneVolumes: { ...config.sceneVolumes, [scene]: sv } });
+    const next = { ...config, sceneManual: { ...config.sceneManual, [scene]: [...new Set([...base(), ...names])] }, sceneVolumes: { ...config.sceneVolumes, [scene]: sv } };
+    save(next);
+    // into the OBS scene too, if it isn't there (sound-only sources; anything with a picture is placed by hand)
+    if (on) import("../lib/sceneSync").then((m) => m.syncSources(obs.obs, next, scene, false)).then((r) => {
+      const added = r.log.filter((l) => l.includes("added"));
+      setSaved([added.length ? `Added to the ${scene} scene in OBS: ${added.map((l) => l.split("added ")[1]).join(", ")}.` : "", r.byHand.length ? `Not in the ${scene} scene in OBS and has a picture, so add it there by hand: ${r.byHand.map((l) => l.split(": ").slice(1).join(": ")).join(", ")}.` : ""].filter(Boolean).join(" ") || null);
+    }).catch(() => {});
   };
   const remove = (n: string) => {
     const si = { ...config.sceneInputs?.[scene] }; delete si[n];

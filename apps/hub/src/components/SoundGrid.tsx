@@ -11,6 +11,7 @@
 import { AlertTriangle, ListChecks, Play, RotateCcw, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
 import { SceneHelp } from "./SceneHelp";
 import { SoundPresets } from "./SoundPresets";
+import { SourceSync } from "./SourceSync";
 import { useMemo, useRef, useState } from "react";
 import { applySceneAudio, goToScene, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
@@ -130,6 +131,7 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
           A level is optional: empty leaves that fader where it is. To and from <b>Replay</b> it's always a plain cut (replays need it).
         </p>
         <SoundPresets obs={obs} config={config} setConfig={setConfig} />
+        <SourceSync obs={obs} config={config} />
         {!on && <p className="small sp-pane-warn">Connect to OBS (On air) to see every audio input. The roles, fades and transitions can be set now.</p>}
         {warn.length > 0 && (
           <ul className="sg-warn" aria-label="Worth a look">

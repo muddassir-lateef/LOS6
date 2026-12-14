@@ -688,6 +688,14 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   if (musicMade) log(`Music: LOS6 Music plays the trailer's music on a loop in every scene. ${await applyMusicDuck(obs, cfg).catch((e) => `Couldn't set its lowering under voices: ${e?.message ?? e}`)}`);
   else log("Music is switched off (Setup → Music).");
 
+  // each scene's own list of sound sources (Live → a scene's settings): put in what it adds, take out what it left off
+  try {
+    const { syncSources } = await import("./sceneSync");
+    const r = await syncSources(obs, cfg);
+    if (r.log.length) log(`Sound sources from each scene's list: ${r.log.length} change${r.log.length === 1 ? "" : "s"} (${r.log.slice(0, 6).join("; ")}${r.log.length > 6 ? "…" : ""})`);
+    if (r.byHand.length) log(`On a scene's list but has a picture, so place it by hand in OBS: ${r.byHand.join("; ")}`);
+  } catch (e) { log(`Couldn't sync the scenes' sound sources: ${(e as Error).message}`); }
+
   await obs.call("SetCurrentProgramScene", { sceneName: SCENE_PREFIX + "Starting Soon" });
   log("Done. Program is on “LOS6 · Starting Soon”.");
 }

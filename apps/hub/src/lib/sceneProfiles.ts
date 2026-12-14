@@ -70,13 +70,13 @@ export const SCENE_GROUPS: { title: string; hint: string; scenes: string[] }[] =
  * What's worth adding to a scene: the sources the automatic plan (the roles) would have live there, plus extras
  * (e.g. a team's comms on its own scenes). Music first.
  */
-export function recommendedSources(cfg: HubConfig, scene: string, audio: AudioInput[], extra: string[] = []) {
-  const auto: HubConfig = { ...cfg, sceneManual: { ...cfg.sceneManual } };
-  delete auto.sceneManual![scene];
-  const rec = audio.filter((a) => isSoundSource(a) && inputWanted(auto, scene, a) === true).map((a) => a.name);
-  const all = [...new Set([...rec, ...extra.filter((n) => audio.some((a) => a.name === n))])];
-  return all.sort((a, b) => (b === MUSIC_INPUT ? 1 : 0) - (a === MUSIC_INPUT ? 1 : 0));
+export function recommendedSources(cfg: HubConfig, scene: string, audio: AudioInput[]) {
+  const rec = audio.filter((a) => isSwitched(cfg, a.name) && autoWanted(cfg, scene, a)).map((a) => a.name);
+  return rec.sort((a, b) => (b === MUSIC_INPUT ? 1 : 0) - (a === MUSIC_INPUT ? 1 : 0));
 }
+/** Every source on a scene's list: the ones added by hand, else its default list (all live when it goes on air). */
+export const sceneSources = (cfg: HubConfig, scene: string, audio: AudioInput[]) =>
+  manualSources(cfg, scene) ? audio.filter((a) => onScene(cfg, scene, a.name)).map((a) => a.name).concat(manualSources(cfg, scene)!.filter((n) => !audio.some((a) => a.name === n))) : recommendedSources(cfg, scene, audio);
 
 /** The scene groups plus "Single cameras" (one scene per camera in the list). */
 export const sceneGroups = (cfg: HubConfig) => [
@@ -206,60 +206,57 @@ const SOUND_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audi
 export const isSoundSource = (a: { name: string; kind: string }) =>
   a.name.startsWith("LOS6 Comms") || a.name === CASTER_MIC_INPUT || a.name === GAME_SOUND_INPUT || a.name === MUSIC_INPUT || (!a.name.startsWith("LOS6") && SOUND_KIND.test(a.kind));
 
+/** Sound a scene brings itself (names as lib/setup.ts makes them): a team's comms, the trailer, the toss fight. */
+const SCENE_OWN: Record<string, string[]> = { Trailer: ["LOS6 Trailer"], "Toss Fight": ["LOS6 Overlay · Toss Fight"] };
+export const ownSound = (scene: string, input: string) => {
+  const team = /^LOS6 Comms · Team ([AB])$/.exec(input)?.[1];
+  return team ? commsTeam(scene) === team : !!SCENE_OWN[currentSceneName(scene)]?.includes(input);
+};
+/** The replay players: the replay code keeps them muted, scenes leave them alone. */
+const isReplayPlayer = (n: string) => n.startsWith("LOS6 Replay Player");
+/** Hub sources with no sound of their own (cameras, frames, graphics): listed, but not switched unless added somewhere. */
+export const isSilentSource = (n: string) => /^LOS6 (Cam|Frame|Overlay|Game Placeholder)\b/.test(n) && n !== "LOS6 Overlay · Toss Fight";
+/** Whether scenes switch this input: every source but the replay players and the silent hub pages (unless one was added to a scene). */
+export const isSwitched = (cfg: HubConfig, n: string) =>
+  !isReplayPlayer(n) && (!isSilentSource(n) || Object.values(cfg.sceneManual ?? {}).some((l) => l.includes(n)));
+/** The sources worth listing on a scene: everything OBS has but the replay players. */
+export const listedSources = (audio: AudioInput[]) => audio.filter((a) => !isReplayPlayer(a.name));
+
 /** The team whose comms a scene carries (Team A · In game, Team A · Room…). */
 export const commsTeam = (scene: string) => /^Team ([AB]) · /.exec(currentSceneName(scene))?.[1] ?? null;
 
-/** A scene set up by hand: the sources added to it (undefined: it follows the roles). */
+/** A scene set up by hand: the sources added to it (undefined: its default list, from the roles). */
 export const manualSources = (cfg: HubConfig, scene: string) => cfg.sceneManual?.[scene];
 /** Whether an input is one of a hand-set scene's sources (set "always live" in the Sound grid counts as added). */
 export const onScene = (cfg: HubConfig, scene: string, input: string) =>
   !!cfg.sceneManual?.[scene]?.includes(input) || cfg.sceneInputs?.[scene]?.[input] === true;
 
-/** Whether an input will be live on a scene: its own setting, else its role's (null: the scene leaves it alone). */
-export function inputWanted(cfg: HubConfig, scene: string, a: AudioInput): boolean | null {
-  if (manualSources(cfg, scene)) {
-    if (onScene(cfg, scene, a.name)) return inputOverride(cfg, scene, a.name) ?? true;
-    return isSoundSource(a) ? false : null;
-  }
+/** The default plan: its own setting, the scene's own sound, else its role's ("Leave alone" sources: muted). */
+function autoWanted(cfg: HubConfig, scene: string, a: AudioInput): boolean {
   const o = inputOverride(cfg, scene, a.name);
   if (o !== undefined) return o;
-  // a team's comms: live on its own scenes (they're part of them), else left alone (a hand-set scene may have muted them)
-  const comms = /^LOS6 Comms · Team ([AB])$/.exec(a.name)?.[1];
-  if (comms) return commsTeam(scene) === comms ? true : null;
+  if (ownSound(scene, a.name)) return true;
   const r = roleOf(cfg, a);
-  return r === "none" ? null : sceneAudio(cfg, scene)[r];
+  return r === "none" ? false : sceneAudio(cfg, scene)[r];
+}
+
+/** Whether an input will be live on a scene: its own setting, else its role's (null: the scene leaves it alone). */
+export function inputWanted(cfg: HubConfig, scene: string, a: AudioInput): boolean | null {
+  if (!isSwitched(cfg, a.name)) return null;
+  if (manualSources(cfg, scene)) return onScene(cfg, scene, a.name) ? inputOverride(cfg, scene, a.name) ?? true : false;
+  return autoWanted(cfg, scene, a);
 }
 
 /** Inputs to unmute and to mute for a scene. */
 export function audioPlan(cfg: HubConfig, scene: string, audio: AudioInput[]) {
-  const want = sceneAudio(cfg, scene);
+  // a strict allow-list: the scene's sources as set, every other switched source muted (a held caster mic stays muted)
   const on: string[] = [], off: string[] = [];
-  if (manualSources(cfg, scene)) {
-    // set up by hand: its sources as set, every other sound source muted (a held caster mic stays muted)
-    for (const a of audio) {
-      const w = inputWanted(cfg, scene, a);
-      if (w === null) continue;
-      const live = w && !(roleOf(cfg, a) === "casters" && castersHeld);
-      if (live && a.muted) on.push(a.name);
-      if (!live && !a.muted) off.push(a.name);
-    }
-    return { on, off };
-  }
   for (const a of audio) {
-    const r = roleOf(cfg, a);
-    // an input set for this scene by name: always live or always muted (a held caster mic stays muted)
-    const o = inputOverride(cfg, scene, a.name);
-    if (o !== undefined) {
-      const live = o && !(r === "casters" && castersHeld);
-      if (live && a.muted) on.push(a.name);
-      if (!live && !a.muted) off.push(a.name);
-      continue;
-    }
-    if (/^LOS6 Comms · /.test(a.name)) { const w = inputWanted(cfg, scene, a); if (w && a.muted) on.push(a.name); continue; }
-    if (r === "none") continue;
-    if (r === "casters" && castersHeld) { if (!a.muted) off.push(a.name); continue; }
-    if (want[r] && a.muted) on.push(a.name);
-    if (!want[r] && !a.muted) off.push(a.name);
+    const w = inputWanted(cfg, scene, a);
+    if (w === null) continue;
+    const live = w && !(roleOf(cfg, a) === "casters" && castersHeld);
+    if (live && a.muted) on.push(a.name);
+    if (!live && !a.muted) off.push(a.name);
   }
   return { on, off };
 }

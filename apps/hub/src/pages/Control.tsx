@@ -15,6 +15,7 @@ import { ask } from "../lib/confirm";
 import { offerUndo } from "../lib/undo";
 import { setCastersMuted } from "../lib/actions";
 import { holdCasters } from "../lib/sceneProfiles";
+import { allowedNow, useSceneGuard } from "../lib/sceneGuard";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
@@ -178,6 +179,7 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   const [config, setConfig] = useConfig();
   // the big camera in the game scenes: crowd ↔ casters, by the clock (every dashboard agrees)
   useCenterCam(obs, config, hub);
+  useSceneGuard(obs, config); // the scene on air plays only its own sources
   // Whenever camera/comms settings change (or OBS connects), point the OBS camera
   // sources at the current links, so switching a camera to VDO.Ninja just works.
   const camKey = JSON.stringify([config.cameras, config.comms, config.vdoPassword, config.overlayBase]);
@@ -763,7 +765,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         )}
       </nav>
       {pane && (() => { const ss = sceneSettings(pane, hub); return (
-        <ScenePane scene={pane} obs={obs} config={config} setConfig={setConfig} canSetUp settings={ss.node} note={ss.note} mixer={<Mixer obs={obs} compact />} onClose={() => setPane(null)} />
+        <ScenePane scene={pane} obs={obs} config={config} setConfig={setConfig} canSetUp settings={ss.node} note={ss.note} mixer={<Mixer obs={obs} config={config} compact />} onClose={() => setPane(null)} />
       ); })()}
       {(simOn || (simOpen && featureOn(hub.state, "simulator"))) && <SimulatorBar hub={hub} me={me ?? null} admin={admin} onClose={simOn ? undefined : () => setSimOpen(false)} />}
       <RunOfShow />
@@ -790,7 +792,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
         {on && <div data-goto="scenes"><SceneDeck obs={obs} hub={hub} config={config} setConfig={setConfig} hl={hl} /></div>}
         {on && <div data-goto="replays"><HighlightsPanel obs={obs} hl={hl} hub={hub} /></div>}
         {on && hasLos6 && <div data-goto="cameras"><Cameras obs={obs} config={config} hub={hub} /></div>}
-        {on && <div data-goto="mixer"><Mixer obs={obs} /></div>}
+        {on && <div data-goto="mixer"><Mixer obs={obs} config={config} /></div>}
         {!on && <p className="muted small">Without OBS (e.g. on your phone) the <b>Match</b> and <b>Graphics</b> parts still work.</p>}
       </>}
       {part === "sound" && <SoundGrid obs={obs} config={config} setConfig={setConfig} />}
@@ -1279,18 +1281,21 @@ const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audi
 const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LOS6 Comms") || a.name === CASTER_MIC_INPUT || a.name === MUSIC_INPUT || AUDIO_KIND.test(a.kind);
 
 /** The OBS mixer. compact: no card, no tools, only the real audio sources (the scene pane). */
-function Mixer({ obs, compact = false }: { obs: Obs; compact?: boolean }) {
+function Mixer({ obs, config, compact = false }: { obs: Obs; config: HubConfig; compact?: boolean }) {
   const { info } = obs;
   const [showAll, setShowAll] = useState(false);
   const [tools, setTools] = useState<string | null>(null);
   if (!info.audio.length) return null;
+  // the scene on air plays only its own sources: the others can't be switched on here (add them in its settings)
+  const blocked = (a: { name: string }) => !allowedNow(obs, config, a.name);
+  const blockedText = `Not on ${sceneLabel(info.program)}'s list of sources: add it in that scene's settings to switch it on`;
   const real = info.audio.filter(isRealAudio);
   const shown = showAll && !compact ? info.audio : real;
   if (compact) return (
     <div className="mixer mixer-compact">
       {shown.map((a) => (
-        <div key={a.name} className={`ch ${a.muted ? "is-muted" : ""}`}>
-          <button className="btn btn-icon btn-sm ch-mute" aria-pressed={a.muted} title={a.muted ? "Unmute" : "Mute"} aria-label={`${a.muted ? "Unmute" : "Mute"} ${a.name}`}
+        <div key={a.name} className={`ch ${a.muted ? "is-muted" : ""}${blocked(a) ? " is-blocked" : ""}`}>
+          <button className="btn btn-icon btn-sm ch-mute" aria-pressed={a.muted} disabled={a.muted && blocked(a)} title={blocked(a) ? blockedText : a.muted ? "Unmute" : "Mute"} aria-label={`${a.muted ? "Unmute" : "Mute"} ${a.name}`}
             onClick={() => obs.obs.call("SetInputMute", { inputName: a.name, inputMuted: !a.muted })}>
             {a.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           </button>
@@ -1320,8 +1325,8 @@ function Mixer({ obs, compact = false }: { obs: Obs; compact?: boolean }) {
       <div className="card-body">
         <div className="mixer">
           {shown.map((a) => (
-            <div key={a.name} className={`ch ${a.muted ? "is-muted" : ""}`}>
-              <button className="btn btn-icon btn-sm ch-mute" aria-pressed={a.muted} title={a.muted ? "Unmute" : "Mute"}
+            <div key={a.name} className={`ch ${a.muted ? "is-muted" : ""}${blocked(a) ? " is-blocked" : ""}`}>
+              <button className="btn btn-icon btn-sm ch-mute" aria-pressed={a.muted} disabled={a.muted && blocked(a)} title={blocked(a) ? blockedText : a.muted ? "Unmute" : "Mute"}
                 aria-label={`${a.muted ? "Unmute" : "Mute"} ${a.name}`}
                 onClick={() => obs.obs.call("SetInputMute", { inputName: a.name, inputMuted: !a.muted })}>
                 {a.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}

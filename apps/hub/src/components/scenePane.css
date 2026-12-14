@@ -37,3 +37,12 @@
 .sp-pane-autoplan { margin-top: 8px; }
 .sp-pane-autoplan .sp-pane-roles { margin-top: 6px; }
 .sp-pane-saveall { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sp-pane-add { display: grid; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.sp-pane-add-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sp-pane-add-head .input { max-width: 150px; font-size: 12.5px; padding-top: 3px; padding-bottom: 3px; }
+.sp-pane-addlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 260px; overflow: auto; }
+.sp-pane-addlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 8px; border: 1px solid transparent; }
+.sp-pane-addlist li .sp-pane-in { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.sp-pane-addlist li.is-rec { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.sp-pane-addlist li.is-rec svg { color: var(--accent); vertical-align: -1px; }
+.ch.is-blocked { opacity: .55; }

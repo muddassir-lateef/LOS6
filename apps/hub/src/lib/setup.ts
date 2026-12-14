@@ -14,6 +14,7 @@
 import type OBSWebSocket from "obs-websocket-js";
 import { camInputName, effectiveCameras, CASTER_MIC_INPUT, casterMicViewUrl, commsInputName, commsViewUrl, GAME_SOUND_INPUT, viewUrl, type HubConfig } from "./cameras";
 import { addMusic, applyMusicDuck, musicOn } from "./music";
+import { camSceneName } from "./sceneProfiles";
 import { CENTER_FADE_FILTER, CENTER_FADE_SCENE, FRAME_PREFIX, SCENE_PREFIX, SLOT_PREFIX } from "./obs";
 
 type Box = { x: number; y: number; w: number; h: number }; // fractions of the canvas
@@ -599,11 +600,28 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   }
   log(`Created ${framed.length} framed camera groups`);
 
+  // --- 4b. one scene per camera ("LOS6 · Cam · Cabin A · Back cam"): that camera full screen, the pop-ups and the
+  // clock on top, the music in it like every scene (its sound settings say whether it's live). Made first, so OBS
+  // lists them under the show's scenes. The camera is the same shared source as everywhere: no new connection.
+  const camScenes = [...effectiveCameras(cfg)].reverse();
+  for (const cam of camScenes) await obs.call("CreateScene", { sceneName: SCENE_PREFIX + camSceneName(cam.name) });
+  let musicFirst = false;
+  for (const cam of camScenes) {
+    const scene = SCENE_PREFIX + camSceneName(cam.name);
+    if (musicOn(cfg)) { await addMusic(obs, scene, cfg, musicFirst); musicFirst = true; }
+    await place(scene, await addSource(scene, camInputName(cam), null), FULL);
+    for (const overlay of TOP_LAYERS) await place(scene, await addSource(scene, OVERLAY_NAME[overlay], browser(cfg.overlayBase + OVERLAY_PATH[overlay])), FULL);
+    if (cfg.casterMic?.source === "vdo") {
+      await addSource(scene, CASTER_MIC_INPUT, { url: casterMicViewUrl(cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true });
+    }
+  }
+  log(`Created ${camScenes.length} single-camera scenes (Cam · …)`);
+
   // --- 5. layout scenes ---
   // OBS puts each new scene at the top of its list, so create them last-first. All of them exist
   // (empty) before any is filled: the Replay scene holds the Game scene, which is created after it.
   for (const layout of [...LAYOUTS].reverse()) await obs.call("CreateScene", { sceneName: SCENE_PREFIX + layout.name });
-  let musicMade = false;
+  let musicMade = musicFirst;
   for (const layout of [...LAYOUTS].reverse()) {
     const scene = SCENE_PREFIX + layout.name;
     // On top of every scene: the poll, the lower third and the Pakistan-time clock (one shared

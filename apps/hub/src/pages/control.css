@@ -1596,3 +1596,14 @@ button.gn-tag { cursor: pointer; }
 .cab-prev { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: #000; }
 .cab-prev iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
 @media (max-width: 900px) { .cab-live { grid-template-columns: 1fr; } }
+/* Live → Sound: saved sound setups */
+.sp-presets { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.sp-presets-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.sp-presets-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sp-presets-list li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 8px; }
+.sp-presets-list li.is-default { background: var(--accent-soft); }
+.sp-presets-list .is-on { color: var(--accent); }
+.sp-presets-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-presets-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sp-presets-save .input { max-width: 240px; }
+.sp-presets-save label { display: inline-flex; align-items: center; gap: 4px; }

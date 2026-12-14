@@ -9,18 +9,18 @@
 //   Mixer now      the OBS mixer, to fix a level on the spot
 // A preview of the scene's overlay can be shown on demand.
 
-import { Eye, Headset, Play, RotateCcw, Settings2, Volume2, VolumeX, X } from "lucide-react";
+import { Eye, Headset, Play, Plus, RotateCcw, Save, Settings2, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { goToScene, sceneLabel } from "../lib/actions";
-import type { HubConfig } from "../lib/cameras";
-import type { Obs } from "../lib/obs";
+import { CASTER_MIC_INPUT, commsInputName, GAME_SOUND_INPUT, MUSIC_INPUT, type HubConfig } from "../lib/cameras";
+import { savePreset } from "../lib/soundPresets";
+import type { AudioInput, Obs } from "../lib/obs";
 import { COMMS_SCENES } from "../lib/setup";
-import { inputOverride, inputWanted, ROLE_LABEL, roleOf, ROLES, sceneAudio, sceneInfo, type AudioRole } from "../lib/sceneProfiles";
+import { inputOverride, isSoundSource, manualSources, onScene, recommendedSources, resetSceneSound, ROLE_LABEL, ROLES, sceneAudio, sceneInfo, sceneSoundChanged, sceneVolume, type AudioRole } from "../lib/sceneProfiles";
 import { SITE_URL } from "../lib/site";
 import "./scenePane.css";
 
-const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audio|ffmpeg_source|vlc_source)/;
 
 /** Opens the pane for a scene (from anywhere on the dashboard). */
 export const openScenePane = (scene: string) => dispatchEvent(new CustomEvent("los6:scene-pane", { detail: scene }));
@@ -44,25 +44,53 @@ export function ScenePane({ scene, obs, config, setConfig, canSetUp, settings, n
 
   const want = sceneAudio(config, scene);
   const auto = config.autoAudio !== false;
-  const inputs = on ? obs.info.audio.filter((a) => a.name.startsWith("LOS6 Comms") || a.name === "LOS6 Caster Mic" || a.name === "LOS6 Game Sound" || a.name === "LOS6 Music" || (!a.name.startsWith("LOS6") && AUDIO_KIND.test(a.kind))) : [];
+  const comms = COMMS_SCENES[scene];
+  // OBS's sound sources; without OBS, the hub's own three (their names are known)
+  const inputs: AudioInput[] = on ? obs.info.audio.filter(isSoundSource)
+    : [MUSIC_INPUT, CASTER_MIC_INPUT, GAME_SOUND_INPUT].map((name) => ({ name, kind: "", muted: false, volumeDb: -20 }));
+  const list = manualSources(config, scene);
+  const added = list ? inputs.filter((a) => onScene(config, scene, a.name)).map((a) => a.name)
+    .concat(list.filter((n) => !inputs.some((a) => a.name === n))) : [];
+  const recommended = recommendedSources(config, scene, inputs, comms ? [commsInputName(comms)] : []);
   const save = (next: HubConfig) => {
     setConfig(next);
     // the scene on air: its audio changes now
     if (onAir && next.autoAudio !== false) import("../lib/actions").then((m) => m.applySceneAudio(obs, next, scene)).catch(() => {});
   };
   const setRole = (r: AudioRole, v: boolean) => save({ ...config, sceneAudio: { ...config.sceneAudio, [scene]: { ...config.sceneAudio?.[scene], [r]: v } } });
-  const setInput = (name: string, v: "role" | "live" | "muted") => {
-    const cur = { ...config.sceneInputs?.[scene] };
-    if (v === "role") delete cur[name]; else cur[name] = v === "live";
-    save({ ...config, sceneInputs: { ...config.sceneInputs, [scene]: cur } });
+  const fader = (n: string) => obs.info.audio.find((a) => a.name === n)?.volumeDb;
+  /** Adds sources to this scene (it's then set up by hand), each live at a level: the music's usual one, else its fader now. */
+  const add = (names: string[]) => {
+    const sv = { ...config.sceneVolumes?.[scene] };
+    for (const n of names) if (sv[n] === undefined && n !== MUSIC_INPUT) { const f = fader(n); if (f !== undefined && f > -100) sv[n] = Math.round(f * 2) / 2; }
+    save({ ...config, sceneManual: { ...config.sceneManual, [scene]: [...new Set([...(list ?? []), ...names])] }, sceneVolumes: { ...config.sceneVolumes, [scene]: sv } });
   };
-  const reset = () => {
-    const { [scene]: _a, ...sa } = config.sceneAudio ?? {};
-    const { [scene]: _b, ...si } = config.sceneInputs ?? {};
-    save({ ...config, sceneAudio: sa, sceneInputs: si });
+  const remove = (n: string) => {
+    const si = { ...config.sceneInputs?.[scene] }; delete si[n];
+    const sv = { ...config.sceneVolumes?.[scene] }; delete sv[n];
+    save({ ...config, sceneManual: { ...config.sceneManual, [scene]: (list ?? []).filter((x) => x !== n) }, sceneInputs: { ...config.sceneInputs, [scene]: si }, sceneVolumes: { ...config.sceneVolumes, [scene]: sv } });
   };
-  const changed = !!config.sceneAudio?.[scene] || Object.keys(config.sceneInputs?.[scene] ?? {}).length > 0;
-  const comms = COMMS_SCENES[scene];
+  const setLive = (n: string, live: boolean) => save({ ...config, sceneInputs: { ...config.sceneInputs, [scene]: { ...config.sceneInputs?.[scene], [n]: live } } });
+  /** This scene's level for a source (null: leave its fader alone), saved and set at once if it's on air. */
+  const setLevel = (name: string, db: number | null) => {
+    const cur = { ...config.sceneVolumes?.[scene] };
+    if (db === null) delete cur[name]; else cur[name] = db;
+    save({ ...config, sceneVolumes: { ...config.sceneVolumes, [scene]: cur } });
+    if (onAir && db !== null) obs.obs.call("SetInputVolume", { inputName: name, inputVolumeDb: db }).catch(() => {});
+  };
+  const reset = () => save(resetSceneSound(config, scene));
+  const changed = sceneSoundChanged(config, scene);
+  const [pick, setPick] = useState("");
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => { setSaved(null); setPick(""); }, [scene]);
+  const saveAll = () => {
+    const name = config.soundDefault || "My scene sound";
+    setConfig(savePreset(config, name, on ? obs.info.audio : null, true));
+    setSaved(`Saved every scene's sound as “${name}” (the default). Kept through a tournament reset; load or rename it in Live → Sound.`);
+  };
+  const label = (n: string) => (n === MUSIC_INPUT ? "Music" : n);
+  const notAdded = recommended.filter((n) => !added.includes(n));
+  const others = inputs.map((a) => a.name).filter((n) => !added.includes(n) && !recommended.includes(n));
 
   // straight under <body>: an animated parent would otherwise pin the panel inside the page instead of the screen's edge
   return createPortal(
@@ -96,41 +124,77 @@ export function ScenePane({ scene, obs, config, setConfig, canSetUp, settings, n
         </section>
 
         <section className="sp-pane-sec">
-          <h3>Audio on this scene</h3>
-          {!auto && <p className="small sp-pane-warn">Mics follow scenes is off (Scenes card): this plan is saved, but nothing switches by itself until it's on again.</p>}
-          <p className="muted xs">What's live when {scene} goes on air. Saved for every dashboard at once, and used on every cut to it. Levels, fades, the transition and every scene at once: <b>Live → Sound</b>.</p>
-          <div className="sp-pane-roles">
-            {ROLES.map((r) => (
-              <button key={r} className={`btn btn-sm toggle ${want[r] ? "btn-on" : ""}`} aria-pressed={want[r]} disabled={!canSetUp} onClick={() => setRole(r, !want[r])}>
-                <span className="dot" /> {ROLE_LABEL[r]} {want[r] ? "live" : "muted"}
-              </button>
-            ))}
-          </div>
-          {comms && <p className="muted xs"><Headset size={12} /> Team {comms}'s comms are part of this scene itself.</p>}
-          {inputs.length > 0 && (
-            <>
-              <p className="muted xs">Each input, or an exception just for this scene:</p>
-              <ul className="sp-pane-inputs">
-                {inputs.map((a) => {
-                  const o = inputOverride(config, scene, a.name);
-                  const r = roleOf(config, a);
-                  const live = inputWanted(config, scene, a);
-                  return (
-                    <li key={a.name} className={o !== undefined ? "is-set" : ""}>
-                      <span className="sp-pane-in" title={a.name}>{live === null ? <span className="muted">·</span> : live ? <Volume2 size={13} /> : <VolumeX size={13} />} {a.name}</span>
-                      <select className="select" value={o === undefined ? "role" : o ? "live" : "muted"} disabled={!canSetUp} aria-label={`${a.name} on ${scene}`} onChange={(e) => setInput(a.name, e.target.value as "role" | "live" | "muted")}>
-                        <option value="role">{r === "none" ? "Leave alone" : `As ${ROLE_LABEL[r].toLowerCase()} (${want[r] ? "live" : "muted"})`}</option>
-                        <option value="live">Always live here</option>
-                        <option value="muted">Always muted here</option>
-                      </select>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
+          <h3>Sources on this scene</h3>
+          {!auto && <p className="small sp-pane-warn">Mics follow scenes is off (Scenes card): this is saved, but nothing switches by itself until it's on again.</p>}
+          <p className="muted xs">
+            Add the sound sources {scene} uses, then set each one just for this scene: live or muted, and its level. When {scene} goes on air
+            only these play; every other source is muted. Saved for every dashboard as you go.
+          </p>
+          {!list && <p className="small sp-pane-auto">Nothing added yet: until you add a source, {scene} uses the automatic plan ({recommended.length ? recommended.map(label).join(", ") : "nothing"} live).</p>}
+          {list && !added.length && <p className="small sp-pane-warn">No sources: {scene} goes on air silent. Add one below, or go back to the default.</p>}
+          {added.length > 0 && (
+            <ul className="sp-pane-levels">
+              {added.map((n) => {
+                const live = inputOverride(config, scene, n) ?? true;
+                const v = sceneVolume(config, scene, n);
+                const own = config.sceneVolumes?.[scene]?.[n] !== undefined;
+                const missing = !inputs.some((a) => a.name === n);
+                return (
+                  <li key={n} className={live ? "is-set" : ""}>
+                    <button className={`btn btn-ghost btn-icon btn-sm`} aria-pressed={live} disabled={!canSetUp} onClick={() => setLive(n, !live)}
+                      title={live ? "Live on this scene (click: muted here)" : "Muted on this scene (click: live)"} aria-label={`${n}: ${live ? "live" : "muted"}`}>
+                      {live ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                    </button>
+                    <span className="sp-pane-in" title={missing ? `${n} isn't in OBS right now` : n}>{label(n)}{missing && <span className="muted xs"> (not in OBS)</span>}</span>
+                    {v === undefined ? (
+                      <button className="btn btn-ghost btn-sm" disabled={!canSetUp} onClick={() => setLevel(n, Math.round(fader(n) ?? -20))} title="Its fader is left where it is: click to give it a level on this scene">Set a level</button>
+                    ) : (
+                      <span className="sp-pane-lv">
+                        <input type="range" min={-60} max={0} step={0.5} value={v} disabled={!canSetUp || !live} aria-label={`${n} level on ${scene}`} onChange={(e) => setLevel(n, Number(e.target.value))} />
+                        <span className="mono xs sp-pane-db">{v.toFixed(1)} dB{n === MUSIC_INPUT && !own ? " (usual)" : ""}</span>
+                      </span>
+                    )}
+                    <button className="btn btn-ghost btn-icon btn-sm" disabled={!canSetUp} onClick={() => remove(n)} aria-label={`Remove ${n} from ${scene}`} title="Take it off this scene (muted here)"><X size={14} /></button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          {!on && <p className="muted xs">Connect to OBS to set single inputs and see the mixer.</p>}
-          {canSetUp && changed && <button className="btn btn-ghost btn-sm" onClick={reset}><RotateCcw size={14} /> Back to the default for {scene}</button>}
+          {canSetUp && notAdded.length > 0 && (
+            <div className="sp-pane-rec">
+              <span className="muted xs">Recommended:</span>
+              {notAdded.map((n) => <button key={n} className="btn btn-sm" onClick={() => add([n])} title={`Add ${n} to ${scene}`}><Plus size={13} /> {label(n)}</button>)}
+              {notAdded.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => add(notAdded)}>Add all</button>}
+            </div>
+          )}
+          {canSetUp && others.length > 0 && (
+            <div className="sp-pane-rec">
+              <select className="select" value={pick} aria-label="Another source to add" onChange={(e) => setPick(e.target.value)}>
+                <option value="">Another source…</option>
+                {others.map((n) => <option key={n} value={n}>{label(n)}</option>)}
+              </select>
+              <button className="btn btn-sm" disabled={!pick} onClick={() => { add([pick]); setPick(""); }}><Plus size={13} /> Add</button>
+            </div>
+          )}
+          {comms && <p className="muted xs"><Headset size={12} /> Team {comms}'s comms belong to this scene: add “{commsInputName(comms)}” to hear them.</p>}
+          {!list && (
+            <details className="sp-pane-autoplan">
+              <summary className="xs">The automatic plan (by role)</summary>
+              <div className="sp-pane-roles">
+                {ROLES.map((r) => (
+                  <button key={r} className={`btn btn-sm toggle ${want[r] ? "btn-on" : ""}`} aria-pressed={want[r]} disabled={!canSetUp} onClick={() => setRole(r, !want[r])}>
+                    <span className="dot" /> {ROLE_LABEL[r]} {want[r] ? "live" : "muted"}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+          {!on && <p className="muted xs">Connect to OBS to see every source (only the hub's own three are listed now) and the mixer.</p>}
+          <div className="sp-pane-saveall">
+            {canSetUp && changed && <button className="btn btn-ghost btn-sm" onClick={reset}><RotateCcw size={14} /> Back to {config.soundDefault ? `“${config.soundDefault}”` : "the default"}</button>}
+            {canSetUp && <button className="btn btn-primary btn-sm" onClick={saveAll} title="Saves every scene's sound (and the OBS faders) as your default sound setup, kept through a tournament reset"><Save size={14} /> Save sound for all scenes</button>}
+          </div>
+          {saved && <p className="muted xs" role="status">{saved}</p>}
         </section>
 
         {on && (

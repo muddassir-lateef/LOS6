@@ -22,3 +22,18 @@
 @media (min-width: 1500px) { body:has(.scene-pane) .dash-main { padding-right: 464px; } }
 
 .sp-pane-what { margin: 0; padding: 8px 10px; border-radius: var(--r); background: var(--surface-2); color: var(--text-2); }
+.sp-pane-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sp-pane-levels li { display: grid; grid-template-columns: minmax(0, 120px) minmax(80px, 1fr) auto auto; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; }
+.sp-pane-levels li.is-set { background: var(--accent-soft); }
+.sp-pane-levels .sp-pane-in { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.sp-pane-levels input[type="range"] { width: 100%; }
+.sp-pane-db { white-space: nowrap; }
+.sp-pane-levels li { grid-template-columns: auto minmax(0, 1fr) minmax(120px, 1.3fr) auto; }
+.sp-pane-lv { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sp-pane-lv input[type="range"] { flex: 1; min-width: 60px; }
+.sp-pane-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.sp-pane-rec .select { max-width: 220px; font-size: 12.5px; }
+.sp-pane-auto { padding: 6px 8px; border-radius: 8px; border: 1px dashed var(--line); }
+.sp-pane-autoplan { margin-top: 8px; }
+.sp-pane-autoplan .sp-pane-roles { margin-top: 6px; }
+.sp-pane-saveall { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }

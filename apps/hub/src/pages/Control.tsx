@@ -20,7 +20,7 @@ import { Wordmark } from "../components/Brand";
 import { motion, TabPanel } from "../components/Motion";
 import { displayName, isFullAdmin, isFundKeeper, supabase, type Auth } from "../lib/auth";
 import type { Registration } from "../lib/registration";
-import { camerasByRoom, camInputName, CASTER_MIC_INPUT, effectiveCameras, monitorViewUrl, useConfig, type HubConfig } from "../lib/cameras";
+import { camerasByRoom, camInputName, CASTER_MIC_INPUT, effectiveCameras, monitorViewUrl, MUSIC_INPUT, useConfig, type HubConfig } from "../lib/cameras";
 import { useSeats } from "../lib/seats";
 import { CENTER_SECS, CENTER_SLOT, centerOf, useCenterCam } from "../lib/centerCam";
 import { screenshot, useObs, SCENE_PREFIX, type Obs } from "../lib/obs";
@@ -1276,7 +1276,7 @@ function OverlayControls({ hub, only }: { hub: Hub; only?: OverlayPart[] }) {
 // Real audio: devices, desktop/app capture, media files. Browser sources (our overlays and
 // the silent camera feeds) and video captures also get a mixer channel in OBS; hide those.
 const AUDIO_KIND = /^(wasapi_|coreaudio_|pulse_|alsa_|jack_|sndio_|pipewire_audio|ffmpeg_source|vlc_source)/;
-const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LOS6 Comms") || a.name === CASTER_MIC_INPUT || AUDIO_KIND.test(a.kind);
+const isRealAudio = (a: { name: string; kind: string }) => a.name.startsWith("LOS6 Comms") || a.name === CASTER_MIC_INPUT || a.name === MUSIC_INPUT || AUDIO_KIND.test(a.kind);
 
 /** The OBS mixer. compact: no card, no tools, only the real audio sources (the scene pane). */
 function Mixer({ obs, compact = false }: { obs: Obs; compact?: boolean }) {

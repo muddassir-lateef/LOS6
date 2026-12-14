@@ -69,6 +69,12 @@ export type HubConfig = {
   sceneAudio?: Record<string, Partial<Record<"casters" | "game" | "music", boolean>>>;
   /** Per-scene, per-input exceptions to the roles: scene label → OBS input name → always live (true) or muted (false). */
   sceneInputs?: Record<string, Record<string, boolean>>;
+  /**
+   * Scenes set up by hand (the scene pane's "Sources on this scene"): scene label → the OBS inputs added to it. On such
+   * a scene only those are live (each live or muted and at its level per sceneInputs / sceneVolumes); every other
+   * sound source is muted. A scene not in here follows the roles (the automatic plan).
+   */
+  sceneManual?: Record<string, string[]>;
   /** Switching a scene also sets the mics (default on). */
   autoAudio?: boolean;
   /** Per-scene volume: scene label → OBS input name → dB, set when the scene goes on air (missing: the fader is left alone). */
@@ -93,7 +99,19 @@ export type HubConfig = {
   replayPip?: boolean;
   /** ...or, with "casters", the casters' camera (the Desk slot) instead. */
   replayCornerCam?: "game" | "casters";
+  /**
+   * Saved sound setups (Live → Sound → Saved sound setups): a copy of every sound setting above plus the OBS fader
+   * levels, to load back later. Kept in hub_config, which a tournament reset never touches.
+   */
+  soundPresets?: SoundPreset[];
+  /** The saved setup that "Back to the default" goes back to (missing: the hub's built-in defaults). */
+  soundDefault?: string;
 };
+
+/** The settings a saved sound setup holds (lib/soundPresets.ts). */
+export const SOUND_KEYS = ["audioRoles", "sceneAudio", "sceneInputs", "sceneVolumes", "sceneFades", "sceneTransitions", "sceneManual", "autoAudio", "music"] as const;
+export type SoundSettings = Pick<HubConfig, (typeof SOUND_KEYS)[number]>;
+export type SoundPreset = { name: string; savedAt: string; sound: SoundSettings; faders?: Record<string, number> };
 
 export const DEFAULT_CASTER_MIC = { source: "pc" as const, streamId: "los6_castermic" };
 /** OBS input for the VDO.Ninja caster mic, and for the game's own sound (Application Audio Capture). */

@@ -10,13 +10,14 @@
 
 import { AlertTriangle, ListChecks, Play, RotateCcw, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
 import { SceneHelp } from "./SceneHelp";
+import { SoundPresets } from "./SoundPresets";
 import { useMemo, useRef, useState } from "react";
 import { applySceneAudio, goToScene, sceneLabel } from "../lib/actions";
 import type { HubConfig } from "../lib/cameras";
 import { levelsOf, useTick } from "../lib/meters";
 import type { AudioInput, Obs } from "../lib/obs";
 import {
-  audioPlan, FADES, inputOverride, inputWanted, REPLAY_LABEL, ROLE_LABEL, roleOf, ROLES, SCENE_GROUPS, sceneAudio, sceneFade,
+  audioPlan, FADES, inputOverride, inputWanted, manualSources, REPLAY_LABEL, resetSceneSound, ROLE_LABEL, roleOf, ROLES, sceneAudio, sceneFade, sceneGroups, sceneSoundChanged,
   sceneTransition, sceneVolume, TRANSITION_LABEL, type AudioRole, type SceneTransition,
 } from "../lib/sceneProfiles";
 import { offerUndo } from "../lib/undo";
@@ -65,10 +66,10 @@ function warnings(cfg: HubConfig, inputs: AudioInput[], transitions: string[]) {
     if (loud.length) w.push(`Music is loud under the game on ${s} (${loud.map((a) => a.name).join(", ")}): keep it around -30 dB or lower.`);
   }
   for (const a of inputs.filter((x) => DESKTOP.test(x.kind))) {
-    const on = SCENE_GROUPS.flatMap((g) => g.scenes).filter((s) => inputOverride(cfg, s, a.name) === true);
+    const on = sceneGroups(cfg).flatMap((g) => g.scenes).filter((s) => inputOverride(cfg, s, a.name) === true);
     if (on.length) w.push(`${a.name} is set live on ${on.length} scene${on.length === 1 ? "" : "s"}: it would put Discord and system sounds on stream.`);
   }
-  const wantsStinger = SCENE_GROUPS.flatMap((g) => g.scenes).some((s) => sceneTransition(cfg, s) === "stinger");
+  const wantsStinger = sceneGroups(cfg).flatMap((g) => g.scenes).some((s) => sceneTransition(cfg, s) === "stinger");
   if (transitions.length && wantsStinger && !transitions.some((t) => /stinger/i.test(t))) w.push("OBS has no LOS6 Stinger yet (Setup → Stinger transition): scenes set to it use OBS's current transition.");
   return w;
 }
@@ -90,7 +91,8 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
     if (on && scenes.includes(program)) void applySceneAudio(obs, next, program);
     offerUndo(text, () => { setConfig(was); if (on && scenes.includes(program)) void applySceneAudio(obs, was, program); });
   };
-  const all = SCENE_GROUPS.flatMap((g) => g.scenes);
+  const groups = sceneGroups(config);
+  const all = groups.flatMap((g) => g.scenes);
 
   const setRole = (scene: string, r: AudioRole, v: boolean) =>
     change({ ...config, sceneAudio: { ...config.sceneAudio, [scene]: { ...config.sceneAudio?.[scene], [r]: v } } }, `${scene}: ${ROLE_LABEL[r]} ${v ? "live" : "muted"}`, [scene]);
@@ -110,11 +112,8 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
     change({ ...config, sceneTransitions: { ...config.sceneTransitions, ...Object.fromEntries(scenes.filter((s) => s !== REPLAY_LABEL).map((s) => [s, t])) } }, `${scenes.length === 1 ? scenes[0] : "Every scene"}: ${TRANSITION_LABEL[t]}`, []);
   const setInputRole = (input: string, r: AudioRole | "none") =>
     change({ ...config, audioRoles: { ...config.audioRoles, [input]: r } }, `${input} is ${r === "none" ? "left alone" : ROLE_LABEL[r].toLowerCase()}`, all);
-  const resetScene = (scene: string) => {
-    const drop = <T,>(o: Record<string, T> | undefined) => { const { [scene]: _x, ...rest } = o ?? {}; return rest; };
-    change({ ...config, sceneAudio: drop(config.sceneAudio), sceneInputs: drop(config.sceneInputs), sceneVolumes: drop(config.sceneVolumes), sceneFades: drop(config.sceneFades), sceneTransitions: drop(config.sceneTransitions) }, `${scene}: back to the defaults`, [scene]);
-  };
-  const changed = (s: string) => !!(config.sceneAudio?.[s] || Object.keys(config.sceneInputs?.[s] ?? {}).length || Object.keys(config.sceneVolumes?.[s] ?? {}).length || config.sceneFades?.[s] || config.sceneTransitions?.[s]);
+  const resetScene = (scene: string) => change(resetSceneSound(config, scene), `${scene}: back to ${config.soundDefault ? `“${config.soundDefault}”` : "the defaults"}`, [scene]);
+  const changed = (s: string) => sceneSoundChanged(config, s);
 
   const go = (s: string) => { setErr(null); goToScene(obs, config, s).catch((e) => setErr((e as Error).message)); };
   const checked = check && on ? sceneCheck(config, check, obs.info.audio, obs.info.program) : null;
@@ -130,6 +129,7 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
           every cut to that scene. A cell <b>follows its role</b> (faint) unless you set it <b>always live</b> or <b>always muted</b> there (click to cycle).
           A level is optional: empty leaves that fader where it is. To and from <b>Replay</b> it's always a plain cut (replays need it).
         </p>
+        <SoundPresets obs={obs} config={config} setConfig={setConfig} />
         {!on && <p className="small sp-pane-warn">Connect to OBS (On air) to see every audio input. The roles, fades and transitions can be set now.</p>}
         {warn.length > 0 && (
           <ul className="sg-warn" aria-label="Worth a look">
@@ -190,7 +190,7 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
                 })}
               </tr>
             </thead>
-            {SCENE_GROUPS.map((g) => (
+            {groups.map((g) => (
               <tbody key={g.title}>
                 <tr className="sg-group"><th colSpan={6 + inputs.length}>{g.title} <span className="muted xs">{g.hint}</span></th></tr>
                 {g.scenes.map((s) => {
@@ -203,7 +203,7 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
                         <span className="sg-acts">
                           {on && program !== s && !isReplay && <button className="btn btn-ghost btn-icon btn-sm" title={`Put ${s} on air`} aria-label={`Put ${s} on air`} onClick={() => go(s)}><Play size={13} /></button>}
                           {on && <button className="btn btn-ghost btn-icon btn-sm" title="What would change if it went on air now" aria-label={`Check ${s}`} onClick={() => setCheck(s)}><ListChecks size={13} /></button>}
-                          {changed(s) && <button className="btn btn-ghost btn-icon btn-sm" title="Back to the defaults" aria-label={`Reset ${s}`} onClick={() => resetScene(s)}><RotateCcw size={13} /></button>}
+                          {changed(s) && <button className="btn btn-ghost btn-icon btn-sm" title={config.soundDefault ? `Back to “${config.soundDefault}”` : "Back to the defaults"} aria-label={`Reset ${s}`} onClick={() => resetScene(s)}><RotateCcw size={13} /></button>}
                         </span>
                       </th>
                       <td>
@@ -218,7 +218,9 @@ export function SoundGrid({ obs, config, setConfig }: { obs: Obs; config: HubCon
                           {FADES.map((f) => <option key={f} value={f}>{fadeText(f)}</option>)}
                         </select>
                       </td>
-                      {ROLES.map((r) => (
+                      {manualSources(config, s) ? (
+                        <td colSpan={ROLES.length}><span className="muted xs" title="Its sources are added by hand in its settings (the gear on the Scenes card): only those play">Set up by hand</span></td>
+                      ) : ROLES.map((r) => (
                         <td key={r}>
                           <button className={`sg-role-btn${want[r] ? " is-on" : ""}`} aria-pressed={want[r]} title={`${ROLE_LABEL[r]} on ${s}: ${want[r] ? "live" : "muted"} (click to switch)`} onClick={() => setRole(s, r, !want[r])}>
                             {want[r] ? "Live" : "Off"}

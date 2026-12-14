@@ -13,7 +13,7 @@ import { applySceneAudio, broadcastActions, sceneLabel, type ReplayControls } fr
 import type { HubConfig } from "../lib/cameras";
 import { SCENE_PREFIX, type Obs } from "../lib/obs";
 import { COMMS_SCENES } from "../lib/setup";
-import { guessRole, ROLE_LABEL, roleOf, ROLES, SCENE_GROUPS, sceneAudio, type AudioRole } from "../lib/sceneProfiles";
+import { guessRole, ROLE_LABEL, roleOf, ROLES, CAM_SCENE, sceneAudio, sceneGroups, type AudioRole } from "../lib/sceneProfiles";
 import type { useHubState } from "../lib/state";
 import { bindings, shortcutFor } from "../lib/shortcuts";
 import { HelpLink } from "../components/HelpDrawer";
@@ -47,7 +47,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
 
   // The deck: LOS6 scenes in show order by group, then anything else in OBS.
   const have = new Set(info.scenes.filter((s) => s.startsWith(SCENE_PREFIX)).map(sceneLabel));
-  const groups = SCENE_GROUPS.map((g) => ({ ...g, scenes: g.scenes.filter((s) => have.has(s)) })).filter((g) => g.scenes.length);
+  const groups = sceneGroups(config).map((g) => ({ ...g, scenes: g.scenes.filter((s) => have.has(s)) })).filter((g) => g.scenes.length);
   const grouped = new Set(groups.flatMap((g) => g.scenes));
   const others = info.scenes.filter((s) => !grouped.has(sceneLabel(s)) || !s.startsWith(SCENE_PREFIX));
   if (others.length) groups.push({ title: "Other scenes", hint: "Your own scenes in OBS", scenes: others.map((s) => (s.startsWith(SCENE_PREFIX) ? sceneLabel(s) : s)) });
@@ -114,7 +114,7 @@ export function SceneDeck({ obs, hub, config, setConfig, hl, canSetUp = true }: 
               {g.scenes.map((label) => {
                 const i = order.indexOf(label);
                 const isProg = label === program || (!going && !label.startsWith(SCENE_PREFIX) && info.program === label);
-                const Icon = SCENE_ICON[label] ?? LayoutGrid;
+                const Icon = SCENE_ICON[label] ?? (label.startsWith(CAM_SCENE) ? Video : LayoutGrid);
                 const want = sceneAudio(config, label);
                 const ours = have.has(label);
                 return (

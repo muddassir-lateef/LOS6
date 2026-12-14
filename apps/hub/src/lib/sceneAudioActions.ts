@@ -5,7 +5,7 @@
 import type { BroadcastAction } from "./actions";
 import { supabase } from "./auth";
 import type { HubConfig } from "./cameras";
-import { FADES, REPLAY_LABEL, ROLE_LABEL, ROLES, SCENE_GROUPS, sceneAudio, sceneFade, sceneTransition, TRANSITION_LABEL, type AudioRole, type SceneTransition } from "./sceneProfiles";
+import { FADES, REPLAY_LABEL, ROLE_LABEL, ROLES, sceneAudio, sceneGroups, sceneFade, sceneTransition, TRANSITION_LABEL, type AudioRole, type SceneTransition } from "./sceneProfiles";
 import { offerUndo } from "./undo";
 
 async function saveShared(change: (c: HubConfig) => HubConfig) {
@@ -41,7 +41,7 @@ export function sceneAudioActions(config: HubConfig): BroadcastAction[] {
         return `${scene}: ${ROLES.map((r) => `${ROLE_LABEL[r]} ${want[r] ? "live" : "muted"}`).join(", ")}.${ins.length ? ` Single inputs: ${ins.map(([n, v]) => `${n} always ${v ? "live" : "muted"}`).join(", ")}.` : ""}${vols.length ? ` Levels: ${vols.map(([n, v]) => `${n} ${v} dB`).join(", ")}.` : ""} Fade ${sceneFade(config, scene)} ms. Transition: ${scene === REPLAY_LABEL ? "cut (always)" : TRANSITION_LABEL[sceneTransition(config, scene)]}.${config.autoAudio === false ? " (Mics follow scenes is OFF: nothing switches by itself.)" : ""}`;
       }
       if (what === "level" || what === "fade" || what === "transition") {
-        const scenes = /^(all|every)/i.test(scene) ? SCENE_GROUPS.flatMap((g) => g.scenes) : [scene];
+        const scenes = /^(all|every)/i.test(scene) ? sceneGroups(config).flatMap((g) => g.scenes) : [scene];
         const raw = String(a?.value ?? "").trim();
         let change: (c: HubConfig) => HubConfig, text: string;
         if (what === "level") {

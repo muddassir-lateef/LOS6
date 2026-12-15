@@ -566,3 +566,14 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .wv-score b { font-family: var(--display); font-size: 92px; font-weight: 800; line-height: 1; min-width: 80px; text-align: center; }
 .wv-score span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 22px; font-weight: 800; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
 .wv-score span small { font-size: 26px; letter-spacing: .08em; text-transform: none; color: #fff7e6; font-family: var(--display); }
+
+/* ---------- single-camera scenes: who's on screen (the casters' name plate, with a small line above the name) ---------- */
+.ov-camlabel { position: absolute; left: 40px; right: 40px; bottom: 60px; display: flex; justify-content: center; transition: transform .5s cubic-bezier(.22,1,.36,1), opacity .4s; }
+.ov-camlabel.out { transform: translateY(70px); opacity: 0; }
+.ov-camlabel-plate { padding: 12px 40px 14px 28px; max-width: 1100px; }
+.ov-camlabel-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+.ov-camlabel-text small { font-family: var(--body, inherit); font-size: 15px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.ov-camlabel-title { display: block; max-width: 980px; white-space: nowrap; overflow: hidden; }
+.ov-camlabel-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px rgba(255,255,255,.8); }
+.ov-camlabel-live { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #e23b3b; box-shadow: 0 0 0 5px rgba(226,59,59,.25); animation: camlive 1.6s ease-in-out infinite; }
+@keyframes camlive { 50% { opacity: .45; } }

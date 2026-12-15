@@ -610,6 +610,9 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
     const scene = SCENE_PREFIX + camSceneName(cam.name);
     if (musicOn(cfg)) { await addMusic(obs, scene, cfg, musicFirst); musicFirst = true; }
     await place(scene, await addSource(scene, camInputName(cam), null), FULL);
+    // who or what it shows, bottom centre (overlays/Overlays.tsx CamLabelOverlay)
+    const lq = new URLSearchParams({ cam: cam.id, name: cam.name, ...(cam.room ? { room: cam.room } : {}), ...(cam.seat ? { seat: cam.seat } : {}) });
+    await place(scene, await addSource(scene, `LOS6 Overlay · Cam label · ${cam.name}`, browser(`${cfg.overlayBase}/overlay/camlabel?${lq}`)), FULL);
     for (const overlay of TOP_LAYERS) await place(scene, await addSource(scene, OVERLAY_NAME[overlay], browser(cfg.overlayBase + OVERLAY_PATH[overlay])), FULL);
     if (cfg.casterMic?.source === "vdo") {
       await addSource(scene, CASTER_MIC_INPUT, { url: casterMicViewUrl(cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true });

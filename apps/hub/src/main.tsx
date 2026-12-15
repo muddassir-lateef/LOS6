@@ -9,7 +9,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 // transparent for OBS and must never load into the dashboard. Overlays are
 // public (OBS browser sources can't log in); everything else needs Discord login.
 const App = lazy(() => retryImport(() => import("./App")).then((m) => ({ default: m.App })));
-const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder" | "WallViewOverlay" | "MusicOverlay") =>
+const ov = (name: "ScoreboardOverlay" | "LowerThirdOverlay" | "CastersOverlay" | "ScreenOverlay" | "BackdropOverlay" | "CommsOverlay" | "FrameOverlay" | "ReplayOverlay" | "StingerOverlay" | "ClockOverlay" | "Placeholder" | "WallViewOverlay" | "MusicOverlay" | "CamLabelOverlay") =>
   lazy(() => retryImport(() => import("./pages/overlays/Overlays")).then((m) => ({ default: m[name] })));
 const bc = (name: "LineupOverlay" | "VersusOverlay" | "DraftOverlay" | "BreakOverlay" | "StandingsOverlay" | "PollOverlay" | "ChampionsOverlay" | "Backdrop3DOverlay" | "MapPoolOverlay" | "TeamsOverlay" | "FantasyOverlay" | "CoinsOverlay" | "ScoutingOverlay") =>
   lazy(() => retryImport(() => import("./pages/overlays/Broadcast")).then((m) => ({ default: m[name] })));
@@ -22,6 +22,7 @@ const PUBLIC: Record<string, React.LazyExoticComponent<() => React.JSX.Element>>
   "/overlay/backdrop": ov("BackdropOverlay"),
   "/overlay/comms": ov("CommsOverlay"),
   "/overlay/frame": ov("FrameOverlay"),
+  "/overlay/camlabel": ov("CamLabelOverlay"),
   "/overlay/wallview": ov("WallViewOverlay"),
   "/overlay/music": ov("MusicOverlay"),
   "/overlay/3d": lazy(() => retryImport(() => import("./pages/overlays/three/Preview3D")).then((m) => ({ default: m.Preview3D }))),

@@ -471,6 +471,65 @@ function CamFrame() {
 
 
 /**
+ * The name on a single-camera scene ("Cam · …", lib/setup.ts): bottom centre, in the casters' name plate style, sliding
+ * in each time the scene goes on air. Says who or what you're looking at: a seat's player (from the line-up) with their
+ * team, a cabin's team, the casters' names, the crowd. ?cam= the camera's id, ?seat=, ?room=, ?name= its name.
+ * Steps down while the lower third is up (they share the bottom of the screen), like the casters' names.
+ */
+export function CamLabelOverlay() {
+  const { state } = useHubState();
+  const { seats } = useSeats();
+  const q = new URLSearchParams(location.search);
+  const id = q.get("cam") ?? "", seat = (q.get("seat") ?? "").toUpperCase(), room = q.get("room") ?? "", camName = q.get("name") ?? "";
+  const s = state.scoreboard;
+  const lt = useLowerThirdOn(state.lowerThird);
+  const [onAir, setOnAir] = useState(0);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent<{ active: boolean }>).detail?.active && setOnAir(Date.now());
+    addEventListener("obsSourceActiveChanged", on);
+    return () => removeEventListener("obsSourceActiveChanged", on);
+  }, []);
+  const cabin = /Cabin ([AB])/.exec(room)?.[1] as "A" | "B" | undefined;
+  const team = (t: "A" | "B") => ({ name: t === "A" ? s.teamA : s.teamB, color: t === "A" ? s.colorA : s.colorB });
+  let kicker = "", title = "", color: string | null = null, mic = false;
+  if (seat) {
+    const x = seats.find((v) => v.seat === seat);
+    title = x?.name || `Seat ${seat}`; kicker = x?.team || (cabin ? team(cabin).name : "") || `Cabin ${seat[0]}`; color = x?.color ?? (cabin ? team(cabin).color : null);
+  } else if (id === "wall" || room === "Both cabins") {
+    kicker = "Live from the cabins"; title = [s.teamA, s.teamB].filter(Boolean).join("  ·  ") || "Both cabins";
+  } else if (cabin) {
+    const t = team(cabin);
+    title = t.name || `Cabin ${cabin}`; color = t.color;
+    kicker = /back/i.test(id + camName) ? `Cabin ${cabin} · In the room` : `Cabin ${cabin}`;
+  } else if (id === "casters" || /cast/i.test(room)) {
+    title = state.casters.names.filter(Boolean).join("  &  ") || "The casters"; kicker = "On the desk"; mic = true;
+  } else if (id === "crowd") { kicker = "Live"; title = "The crowd"; }
+  else if (id === "roaming") { kicker = "Live"; title = "Around the venue"; }
+  else if (id === "room3" || /room 3/i.test(room)) { kicker = "Room 3"; title = "Warm-up room"; }
+  else { const parts = camName.split(" · "); title = parts[parts.length - 1] || camName; kicker = parts.length > 1 ? parts[0] : "Live"; }
+  const ease = [0.22, 1, 0.36, 1] as const;
+  return (
+    <Stage>
+      <div className={`ov-camlabel ${lt ? "out" : "in"}`}>
+        <AnimatePresence mode="wait">
+          <motion.div key={`${onAir}|${title}`} className="ov-camlabel-wrap"
+            initial={{ opacity: 0, y: 40, scaleX: 0.6 }} animate={{ opacity: 1, y: 0, scaleX: 1, transition: { delay: 0.35, duration: 0.55, ease } }}
+            exit={{ opacity: 0, y: 20, transition: { duration: 0.2 } }}>
+          <div className="ov-caster ov-camlabel-plate" style={color ? { ["--c" as any]: color } : undefined}>
+            {mic ? <span className="ov-caster-mic" aria-hidden="true" /> : color ? <i className="ov-camlabel-dot" /> : <span className="ov-camlabel-live" />}
+            <span className="ov-camlabel-text">
+              {kicker && <small>{kicker}</small>}
+              <FitText text={title} className="ov-camlabel-title" max={40} min={26} />
+            </span>
+          </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </Stage>
+  );
+}
+
+/**
  * Badge over a highlight clip playing on the Replay scene: always top left (clear of the live corner,
  * top right), sliding in each time the scene goes on air. The corner gets a LIVE tag once OBS has
  * shrunk the live scene there (state.replay.pip, lib/replayPip.ts).

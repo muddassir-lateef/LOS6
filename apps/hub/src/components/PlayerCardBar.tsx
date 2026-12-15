@@ -3,7 +3,7 @@
 // Used by the Show flow and, as a sticky bar, by Live → On air (for running the show without the flow).
 import { IdCard } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CARD_SECONDS, showPlayerCard } from "../lib/players";
+import { CARD_SECONDS, hidePlayerCard, showPlayerCard } from "../lib/players";
 import { nextSeries, sideTeam, teamAt, useSeries, useTeamsOrPlaceholders } from "../lib/series";
 import type { useHubState } from "../lib/state";
 
@@ -25,15 +25,18 @@ export function PlayerCardBar({ hub, onNote, className = "" }: { hub: Hub; onNot
     const t = setTimeout(() => tick((x) => x + 1), card.until - Date.now() + 50);
     return () => clearTimeout(t);
   }, [card?.until]);
-  const cardOn = card && card.until && card.until > Date.now() ? card.name : null;
+  const cardOn = card && card.until && card.until > Date.now() + 100 ? card.name : null;
   if (!players.length) return null;
   return (
     <div className={`flow-row ${className}`} role="group" aria-label="Player cards">
       <span className="flow-row-l" title={`Their card on stream, bottom left, for ${CARD_SECONDS} s (any scene)`}><IdCard size={14} /> Player card</span>
       {players.map((p) => (
         <button key={p.name} className={`btn btn-sm flow-pc${cardOn === p.name ? " btn-primary" : ""}`} style={{ ["--c" as any]: p.color }} aria-pressed={cardOn === p.name}
-          title={`${p.name}'s card on stream for ${CARD_SECONDS} s`}
-          onClick={() => { showPlayerCard(hub, p.name); onNote?.(`${p.name}'s card is on stream for ${CARD_SECONDS} s.`); }}>{p.name}</button>
+          title={cardOn === p.name ? `${p.name}'s card is on stream: click to take it off` : `${p.name}'s card on stream for ${CARD_SECONDS} s (click again to take it off)`}
+          onClick={() => {
+            if (cardOn === p.name) { hidePlayerCard(hub); onNote?.(`${p.name}'s card is off.`); return; }
+            showPlayerCard(hub, p.name); onNote?.(`${p.name}'s card is on stream for ${CARD_SECONDS} s.`);
+          }}>{p.name}</button>
       ))}
     </div>
   );

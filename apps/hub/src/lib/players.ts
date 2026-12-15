@@ -63,6 +63,16 @@ export function showPlayerCard(hub: Hub, name: string, secs = CARD_SECONDS) {
   offerUndo(`Player card: ${name} on stream`, () => hub.patch({ show: { playerCard: prev && prev.until && prev.until > Date.now() ? prev : null } }));
 }
 
+/** Takes the card off stream now (it slides out as when its time runs out); Undo brings it back for the time it had left. */
+export function hidePlayerCard(hub: Hub) {
+  const prev = hub.state.show.playerCard;
+  if (!prev) return;
+  // a minute in the past: the overlay PC's clock may run a little behind this one
+  hub.patch({ show: { playerCard: { ...prev, until: Date.now() - 60_000 } } });
+  const left = prev.until ? prev.until - Date.now() : CARD_SECONDS * 1000;
+  offerUndo(`Player card: ${prev.name} taken off`, () => hub.patch({ show: { playerCard: { ...prev, until: Date.now() + Math.max(3000, left), at: Date.now() } } }));
+}
+
 export function playerActions(ctx: { hub: Hub; stats: Stats | null; teams: PublishedTeam[]; polls: Poll[]; series: Series[] }): BroadcastAction[] {
   return [{
     id: "player.card", label: "Player card", risk: "safe",

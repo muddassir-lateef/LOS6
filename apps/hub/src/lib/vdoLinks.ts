@@ -37,6 +37,7 @@ export function vdoLinksText(cfg: HubConfig, now = new Date()): string {
   L.push(bar, "SOUND AND PROGRAM", bar, "");
   for (const cm of cfg.comms ?? []) {
     if (cm.source === "custom") L.push(`Team ${cm.team} comms (its own device: pick the mic, or Discord's sound)\n  ${commsPushUrl(cm, cfg)}\n`);
+    else if (cm.source === "discord") L.push(`Team ${cm.team} comms: no link, it's the stream PC's Discord (the crew joins Team ${cm.team}'s voice channel there).\n`);
     else L.push(`Team ${cm.team} comms: no link of its own, it comes from the ${cfg.cameras.find((c) => c.id === cm.cameraId)?.name ?? cm.cameraId} link above (keep that device's mic on).\n`);
   }
   L.push(`Caster mic over VDO.Ninja (skip it when the casters' mic goes straight into OBS)\n  ${casterMicPushUrl(cfg)}\n`);

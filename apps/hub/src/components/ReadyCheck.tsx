@@ -59,7 +59,7 @@ export function useReadyChecks(obs: Obs, hub: Hub, config: HubConfig, every: num
   const gameSound = i.audio.filter((a) => roleOf(config, a) === "game");
   const desktopOn = i.audio.filter((a) => /wasapi_output_capture|pulse_output_capture|pipewire_audio_output_capture|coreaudio_output_capture/.test(a.kind) && !a.muted);
   const audioProblems = [
-    !mics.length && `No caster mic: ${config.casterMic?.source === "vdo" ? "Setup → Rebuild (VDO.Ninja caster mic)" : "add the desk mic in OBS (or use the VDO.Ninja caster mic, Setup)"}.`,
+    !mics.length && `No caster mic: ${config.casterMic?.source === "vdo" ? "Setup → Add caster mic to OBS (VDO.Ninja caster mic)" : "add the desk mic in OBS (or use the VDO.Ninja caster mic, Setup)"}.`,
     !gameSound.length && "No game sound: Setup → Rebuild adds LOS6 Game Sound (CaptureAge only).",
     desktopOn.length && `${desktopOn.map((a) => a.name).join(", ")} is on: mute it (Discord and Windows sounds would go on stream).`,
   ].filter(Boolean) as string[];

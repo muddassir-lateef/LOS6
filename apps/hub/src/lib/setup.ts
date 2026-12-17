@@ -12,7 +12,7 @@
 // scenes and sources in the collection are left alone.
 
 import type OBSWebSocket from "obs-websocket-js";
-import { camInputName, effectiveCameras, CASTER_MIC_INPUT, casterMicViewUrl, commsInputName, commsViewUrl, GAME_SOUND_INPUT, viewUrl, type HubConfig } from "./cameras";
+import { camInputName, effectiveCameras, CASTER_MIC_INPUT, casterMicViewUrl, commsInputName, commsViewUrl, DISCORD_COMMS_INPUT, GAME_SOUND_INPUT, viewUrl, type HubConfig } from "./cameras";
 import { addMusic, applyMusicDuck, musicOn } from "./music";
 import { camSceneName } from "./sceneProfiles";
 import { CENTER_FADE_FILTER, CENTER_FADE_SCENE, FRAME_PREFIX, SCENE_PREFIX, SLOT_PREFIX } from "./obs";
@@ -334,6 +334,79 @@ async function addGameSound(obs: OBSWebSocket, scene: string, previous: PrevInpu
   log(`Game sound created. Open CaptureAge, then pick it in OBS → “${GAME_SOUND_INPUT}” → Properties (or rebuild).`);
 }
 
+/** Application Audio Capture of the Discord app (matched by its program, whatever the window title says). */
+const DISCORD_CAPTURE = { kind: "wasapi_process_output_capture", settings: { window: "Discord:Chrome_WidgetWin_1:Discord.exe", priority: 2 } };
+
+/**
+ * Puts "LOS6 Comms · Discord" (the stream PC's Discord sound) into the existing Team scenes whose comms come from
+ * Discord, without rebuilding: nothing else in OBS is touched. Safe to run again (skips what's already there).
+ */
+export async function addDiscordComms(obs: OBSWebSocket, cfg: HubConfig): Promise<string[]> {
+  const out: string[] = [];
+  const teams = (cfg.comms ?? []).filter((c) => c.source === "discord").map((c) => c.team);
+  if (!teams.length) return ["Set a team's comms to “Discord on the stream PC” first."];
+  const kinds = await kindsOf(obs);
+  if (!kinds.has(DISCORD_CAPTURE.kind)) return ["✖ This OBS has no Application Audio Capture (needs OBS 28+ on Windows)."];
+  const { scenes } = await obs.call("GetSceneList");
+  const have = new Set((scenes as { sceneName: string }[]).map((x) => x.sceneName));
+  const { inputs } = await obs.call("GetInputList");
+  let exists = (inputs as { inputName: string }[]).some((i) => i.inputName === DISCORD_COMMS_INPUT);
+  for (const [name, team] of Object.entries(COMMS_SCENES)) {
+    if (!teams.includes(team)) continue;
+    const sceneName = SCENE_PREFIX + name;
+    if (!have.has(sceneName)) { out.push(`• ${name}: no such scene in OBS, skipped`); continue; }
+    const items = ((await obs.call("GetSceneItemList", { sceneName })).sceneItems ?? []) as unknown as { sourceName: string }[];
+    if (items.some((i) => i.sourceName === DISCORD_COMMS_INPUT)) { out.push(`• ${name}: already has it`); continue; }
+    if (!exists) {
+      await obs.call("CreateInput", { sceneName, inputName: DISCORD_COMMS_INPUT, inputKind: DISCORD_CAPTURE.kind, inputSettings: DISCORD_CAPTURE.settings, sceneItemEnabled: true });
+      exists = true;
+    } else await obs.call("CreateSceneItem", { sceneName, sourceName: DISCORD_COMMS_INPUT, sceneItemEnabled: true });
+    out.push(`✔ ${name}: added`);
+  }
+  // live only if a Team scene with Discord comms is on air now; the scene presets handle it from the next cut
+  const { currentProgramSceneName: prog } = await obs.call("GetCurrentProgramScene");
+  const live = teams.includes(COMMS_SCENES[String(prog).slice(SCENE_PREFIX.length)]);
+  await obs.call("SetInputMute", { inputName: DISCORD_COMMS_INPUT, inputMuted: !live }).catch(() => {});
+  return out;
+}
+
+/**
+ * Puts the VDO.Ninja caster mic ("LOS6 Caster Mic", an audio-only browser source) into every existing LOS6 scene,
+ * without rebuilding: nothing else in OBS is touched. Each scene's sound settings then decide where it's live
+ * (the Caster mics role). Safe to run again (skips scenes that already have it).
+ */
+export async function addCasterMic(obs: OBSWebSocket, cfg: HubConfig): Promise<string[]> {
+  if (cfg.casterMic?.source !== "vdo") return ["Set the caster mic to “VDO.Ninja (phone or laptop)” first."];
+  const out: string[] = [];
+  const { scenes } = await obs.call("GetSceneList");
+  const ours = (scenes as { sceneName: string }[]).map((x) => x.sceneName).filter((n) => n.startsWith(SCENE_PREFIX)).reverse();
+  if (!ours.length) return ["✖ No LOS6 scenes in OBS."];
+  const { inputs } = await obs.call("GetInputList");
+  let exists = (inputs as { inputName: string }[]).some((i) => i.inputName === CASTER_MIC_INPUT);
+  let added = 0, had = 0;
+  for (const sceneName of ours) {
+    const items = ((await obs.call("GetSceneItemList", { sceneName })).sceneItems ?? []) as unknown as { sourceName: string }[];
+    if (items.some((i) => i.sourceName === CASTER_MIC_INPUT)) { had++; continue; }
+    try {
+      if (!exists) {
+        await obs.call("CreateInput", {
+          sceneName, inputName: CASTER_MIC_INPUT, inputKind: "browser_source", sceneItemEnabled: true,
+          inputSettings: { url: casterMicViewUrl(cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true },
+        });
+        exists = true;
+      } else await obs.call("CreateSceneItem", { sceneName, sourceName: CASTER_MIC_INPUT, sceneItemEnabled: true });
+      added++;
+    } catch (e) { out.push(`✖ ${sceneName.slice(SCENE_PREFIX.length)}: ${(e as Error).message}`); }
+  }
+  // live now only if the scene on air wants the caster mics; the scene presets handle it from the next cut
+  const { currentProgramSceneName: prog } = await obs.call("GetCurrentProgramScene");
+  const { inputWanted } = await import("./sceneProfiles");
+  const live = String(prog).startsWith(SCENE_PREFIX) && inputWanted(cfg, String(prog).slice(SCENE_PREFIX.length), { name: CASTER_MIC_INPUT, kind: "browser_source", muted: true, volumeDb: 0 }) === true;
+  await obs.call("SetInputMute", { inputName: CASTER_MIC_INPUT, inputMuted: !live }).catch(() => {});
+  out.unshift(`✔ Caster mic added to ${added} scene${added === 1 ? "" : "s"}${had ? ` (${had} already had it)` : ""}. ${live ? "Live now" : "Muted on the scene on air"}; the scenes' sound settings switch it from here.`);
+  return out;
+}
+
 /**
  * Capture of the observer's view: CaptureAge (CA:DE) preferred, the AoE2 window as the fallback. Reuses the
  * previous window across rebuilds.
@@ -411,7 +484,7 @@ export async function syncCameraSources(obs: OBSWebSocket, cfg: HubConfig): Prom
   const existing = new Set((inputs as { inputName: string }[]).map((i) => i.inputName));
   const targets = [
     ...effectiveCameras(cfg).map((c) => ({ name: camInputName(c), url: viewUrl(c, cfg), label: `${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : c.kind === "join" ? "two cameras joined" : "sample picture"}` })),
-    ...cfg.comms.map((cm) => ({ name: commsInputName(cm.team), url: commsViewUrl(cm, cfg), label: `Team ${cm.team} comms` })),
+    ...cfg.comms.filter((cm) => cm.source !== "discord").map((cm) => ({ name: commsInputName(cm.team), url: commsViewUrl(cm, cfg), label: `Team ${cm.team} comms` })),
     ...(cfg.casterMic?.source === "vdo" ? [{ name: CASTER_MIC_INPUT, url: casterMicViewUrl(cfg), label: "Caster mic (VDO.Ninja)" }] : []),
   ];
   for (const t of targets) {
@@ -674,6 +747,13 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
       } else if ("comms" in layer) {
         const cm = cfg.comms.find((c) => c.team === layer.comms);
         if (!cm) continue;
+        if (cm.source === "discord") {
+          if (!created.has(DISCORD_COMMS_INPUT)) {
+            await obs.call("CreateInput", { sceneName: scene, inputName: DISCORD_COMMS_INPUT, inputKind: DISCORD_CAPTURE.kind, inputSettings: DISCORD_CAPTURE.settings, sceneItemEnabled: true })
+              .then(() => created.add(DISCORD_COMMS_INPUT), (e) => log(`Couldn't add the Discord capture: ${e?.message ?? e}`));
+          } else await obs.call("CreateSceneItem", { sceneName: scene, sourceName: DISCORD_COMMS_INPUT, sceneItemEnabled: true });
+          continue;
+        }
         // Audio-only browser source; "reroute_audio" puts it in the OBS mixer so it can be muted/monitored.
         await addSource(scene, commsInputName(cm.team), {
           url: commsViewUrl(cm, cfg), width: 320, height: 180, fps: 30, shutdown: false, restart_when_active: false, reroute_audio: true,

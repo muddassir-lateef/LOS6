@@ -8,7 +8,7 @@ import { isFullAdmin, type Auth } from "../lib/auth";
 import { TournamentReset } from "../components/TournamentReset";
 import { applyLayout, captureLayout, clearLayout, loadLayout, saveLayout, type LayoutRow } from "../lib/layouts";
 import type { Obs } from "../lib/obs";
-import { OVERLAY_URLS, removeLos6, setupObs, syncCameraSources } from "../lib/setup";
+import { addCasterMic, addDiscordComms, OVERLAY_URLS, removeLos6, setupObs, syncCameraSources } from "../lib/setup";
 import { checkData, checkImages, type Issue } from "../lib/dataCheck";
 import { usePublishedTeams } from "../lib/publishedTeams";
 import { useSeries } from "../lib/series";
@@ -114,6 +114,20 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
     }
   };
 
+  const [micLog, setMicLog] = useState<string[]>([]);
+  const addMic = async () => {
+    setBusy(true);
+    try { setMicLog(await addCasterMic(obs.obs, config)); }
+    catch (e: any) { setMicLog([`✖ ${e?.message ?? e}`]); }
+    finally { setBusy(false); }
+  };
+  const [discordLog, setDiscordLog] = useState<string[]>([]);
+  const addDiscord = async () => {
+    setBusy(true);
+    try { setDiscordLog(await addDiscordComms(obs.obs, config)); }
+    catch (e: any) { setDiscordLog([`✖ ${e?.message ?? e}`]); }
+    finally { setBusy(false); }
+  };
   const comms = config.comms?.length ? config.comms : DEFAULT_COMMS;
   const setComms = (team: Comms["team"], p: Partial<Comms>) =>
     setConfig({ ...config, comms: comms.map((c) => (c.team === team ? { ...c, ...p } : c)) });
@@ -240,6 +254,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                       <select className="select" aria-label={`Team ${cm.team} comms source`} value={cm.source} onChange={(e) => setComms(cm.team, { source: e.target.value as Comms["source"] })}>
                         <option value="camera">Room camera mic</option>
                         <option value="custom">Separate device</option>
+                        <option value="discord">Discord on the stream PC</option>
                       </select>
                     </td>
                     <td>
@@ -250,6 +265,8 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                           </select>
                           {config.cameras.find((c) => c.id === cm.cameraId)?.mic === false && <span className="error-text xs">This camera's mic is off (Cameras → Mic): the comms will be silent.</span>}
                         </>
+                      ) : cm.source === "discord" ? (
+                        <span className="muted small">“LOS6 Comms · Discord”: join Team {cm.team}’s voice channel in Discord on the stream PC.</span>
                       ) : (
                         <input className="input mono" aria-label={`Team ${cm.team} comms stream id`} value={cm.streamId} onChange={(e) => setComms(cm.team, { streamId: e.target.value.replace(/[^\w-]/g, "") })} />
                       )}
@@ -259,6 +276,19 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
               </tbody>
             </table>
           </div>
+          {comms.some((c) => c.source === "discord") && (
+            <div className="stack">
+              <p className="muted small">
+                One Discord capture on the stream PC, added to the Team A/B scenes on top of your current setup (no rebuild, nothing else changes).
+                In Discord there: <b>mute your mic</b>, turn off Discord’s notification sounds, and join the voice channel of the team on air.
+              </p>
+              <div className="row">
+                <button className="btn btn-sm" disabled={!connected || busy} onClick={addDiscord}>Add Discord capture to OBS</button>
+                {!connected && <span className="muted xs">Connect to OBS first.</span>}
+              </div>
+              {discordLog.length > 0 && <pre className="mono xs">{discordLog.join("\n")}</pre>}
+            </div>
+          )}
         </div>
       </section>
 
@@ -283,7 +313,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
             <>
               <p className="muted small">
                 <b>For casters away from the stream PC.</b> Open the <b>Caster mic</b> link (in Camera links below) on a phone or laptop at the desk, pick the headset or desk mic, and tap Start.
-                Then <b>Rebuild</b>: “LOS6 Caster Mic” goes into every scene and turns on and off with them, like a plugged-in mic.
+                Then <b>Add caster mic to OBS</b> (below): “LOS6 Caster Mic” goes into every LOS6 scene on top of your current setup (no rebuild) and turns on and off with them, like a plugged-in mic.
                 It arrives about 0.1–0.3 s late and needs good Wi-Fi (a cable for the laptop is better). The desk camera comes the same way, so they stay in sync.
               </p>
               <label className="field" style={{ maxWidth: 320 }}>
@@ -291,6 +321,11 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
                 <input className="input mono" value={(config.casterMic ?? DEFAULT_CASTER_MIC).streamId}
                   onChange={(e) => setConfig({ ...config, casterMic: { source: "vdo", streamId: e.target.value.replace(/[^\w-]/g, "") || DEFAULT_CASTER_MIC.streamId } })} />
               </label>
+              <div className="row">
+                <button className="btn btn-sm" disabled={!connected || busy} onClick={addMic}>Add caster mic to OBS</button>
+                {!connected && <span className="muted xs">Connect to OBS first.</span>}
+              </div>
+              {micLog.length > 0 && <pre className="mono xs">{micLog.join("\n")}</pre>}
             </>
           )}
           <p className="muted small">

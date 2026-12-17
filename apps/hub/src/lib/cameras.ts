@@ -44,11 +44,12 @@ export type Seat = (typeof SEATS)[number];
 /**
  * A team room's voice comms, as a VDO.Ninja audio feed. By default it's the mic
  * of that room's camera device (same stream id); set a separate stream id to use
- * another device, e.g. a laptop in the team's Discord call sharing its audio.
+ * another device, e.g. a laptop in the team's Discord call sharing its audio. Or "discord": the stream PC's own
+ * Discord app (Application Audio Capture, LOS6 Comms · Discord); the crew joins that team's voice channel.
  */
 export type Comms = {
   team: "A" | "B";
-  source: "camera" | "custom";
+  source: "camera" | "custom" | "discord";
   cameraId: string;       // which camera's mic, when source = camera
   streamId: string;       // when source = custom
 };
@@ -274,6 +275,11 @@ export function useConfig() {
 
 export const camInputName = (c: Camera) => `LOS6 Cam · ${c.name}`;
 export const commsInputName = (team: "A" | "B") => `LOS6 Comms · Team ${team}`;
+/** The stream PC's Discord app sound (one source: the crew joins whichever team's voice channel is on). */
+export const DISCORD_COMMS_INPUT = "LOS6 Comms · Discord";
+/** The OBS source a team's comms play from. */
+export const commsSourceName = (cfg: HubConfig, team: "A" | "B") =>
+  (cfg.comms ?? []).find((c) => c.team === team)?.source === "discord" ? DISCORD_COMMS_INPUT : commsInputName(team);
 
 function vdo(params: Record<string, string | true>) {
   const q = Object.entries(params)

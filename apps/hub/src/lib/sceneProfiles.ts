@@ -7,7 +7,7 @@
 // themselves (setup.ts), so they're not a role here.
 // Roles and per-scene changes live in the shared hub config (all admins see the same).
 
-import { CASTER_MIC_INPUT, effectiveCameras, GAME_SOUND_INPUT, MUSIC_INPUT, type HubConfig } from "./cameras";
+import { CASTER_MIC_INPUT, commsSourceName, DISCORD_COMMS_INPUT, effectiveCameras, GAME_SOUND_INPUT, MUSIC_INPUT, type HubConfig } from "./cameras";
 import type { AudioInput } from "./obs";
 
 export type AudioRole = "casters" | "game" | "music";
@@ -208,9 +208,11 @@ export const isSoundSource = (a: { name: string; kind: string }) =>
 
 /** Sound a scene brings itself (names as lib/setup.ts makes them): a team's comms, the trailer, the toss fight. */
 const SCENE_OWN: Record<string, string[]> = { Trailer: ["LOS6 Trailer"], "Toss Fight": ["LOS6 Overlay · Toss Fight"] };
-export const ownSound = (scene: string, input: string) => {
-  const team = /^LOS6 Comms · Team ([AB])$/.exec(input)?.[1];
-  return team ? commsTeam(scene) === team : !!SCENE_OWN[currentSceneName(scene)]?.includes(input);
+export const ownSound = (cfg: HubConfig, scene: string, input: string) => {
+  const team = commsTeam(scene);
+  if (input === DISCORD_COMMS_INPUT) return !!team && commsSourceName(cfg, team as "A" | "B") === DISCORD_COMMS_INPUT;
+  const own = /^LOS6 Comms · Team ([AB])$/.exec(input)?.[1];
+  return own ? team === own && commsSourceName(cfg, own as "A" | "B") === input : !!SCENE_OWN[currentSceneName(scene)]?.includes(input);
 };
 /** The replay players: the replay code keeps them muted, scenes leave them alone. */
 const isReplayPlayer = (n: string) => n.startsWith("LOS6 Replay Player");
@@ -235,7 +237,7 @@ export const onScene = (cfg: HubConfig, scene: string, input: string) =>
 function autoWanted(cfg: HubConfig, scene: string, a: AudioInput): boolean {
   const o = inputOverride(cfg, scene, a.name);
   if (o !== undefined) return o;
-  if (ownSound(scene, a.name)) return true;
+  if (ownSound(cfg, scene, a.name)) return true;
   const r = roleOf(cfg, a);
   return r === "none" ? false : sceneAudio(cfg, scene)[r];
 }

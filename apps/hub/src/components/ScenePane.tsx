@@ -13,7 +13,7 @@ import { Eye, Headset, Play, Plus, Star, RotateCcw, Save, Settings2, Volume2, Vo
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { goToScene, sceneLabel } from "../lib/actions";
-import { CASTER_MIC_INPUT, commsInputName, GAME_SOUND_INPUT, MUSIC_INPUT, type HubConfig } from "../lib/cameras";
+import { CASTER_MIC_INPUT, commsSourceName, GAME_SOUND_INPUT, MUSIC_INPUT, type HubConfig } from "../lib/cameras";
 import { savePreset } from "../lib/soundPresets";
 import type { AudioInput, Obs } from "../lib/obs";
 import { COMMS_SCENES } from "../lib/setup";
@@ -198,7 +198,7 @@ export function ScenePane({ scene, obs, config, setConfig, canSetUp, settings, n
               )}
             </div>
           )}
-          {comms && !added.includes(commsInputName(comms)) && <p className="muted xs"><Headset size={12} /> Team {comms}'s comms belong to this scene: add “{commsInputName(comms)}” to hear them.</p>}
+          {comms && !added.includes(commsSourceName(config, comms)) && <p className="muted xs"><Headset size={12} /> Team {comms}'s comms belong to this scene: add “{commsSourceName(config, comms)}” to hear them.</p>}
           {!list && (
             <details className="sp-pane-autoplan">
               <summary className="xs">Change the default list by role</summary>

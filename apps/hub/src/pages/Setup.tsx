@@ -1,7 +1,8 @@
 import QRCode from "qrcode";
 import { ask } from "../lib/confirm";
-import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, ExternalLink, Film, Hammer, Headphones, Link2, Mic, MonitorPlay, Music, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
+import { LayoutTemplate, RotateCcw, Save, Undo2, Trash2, Camera as CameraIcon, Copy, Download, ExternalLink, Film, Hammer, Headphones, Link2, Mic, MonitorPlay, Music, PackageOpen, Plus, QrCode, RefreshCw, Video, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { downloadVdoLinks } from "../lib/vdoLinks";
 import { camInputName, ROOMS, casterMicPushUrl, commsPushUrl, monitorPushUrl, DEFAULT_CASTER_MIC, DEFAULT_COMMS, GAME_SOUND_INPUT, LOS6_CAMERAS, pushUrl, type Camera, type Comms, type HubConfig } from "../lib/cameras";
 import { isFullAdmin, type Auth } from "../lib/auth";
 import { TournamentReset } from "../components/TournamentReset";
@@ -508,6 +509,9 @@ function CameraLinks({ config }: { config: HubConfig }) {
       <div className="card-head">
         <h2 className="card-title"><QrCode size={16} /> Camera links</h2>
         <span className="muted xs">Open on the device that sends the feed: allow camera/mic access, tap Start</span>
+        <button className="btn btn-sm" style={{ marginLeft: "auto" }} onClick={() => downloadVdoLinks(config)} title="Every VDO.Ninja link in one text file, grouped by room, with where each camera goes. The links carry the room password: crew only.">
+          <Download size={14} /> Download all links (.txt)
+        </button>
       </div>
       <div className="card-body">
         <div className="links">

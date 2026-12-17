@@ -1070,7 +1070,7 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
   );
 }
 
-/** Who sits at each player webcam: from the line-up by itself, or set by hand for this series. */
+/** Who sits at each player webcam: the seating by strength (captain in the middle), or set by hand for this series. */
 function SeatNames({ hub }: { hub: Hub }) {
   const { seats, seriesId, rosters } = useSeats();
   const set = hub.state.show.seats;
@@ -1091,7 +1091,7 @@ function SeatNames({ hub }: { hub: Hub }) {
           <label key={s.seat} className="seat-pick" style={{ ["--c" as any]: s.color }}>
             <span className="seat-l"><i />{s.seat}</span>
             <select className="select" value={s.manual ? s.name ?? "" : ""} onChange={(e) => put(s.seat, e.target.value)} aria-label={`Who sits at ${s.seat}`}>
-              <option value="">{s.name ? `${s.name} (${s.fromLineup ? "line-up" : "roster"})` : "Nobody yet"}</option>
+              <option value="">{s.name ? `${s.name} (${s.fromSeating ? "seating" : s.fromLineup ? "line-up" : "roster"})` : "Nobody yet"}</option>
               {opts.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>

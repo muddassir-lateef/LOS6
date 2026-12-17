@@ -26,7 +26,7 @@ import { exportActions } from "../lib/exportAll";
 import { cardActions } from "../lib/resultCard";
 import { checkData, checkImages, issuesText } from "../lib/dataCheck";
 import { usePublishedTeams } from "../lib/publishedTeams";
-import { captainActions, useCaptains } from "../lib/captains";
+import { captainActions, useCaptains, useTeamLeads } from "../lib/captains";
 import { useStats } from "../lib/stats";
 import { mvpTally } from "../lib/votes";
 import { dayPredictors, predictorActions } from "../lib/predictors";
@@ -102,6 +102,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
   const clock = useSeriesClock() ?? [];
   const published = usePublishedTeams();
   const captains = useCaptains();
+  const leads = useTeamLeads();
   const stats = useStats();
   const hlItems = hl.items ?? [];
   const plan = usePlan();
@@ -135,7 +136,7 @@ export function Copilot({ obs, hub, config, hl, open, onClose, admin, meId, auto
     ...centerActions(hub, config.cameras),
     ...scoutActions(meId, (t) => published?.[t]?.name ?? `Team ${t + 1}`),
     ...fantasyActions(),
-    ...captainActions(published ?? [], captains, meId ?? null),
+    ...captainActions(published ?? [], captains, meId ?? null, leads),
     ...playerActions({ hub, stats, teams: published ?? [], polls, series }),
     ...planActions({ series, clock }),
     ...exportActions(),

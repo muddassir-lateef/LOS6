@@ -11,10 +11,8 @@ const WHERE: Record<string, string> = {
   b1: "on the monitor of PC B2 (the team's 2nd best)",
   b2: "on the monitor of PC B3 (the captain) · its MIC carries Team B's voices",
   b3: "on the monitor of PC B4 (the 3rd)",
-  wallA: "door end, against the glass, looking along it",
-  wallB: "door end, against the glass, looking along it",
-  backA: "far end, opposite the wall cam, looking back toward the door",
-  backB: "far end, opposite the wall cam, looking back toward the door",
+  wallA: "the cabin's one room camera: far end of the glass, looking back along it toward the door (the whole team side-on)",
+  wallB: "the cabin's one room camera: far end of the glass, looking back along it toward the door (the whole team side-on)",
 };
 
 export function vdoLinksText(cfg: HubConfig, now = new Date()): string {

@@ -45,13 +45,13 @@ export const SLOTS: SlotDef[] = [
   // Room 3: the team playing next warms up there (Break)
   { name: "Warm-up", defaultCam: ["room3", "crowd"] },
   // each team's scene: its three players' webcams stacked bottom left (one per seat, named after whoever sits
-  // there) and its back cam bottom right
+  // there) and its wall cam bottom right (the cabin's one room camera)
   ...(["A1", "A2", "A3", "B1", "B2", "B3"] as const).map((seat) => ({ name: `Seat ${seat}`, defaultCam: [seat.toLowerCase()] })),
-  { name: "Back A", defaultCam: ["backA", "aMain"] },
-  { name: "Back B", defaultCam: ["backB", "bMain"] },
-  // a team's room scene (an interview after a game): its back cam big, with the team's name on the frame
-  { name: "Room A", defaultCam: ["backA", "aMain"] },
-  { name: "Room B", defaultCam: ["backB", "bMain"] },
+  { name: "Back A", defaultCam: ["wallA", "backA", "aMain"] },
+  { name: "Back B", defaultCam: ["wallB", "backB", "bMain"] },
+  // a team's room scene (an interview after a game): its wall cam big, with the team's name on the frame
+  { name: "Room A", defaultCam: ["wallA", "backA", "aMain"] },
+  { name: "Room B", defaultCam: ["wallB", "backB", "bMain"] },
 ];
 /** Which camera a slot starts on (index into the camera list). */
 export function defaultCamIndex(slot: SlotDef, cameras: { id: string; kind?: string }[]) {
@@ -185,7 +185,7 @@ const CAM_RIGHT = px(1657, 765, 263, 148);
 const leftStack = (up: number) => px(0, 815 - up * 148, 263, 148);
 
 // A team's scene: the game, the middle camera as always, that team's three players' webcams stacked bottom left
-// (each named; the bottom one where the Game scene's left camera is), its back cam bottom right, and its comms
+// (each named; the bottom one where the Game scene's left camera is), its wall cam bottom right, and its comms
 // (with a badge saying whose comms you hear).
 const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
   name: `Team ${team} · In game`,
@@ -201,16 +201,17 @@ const teamScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
   ],
 });
 
-// A team's room, not in game: someone walks in after a win or a loss for a quick question. The room's back cam big
-// (the whole room, the team's name on its frame), the team's side view from its wall cam and the middle player's
-// face beside it, the scoreboard, and the room's voices (the team's comms webcam hears the room).
+// A team's room, not in game: someone walks in after a win or a loss for a quick question. The room's wall cam big
+// (the whole room, the team's name on its frame), the three players' faces stacked beside it, the scoreboard, and
+// the room's voices (the team's comms webcam hears the room).
 const roomScene = (team: "A" | "B"): { name: string; layers: Layer[] } => ({
   name: `Team ${team} · Room`,
   layers: [
     { overlay: "backdrop" },
     { slot: `Room ${team}`, box: { x: 0.03, y: 0.12, w: 0.62, h: 0.62 } },
-    { slot: team === "A" ? "Left" : "Right", box: { x: 0.67, y: 0.12, w: 0.3, h: 0.3 } },
-    { slot: `Seat ${team}2`, box: { x: 0.67, y: 0.44, w: 0.3, h: 0.3 } },
+    { slot: `Seat ${team}1`, box: { x: 0.67, y: 0.12, w: 0.2, h: 0.2 } },
+    { slot: `Seat ${team}2`, box: { x: 0.67, y: 0.33, w: 0.2, h: 0.2 } },
+    { slot: `Seat ${team}3`, box: { x: 0.67, y: 0.54, w: 0.2, h: 0.2 } },
     { overlay: "scoreboard" },
     { comms: team },
   ],
@@ -571,7 +572,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   const added = effectiveCameras(cfg).length - cfg.cameras.length;
   log(`Created ${SLOTS.length} camera slots with ${effectiveCameras(cfg).length} cameras (${cfg.cameras.length} from Setup → Cameras${added ? " + the joined wall camera" : ""})`);
   // an older camera list: no player webcams, so the player-cam spots borrow another camera
-  if (!cfg.cameras.some((c) => c.seat)) log("No player webcams in the camera list: Setup → Cameras → Load LOS6 camera kit (14 cameras), then Rebuild.");
+  if (!cfg.cameras.some((c) => c.seat)) log("No player webcams in the camera list: Setup → Cameras → Load LOS6 camera kit (12 cameras), then Rebuild.");
 
   // --- 3b. the rotating centre camera's fade layer: the same cameras again, see-through (a Color Correction
   // filter at 0 opacity). On a rotation the next camera fades in on top of the one showing, then the slot below
@@ -600,7 +601,7 @@ export async function setupObs(obs: OBSWebSocket, cfg: HubConfig, log: (s: strin
   }
   log(`Created ${framed.length} framed camera groups`);
 
-  // --- 4b. one scene per camera ("LOS6 · Cam · Cabin A · Back cam"): that camera full screen, the pop-ups and the
+  // --- 4b. one scene per camera ("LOS6 · Cam · Cabin A · Wall cam"): that camera full screen, the pop-ups and the
   // clock on top, the music in it like every scene (its sound settings say whether it's live). Made first, so OBS
   // lists them under the show's scenes. The camera is the same shared source as everywhere: no new connection.
   const camScenes = [...effectiveCameras(cfg)].reverse();

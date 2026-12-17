@@ -29,12 +29,12 @@ export const SCENE_INFO: Record<string, string> = {
   "Line-up": "Before each game: both teams' civs, who plays which, flank or pocket, and their record on it. Saved from Record game.",
   "Map Pool": "Every map in the pool, for the casters to talk through.",
   Game: "The main game scene: CaptureAge full screen, Team A side-on from its wall cam bottom left (the whole team), Team B's bottom right, and a camera in the middle rotating between the crowd and the casters. Swap any of them in Cameras.",
-  "Team A · In game": "The game with Team A's three player webcams stacked bottom left (each named), Team A's back cam bottom right, the middle camera as in Game, and you hear Team A's voice comms. Go here to let viewers listen in on one team.",
-  "Team B · In game": "The game with Team B's three player webcams stacked bottom left (each named), Team B's back cam bottom right, the middle camera as in Game, and you hear Team B's voice comms. Go here to let viewers listen in on one team.",
-  "Full Camera": "One camera full screen (the Feature spot: the crowd Insta360 by default; pick any camera in Cameras, e.g. a cabin's back cam for a quick interview, or the roaming cam).",
+  "Team A · In game": "The game with Team A's three player webcams stacked bottom left (each named), Team A's wall cam bottom right, the middle camera as in Game, and you hear Team A's voice comms. Go here to let viewers listen in on one team.",
+  "Team B · In game": "The game with Team B's three player webcams stacked bottom left (each named), Team B's wall cam bottom right, the middle camera as in Game, and you hear Team B's voice comms. Go here to let viewers listen in on one team.",
+  "Full Camera": "One camera full screen (the Feature spot: the crowd Insta360 by default; pick any camera in Cameras, e.g. a cabin's wall cam for a quick interview, or the roaming cam).",
   Replay: "Instant replays and highlight loops play here (the Replays panel cuts in and out by itself, always a plain cut). Not one to pick by hand.",
-  "Team A · Room": "Team A's room when they're not playing: someone walks in after a win or a loss for a quick question. Team A's back cam big (the whole room), their side view and a player's face beside it, the scoreboard, and you hear the room (their comms webcam).",
-  "Team B · Room": "Team B's room when they're not playing: someone walks in after a win or a loss for a quick question. Team B's back cam big (the whole room), their side view and a player's face beside it, the scoreboard, and you hear the room (their comms webcam).",
+  "Team A · Room": "Team A's room when they're not playing: someone walks in after a win or a loss for a quick question. Team A's wall cam big (the whole room), the three players' faces beside it, the scoreboard, and you hear the room (their comms webcam).",
+  "Team B · Room": "Team B's room when they're not playing: someone walks in after a win or a loss for a quick question. Team B's wall cam big (the whole room), the three players' faces beside it, the scoreboard, and you hear the room (their comms webcam).",
   Casters: "The casters' desk camera full screen, with their names. For the casters' intro, analysis and sign-off.",
   "Casters + Teams": "The casters big on the left, a camera from each team on the right, with the scoreboard. Between games, while the casters talk.",
   "Wall View": "Both cabins big: the two wall cams side by side in one wide gold frame, each team's crest and name above its side, the LOS6 mark on the join and the series score below. Great before a game and between fights.",
@@ -52,7 +52,7 @@ export const SCENE_INFO: Record<string, string> = {
 export const sceneInfo = (label: string) => SCENE_INFO[currentSceneName(label)]
   ?? (label.startsWith(CAM_SCENE) ? `${label.slice(CAM_SCENE.length)}, full screen: just this one camera (and the pop-ups), for a moment on one person or room. Its sound is set here like any scene's (caster mics live by default).` : "One of your own OBS scenes (not made by the hub).");
 
-/** One scene per camera ("Cam · Cabin A · Back cam"), made by Setup: that camera full screen. */
+/** One scene per camera ("Cam · Cabin A · Wall cam"), made by Setup: that camera full screen. */
 export const CAM_SCENE = "Cam · ";
 export const camSceneName = (cameraName: string) => CAM_SCENE + cameraName;
 export const camScenes = (cfg: HubConfig) => effectiveCameras(cfg).map((c) => camSceneName(c.name));

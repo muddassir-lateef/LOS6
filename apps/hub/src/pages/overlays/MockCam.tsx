@@ -48,7 +48,7 @@ export function JoinCamOverlay() {
   const gs = Math.max(0, Math.min(1, Number(q.get("gs") ?? 0.22)));
   const rgba = `rgba(${parseInt(gc.slice(1, 3), 16)}, ${parseInt(gc.slice(3, 5), 16)}, ${parseInt(gc.slice(5, 7), 16)}, ${gs})`;
   return (
-    <div className="mc-root mc-join" style={{ ["--f" as any]: `${f}vw`, ["--gc" as any]: rgba }}>
+    <div className={`mc-root mc-join${q.get("m") === "1" ? " mc-mirror" : ""}`} style={{ ["--f" as any]: `${f}vw`, ["--gc" as any]: rgba }}>
       <div className="mc-half mc-left">{l && <iframe src={l} title="left camera" allow="autoplay" />}</div>
       <div className="mc-half mc-right">{r && <iframe src={r} title="right camera" allow="autoplay" />}</div>
       {f > 0 && <div className="mc-seam" />}

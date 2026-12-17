@@ -112,20 +112,18 @@ export function sketchLayout(): Layout {
       it("glass", 11.25, 3, { w: 5.5, notes: "Glass partition between the cabins." }),
       it("door", 8.5, 1.3, { rot: 90, label: "Cabin A door" }),
       it("door", 8.5, 4.7, { rot: 90, label: "Cabin B door" }),
-      ...pcRow("A", 5, 9.35, 2.55, 180, (i) => (i < 4 ? "player" : "spare")),
-      ...pcRow("B", 5, 9.35, 3.45, 0, (i) => (i < 4 ? "player" : "spare")),
-      // a webcam on each player's monitor, facing them (the player-cam strip); only A2's and B2's mics are on: they carry the comms
+      // players use the middle three PCs (2–4): the captain in the middle, the 2nd best by the door, the 3rd by the wall cam
+      ...pcRow("A", 5, 9.35, 2.55, 180, (i) => (i >= 1 && i <= 3 ? "player" : "spare")),
+      ...pcRow("B", 5, 9.35, 3.45, 0, (i) => (i >= 1 && i <= 3 ? "player" : "spare")),
+      // a webcam on each player's monitor (PCs 2–4), facing them (the player-cam strip); only A2's and B2's mics are on: they carry the comms
       ...[1, 2, 3].flatMap((n) => [
-        it("camera", 9.35 + (n - 1) * 0.95, 2.82, { rot: 0, label: `Seat A${n}`, lo: [0, -0.55], cameraId: `a${n}`, notes: `Webcam on the A${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team A's voices (comms)." : " Mic off."}` }),
-        it("camera", 9.35 + (n - 1) * 0.95, 3.18, { rot: 180, label: `Seat B${n}`, lo: [0, 0.55], cameraId: `b${n}`, notes: `Webcam on the B${n} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team B's voices (comms)." : " Mic off."}` }),
+        it("camera", 9.35 + n * 0.95, 2.82, { rot: 0, label: `Seat A${n}`, lo: [0, -0.55], cameraId: `a${n}`, notes: `Webcam on the PC A${n + 1} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team A's voices (comms)." : " Mic off."}` }),
+        it("camera", 9.35 + n * 0.95, 3.18, { rot: 180, label: `Seat B${n}`, lo: [0, 0.55], cameraId: `b${n}`, notes: `Webcam on the PC B${n + 1} monitor, facing the player. Light quality (720p).${n === 2 ? " Its mic carries Team B's voices (comms)." : " Mic off."}` }),
       ]),
-      // the wall cams: one per cabin at the door end of the glass, looking along it at the same height and zoom;
-      // the Wall View scene joins them at the glass, as if one camera saw through it
-      ...(["A", "B"] as const).flatMap((t) => [
-        it("camera", 8.85, t === "A" ? 2.78 : 3.22, { rot: 90, label: `Wall cam ${t}`, lo: [-0.8, t === "A" ? -0.15 : 0.15], cameraId: `wall${t}`, notes: `Cabin ${t}'s wall cam: tight against the glass at the door end, looking ALONG the glass toward the far wall, chest height, level. Cabin ${t === "A" ? "B" : "A"}'s wall cam mirrors it on the other side (same height, same zoom, same distance from the glass): the Wall View scene puts ${t === "A" ? "this one's right half on the left of the screen" : "this one's left half on the right of the screen"}, so the glass sits on the edge of the picture next to the other cabin. Full quality, video only.` }),
-        // the back cams: the whole room from behind the players, for a quick interview
-        it("camera", 11.25, t === "A" ? 0.2 : 5.8, { rot: t === "A" ? 180 : 0, label: `Back cam ${t}`, lo: [1.0, 0], cameraId: `back${t}`, notes: `Cabin ${t}'s back cam: on the back wall behind the players at head height (about 1.8 m), wide, seeing all three players, their screens and anyone who walks in for an interview. Full quality, video only (the A2/B2 webcam carries the room's voices).` }),
-      ]),
+      // the wall cams: each cabin's one room camera, at the far end of the glass looking back along it toward the door
+      // (the whole team side-on, and the camera for a quick interview); Wall View shows the two mirrored, side by side
+      ...(["A", "B"] as const).map((t) =>
+        it("camera", 13.65, t === "A" ? 2.78 : 3.22, { rot: 270, label: `Wall cam ${t}`, lo: [0.8, t === "A" ? -0.15 : 0.15], cameraId: `wall${t}`, notes: `Cabin ${t}'s wall cam, its one room camera: tight against the glass at the FAR end, looking back ALONG the glass toward the door, chest height, level: the whole team side-on, and the cabin's camera for a quick interview. Cabin ${t === "A" ? "B" : "A"}'s wall cam mirrors it on the other side (same height, zoom and distance from the glass); Wall View shows the two mirrored, side by side, Team A on the left. Full quality, video only.` })),
       it("camera", 7.05, 2.45, { rot: 0, label: "Roaming cam", lo: [-1.0, 0.3], cameraId: "roaming", notes: "Good camera on a tripod, facing the interview spot. Pick it up for walk-around clips in breaks." }),
       // ---- Room 3: warm-up for the team playing next (the captains draft beforehand, each in their own cabin)
       it("door", 4.6, 12, { label: "Room 3 door" }),

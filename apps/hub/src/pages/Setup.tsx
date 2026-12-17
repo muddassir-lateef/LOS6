@@ -119,7 +119,7 @@ export function Setup({ obs, config, setConfig, auth }: { obs: Obs; config: HubC
     setConfig({ ...config, comms: comms.map((c) => (c.team === team ? { ...c, ...p } : c)) });
 
   const loadKit = async () => {
-    if (!(await ask("Replace the camera list with the LOS6 kit? 14 VDO.Ninja cameras: in each cabin the wall cam, a webcam on each player's monitor (A1–A3, B1–B3) and the back cam; then Room 3, the casters, and in the lounge the crowd Insta360 and the roaming cam. Team comms come from the A2 and B2 webcams. Then Rebuild in OBS."))) return;
+    if (!(await ask("Replace the camera list with the LOS6 kit? 12 VDO.Ninja cameras: in each cabin the wall cam (its one room camera, at the far end of the glass) and a webcam on each player's monitor (A1–A3, B1–B3); then Room 3, the casters, and in the lounge the crowd Insta360 and the roaming cam. Team comms come from the A2 and B2 webcams. Then Rebuild in OBS."))) return;
     change("Camera list replaced with the LOS6 kit", { ...config, cameras: LOS6_CAMERAS, comms: DEFAULT_COMMS });
   };
 

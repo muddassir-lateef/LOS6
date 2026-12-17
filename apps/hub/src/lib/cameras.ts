@@ -15,7 +15,8 @@ export type Camera = {
    * kind "join": the left and right cameras (ids), side by side at full size (3840 x 1080), and the soft glow over
    * the join: how wide (% of the width, 0–15), its colour and how strong (0–1).
    */
-  join?: { left: string; right: string; feather?: number; glowColor?: string; glowStrength?: number };
+  /** mirror: flip each picture left to right (wall cams at the far end, looking back toward the door: mirrored, the glass meets in the middle and Team A stays on the left) */
+  join?: { left: string; right: string; feather?: number; glowColor?: string; glowStrength?: number; mirror?: boolean };
   streamId: string;
   color: string;
   /** Which room it's in (groups the cameras in Setup and On air). */
@@ -123,24 +124,24 @@ export const MUSIC_INPUT = "LOS6 Music";
 const KEY = "los6.config";
 
 /**
- * The LOS6 kit: 14 cameras in 5 rooms. Each cabin has five: the wall cam (at the door end of the glass,
- * looking along it: Wall View joins the two into one picture, as if one camera saw through the glass), a
- * webcam on each player's monitor (A1–A3, B1–B3, light quality, only A2's and B2's mics on: they carry the
- * comms) and the back cam (on the back wall at head height, behind the players: the whole room, for a quick
- * interview). Then Room 3 (the next team's warm-up), the casters, and in the lounge the crowd
+ * The LOS6 kit: 12 cameras in 5 rooms. Each cabin has four: the wall cam (the cabin's one room camera: at the
+ * far end of the glass, looking back along it toward the door, the whole team side-on; it is also the cabin's
+ * camera for a quick interview, so there is no separate back cam. Wall View joins the two, mirrored, into one
+ * picture, as if one camera saw through the glass) and a webcam on each player's monitor (A1–A3, B1–B3 on the
+ * middle three PCs, light quality, only A2's and B2's mics on: they carry the comms). Then Room 3 (the next team's warm-up), the casters, and in the lounge the crowd
  * Insta360 and the roaming camera. Names say the room first, so OBS lists them together ("LOS6 Cam ·
  * Cabin A · Wall cam"). The OBS slots pick their camera by id (lib/setup.ts SLOTS); the floor plan shows
  * where each one stands (lib/venue.ts).
  */
 const seatCam = (seat: Seat, color: string): Camera =>
   ({ id: seat.toLowerCase(), name: `Cabin ${seat[0]} · Seat ${seat}`, kind: "vdo", streamId: `los6_seat_${seat.toLowerCase()}`, color, room: seat[0] === "A" ? "Cabin A" : "Cabin B", seat, quality: "light", mic: seat.endsWith("2") });
-const roomCam = (team: "A" | "B", what: "wall" | "back", color: string): Camera =>
-  ({ id: `${what}${team}`, name: `Cabin ${team} · ${what === "wall" ? "Wall cam" : "Back cam"}`, kind: "vdo", streamId: `los6_${what}_${team.toLowerCase()}`, color, room: `Cabin ${team}`, mic: false });
+const roomCam = (team: "A" | "B", color: string): Camera =>
+  ({ id: `wall${team}`, name: `Cabin ${team} · Wall cam`, kind: "vdo", streamId: `los6_wall_${team.toLowerCase()}`, color, room: `Cabin ${team}`, mic: false });
 export const LOS6_CAMERAS: Camera[] = [
-  roomCam("A", "wall", "#1e3a8a"), seatCam("A1", "#1d4ed8"), seatCam("A2", "#2563eb"), seatCam("A3", "#60a5fa"), roomCam("A", "back", "#93c5fd"),
-  roomCam("B", "wall", "#7f1d1d"), seatCam("B1", "#b91c1c"), seatCam("B2", "#dc2626"), seatCam("B3", "#f87171"), roomCam("B", "back", "#fca5a5"),
+  roomCam("A", "#1e3a8a"), seatCam("A1", "#1d4ed8"), seatCam("A2", "#2563eb"), seatCam("A3", "#60a5fa"),
+  roomCam("B", "#7f1d1d"), seatCam("B1", "#b91c1c"), seatCam("B2", "#dc2626"), seatCam("B3", "#f87171"),
   // the two wall cams as one picture, joined at the glass with a soft blend (Wall View; any slot can show it)
-  { id: "wall", name: "Both cabins · Wall cams joined", kind: "join", streamId: "", color: "#b8893a", room: "Both cabins", join: { left: "wallA", right: "wallB", feather: 3 } },
+  { id: "wall", name: "Both cabins · Wall cams joined", kind: "join", streamId: "", color: "#b8893a", room: "Both cabins", join: { left: "wallA", right: "wallB", feather: 3, mirror: true } },
   { id: "room3", name: "Room 3 · Warm-up cam", kind: "vdo", streamId: "los6_room3", color: "#b45309", room: "Room 3" },
   { id: "casters", name: "Casting room · Casters cam", kind: "vdo", streamId: "los6_casters", color: "#7c3aed", room: "Casting room" },
   { id: "crowd", name: "Lounge · Crowd Insta360", kind: "vdo", streamId: "los6_crowd", color: "#059669", room: "Lounge" },
@@ -318,7 +319,7 @@ export function viewUrl(c: Camera, cfg: HubConfig, seen: string[] = []): string 
   if (c.kind === "join") {
     const j = c.join;
     const side = (id?: string) => { const x = cfg.cameras.find((y) => y.id === id && y.kind !== "join" && !seen.includes(y.id)); return x ? `${viewUrl(x, cfg, [...seen, c.id])}&tag=0` : ""; }; // no "Sample view" tags inside the joined picture
-    return `${cfg.overlayBase}/overlay/joincam?l=${encodeURIComponent(side(j?.left))}&r=${encodeURIComponent(side(j?.right))}&f=${j?.feather ?? 3}&gc=${encodeURIComponent(j?.glowColor ?? "#f0be6e")}&gs=${j?.glowStrength ?? 0.22}`;
+    return `${cfg.overlayBase}/overlay/joincam?l=${encodeURIComponent(side(j?.left))}&r=${encodeURIComponent(side(j?.right))}&f=${j?.feather ?? 3}&gc=${encodeURIComponent(j?.glowColor ?? "#f0be6e")}&gs=${j?.glowStrength ?? 0.22}${j?.mirror ? "&m=1" : ""}`;
   }
   if (c.kind === "test") return page();
   return page(vdoView(c, cfg));

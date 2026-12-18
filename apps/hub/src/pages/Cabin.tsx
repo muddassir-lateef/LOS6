@@ -58,14 +58,15 @@ const lahoreNow = (d: Date) => d.toLocaleTimeString("en-GB", { timeZone: "Asia/K
 const rec = (r: { w: number; l: number }) => (r.w + r.l ? `${r.w}–${r.l}` : "–");
 const typeOf = (civ: string) => civInfo(civ)?.type.replace(/ civilization$/i, "") ?? "";
 
-/** Printed-book code → today's code (two sets swapped codes on 18 Dec, after the books were printed). */
-const PRINTED_CODE: Record<string, string> = { M2: "M13", M13: "M2" };
+/** Printed-book code → today's code (sets that swapped codes on 18 Dec, after the books were printed). */
+const PRINTED_CODE: Record<string, string> = { M2: "M13", M13: "M2", M5: "M10", M10: "M5" };
 
 export function CabinScreen() {
   const q = new URLSearchParams(location.search);
   const asked = q.get("series")?.toUpperCase() ?? null;
   // the team books printed before 18 Dec: their M2 page is Lahore v Multan (now M13), their M13 page Peshawar v Multan
-  // (played on 17 Dec, now M2). Books printed since carry &p=2 and use the codes as they are.
+  // (played on 17 Dec, now M2); their M5 page Peshawar v Karachi (now M10), their M10 page Quetta v Peshawar (played
+  // on 18 Dec, now M5). Books printed since carry &p=2 and use the codes as they are.
   const wantCode = asked && q.has("t") && !q.has("p") ? PRINTED_CODE[asked] ?? asked : asked;
   const wantTeam = q.get("t"), draftView = q.get("draft") === "maps" ? "maps" : q.get("draft") === "civs" ? "civs" : null;
 

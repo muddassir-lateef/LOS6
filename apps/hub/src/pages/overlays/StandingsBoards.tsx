@@ -12,7 +12,7 @@ import { draftMeta, playerLeaders, records, resultsGrid, todaySets, type Leader 
 import { findMap, mapIcon } from "../../lib/maps";
 import { teamProfile, recText } from "../../lib/matchup";
 import type { PublishedTeam } from "../../lib/publishedTeams";
-import { chanceText, clinchText, needsText, road as roadOf, stakeLines, type Road } from "../../lib/road";
+import { chanceText, clinchText, needsText, road as roadOf, setPoints, stakeLines, type Road } from "../../lib/road";
 import { currentSeries, FINALISTS, lahoreTime, sideName, sideTeam, teamAt, type Poll, type Series } from "../../lib/series";
 import type { ClockRow } from "../../lib/seriesClock";
 import { useSeriesDrafts } from "../../lib/seriesDrafts";
@@ -201,7 +201,7 @@ export function GridBoard({ series, teams }: Base) {
   const n = teams.length;
   const name = nameOf(teams);
   const grid = resultsGrid(series, n);
-  const pts = (t: number) => grid[t].reduce((a, c) => a + (c && c.won !== null ? (c.mine > c.theirs ? (c.theirs ? 2 : 3) : c.mine ? 1 : 0) : 0), 0);
+  const pts = (t: number) => grid[t].reduce((a, c) => a + (c && c.won !== null ? setPoints(c.mine, c.theirs) : 0), 0);
   return (
     <div className="bd-grid" style={{ ["--n" as any]: n }}>
       <div className="bd-grid-row bd-grid-head">

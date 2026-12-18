@@ -1321,13 +1321,20 @@ function StandingsTable({ rows, teams, series }: { rows: StandingRow[]; teams: P
   // last results per team, newest last
   const form = (t: number) =>
     series.filter((s) => s.stage === "group" && s.status === "done" && (s.team_a === t || s.team_b === t)).map((s) => (winnerOf(s) === t ? "W" : "L")).slice(-4);
+  // teams level on everything share a place ("2=") until a one-game decider separates them
+  const same = (x: StandingRow, y?: StandingRow) => !!y && !!x.tie && !!y.tie && x.points === y.points && x.gw === y.gw && x.gl === y.gl;
+  const pos = rows.map((_, i) => i + 1);
+  rows.forEach((r, i) => { if (i && same(r, rows[i - 1])) pos[i] = pos[i - 1]; });
+  const shared = (i: number) => same(rows[i], rows[i - 1]) || same(rows[i], rows[i + 1]);
+  // a tie across the cut: none of those teams is through yet
+  const cutTie = rows.length > FINALISTS && same(rows[FINALISTS - 1], rows[FINALISTS]);
   return (
     <div className="bc-panel bc-table">
       <div className="bc-tr bc-th"><span>#</span><span>Team</span><span>Played</span><span>W–L</span><span>Maps</span><span>Points</span><span>Form</span></div>
       {rows.map((r, i) => (
-        <motion.div key={r.team} layout className={`bc-tr${i < FINALISTS ? " is-through" : ""}`} style={{ ["--c" as any]: teams[r.team]?.color }}
+        <motion.div key={r.team} layout className={`bc-tr${i < FINALISTS && !(cutTie && shared(i) && same(r, rows[FINALISTS])) ? " is-through" : ""}`} style={{ ["--c" as any]: teams[r.team]?.color }}
           initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }}>
-          <span className="bc-pos">{i + 1}</span>
+          <span className="bc-pos">{pos[i]}{shared(i) ? "=" : ""}</span>
           <span className="bc-tname"><i /><TeamCrest name={teams[r.team]?.name} className="bc-t-crest" /><FitText text={teams[r.team]?.name ?? ""} className="bc-tname-text" max={40} min={24} /></span>
           <span className="mono">{r.played}</span>
           <span className="mono">{r.wins}–{r.losses}</span>
@@ -1336,7 +1343,7 @@ function StandingsTable({ rows, teams, series }: { rows: StandingRow[]; teams: P
           <span className="bc-form">{form(r.team).map((f, j) => <b key={j} className={f}>{f}</b>)}</span>
         </motion.div>
       ))}
-      <div className="bc-table-foot">Top {FINALISTS} go to the Grand Final · 2–0 win 3 pts, 2–1 win 2, 1–2 loss 1</div>
+      <div className="bc-table-foot">Top {FINALISTS} go to the Grand Final · 2–0 win 3 pts, 2–1 win 2, a loss 0{cutTie ? " · Level on everything: a one-game decider settles it" : ""}</div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   Check,
   Copy as CopyIcon,
 } from "lucide-react";
+import { TiebreakCard } from "../components/TiebreakCard";
 import { SoundGrid } from "../components/SoundGrid";
 import { useFlowTab } from "../lib/flowTab";
 import { PlayerCardBar } from "../components/PlayerCardBar";
@@ -802,6 +803,7 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
       </>}
       {part === "sound" && <SoundGrid obs={obs} config={config} setConfig={setConfig} />}
       {part === "match" && <>
+        <TiebreakCard />
         <MatchPanel hub={hub} onRecord={(series, game) => setRecord({ series, game, key: Date.now() })} />
         <div data-goto="gamelog"><GameLog open={record} tc={async () => (on && info.streaming ? String((await call("GetStreamStatus")).outputTimecode ?? "").split(".")[0] || null : null)} /></div>
       </>}

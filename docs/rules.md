@@ -1,7 +1,7 @@
 
 ## Format
 - **Six teams of three (3v3).** Full round robin: every team plays every other team once (15 matches).
-- Every group match is a **best of 3** with drafts, at most about 2 hours, with a 30-minute break between matches. Points per match: **2–0 win 3 points, 2–1 win 2, 1–2 loss 1, 0–2 loss 0.** Ties are split by head-to-head (when two teams are level), then map difference, then maps won.
+- Every group match is a **best of 3** with drafts, at most about 2 hours, with a 30-minute break between matches. Points per match: **2–0 win 3 points, 2–1 win 2, a loss 0** (1–2 or 0–2). Ties are split by head-to-head (when two teams are level), then map difference, then maps won; teams still level for a Grand Final place play a **one-game decider**.
 - **The top 2 teams play the Grand Final**, a **best of 5**, on Sunday at 10 pm. The 1st-placed team is Team A in its drafts (first ban).
 - Results go into the LOS6 game log straight after each game; a dispute must be raised with an admin before the next game starts.
 

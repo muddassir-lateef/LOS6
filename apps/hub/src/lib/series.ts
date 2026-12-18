@@ -39,7 +39,11 @@ export type Series = {
   status: "upcoming" | "live" | "done";
   starts_at: string | null;
   position: number;
+  /** On the Grand Final's row: the order a one-game decider put teams level on everything in (lib/series standings). */
+  tiebreak?: Tiebreak | null;
 };
+/** The decider's result: team numbers, the winner first. Only counts while exactly these teams are still level. */
+export type Tiebreak = { order: number[] };
 
 export const STAGE_LABEL: Record<Series["stage"], string> = { group: "Group stage", final: "Grand final", show: "Show match" };
 
@@ -112,15 +116,18 @@ export function useTeamsOrPlaceholders(count = 6): PublishedTeam[] {
   return Array.from({ length: count }, (_, i) => ({ name: `Team ${String.fromCharCode(65 + i)}`, color: FALLBACK_COLORS[i], players: [] }));
 }
 
-export type StandingRow = { team: number; played: number; wins: number; losses: number; gw: number; gl: number; points: number };
+export type StandingRow = { team: number; played: number; wins: number; losses: number; gw: number; gl: number; points: number; tie?: boolean };
 
 /** How many teams go from the group stage to the Grand Final. */
 export const FINALISTS = 2;
 
 /**
  * Group-stage table (full round-robin, best of 3). Points per series: 2–0 win 3,
- * 2–1 win 2, 1–2 loss 1, 0–2 loss 0, so every map counts. Ranking: points, then
+ * 2–1 win 2, a loss 0 (1–2 or 0–2: no point for losing). Ranking: points, then
  * head-to-head when exactly two teams are level, then map difference, then maps won.
+ * Teams still level after all of that are separated only by a one-game decider (the Grand Final row's
+ * `tiebreak`), never by anything hidden: until then they're marked `tie` and, if that tie decides a Grand
+ * Final place, the final waits (tiebreakNeeded).
  */
 export function standings(series: Series[], teamCount: number): StandingRow[] {
   const rows: StandingRow[] = Array.from({ length: teamCount }, (_, team) => ({ team, played: 0, wins: 0, losses: 0, gw: 0, gl: 0, points: 0 }));
@@ -135,15 +142,44 @@ export function standings(series: Series[], teamCount: number): StandingRow[] {
     if (w && l) {
       w.wins++; l.losses++;
       w.points += lostMaps ? 2 : 3;
-      l.points += lostMaps ? 1 : 0;
       beat.add(`${w.team}>${l.team}`);
     }
   }
   const level = (p: number) => rows.filter((r) => r.points === p).length;
-  return rows.sort((x, y) =>
+  const rules = (x: StandingRow, y: StandingRow) =>
     y.points - x.points ||
     (level(x.points) === 2 ? (beat.has(`${y.team}>${x.team}`) ? 1 : beat.has(`${x.team}>${y.team}`) ? -1 : 0) : 0) ||
-    (y.gw - y.gl) - (x.gw - x.gl) || y.gw - x.gw || x.team - y.team);
+    (y.gw - y.gl) - (x.gw - x.gl) || y.gw - x.gw;
+  rows.sort((x, y) => rules(x, y) || x.team - y.team);
+  // the groups still level on every rule; a decider orders one only if it was played between exactly those teams
+  const decided = series.find((s) => s.stage === "final")?.tiebreak?.order ?? [];
+  const out: StandingRow[] = [];
+  for (let i = 0; i < rows.length;) {
+    let j = i + 1;
+    while (j < rows.length && rules(rows[i], rows[j]) === 0) j++;
+    const group = rows.slice(i, j);
+    const same = group.length > 1 && decided.length === group.length && group.every((r) => decided.includes(r.team));
+    if (same) group.sort((x, y) => decided.indexOf(x.team) - decided.indexOf(y.team));
+    out.push(...group.map((r) => ({ ...r, ...(group.length > 1 && !same ? { tie: true } : {}) })));
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * The teams that need a decider for a Grand Final place: level on every rule across the cut (FINALISTS), once the
+ * group stage is over. `places`: how many of them go through. Null when the finalists are settled.
+ */
+export function tiebreakNeeded(series: Series[], teamCount: number): { teams: number[]; places: number } | null {
+  const group = series.filter((s) => s.stage === "group");
+  if (!group.length || group.some((s) => s.status !== "done")) return null;
+  const t = standings(series, teamCount);
+  if (!t[FINALISTS - 1]?.tie || !t[FINALISTS]?.tie) return null;
+  // the level group around the cut: same points, maps and wins as the last finalist
+  const same = (r: StandingRow) => r.tie && r.points === t[FINALISTS - 1].points && r.gw === t[FINALISTS - 1].gw && r.gl === t[FINALISTS - 1].gl;
+  const at = t.findIndex(same);
+  const teams = t.filter(same).map((r) => r.team);
+  return teams.length > 1 && at < FINALISTS && teams.includes(t[FINALISTS].team) ? { teams, places: FINALISTS - at } : null;
 }
 
 export const winnerOf = (s: Series): number | null =>
@@ -163,6 +199,7 @@ export function sideTeam(s: Series, side: "a" | "b", all: Series[], teamCount: n
   if (place) {
     const group = all.filter((x) => x.stage === "group");
     if (!group.length || group.some((x) => x.status !== "done")) return null;
+    if (tiebreakNeeded(all, teamCount)) return null; // a Grand Final place waits for the decider
     return standings(all, teamCount)[Number(place[1]) - 1]?.team ?? null;
   }
   const win = /^Winner (\w+)$/.exec(seed);

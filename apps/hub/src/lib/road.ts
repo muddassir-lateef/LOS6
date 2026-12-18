@@ -1,6 +1,6 @@
 // Road to the Grand Final: every way the rest of the round robin can still go, and what it means for
 // each team. The group stage is a full round robin of Bo3 sets; the top FINALISTS play the Grand Final.
-// Points per set: 2–0 win 3, 2–1 win 2, 1–2 loss 1, 0–2 loss 0 (lib/series standings, same tie-breaks).
+// Points per set: 2–0 win 3, 2–1 win 2, a loss 0 (lib/series standings, same tie-breaks).
 //
 // Each set still to play can end four ways. With every game a coin flip, 2–0, 2–1, 1–2 and 0–2 are
 // equally likely (a set already under way starts from its score: 1–0 up is 2–0 half the time).
@@ -19,8 +19,8 @@ const STAKES = 4;
 
 type Score = [number, number];
 const BO3: Score[] = [[2, 0], [2, 1], [1, 2], [0, 2]];
-/** Points a side gets for a set score: 2–0 3, 2–1 2, 1–2 1, 0–2 0. */
-export const setPoints = (mine: number, theirs: number) => (mine > theirs ? (theirs ? 2 : 3) : mine ? 1 : 0);
+/** Points a side gets for a set score: 2–0 3, 2–1 2, a loss (1–2 or 0–2) 0. */
+export const setPoints = (mine: number, theirs: number) => (mine > theirs ? (theirs ? 2 : 3) : 0);
 
 /** How likely each final score is from the score now (each game a coin flip). */
 export function outcomeOdds(a: number, b: number, need = 2): { score: Score; p: number }[] {
@@ -49,16 +49,37 @@ function baseOf(done: Series[], n: number): Base {
   return b;
 }
 
-/** The order of a table (same tie-breaks as lib/series standings): team numbers, 1st first. */
-function order(pts: number[], gw: number[], gl: number[], beat: number[]): number[] {
+/** The table's rules (same tie-breaks as lib/series standings): < 0 when x is above y, 0 when level on all of them. */
+function rulesOf(pts: number[], gw: number[], gl: number[], beat: number[]) {
   const n = pts.length;
   const count = new Map<number, number>();
   for (const p of pts) count.set(p, (count.get(p) ?? 0) + 1);
-  const idx = Array.from({ length: n }, (_, i) => i);
-  return idx.sort((x, y) =>
+  return (x: number, y: number) =>
     pts[y] - pts[x] ||
     (count.get(pts[x]) === 2 ? (beat[y * n + x] ? 1 : beat[x * n + y] ? -1 : 0) : 0) ||
-    (gw[y] - gl[y]) - (gw[x] - gl[x]) || gw[y] - gw[x] || x - y);
+    (gw[y] - gl[y]) - (gw[x] - gl[x]) || gw[y] - gw[x];
+}
+/** The order of a table: team numbers, 1st first (teams level on everything by number, only to have an order). */
+function order(pts: number[], gw: number[], gl: number[], beat: number[]): number[] {
+  const rules = rulesOf(pts, gw, gl, beat);
+  return Array.from({ length: pts.length }, (_, i) => i).sort((x, y) => rules(x, y) || x - y);
+}
+/**
+ * Each team's share of the Grand Final places in one way things can go: 1 in, 0 out, and for teams level on
+ * everything across the cut an even share (a one-game decider would settle it: a coin flip to the numbers).
+ */
+function shares(o: number[], pts: number[], gw: number[], gl: number[], beat: number[]): Map<number, number> {
+  const rules = rulesOf(pts, gw, gl, beat);
+  const out = new Map<number, number>();
+  let i = 0;
+  while (i < o.length) {
+    let j = i + 1;
+    while (j < o.length && rules(o[i], o[j]) === 0) j++;
+    const slots = Math.max(0, Math.min(j, FINALISTS) - i); // places this level group covers
+    for (let k = i; k < j; k++) if (slots) out.set(o[k], slots / (j - i));
+    i = j;
+  }
+  return out;
 }
 
 /** mulberry32: the same sample every time for the same results, so the numbers don't flicker. */
@@ -166,7 +187,7 @@ function chancesOnly(done: Series[], left: Left[], n: number, samples: number, s
       if (sa > sb) beat[l.a * n + l.b] = 1; else beat[l.b * n + l.a] = 1;
     });
     const o = order(pts, gw, gl, beat);
-    for (let r = 0; r < FINALISTS; r++) q[o[r]] += w;
+    for (const [t, sh] of shares(o, pts, gw, gl, beat)) q[t] += w * sh;
   }, samples, seed, HISTORY_EXACT_MAX);
   return q;
 }
@@ -204,21 +225,23 @@ export function road(all: Series[], teamCount: number): Road {
       if (sa > sb) beat[l.a * n + l.b] = 1; else beat[l.b * n + l.a] = 1;
     });
     const o = order(pts, gw, gl, beat);
-    const top = new Set(o.slice(0, FINALISTS));
+    const share = shares(o, pts, gw, gl, beat);
+    // "in" for the clinch numbers only when sure: a place that needs a decider isn't
+    const top = new Set([...share].filter(([, sh]) => sh >= 1 - EPS).map(([t]) => t));
     o.forEach((t, r) => { best[t] = Math.min(best[t], r + 1); worst[t] = Math.max(worst[t], r + 1); });
-    for (const t of top) q[t] += w;
-    left.forEach((_, k) => { const acc = byOut[k][pick[k]]; acc.w += w; for (const t of top) acc.q[t] += w; });
+    for (const [t, sh] of share) q[t] += w * sh;
+    left.forEach((_, k) => { const acc = byOut[k][pick[k]]; acc.w += w; for (const [t, sh] of share) acc.q[t] += w * sh; });
     for (let t = 0; t < n; t++) {
       const wins = setsOf[t].filter((k) => { const [sa, sb] = left[k].odds[pick[k]].score; return left[k].a === t ? sa > sb : sb > sa; }).length;
       if (!top.has(t)) outAt[t][wins] = true;
       const won = wins === setsOf[t].length;
       if (!won) continue;
-      wo[t].w += w; if (top.has(t)) wo[t].q += w;
+      wo[t].w += w; wo[t].q += w * (share.get(t) ?? 0);
       left.forEach((l, k) => {
         if (l.a === t || l.b === t) return;
         const [sa, sb] = l.odds[pick[k]].score;
         const h = woHelp[t][k][sa > sb ? 0 : 1];
-        h.w += w; if (top.has(t)) h.q += w;
+        h.w += w; h.q += w * (share.get(t) ?? 0);
       });
     }
   }, SAMPLES, seed);
@@ -227,7 +250,7 @@ export function road(all: Series[], teamCount: number): Road {
   const leftOf = (t: number) => setsOf[t].length;
   const maxPts = Array.from({ length: n }, (_, t) => base.points[t] + 3 * leftOf(t));
   const minPts = Array.from({ length: n }, (_, t) => base.points[t] + left.filter((l) => (l.a === t || l.b === t)).reduce((a, l) => {
-    // a set under way may already guarantee a point (1–0 up can't end 0–2)
+    // a set under way guarantees nothing now (a loss is 0 however close), so this is the points already banked
     const mine = l.odds.map((o) => (l.a === t ? setPoints(o.score[0], o.score[1]) : setPoints(o.score[1], o.score[0])));
     return a + Math.min(...mine);
   }, 0));
@@ -302,7 +325,7 @@ export function road(all: Series[], teamCount: number): Road {
     const status: RoadTeam["status"] = surelyIn(t) || (run.exact && chance > 1 - 1e-9) ? "in" : surelyOut(t) || (run.exact && chance < 1e-9) ? "out" : "race";
     const r = rec(t);
     // the clinch number: counted exactly when every way was counted; else from points alone (a win is at
-    // least 2 points, a loss maybe 0; a team that could still reach as many points counts as a threat)
+    // least 2 points, a loss 0; a team that could still reach as many points counts as a threat)
     let clinch: number | null = null;
     if (status === "race" && ks.length) {
       if (run.exact) {

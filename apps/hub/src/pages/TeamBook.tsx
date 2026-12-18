@@ -338,7 +338,7 @@ function useQr(url: string) {
 /** The address is final once printed: the set code and the team (its name and, if it's renamed later, its number),
  *  never a draft id, so the page finds whatever official draft the set has when it's scanned. */
 function DraftQr({ s, t, ti }: { s: Series; t: T; ti: number }) {
-  const qr = useQr(`${PUBLIC_SITE}/cabin?series=${s.code}&t=${teamSlug(t.name)}&ti=${ti}&draft=set`);
+  const qr = useQr(`${PUBLIC_SITE}/cabin?series=${s.code}&t=${teamSlug(t.name)}&ti=${ti}&draft=set&p=2`); // p=2: printed after the M2/M13 swap (pages/Cabin.tsx PRINTED_CODE)
   return (
     <div className="bk-qr">
       {qr ? <img src={qr} alt="" /> : <i />}

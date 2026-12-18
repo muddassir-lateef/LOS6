@@ -30,7 +30,8 @@ import { TV_PANEL_LABEL, TV_PANELS, useHubState } from "../lib/state";
 import { fit, TEXT, untilFrom } from "../lib/limits";
 import { TimingField } from "../components/TimingField";
 import { usePublishedTeams } from "../lib/publishedTeams";
-import { useSeries } from "../lib/series";
+import { currentSeries, useSeries } from "../lib/series";
+import { cabinSwapOn, useApplyCabinSwap } from "../lib/cabinSwap";
 import { isOnline, resolveRemote, toConnection, useObsHosts, type ObsHost } from "../lib/obsHosts";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { UserMenu } from "./Portal";
@@ -180,12 +181,16 @@ export function Control({ auth, reg, onEditRegistration }: { auth: Auth; reg: Re
   // the big camera in the game scenes: crowd ↔ casters, by the clock (every dashboard agrees)
   useCenterCam(obs, config, hub);
   useSceneGuard(obs, config); // the scene on air plays only its own sources
+  // teams in swapped cabins (Live → Cameras): this dashboard puts OBS's cabin spots on the other cabin's cameras
+  const setNow = currentSeries(useSeries() ?? []);
+  const swapped = cabinSwapOn(hub.state.show, setNow?.id);
+  useApplyCabinSwap(obs, config, swapped);
   // Whenever camera/comms settings change (or OBS connects), point the OBS camera
   // sources at the current links, so switching a camera to VDO.Ninja just works.
-  const camKey = JSON.stringify([config.cameras, config.comms, config.vdoPassword, config.overlayBase]);
+  const camKey = JSON.stringify([config.cameras, config.comms, config.vdoPassword, config.overlayBase, swapped]);
   useEffect(() => {
     if (obs.status !== "connected") return;
-    const t = setTimeout(() => syncCameraSources(obs.obs, config).catch(() => {}), 800);
+    const t = setTimeout(() => syncCameraSources(obs.obs, config, swapped).catch(() => {}), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obs.status, camKey]);
@@ -1036,6 +1041,7 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
         <span className="muted xs">Pick what fills each spot. It changes in every scene using that slot.</span>
       </div>
       <div className="card-body stack">
+        <CabinSwapSwitch hub={hub} />
         <div className="slots">{mainSlots.map(slotCard)}</div>
         {seatSlots.length > 0 && <>
           <h3 className="cam-sub">Player cams <span className="muted xs">the Team A / Team B scenes: the name under each seat's camera</span></h3>
@@ -1067,6 +1073,34 @@ function Cameras({ obs, config, hub }: { obs: Obs; config: HubConfig; hub: Hub }
         ))}
       </div>
     </section>
+  );
+}
+
+/**
+ * "Teams in swapped cabins" for the set on air (or next): Team A sits in Cabin B. Flips the cabin cameras, the comms,
+ * Wall View and the camera labels; the set's teams, drafts and game log stay as the toss made them (lib/cabinSwap.ts).
+ */
+function CabinSwapSwitch({ hub }: { hub: Hub }) {
+  const set = currentSeries(useSeries() ?? []);
+  if (!set) return null;
+  const on = cabinSwapOn(hub.state.show, set.id);
+  const s = hub.state.scoreboard;
+  const toggle = () => {
+    const was = hub.state.show.cabinSwap ?? null;
+    hub.patch({ show: { cabinSwap: on ? null : set.id } });
+    offerUndo(on ? `${set.code}: teams back in their own cabins` : `${set.code}: teams in swapped cabins`, () => hub.patch({ show: { cabinSwap: was } }));
+  };
+  return (
+    <div className="row" style={{ flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+      <button className={`btn btn-sm toggle ${on ? "btn-on" : ""}`} aria-pressed={on} onClick={toggle} title="Use this instead of changing the set's teams: the drafts, game log and team books keep the toss's sides">
+        <span className="dot" /> Teams in swapped cabins
+      </button>
+      <span className="muted xs">
+        {on
+          ? <>{set.code}: <b>{s.teamA || "Team A"}</b> sits in <b>Cabin B</b>, <b>{s.teamB || "Team B"}</b> in <b>Cabin A</b>. Cameras, comms, Wall View and labels follow. Ends by itself with this set.</>
+          : <>{set.code}: Team A ({s.teamA || "toss winner"}) in Cabin A. Turn on if the teams sat the other way round; don't change the set's teams.</>}
+      </span>
+    </div>
   );
 }
 

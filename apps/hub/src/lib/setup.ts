@@ -478,13 +478,18 @@ async function addGameCapture(obs: OBSWebSocket, scene: string, previous: PrevIn
  * Point the existing LOS6 camera and comms sources in OBS at the current links.
  * Only sources whose URL actually changed are touched, so nothing reloads needlessly.
  */
-export async function syncCameraSources(obs: OBSWebSocket, cfg: HubConfig): Promise<string[]> {
+export async function syncCameraSources(obs: OBSWebSocket, cfg: HubConfig, cabinsSwapped = false): Promise<string[]> {
+  // teams in swapped cabins (lib/cabinSwap.ts): Team A's comms source plays the other cabin's webcam mic
+  const commsFor = (team: "A" | "B") => {
+    const own = cfg.comms.find((c) => c.team === team)!, theirs = cfg.comms.find((c) => c.team !== team);
+    return cabinsSwapped && theirs && theirs.source !== "discord" ? theirs : own;
+  };
   const out: string[] = [];
   const { inputs } = await obs.call("GetInputList");
   const existing = new Set((inputs as { inputName: string }[]).map((i) => i.inputName));
   const targets = [
     ...effectiveCameras(cfg).map((c) => ({ name: camInputName(c), url: viewUrl(c, cfg), label: `${c.name} → ${c.kind === "vdo" ? `VDO.Ninja “${c.streamId}”` : c.kind === "join" ? "two cameras joined" : "sample picture"}` })),
-    ...cfg.comms.filter((cm) => cm.source !== "discord").map((cm) => ({ name: commsInputName(cm.team), url: commsViewUrl(cm, cfg), label: `Team ${cm.team} comms` })),
+    ...cfg.comms.filter((cm) => cm.source !== "discord").map((cm) => ({ name: commsInputName(cm.team), url: commsViewUrl(commsFor(cm.team), cfg), label: `Team ${cm.team} comms${commsFor(cm.team) !== cm ? " (swapped cabins)" : ""}` })),
     ...(cfg.casterMic?.source === "vdo" ? [{ name: CASTER_MIC_INPUT, url: casterMicViewUrl(cfg), label: "Caster mic (VDO.Ninja)" }] : []),
   ];
   for (const t of targets) {

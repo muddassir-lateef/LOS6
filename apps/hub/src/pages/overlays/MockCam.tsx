@@ -9,6 +9,7 @@
 //       with a soft warm glow and a touch of blur over the join, f% of the width wide, so it isn't a sharp cut.
 import { useEffect, useState } from "react";
 import { useHubState } from "../../lib/state";
+import { useCabinSwap } from "../../lib/cabinSwap";
 import "./mockcam.css";
 
 /** A camera page: the live feed over its sample picture. */
@@ -47,8 +48,13 @@ export function JoinCamOverlay() {
   const gc = /^#[0-9a-f]{6}$/i.test(q.get("gc") ?? "") ? q.get("gc")! : "#f0be6e";
   const gs = Math.max(0, Math.min(1, Number(q.get("gs") ?? 0.22)));
   const rgba = `rgba(${parseInt(gc.slice(1, 3), 16)}, ${parseInt(gc.slice(3, 5), 16)}, ${parseInt(gc.slice(5, 7), 16)}, ${gs})`;
+  // teams in swapped cabins (lib/cabinSwap.ts): the halves trade places so Team A stays on the left, and the mirror
+  // flips too (each wall cam sees the glass on its own side, so swapped halves only meet at the glass unmirrored).
+  // Done in CSS: the two cameras keep playing, nothing reloads.
+  const swapped = useCabinSwap();
+  const mirror = (q.get("m") === "1") !== swapped;
   return (
-    <div className={`mc-root mc-join${q.get("m") === "1" ? " mc-mirror" : ""}`} style={{ ["--f" as any]: `${f}vw`, ["--gc" as any]: rgba }}>
+    <div className={`mc-root mc-join${mirror ? " mc-mirror" : ""}${swapped ? " mc-swap" : ""}`} style={{ ["--f" as any]: `${f}vw`, ["--gc" as any]: rgba }}>
       <div className="mc-half mc-left">{l && <iframe src={l} title="left camera" allow="autoplay" />}</div>
       <div className="mc-half mc-right">{r && <iframe src={r} title="right camera" allow="autoplay" />}</div>
       {f > 0 && <div className="mc-seam" />}

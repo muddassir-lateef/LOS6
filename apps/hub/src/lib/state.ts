@@ -86,6 +86,8 @@ export type Show = {
   cabinSet?: string | null;
   /** the toss fight the Toss Fight scene shows (its id), whichever set is on air; null = the newest toss fight */
   tossShow?: string | null;
+  /** The set (its id) whose teams sit in swapped cabins: Team A in Cabin B (lib/cabinSwap.ts). */
+  cabinSwap?: string | null;
   /** Each cabin's Action screen: Auto (follows the set), or held on Welcome or Off. */
   cabinAction?: Partial<Record<"A" | "B", import("./cabin").ActionMode>>;
   /** Seconds a map pick can take before the picking team's Action screen flashes (default 120). */

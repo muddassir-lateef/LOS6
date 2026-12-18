@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { swapSeat, teamInCabin, useCabinSwap } from "../../lib/cabinSwap";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { installPaper } from "../../components/Paper";
 import { useHubState } from "../../lib/state";
@@ -479,8 +480,9 @@ function CamFrame() {
 export function CamLabelOverlay() {
   const { state } = useHubState();
   const { seats } = useSeats();
+  const swapped = useCabinSwap(); // teams in swapped cabins: this camera shows the other team
   const q = new URLSearchParams(location.search);
-  const id = q.get("cam") ?? "", seat = (q.get("seat") ?? "").toUpperCase(), room = q.get("room") ?? "", camName = q.get("name") ?? "";
+  const id = q.get("cam") ?? "", seat = swapSeat((q.get("seat") ?? "").toUpperCase(), swapped), room = q.get("room") ?? "", camName = q.get("name") ?? "";
   const s = state.scoreboard;
   const lt = useLowerThirdOn(state.lowerThird);
   const [onAir, setOnAir] = useState(0);
@@ -490,7 +492,7 @@ export function CamLabelOverlay() {
     return () => removeEventListener("obsSourceActiveChanged", on);
   }, []);
   const cabin = /Cabin ([AB])/.exec(room)?.[1] as "A" | "B" | undefined;
-  const team = (t: "A" | "B") => ({ name: t === "A" ? s.teamA : s.teamB, color: t === "A" ? s.colorA : s.colorB });
+  const team = (c: "A" | "B") => { const t = teamInCabin(c, swapped); return { name: t === "A" ? s.teamA : s.teamB, color: t === "A" ? s.colorA : s.colorB }; };
   let kicker = "", title = "", color: string | null = null, mic = false;
   if (seat) {
     const x = seats.find((v) => v.seat === seat);

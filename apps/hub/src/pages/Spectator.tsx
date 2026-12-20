@@ -352,6 +352,8 @@ const STAKES = [50, 100, 250, 500];
 function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coins }) {
   const [err, setErr] = useState<string | null>(null);
   const [want, setWant] = useState<Record<string, number>>({});
+  // a typed stake (the Custom chip): the text in its box per poll, open while not undefined
+  const [custom, setCustom] = useState<Record<string, string | undefined>>({});
   // tick while any poll has a voting window, so the countdown and the lock happen on time
   const [now, setNow] = useState(serverNow());
   const timed = polls.some((p) => p.status === "open" && p.closes_at);
@@ -405,7 +407,28 @@ function PollList({ polls, my, coins }: { polls: Poll[]; my: MyVotes; coins: Coi
                 {STAKES.filter((n) => n <= room).map((n) => (
                   <button key={n} className="chip" aria-pressed={stake === n} onClick={() => pick(n)}>{n}</button>
                 ))}
-                {room >= MIN_STAKE && <button className="chip" aria-pressed={stake === room} onClick={() => pick(room)}>All in ({coinFmt(room)})</button>}
+                {room >= MIN_STAKE && <button className="chip" aria-pressed={custom[p.id] === undefined && stake === room} onClick={() => { setCustom((c) => ({ ...c, [p.id]: undefined })); pick(room); }}>All in ({coinFmt(room)})</button>}
+                {room >= MIN_STAKE && (custom[p.id] === undefined
+                  ? <button className="chip" aria-pressed={!STAKES.includes(stake) && stake !== room} onClick={() => setCustom((c) => ({ ...c, [p.id]: String(stake) }))}>Custom</button>
+                  : (() => {
+                    const typed = Math.floor(Number(custom[p.id]));
+                    const okAmt = Number.isFinite(typed) && typed >= MIN_STAKE && typed <= room;
+                    const apply = () => { if (okAmt) { pick(typed); setCustom((c) => ({ ...c, [p.id]: undefined })); } };
+                    return (
+                      <span className="sp-stake-custom">
+                        <input className="input" type="number" inputMode="numeric" min={MIN_STAKE} max={room} autoFocus aria-label="Your own stake"
+                          value={custom[p.id]} onChange={(e) => {
+                            const v = e.target.value, n = Math.floor(Number(v));
+                            setCustom((c) => ({ ...c, [p.id]: v }));
+                            // before a call is made the typed amount is the stake straight away (tapping a call uses it)
+                            if (mine === undefined && Number.isFinite(n) && n >= MIN_STAKE && n <= room) setWant((w) => ({ ...w, [p.id]: n }));
+                          }}
+                          onKeyDown={(e) => { if (e.key === "Enter") apply(); if (e.key === "Escape") setCustom((c) => ({ ...c, [p.id]: undefined })); }} />
+                        <button className="chip" aria-pressed disabled={!okAmt} onClick={apply}>Set</button>
+                        {!okAmt && custom[p.id] !== "" && <span className="muted xs">{MIN_STAKE} to {coinFmt(room)}</span>}
+                      </span>
+                    );
+                  })())}
                 {room < MIN_STAKE && <span className="muted xs">You need at least {MIN_STAKE} coins.</span>}
               </div>
             )}

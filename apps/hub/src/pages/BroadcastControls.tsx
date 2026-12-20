@@ -19,7 +19,7 @@ import { mmss, pollLeft, pollOpen, pollTotal, putOnScoreboard, sideTeam, updateS
 import { CLOCK_CORNERS, type useHubState } from "../lib/state";
 import { logActivity, offerUndo } from "../lib/undo";
 import { SeriesClock } from "../components/SeriesClock";
-import { CasterCuesCard, ChaptersCard, CoinRaceCard, MvpCard, PhotosCard, PredictorCard } from "../components/ShowExtras";
+import { CasterCuesCard, ChaptersCard, CoinRaceCard, CoinsForAllCard, MvpCard, PhotosCard, PredictorCard } from "../components/ShowExtras";
 import { usePhotos } from "../lib/photos";
 import { restoreClock } from "../lib/seriesClock";
 import { HelpLink } from "../components/HelpDrawer";
@@ -121,11 +121,12 @@ export function GraphicsGroups({ hub, me, overlays, venue }: { hub: Hub; me: str
         <ChampionsCard hub={hub} />
         <ClockCard hub={hub} />
       </Group>
-      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint={[photosOn && "Crowd photos", predictorOn && "predictor of the day", "the coin race and its final whistle"].filter(Boolean).join(", ")}
+      <Group {...g} id="audience" icon={<Users size={16} />} title="Audience" hint={[photosOn && "Crowd photos", predictorOn && "predictor of the day", "the coin race and its final whistle", "coins for everyone"].filter(Boolean).join(", ")}
         badge={waiting ? <span className="pill pill-warn">{waiting} photo{waiting === 1 ? "" : "s"} waiting</span> : undefined}>
         {photosOn && <PhotosCard me={me} />}
         <PredictorCard hub={hub} crowning={predictorOn} />
         <CoinRaceCard />
+        <CoinsForAllCard />
       </Group>
       <Group {...g} id="venue" icon={<Tv size={16} />} title="Venue & casters" hint="The venue TVs and the casters' tablet"
         badge={cue ? <span className="pill pill-accent">cue showing</span> : undefined}>

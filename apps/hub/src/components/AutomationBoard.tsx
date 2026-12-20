@@ -492,7 +492,7 @@ function WhenForm({ t, scenes, onChange }: { t: Trigger; scenes: string[]; onCha
         </label>
         <label className="field grow">Only this stage
           <select className="select" value={t.stage ?? ""} onChange={(e) => set({ stage: (e.target.value || undefined) as Trigger["stage"] })}>
-            <option value="">Any</option><option value="group">Group matches</option><option value="final">Grand Final</option><option value="show">Show match</option>
+            <option value="">Any</option><option value="group">Group matches</option><option value="playoff">Playoffs</option><option value="final">Grand Final</option><option value="show">Show match</option>
           </select>
         </label>
       </div>

@@ -28,7 +28,7 @@ export type Series = {
   id: string;
   code: string;
   label: string;
-  stage: "group" | "final" | "show";
+  stage: "group" | "playoff" | "final" | "show";
   team_a: number | null;
   team_b: number | null;
   seed_a: string | null;
@@ -45,7 +45,7 @@ export type Series = {
 /** The decider's result: team numbers, the winner first. Only counts while exactly these teams are still level. */
 export type Tiebreak = { order: number[] };
 
-export const STAGE_LABEL: Record<Series["stage"], string> = { group: "Group stage", final: "Grand final", show: "Show match" };
+export const STAGE_LABEL: Record<Series["stage"], string> = { group: "Group stage", playoff: "Playoffs", final: "Grand final", show: "Show match" };
 
 /** Live list of series, in running order. */
 export function useSeries() {
@@ -118,8 +118,22 @@ export function useTeamsOrPlaceholders(count = 6): PublishedTeam[] {
 
 export type StandingRow = { team: number; played: number; wins: number; losses: number; gw: number; gl: number; points: number; tie?: boolean };
 
-/** How many teams go from the group stage to the Grand Final. */
-export const FINALISTS = 2;
+/**
+ * How many teams go through from the group stage: since 20 Dec 2026 the top 5 play the playoffs (tiebreaker 4th v 5th,
+ * semi-finals 1st v its winner and 2nd v 3rd, all Bo3), then the Grand Final (Bo5) between the semi winners.
+ */
+export const FINALISTS = 5;
+
+/** The playoff set (or the Grand Final) a set's winner goes on to: the one seeded "Winner <code>". */
+export const nextFor = (s: Pick<Series, "code">, all: Series[]) =>
+  all.find((x) => x.seed_a === `Winner ${s.code}` || x.seed_b === `Winner ${s.code}`) ?? null;
+
+/** Rounds from the Grand Final: 0 for the final, 1 for a semi, 2 for the tiebreaker that feeds a semi. */
+export function roundsToFinal(s: Series, all: Series[]): number {
+  let n = 0;
+  for (let x: Series | null = s; x && x.stage !== "final" && n < 10; x = nextFor(x, all)) n++;
+  return n;
+}
 
 /**
  * Group-stage table (full round-robin, best of 3). Points per series: 2–0 win 3,

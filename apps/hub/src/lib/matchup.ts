@@ -137,10 +137,10 @@ export function talkingPoints(x: {
   for (const p of [m.a, m.b]) if (p.needs && x.s.stage === "group" && x.road && !x.road.done) {
     const rt = x.road.teams.find((t) => t.team === p.team);
     if (rt?.status === "race" && rt.next?.series.id === x.s.id && p.needs.includes("%"))
-      out.push(`${name(p.team)}: ${chanceText(rt.chance)} chance of the Grand Final now; ${chanceText(rt.next.ifWin)} with a win here, ${chanceText(rt.next.ifLose)} with a loss.`);
+      out.push(`${name(p.team)}: ${chanceText(rt.chance)} chance of the playoffs now; ${chanceText(rt.next.ifWin)} with a win here, ${chanceText(rt.next.ifLose)} with a loss.`);
     else if (rt?.status === "race") out.push(`${name(p.team)}: ${p.needs}${p.needs.includes("%") ? "" : ` (${chanceText(rt.chance)} chance now)`}.`);
-    else if (rt?.status === "in") out.push(`${name(p.team)} are already into the Grand Final${rt.best !== rt.worst ? `: this set is about finishing 1st` : ""}.`);
-    else if (rt?.status === "out") out.push(`${name(p.team)} can't reach the Grand Final any more: playing for pride${p.rank ? ` and ${ordinal(p.rank)} place` : ""}.`);
+    else if (rt?.status === "in") out.push(`${name(p.team)} are already into the playoffs${rt.best !== rt.worst ? `: this set is about finishing 1st` : ""}.`);
+    else if (rt?.status === "out") out.push(`${name(p.team)} can't reach the playoffs any more: playing for pride${p.rank ? ` and ${ordinal(p.rank)} place` : ""}.`);
   }
   // earlier meetings
   const last = m.meetings[m.meetings.length - 1];

@@ -257,7 +257,7 @@ export function describeTrigger(t: Trigger): string {
     : t.on === "draft.done" && t.draft !== "any" ? `a ${t.draft === "maps" ? "map" : "civ"} draft is finished`
     : TRIGGERS[t.on];
   if (t.series) s += ` (only ${t.series})`;
-  else if (t.stage) s += ` (only ${t.stage === "group" ? "group matches" : t.stage === "final" ? "the Grand Final" : "the show match"})`;
+  else if (t.stage) s += ` (only ${t.stage === "group" ? "group matches" : t.stage === "playoff" ? "the playoffs" : t.stage === "final" ? "the Grand Final" : "the show match"})`;
   return t.on === "every" ? s[0].toUpperCase() + s.slice(1) : `When ${s}`;
 }
 
@@ -946,7 +946,7 @@ export type AutomationEngine = ReturnType<typeof useAutomationEngine>;
 const RECIPE_HELP = (catalog: BroadcastAction[]) =>
   `Recipe as JSON: {"trigger": {"on": <trigger>, ...options}, "steps": [ {"do": <action id>, "args": {...}} or {"wait": seconds} ], "cooldown": seconds}. `
   + `Triggers: ${(Object.keys(TRIGGERS) as TriggerKind[]).map((k) => `${k} (${TRIGGER_HELP[k]})`).join("; ")}. `
-  + `Any trigger can add "series": "GF" (only that series) or "stage": "group" | "final" | "show". `
+  + `Any trigger can add "series": "GF" (only that series) or "stage": "group" | "playoff" | "final" | "show". `
   + `More triggers: "also": [ {"on": ...}, ... ] in the trigger (any one starts it, at most ${AUTO.maxTriggers} in all); the placeholder {via} is which one (0 = the first). `
   + `Branches: a step {"if": [ {"v": <placeholder name>, "op": ${Object.keys(COND_OPS).map((o) => `"${o}"`).join(" | ")}, "value": "..."} ], "any": true|false, "skip": n} skips the next n steps when the check fails (all conditions must hold, or any one with "any": true); {"skip": n} skips the next n steps (end a "yes" branch with it to jump over the "no" branch). Skips only go forward. Checks can also look at {stage} and {via}. `
   + `Step actions (same arguments as the tools): ${catalog.map((a) => `${a.id}${a.params?.length ? `(${a.params.map((p) => p.name + (p.optional ? "?" : "")).join(", ")})` : ""}${a.risk === "sensitive" ? " [asks first]" : ""}`).join(", ")}. `

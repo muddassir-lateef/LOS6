@@ -36,7 +36,7 @@ function Empty({ title, sub }: { title: string; sub: string }) {
 
 export function ScenariosBoard({ series, teams, r }: Base & { r: Road }) {
   const name = nameOf(teams);
-  if (r.done) return <Empty title="The group stage is over" sub={`${r.teams.filter((t) => t.status === "in").map((t) => name(t.team)).join(" and ")} play the Grand Final.`} />;
+  if (r.done) return <Empty title="The group stage is over" sub={`${r.teams.filter((t) => t.status === "in").map((t) => name(t.team)).join(", ")} play the playoffs.`} />;
   if (!r.stakes.length) return <Empty title="No sets to decide yet" sub="Scenarios show once the group stage's sets have their teams." />;
   return (
     <div className="bd-sc">
@@ -69,7 +69,7 @@ export function ScenariosBoard({ series, teams, r }: Base & { r: Road }) {
             <TeamCrest name={teams[t.team]?.name} className="bd-crest-s" />
             <span className="bd-sc-who">
               <b>{name(t.team)}</b>
-              <small>{t.status === "in" ? "Into the Grand Final" : t.status === "out" ? `Can't reach the top ${FINALISTS}` : clinchText(t) ?? needsText(t, r, name)}</small>
+              <small>{t.status === "in" ? "Into the playoffs" : t.status === "out" ? `Can't reach the top ${FINALISTS}` : clinchText(t) ?? needsText(t, r, name)}</small>
             </span>
             <span className="mono bd-sc-pct">{t.status === "in" ? "In" : t.status === "out" ? "Out" : chanceText(t.chance)}</span>
           </motion.div>
@@ -104,7 +104,7 @@ export function ChangedBoard({ series, teams, r, games, clock }: Base & { r: Roa
   const was = new Map(before.teams.map((t) => [t.team, t]));
   const rows = r.teams.map((t) => ({ t, b: was.get(t.team)!, d: t.chance - (was.get(t.team)?.chance ?? 0) }));
   const biggest = [...rows].sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0];
-  const news = rows.flatMap(({ t, b: w }) => (t.status !== w?.status && t.status !== "race" ? [{ t: t.team, text: t.status === "in" ? `${name(t.team)} are into the Grand Final` : `${name(t.team)} can't reach the Grand Final any more` , up: t.status === "in" }] : []));
+  const news = rows.flatMap(({ t, b: w }) => (t.status !== w?.status && t.status !== "race" ? [{ t: t.team, text: t.status === "in" ? `${name(t.team)} are into the playoffs` : `${name(t.team)} can't reach the Grand Final any more` , up: t.status === "in" }] : []));
   return (
     <div className="bd-ch">
       <motion.div className="bd-ch-result" initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
@@ -146,7 +146,7 @@ export function ChangedBoard({ series, teams, r, games, clock }: Base & { r: Roa
 
 export function RaceBoard({ teams, r }: { teams: PublishedTeam[]; r: Road }) {
   const name = nameOf(teams);
-  if (!r.played) return <Empty title="The race starts after the first set" sub="Every team's chance of the Grand Final, set by set, shows here as the group stage goes on." />;
+  if (!r.played) return <Empty title="The race starts after the first set" sub="Every team's chance of the playoffs, set by set, shows here as the group stage goes on." />;
   const W = 1340, H = 560, padL = 70, padR = 20, padT = 14, padB = 46;
   const L = r.played + 1;
   const xs = (k: number) => padL + (k * (W - padL - padR)) / Math.max(1, L - 1);
@@ -266,7 +266,7 @@ export function TeamBoard({ series, teams, r, games, clock, team }: Base & { r: 
         {rt && !r.done && (
           <div className="bd-tp-chance">
             {rt.status === "race" ? <b className="mono">{chanceText(rt.chance)}</b> : <b className={`bd-chip ${rt.status}`}>{rt.status === "in" ? "In" : "Out"}</b>}
-            <small>{rt.status === "race" ? "Grand Final chance" : rt.status === "in" ? "Into the Grand Final" : `Can't reach the top ${FINALISTS}`}</small>
+            <small>{rt.status === "race" ? "Playoff chance" : rt.status === "in" ? "Into the playoffs" : `Can't reach the top ${FINALISTS}`}</small>
           </div>
         )}
         {rt && !r.done && rt.status === "race" && <div className="bd-tp-needs">{clinchText(rt) ?? needsText(rt, r, name)}</div>}
@@ -481,7 +481,7 @@ export function TodayBoard({ series, teams, games, clock }: Base & { games: Seri
             <span className={`bd-td-side a${wa ? " won" : ""}${wb ? " lost" : ""}`}><FitText text={sideName(s, "a", series, teams)} className="bd-td-name" max={30} min={18} /><TeamCrest name={teamAt(teams, a)?.name} className="bd-crest-s" /></span>
             <span className="bd-td-score mono">{s.status === "upcoming" ? <em>vs</em> : `${s.score_a}–${s.score_b}`}</span>
             <span className={`bd-td-side b${wb ? " won" : ""}${wa ? " lost" : ""}`}><TeamCrest name={teamAt(teams, b)?.name} className="bd-crest-s" /><FitText text={sideName(s, "b", series, teams)} className="bd-td-name" max={30} min={18} /></span>
-            <span className="bd-td-st">{s.status === "live" ? <><i className="bd-live" />Live</> : done ? "Final" : s.id === next?.id ? "Up next" : s.stage === "final" ? "Grand Final" : s.stage === "show" ? "Show match" : ""}</span>
+            <span className="bd-td-st">{s.status === "live" ? <><i className="bd-live" />Live</> : done ? "Final" : s.id === next?.id ? "Up next" : s.stage === "final" ? "Grand Final" : s.stage === "playoff" ? s.label : s.stage === "show" ? "Show match" : ""}</span>
           </motion.div>
         );
       })}

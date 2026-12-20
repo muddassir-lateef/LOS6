@@ -4,7 +4,7 @@
 
 import { motion } from "motion/react";
 import { useMemo } from "react";
-import { FINALISTS, lahoreTime, type Series } from "../../lib/series";
+import { FINALISTS, lahoreTime, sideName, type Series } from "../../lib/series";
 import { chanceText, clinchShort, needsText, placeText, road, type Road, type RoadTeam, type Stake } from "../../lib/road";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest } from "../../lib/teamLogos";
@@ -20,11 +20,13 @@ export function useRoad(series: Series[], teamCount: number): Road {
 export function RoadBoard({ series, teams, r }: { series: Series[]; teams: PublishedTeam[]; r: Road }) {
   const name = (t: number) => teams[t]?.name ?? `Team ${t + 1}`;
   const final = series.find((s) => s.stage === "final");
+  // once the group stage is over: the playoff sets and the final, in running order ("Winner TB" until it's played)
+  const ko = series.filter((s) => s.stage === "playoff" || s.stage === "final");
   return (
     <div className="bc-rd">
       <div className="bc-rd-table">
         <div className="bc-rd-row bc-rd-th">
-          <span /><span>Team</span><span>Pts</span><span>Sets</span><span>Trend</span><span>Grand Final</span>
+          <span /><span>Team</span><span>Pts</span><span>Sets</span><span>Trend</span><span>Playoffs</span>
         </div>
         {r.teams.map((t, i) => (
           <TeamRow key={t.team} t={t} i={i} r={r} name={name} team={teams[t.team]} />
@@ -35,23 +37,23 @@ export function RoadBoard({ series, teams, r }: { series: Series[]; teams: Publi
         {r.stake ? <StakeView s={r.stake} r={r} name={name} teams={teams} /> : (
           <div className="bc-rd-stake">
             <div className="bc-rd-h">Group stage done</div>
-            <p className="bc-rd-done">{r.teams.filter((t) => t.status === "in").map((t) => name(t.team)).join(" and ")} play the Grand Final.</p>
+            <p className="bc-rd-done">{ko.length ? "The playoffs" : `${r.teams.filter((t) => t.status === "in").map((t) => name(t.team)).join(" and ")} play the Grand Final.`}</p>
           </div>
         )}
-        {final && (
-          <div className="bc-rd-final">
-            <img src="/brand/medal-gold.webp" alt="" />
+        {(r.done ? ko : final ? [final] : []).map((s) => (
+          <div key={s.id} className="bc-rd-final">
+            {s.stage === "final" && <img src="/brand/medal-gold.webp" alt="" />}
             <div>
-              <div className="bc-rd-h">Grand Final · Best of {final.best_of}</div>
-              <b>{r.teams.filter((t) => t.status === "in").map((t) => name(t.team)).concat(["?", "?"]).slice(0, FINALISTS).join(" vs ")}</b>
-              {final.starts_at && <span>{lahoreTime(final.starts_at)}</span>}
+              <div className="bc-rd-h">{s.stage === "final" ? "Grand Final" : `${s.code} · ${s.label}`} · Best of {s.best_of}</div>
+              <b>{sideName(s, "a", series, teams)} {s.status === "upcoming" ? "vs" : `${s.score_a}–${s.score_b}`} {sideName(s, "b", series, teams)}</b>
+              {s.status === "upcoming" && s.starts_at ? <span>{lahoreTime(s.starts_at)}</span> : s.status === "live" ? <span>Live now</span> : null}
             </div>
           </div>
-        )}
+        ))}
       </aside>
 
       <div className="bc-rd-foot">
-        {r.done ? "Final table" : <>{r.left} set{r.left === 1 ? "" : "s"} left · {r.exact ? `every one of the ${r.ways.toLocaleString("en-US")} ways the rest can go, counted` : `${r.ways.toLocaleString("en-US")} simulated ways the rest can go`} · every game a coin flip · top {FINALISTS} go to the Grand Final</>}
+        {r.done ? "Final table" : <>{r.left} set{r.left === 1 ? "" : "s"} left · {r.exact ? `every one of the ${r.ways.toLocaleString("en-US")} ways the rest can go, counted` : `${r.ways.toLocaleString("en-US")} simulated ways the rest can go`} · every game a coin flip · top {FINALISTS} go to the playoffs</>}
       </div>
     </div>
   );
@@ -112,7 +114,7 @@ function StakeView({ s, r, name, teams }: { s: Stake; r: Road; name: (t: number)
         {s.outcomes.map((o, k) => {
           // the news this result makes: who's in, who's out; else the two teams' chances after it
           const moves = [
-            ...o.clinch.map((t) => ({ t, text: `${name(t)} into the Grand Final`, cls: "up" })),
+            ...o.clinch.map((t) => ({ t, text: `${name(t)} into the playoffs`, cls: "up" })),
             ...o.out.map((t) => ({ t, text: `${name(t)} out`, cls: "down" })),
           ];
           const big = r.teams.filter((t) => t.status === "race" && !o.clinch.includes(t.team) && !o.out.includes(t.team))

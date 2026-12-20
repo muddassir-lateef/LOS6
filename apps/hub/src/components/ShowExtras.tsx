@@ -188,6 +188,44 @@ export function PredictorCard({ hub, crowning = true }: { hub: Hub; crowning?: b
   );
 }
 
+/** Audience: credit every profile the same number of bonus Indy Coins (coins_bonus_all, migration 0111), with Undo. */
+export function CoinsForAllCard() {
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const n = Math.floor(Number(amount));
+  const ok = Number.isFinite(n) && n >= 1 && n <= 10000;
+  const credit = async () => {
+    if (!ok || !(await ask(`Give everyone ${coinFmt(n)} bonus Indy Coins? Every profile gets the same amount.`))) return;
+    setBusy(true); setErr(null);
+    try {
+      const { data, error } = await supabase.rpc("coins_bonus_all", { p_amount: n });
+      if (error) throw new Error(error.message);
+      const r = data as { people: number; amount: number; ids: number[] };
+      setMsg(`+${coinFmt(r.amount)} Indy Coins to ${r.people} people.`);
+      setAmount("");
+      offerUndo(`+${coinFmt(r.amount)} Indy Coins to everyone`, async () => {
+        const { error } = await supabase.rpc("coins_bonus_all_undo", { p_ids: r.ids });
+        if (error) throw new Error(error.message);
+        setMsg(null);
+      });
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="ov-card">
+      <header><Coins size={16} /> Indy Coins for everyone</header>
+      <p className="muted xs">Credits every profile the same bonus at once (e.g. so people with 0 can stake again). Undo takes the whole batch back. Not possible after the coin race's final whistle.</p>
+      <div className="row">
+        <input className="input" type="number" inputMode="numeric" min={1} max={10000} placeholder="Amount, e.g. 200" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void credit()} style={{ width: 160 }} />
+        <button className="btn btn-sm btn-primary" disabled={!ok || busy} onClick={credit}><Coins size={14} /> Credit everyone</button>
+      </div>
+      {msg && <p className="muted small">{msg}</p>}
+      {err && <p className="error-text small" role="alert">{err}</p>}
+    </div>
+  );
+}
+
 type RaceRow = { user_id: string; rank: number; prize_rank: number | null; name: string; coins: number; right_calls: number; eligible: boolean; why: string | null };
 
 /**

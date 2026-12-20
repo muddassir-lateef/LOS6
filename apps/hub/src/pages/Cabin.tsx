@@ -220,7 +220,7 @@ export function CabinScreen() {
         {swapped && !action && s && <div className="cb-msg"><span>Swap cabins</span>{nameA} won the toss and hosts: {nameA} in Cabin A, {nameOf(idx(s, "b")).name} in Cabin B.</div>}
 
         {!s ? <div className="cb-empty"><b>No set right now.</b><span>This screen fills in by itself when your next set starts.</span></div>
-          : wantTeam && !bookSide ? <div className="cb-empty"><b>{bookTeam < 0 ? "This link's team isn't in LOS6." : `${bookName} isn't in ${s.code}${s.stage === "final" ? " (yet)" : ""}.`}</b><span>{s.stage === "final" ? "The Grand Final's teams are set when the group stage ends; scan again then." : "Check the set code on the page you scanned."}</span></div>
+          : wantTeam && !bookSide ? <div className="cb-empty"><b>{bookTeam < 0 ? "This link's team isn't in LOS6." : `${bookName} isn't in ${s.code}${s.stage === "final" || s.stage === "playoff" ? " (yet)" : ""}.`}</b><span>{s.stage === "final" || s.stage === "playoff" ? "Playoff and Grand Final teams are set when the sets before them end; scan again then." : "Check the set code on the page you scanned."}</span></div>
           : action && aview === "swap" ? <SwapCabins team={team} host={nameA ?? ""} guest={s ? nameOf(idx(s, "b")).name : ""} us={us.name} onDone={confirmSeated} />
           : action ? <ActionScreen team={team} side={side} s={s} sheet={sheet!} phase={phase} pair={pair} them={them} us={us} opp={opp} ours={ours} view={aview} draft={shownDraft} flashSecs={state.show.cabinPickFlash ?? DEFAULT_PICK_FLASH} keyParam={keyParam} />
           : (
@@ -791,7 +791,7 @@ function BookChooser({ s, team, them, inSet, maps, civs, mapsDone, civsDone, int
       <img className="cbk-logo" src="/brand/logo-icon-96.webp" alt="" />
       <p className="cbk-kick">{s ? `${s.code} · ${s.label}` : "League of Shaheens VI"}</p>
       <h1>{team && <TeamCrest name={team} className="cbk-crest" />}{team ?? "Your set"}{them && <small>vs {them}</small>}</h1>
-      {s && !inSet && <p className="cbk-note">{team ? `${team} isn't in ${s.code}${s.stage === "final" ? " (yet): the Grand Final's teams are set when the group stage ends" : ""}.` : "This link's team isn't in LOS6."}</p>}
+      {s && !inSet && <p className="cbk-note">{team ? `${team} isn't in ${s.code}${s.stage === "final" || s.stage === "playoff" ? " (yet): playoff and Grand Final teams are set when the sets before them end" : ""}.` : "This link's team isn't in LOS6."}</p>}
       <nav className="cbk-opts">
         <Opt href={page(`/draft?d=${encodeURIComponent(maps ?? "")}`)} title="Map draft" sub={state(maps, mapsDone)} off={!maps} />
         <Opt href={page(`/draft?d=${encodeURIComponent(civs ?? "")}`)} title="Civ draft" sub={state(civs, civsDone)} off={!civs} />

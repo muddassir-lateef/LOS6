@@ -1,5 +1,5 @@
 // Road to the Grand Final: every way the rest of the round robin can still go, and what it means for
-// each team. The group stage is a full round robin of Bo3 sets; the top FINALISTS play the Grand Final.
+// each team. The group stage is a full round robin of Bo3 sets; the top FINALISTS (5) go on to the playoffs.
 // Points per set: 2–0 win 3, 2–1 win 2, a loss 0 (lib/series standings, same tie-breaks).
 //
 // Each set still to play can end four ways. With every game a coin flip, 2–0, 2–1, 1–2 and 0–2 are
@@ -389,14 +389,14 @@ export function scoresPhrase(code: string, scores: Score[]) {
 
 /** One line on what a team needs, in words for the stream ("Win M7 → into the Grand Final"). */
 export function needsText(t: RoadTeam, r: Road, name: (team: number) => string): string {
-  if (t.status === "in") return t.best === t.worst ? `Into the Grand Final as ${ord(t.best)}` : "Into the Grand Final";
+  if (t.status === "in") return t.best === t.worst ? `Into the playoffs as ${ord(t.best)}` : "Into the playoffs";
   if (t.status === "out") return "Can't reach the top " + FINALISTS;
   const nx = t.next;
   if (nx && r.exact) {
     const code = nx.series.code;
     const inn = nx.byScore.filter((b) => b.chance > 1 - 1e-9).map((b) => b.score);
     const out = nx.byScore.filter((b) => b.chance < 1e-9).map((b) => b.score);
-    const parts = [inn.length ? `${scoresPhrase(code, inn)} → into the Grand Final` : "", out.length ? `${scoresPhrase(code, out)} → out` : ""].filter(Boolean);
+    const parts = [inn.length ? `${scoresPhrase(code, inn)} → into the playoffs` : "", out.length ? `${scoresPhrase(code, out)} → out` : ""].filter(Boolean);
     if (parts.length) return parts.join(" · ");
   }
   if (r.exact && t.winOut !== null && t.winOut > 1 - 1e-9) return t.left === 1 ? "Win the last set → in" : `Win all ${t.left} sets left → in`;
@@ -464,7 +464,7 @@ export function stakeLines(s: Stake, r: Road, name: (t: number) => string): Scen
     for (const o of s.outcomes) for (const t of kind === "in" ? o.clinch : o.out) (hit.get(t) ?? hit.set(t, []).get(t)!).push(o.score);
     for (const [t, scores] of hit) {
       teamsHit.add(t);
-      const end = kind === "in" ? "into the Grand Final" : "out";
+      const end = kind === "in" ? "into the playoffs" : "out";
       if (t === s.a || t === s.b) {
         out.push({ kind, team: t, text: `If ${ifClause(name(t), code, scores.map((sc) => view(t, sc)))}, they're ${end}.` });
       } else {

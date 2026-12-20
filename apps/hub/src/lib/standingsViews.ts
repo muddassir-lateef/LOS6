@@ -9,7 +9,7 @@ export const STANDINGS_VIEWS = [
   { id: "bracket", label: "Road to the final", title: "Road to the Grand Final", group: "race", hint: "Each team's chance, what it needs, what the next set decides" },
   { id: "scenarios", label: "Scenarios", title: "Tonight's scenarios", group: "race", hint: "Who goes through or out with which result, in plain words" },
   { id: "changed", label: "What changed", title: "What just changed", group: "race", hint: "The last result and how every team's chance moved" },
-  { id: "race", label: "The race", title: "The Grand Final race", group: "race", hint: "Every team's chance after each set, as a chart" },
+  { id: "race", label: "The race", title: "The playoff race", group: "race", hint: "Every team's chance after each set, as a chart" },
   { id: "grid", label: "Results grid", title: "Every result", group: "race", hint: "Who played whom: every score, every set still to come" },
   // teams and players
   { id: "h2h", label: "Head to head", title: "Head to head", group: "teams", hint: "The set on air (or next), side by side" },

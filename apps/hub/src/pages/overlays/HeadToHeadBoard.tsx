@@ -36,7 +36,7 @@ export function HeadToHeadBoard({ s, series, teams, games, clock, road }: { s: S
     ["Maps", (p) => `${p.maps.w}–${p.maps.l}`],
     ["Form", (p) => (p.form.length ? <span className="bc-h2h-form">{p.form.map((f, k) => <b key={k} className={f}>{f}</b>)}</span> : "–")],
     ["Average game", (p) => (p.avgMinutes ? `${Math.round(p.avgMinutes)} min` : "–")],
-    ...(s.stage === "group" && !road.done ? [["Grand Final chance", (p: Profile) => (p.chance === null ? "–" : chanceText(p.chance))] as [string, (p: Profile) => React.ReactNode]] : []),
+    ...(s.stage === "group" && !road.done ? [["Playoff chance", (p: Profile) => (p.chance === null ? "–" : chanceText(p.chance))] as [string, (p: Profile) => React.ReactNode]] : []),
   ];
   return (
     <div className="bc-h2h">

@@ -40,7 +40,7 @@ export function PrizeCeremony({ hub }: { hub: Hub }) {
             <button key={s} aria-pressed={stage === s} onClick={() => hub.patch({ show: { prizeStage: s } })}><Tv size={14} /> {s === "awards" ? "Awards" : s === "draft" ? "Draft board" : "Wheel"}</button>
           ))}
         </div>
-        {!final && <p className="pz-warn small">The Grand Final isn’t done yet: the top two below come from the group table for now.</p>}
+        {!final && <p className="pz-warn small">The Grand Final isn’t done yet: these places are provisional (teams still in the playoffs first, in group order).</p>}
         <ol className="pz-places">
           {list.map((t) => <li key={t.team} style={{ ["--c" as any]: t.color }}><b>{t.place}.</b> {t.name} <span className="muted xs">· {t.gamesWon} game{t.gamesWon === 1 ? "" : "s"} won</span></li>)}
         </ol>

@@ -37,8 +37,8 @@ export function TiebreakCard() {
       <section className="card">
         <div className="card-body row" style={{ flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <Swords size={16} />
-          <span className="small">Tiebreaker recorded: <b>{rec.map(name).join(" › ")}</b>. The Grand Final places follow it.</span>
-          <button className="btn btn-sm btn-ghost" onClick={async () => (await ask("Clear the recorded tiebreaker? The Grand Final places go back to waiting for it.")) && save(null, "Tiebreaker cleared")}>
+          <span className="small">Tiebreaker recorded: <b>{rec.map(name).join(" › ")}</b>. The playoff places follow it.</span>
+          <button className="btn btn-sm btn-ghost" onClick={async () => (await ask("Clear the recorded tiebreaker? The playoff places go back to waiting for it.")) && save(null, "Tiebreaker cleared")}>
             <Undo2 size={14} /> Clear
           </button>
         </div>
@@ -55,7 +55,7 @@ export function TiebreakCard() {
     const rest = need.teams.filter((t) => !picked.includes(t));
     const order = byWinners ? [...picked, ...rest] : [...rest, ...picked];
     const through = order.slice(0, need.places).map(name).join(" and ");
-    if (!(await ask(`${through} ${need.places === 1 ? "takes" : "take"} the Grand Final place${need.places === 1 ? "" : "s"}?`))) return;
+    if (!(await ask(`${through} ${need.places === 1 ? "takes" : "take"} the playoff place${need.places === 1 ? "" : "s"}?`))) return;
     await save({ order }, `Tiebreaker: ${through} through`);
   };
   const row = table.find((r) => r.team === need.teams[0]);
@@ -65,8 +65,8 @@ export function TiebreakCard() {
       <div className="card-body stack">
         <p className="small">
           <b>{need.teams.map(name).join(", ")}</b> are level on everything ({row?.points} points, maps {row?.gw}–{row?.gl}
-          {n === 2 ? ", and head-to-head doesn't separate them" : ""}), with <b>{need.places}</b> Grand Final place{need.places === 1 ? "" : "s"} between them.
-          Play a <b>one-game decider</b> on stream, then record it here. The Grand Final stays “to be decided” until you do.
+          {n === 2 ? ", and head-to-head doesn't separate them" : ""}), with <b>{need.places}</b> playoff place{need.places === 1 ? "" : "s"} between them.
+          Play a <b>one-game decider</b> on stream, then record it here. The playoff places stay “to be decided” until you do.
         </p>
         <p className="muted xs">{byWinners ? `Pick the ${count === 1 ? "winner" : `${count} winners`} of the decider:` : `Pick the ${count === 1 ? "team" : `${count} teams`} that went out:`}</p>
         <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>

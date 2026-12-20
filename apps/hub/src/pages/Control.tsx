@@ -735,12 +735,8 @@ function Live({ obs, hub, config, setConfig, hl, me, admin = false }: { obs: Obs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info.replayBuffer]);
 
-  // One screen: scene buttons cut straight to air with the selected transition.
-  // The hub doesn't use OBS studio mode; switch it off if someone turned it on in OBS.
-  useEffect(() => {
-    if (info.studioMode) call("SetStudioModeEnabled", { studioModeEnabled: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [info.studioMode]);
+  // Scene buttons cut straight to air (program) with the selected transition. OBS studio mode is left as the
+  // operator set it (since 20 Dec 2026 the hub no longer switches it off): its preview is OBS's own.
 
   const hasLos6 = info.slots.length > 0;
   // the simulator: shown while a simulation runs (for everyone), or when someone opens it

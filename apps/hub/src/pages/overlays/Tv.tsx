@@ -486,7 +486,7 @@ function StandingsPanel({ series, teams }: { series: Series[]; teams: { name: st
           </div>
         ))}
       </div>
-      <p className="tv-note">Top {FINALISTS} play the Grand Final (Best of 5)</p>
+      <p className="tv-note">Top {FINALISTS} go to the playoffs · Grand Final best of 5</p>
     </div>
   );
 }

@@ -1343,7 +1343,7 @@ function StandingsTable({ rows, teams, series }: { rows: StandingRow[]; teams: P
           <span className="bc-form">{form(r.team).map((f, j) => <b key={j} className={f}>{f}</b>)}</span>
         </motion.div>
       ))}
-      <div className="bc-table-foot">Top {FINALISTS} go to the Grand Final · 2–0 win 3 pts, 2–1 win 2, a loss 0{cutTie ? " · Level on everything: a one-game decider settles it" : ""}</div>
+      <div className="bc-table-foot">Top {FINALISTS} go to the playoffs · 2–0 win 3 pts, 2–1 win 2, a loss 0{cutTie ? " · Level on everything: a one-game decider settles it" : ""}</div>
     </div>
   );
 }

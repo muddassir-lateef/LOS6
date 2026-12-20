@@ -118,22 +118,26 @@ export async function applySeedSides(flips: SeedFlip[]) {
 }
 
 /**
- * The Grand Final the same way: once the group stage is over its finalists are known ("1st" and "2nd" in the
- * standings); the lower crowd seed of the two is set as Team A. Null when nothing needs to change: the group stage
- * isn't over, the final has a draft or a game, or its sides are already right. Its seeds ("1st" / "2nd") stay, so a
- * corrected group result before the final starts is followed (the sides are worked out again).
+ * The playoffs and the Grand Final the same way: a set's teams come from its seeds ("1st" ... "5th" once the group
+ * stage is over, "Winner TB" once that set is done); the lower crowd seed of the two is set as Team A. Null when
+ * nothing needs to change: no seeded set is known yet, it has a draft or a game, or its sides are already right. The
+ * seeds stay, so a corrected result before the set starts is followed (the sides are worked out again).
  */
 export function finalSides(series: Series[], order: number[], teamCount: number, started: Set<string>) {
-  const gf = series.find((s) => s.stage === "final");
-  if (!gf || gf.status !== "upcoming" || started.has(gf.id) || !order.length) return null;
-  const bare = { ...gf, team_a: null, team_b: null };
-  const x = sideTeam(bare, "a", series, teamCount), y = sideTeam(bare, "b", series, teamCount);
-  if (x === null || y === null) return null;
-  const [a, b] = order.indexOf(x) > order.indexOf(y) ? [x, y] : [y, x]; // the lower seed (further down the order) is Team A
-  return gf.team_a === a && gf.team_b === b ? null : { id: gf.id, code: gf.code, a, b, was: { team_a: gf.team_a, team_b: gf.team_b } };
+  if (!order.length) return null;
+  for (const gf of series.filter((s) => (s.stage === "final" || s.stage === "playoff") && (s.seed_a || s.seed_b))) {
+    if (gf.status !== "upcoming" || started.has(gf.id)) continue;
+    const bare = { ...gf, team_a: null, team_b: null };
+    const x = sideTeam(bare, "a", series, teamCount), y = sideTeam(bare, "b", series, teamCount);
+    if (x === null || y === null) continue;
+    const [a, b] = order.indexOf(x) > order.indexOf(y) ? [x, y] : [y, x]; // the lower seed (further down the order) is Team A
+    if (gf.team_a === a && gf.team_b === b) continue;
+    return { id: gf.id, code: gf.code, a, b, was: { team_a: gf.team_a, team_b: gf.team_b } };
+  }
+  return null;
 }
 
-/** Dashboard: keeps the Grand Final's sides seeded by itself (finalSides), so nobody has to remember. */
+/** Dashboard: keeps the playoff and Grand Final sides seeded by itself (finalSides), so nobody has to remember. */
 export function useSeededFinal(series: Series[] | null, order: number[], teamCount: number, started: Set<string>, onDone?: (text: string) => void) {
   const busy = useRef(false);
   const fix = series ? finalSides(series, order, teamCount, started) : null;
@@ -141,7 +145,7 @@ export function useSeededFinal(series: Series[] | null, order: number[], teamCou
     if (!fix || busy.current) return;
     busy.current = true;
     updateSeries(fix.id, { team_a: fix.a, team_b: fix.b })
-      .then(() => onDone?.(`Grand Final sides set from the crowd scouting seeds (the lower seed is Team A).`), () => {})
+      .then(() => onDone?.(`${fix.code} sides set from the crowd scouting seeds (the lower seed is Team A).`), () => {})
       .finally(() => { busy.current = false; });
   }, [fix?.id, fix?.a, fix?.b]);
 }

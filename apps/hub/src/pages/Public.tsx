@@ -496,7 +496,7 @@ function MatchesTab({ series, teams }: { series: Series[]; teams: Teams }) {
             </div>
           );
         })}
-        <p className="pub-table-foot">Top {FINALISTS} play the Grand Final · 2–0 win 3 pts · 2–1 win 2 · a loss 0 · ties: head-to-head, then map difference, then a one-game decider</p>
+        <p className="pub-table-foot">Top {FINALISTS} go to the playoffs · 2–0 win 3 pts · 2–1 win 2 · a loss 0 · ties: head-to-head, then map difference, then a one-game decider</p>
       </div>
 
       {gf && (

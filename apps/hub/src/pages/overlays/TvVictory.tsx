@@ -9,7 +9,7 @@
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { road } from "../../lib/road";
-import { sideTeam, teamAt, type Series } from "../../lib/series";
+import { nextFor, sideTeam, teamAt, type Series } from "../../lib/series";
 import type { PublishedTeam } from "../../lib/publishedTeams";
 import { TeamCrest } from "../../lib/teamLogos";
 import { faceOf } from "../../lib/people";
@@ -41,6 +41,7 @@ export function VictoryShow({ code, series, teams }: { code: string; series: Ser
     let note = "";
     if (s.stage === "final") note = "Champions of LOS6";
     else if (s.stage === "show") note = "Winners of the show match";
+    else if (s.stage === "playoff") { const nx = nextFor(s, series); note = nx ? (nx.stage === "final" ? "Into the Grand Final!" : `Into ${nx.label}!`) : ""; }
     else if (w !== null && w < n) {
       const r = road(series, n);
       const t = r.teams.find((x) => x.team === w);
@@ -74,7 +75,7 @@ export function VictoryShow({ code, series, teams }: { code: string; series: Ser
 
       <div className="tvv-copy">
         <motion.div className="tvv-kicker" initial={{ opacity: 0, letterSpacing: "0.9em" }} animate={{ opacity: 1, letterSpacing: "0.38em" }} transition={{ delay: 0.8, duration: 1.4 }}>
-          {s.stage === "final" ? "The Grand Final" : s.stage === "show" ? "The show match" : `${s.code} · group stage`}
+          {s.stage === "final" ? "The Grand Final" : s.stage === "show" ? "The show match" : s.stage === "playoff" ? `${s.code} · ${s.label}` : `${s.code} · group stage`}
         </motion.div>
         <motion.h1 className="tvv-title" initial={{ opacity: 0, scale: 1.25, filter: "blur(14px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ delay: 0.95, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
           {champion ? "Champions" : "Victory"}

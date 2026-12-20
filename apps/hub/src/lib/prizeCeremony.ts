@@ -14,7 +14,7 @@ import { supabase } from "./auth";
 import { readFailed } from "./net";
 import { PRIZES, prizeUnits, type Prize, type PrizePool } from "./prizes";
 import type { PublishedTeam } from "./publishedTeams";
-import { sideTeam, standings, winnerOf, type Poll, type Series } from "./series";
+import { roundsToFinal, sideTeam, standings, winnerOf, type Poll, type Series } from "./series";
 import { offerUndo } from "./undo";
 
 export type Award = { unit: string; user_id: string | null; winner: string; category: PrizePool; pick_no: number | null; awarded_at: string };
@@ -68,24 +68,28 @@ export async function spinWheel(entries: WheelEntry[]) {
 }
 
 /**
- * Final placings: the Grand Final's winner and loser first (once it's done), then the group table.
- * Before the final is done the top two come from the group table (provisional).
+ * Final placings: the further a team got, the higher it places. The Grand Final's winner, then its loser, then the
+ * semi-final losers, then the tiebreaker's loser, then the teams that didn't reach the playoffs; teams that went out
+ * in the same round keep their group-table order (so a semi loser that was 2nd in the group finishes 3rd).
+ * Before the final is done the list is provisional: teams still in it first, in group order.
  */
 export function placements(series: Series[], teams: PublishedTeam[]): { list: Placed[]; final: boolean } {
   const rows = standings(series, teams.length);
   const gw = new Map(rows.map((r) => [r.team, r.gw]));
-  let order = rows.map((r) => r.team);
-  const gf = series.find((s) => s.stage === "final");
-  let final = false;
-  if (gf && gf.status === "done") {
-    const a = sideTeam(gf, "a", series, teams.length), b = sideTeam(gf, "b", series, teams.length);
-    const w = winnerOf({ ...gf, team_a: a, team_b: b });
-    if (w !== null && a !== null && b !== null) {
-      const l = w === a ? b : a;
-      order = [w, l, ...order.filter((t) => t !== w && t !== l)];
-      final = true;
-    }
+  const group = rows.map((r) => r.team);
+  const ko = series.filter((s) => s.stage === "playoff" || s.stage === "final");
+  const out = new Map<number, number>(); // team → rounds from the final of the set it lost (0: lost the final)
+  const inKo = new Set<number>();
+  for (const s of ko) {
+    const a = sideTeam(s, "a", series, teams.length), b = sideTeam(s, "b", series, teams.length);
+    for (const t of [a, b]) if (t !== null) inKo.add(t);
+    const w = winnerOf({ ...s, team_a: a, team_b: b });
+    if (w !== null && a !== null && b !== null) out.set(w === a ? b : a, roundsToFinal(s, series));
   }
+  const key = (t: number) => out.get(t) ?? (inKo.has(t) ? -1 : Infinity);
+  const order = [...group].sort((x, y) => key(x) - key(y) || group.indexOf(x) - group.indexOf(y));
+  const gf = ko.find((s) => s.stage === "final");
+  const final = !!gf && winnerOf({ ...gf, team_a: sideTeam(gf, "a", series, teams.length), team_b: sideTeam(gf, "b", series, teams.length) }) !== null;
   const list = order.map((t, i) => ({ place: i + 1, team: t, name: teams[t]?.name ?? `Team ${t + 1}`, color: teams[t]?.color ?? "#888", players: teams[t]?.players ?? [], gamesWon: gw.get(t) ?? 0 }));
   return { list, final };
 }

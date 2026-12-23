@@ -55,6 +55,13 @@ Screenshots, downloads and logs go to `tests/.out/` (git-ignored).
 | `showcase` | Good-play tags on clips: the database rule, tag / clear / Undo, a team's and a player's showcase list, the Copilot tool (clips.goodplay). Throwaway FN clips, removed after | admin |
 | `sim` | The simulator on the real database: start, play a whole set with realistic time (drafts 15, games 40, changeovers 10), jump time, line the schedule up around now, end, and every table is back exactly as it was (fingerprints). Skipped if someone else's simulation is on | admin |
 | `views` | The Standings views: clinch numbers proved by playing them out, what's at stake in words (every certain line checked), the results grid, records, today, the rotation clock, Copilot's standings.view; then every view opened at 1920×1080 on the real data (still background, nothing off the stage, no page errors). Changes nothing | admin |
+| `help` | The help wiki at `/help` on a phone and a PC, the dashboard's "?" side panel, the Crew guide tab, links from `/draft` and the app | admin |
+| `checkpoint` | Save the event under a name and load it back (migration 0066); every table fingerprinted before and after, so it never changes the event | admin |
+| `tvs` | The venue TVs, each set up on its own: slides, takeovers, mirroring, the `tv.control` tool, then the TV page in a browser. Changes nothing | admin |
+| `scout` | The Crowd Scouting Report (migrations 0071, 0073): rating through each account, coins once, nobody rates themselves or reads others' answers, the totals add up | organiser + 5 spectators |
+| `fantasy` | The fantasy league "My Team" (migration 0079): only crew opens it, the picking rules, scoring on made-up results, paying out and undoing it | organiser + 5 spectators |
+| `qrlogin` | QR sign-in (migration 0087) against the dev server's `/api/login-pass`: who can make a QR, one use, expired or cancelled ones refused, sign out everywhere | organiser + 5 spectators |
+| `community` | The Pakistani community list on aoepak.com (migration 0089): public to read, admin-only to change, sync, hiding, adding by hand and undo | organiser + 5 spectators |
 | `ui6` | With OBS: status pill, Graphics groups, player cards, recap | admin |
 | `e2e` | With OBS: stream health, mic warning, phone remote, line-up | admin |
 | `loop` | With OBS: no black frames between looped clips (with a control run) | admin |

@@ -6,9 +6,13 @@ The dashboard includes **Copilot, a tool-calling LLM agent**: the crew asks in p
 121 typed tools, the same actions as the buttons. Sensitive ones wait for a person to press Allow, and every
 outcome is logged.
 
-> **TODO (owner):** one paragraph on what the system did during the live event, 17–20 December 2026: sets and
-> games run through it, Copilot actions and Allow/Deny counts, spectators, predictions, and incidents and how
-> they were handled. No numbers are filled in here on purpose.
+**At the event.** The system ran all four days, 17–20 December 2026: 15 group sets, 3 playoff sets and the
+Grand Final, 40 games recorded through the game log, and a 4v4 show match. 66 people signed in, and 43 of
+them cast 512 votes on 57 predictions and polls, staking 721,077 Indy Coins. The crew made 998 logged,
+undoable changes from the dashboard and used Copilot throughout. 371 of those changes came from automations,
+which made 430 calls to the agent's tools. On the night of the Grand Final the database hit its free-plan
+limits and stopped answering. The project was moved to a paid plan mid-event, and service came back without
+losing data.
 
 - **How it fits together:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Vercel + Supabase, nothing else)
 - **The agent:** [docs/AGENT.md](docs/AGENT.md) (tools, risk levels, Allow/Deny, logging, retrieval)

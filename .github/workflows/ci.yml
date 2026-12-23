@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+# The browser suites (npm run test:ui, apps/hub/tests) are not run here. They drive the real Supabase
+# project with temporary accounts, and some start a throwaway OBS, so they run locally before a deploy.

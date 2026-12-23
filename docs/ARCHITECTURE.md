@@ -1,12 +1,14 @@
 # How LOS6 fits together
 
-League of Shaheens VI: a 4-day Age of Empires II **3v3** LAN in Lahore (6 teams, full round robin of
-Bo3 sets, then a Bo5 Grand Final for the top two). This repo is everything around it: the broadcast
+League of Shaheens VI: a 4-day Age of Empires II **3v3** LAN in Lahore (6 teams, a full round robin of
+Bo3 sets, then playoffs for the top five: a tiebreaker and two semi-finals, all Bo3, and a Bo5 Grand Final). This repo is everything around it: the broadcast
 dashboard, the OBS overlays, the venue TVs, the spectator app, and the database.
 
 ## Hosting: two services, nothing else
-- **Vercel** hosts `apps/hub` (a Vite + React site) and one serverless function, `api/assistant.ts`
-  (the AI: Ask Shaheen and Copilot, via Fireworks; the key is server-side only).
+- **Vercel** hosts `apps/hub` (a Vite + React site) and five stateless functions in `apps/hub/api/`, each there
+  because it holds a key the browser must never see: `assistant` (the AI: Ask Shaheen and Copilot, via
+  Fireworks), `intel` (the cabin screens' scouting briefs), `login-pass` (QR sign-in), `community-sync` (the
+  aoepak.com players list) and `turn` (TURN credentials for the fighting game).
 - **Supabase** is the backend: Postgres with row-level security, Auth (Discord), Realtime (live
   updates to every screen) and Storage (crowd photos, player cut-outs).
 - OBS runs on the streaming PC; the dashboard talks to it over obs-websocket (directly, or through the
@@ -35,7 +37,8 @@ dashboard, the OBS overlays, the venue TVs, the spectator app, and the database.
   +10 per poll, stakes, payouts with a 1.5× floor, bonuses). Rules: `src/lib/coinRules.ts` + migration 0032.
 - **Every crew action offers Undo** (`src/lib/undo.tsx`), and changes are logged (`activity_log`).
 - **Copilot** runs tools in the browser (they drive OBS and the overlays); the server only talks to the
-  model. Every action is a named tool with a risk: safe ones run, sensitive ones need Allow.
+  model. Every action is a named tool with a risk: safe ones run, sensitive ones need Allow. Details:
+  `docs/AGENT.md`.
 - **The help wiki** (`src/help`) is Markdown in TypeScript, shown at `/help`, behind every "?" on the
   dashboard and in the Crew guide tab, and given to the AI (`server/assistant.ts` picks the pages that
   match each question), so the app, the guide and the AI say the same thing.
@@ -47,7 +50,7 @@ dashboard, the OBS overlays, the venue TVs, the spectator app, and the database.
 | `apps/hub/src/components` | Shared pieces (status pill, next step, run of show, popups, help…) |
 | `apps/hub/src/lib` | Logic: OBS (`obs.ts`, `setup.ts`, `replayPlayers.ts`), actions (`actions.ts`, `gameActions.ts`), data hooks, coins, people, net (offline), resume, shortcuts, export, results card |
 | `apps/hub/src/help` | The help wiki's pages |
-| `apps/hub/server`, `apps/hub/api` | The AI function (shared by Vercel and the dev server) |
+| `apps/hub/server`, `apps/hub/api` | The Vercel functions and their logic (the same code runs in the dev server) |
 | `apps/hub/tests` | Browser and database test suites (`npm run test:ui`, see its README) |
 | `supabase/migrations` | The schema, numbered (list: `docs/MIGRATIONS.md`) |
 | `services/replays` | Python CLI: migrations, users/admins, the replay fetcher used to rank players |
